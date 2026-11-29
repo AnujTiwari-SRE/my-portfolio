@@ -587,7 +587,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     const js = read('js/app.js');
     const css = read('css/styles.css');
     const worker = read('scripts/kv-worker.js');
-    assert.ok(fs.existsSync(path.join(ROOT, 'assets/itachi.jpg')), 'resized wallpaper must exist in the project');
+    assert.ok(fs.existsSync(path.join(ROOT, 'public/assets/itachi.jpg')), 'resized wallpaper must exist in the project');
     assert.ok(js.includes("const BG_DEFAULTS={style:'assassin'"), 'Cyber Assassin must be the default background style');
     assert.ok(js.includes('<option value="assassin">Cyber Assassin (default)</option>'), 'Settings must offer Cyber Assassin first');
     assert.ok(js.includes('<option value="itachi">Itachi Wallpaper</option>'), 'Settings must still offer Itachi');
@@ -1464,8 +1464,9 @@ describe('Step 3 — video wallpapers + Guestbook alignment', () => {
       const bytes = fs.statSync(path.join(ROOT, f)).size;
       assert.ok(bytes < 850000, f + ' is ' + bytes + ' bytes — under the ~900KB chunk budget');
     }
-    assert.ok(exists('public/assets/bg-video-gojo-desktop.mp4'), 'user desktop original (Gojo 1080p) is saved');
-    assert.ok(exists('public/assets/bg-video-data-breach.mp4'), 'user Data Breach original is saved');
+    const gitignore = read('.gitignore');
+    assert.ok(gitignore.includes('public/assets/bg-video-gojo-desktop.mp4'), 'Gojo original is deliberately gitignored (8MB, not served — only the .webm ships)');
+    assert.ok(gitignore.includes('public/assets/bg-video-data-breach.mp4'), 'Data Breach original is deliberately gitignored (31MB, not served — only the .webm ships)');
   });
   test('applyBackground switches the video layer and picks src/poster per preset', () => {
     const js = read('js/app.js');
