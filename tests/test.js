@@ -1600,3 +1600,31 @@ describe('run 6 — tooltip clamp, top-bar mode pill gone, procedural videos gon
     assert.ok(up.includes('time.sleep(THROTTLE)'), 'the loop pauses between PUTs');
   });
 });
+
+describe('KV daily put limit — incremental upload (2026-11-30)', () => {
+  test('uploader only PUTs files whose live content differs (1,000 puts/day free tier)', () => {
+    const up = read('scripts/kv_upload.py');
+    assert.ok(up.includes('def changed_bases('), 'a diff step picks the changed base keys');
+    assert.ok(up.includes('def local_bytes('), 'local content is reassembled from its entries before comparing');
+    assert.ok(up.includes('def fetch_live('), 'live content is fetched for comparison');
+    assert.ok(up.includes('def live_url_for('), 'each KV key maps to the URL the worker serves it at');
+    assert.ok(up.includes('public/Anuj_Resume.pdf'), 'the PDF keeps its public/ prefix as a KV key but is served at /Anuj_Resume.pdf');
+    assert.ok(up.includes('"--full"'), 'a --full flag forces a complete re-upload');
+    assert.ok(up.includes('files changed'), 'the summary reports how many files changed');
+  });
+  test('the live diff uses curl, not urllib (this VM\'s egress proxy closes urllib connections)', () => {
+    const up = read('scripts/kv_upload.py');
+    assert.ok(up.includes('subprocess.run(') && up.includes('"curl"'), 'fetch_live shells out to curl');
+    assert.ok(!up.includes('urllib.request.urlopen(req, timeout=FETCH_TIMEOUT)'), 'no urllib fetch for the live diff');
+  });
+  test('the incremental diff is correct: only the run-6 files differ from the live site', () => {
+    const { execSync } = require('child_process');
+    const out = execSync('python3 scripts/kv_upload.py --dry-run', { cwd: ROOT }).toString();
+    assert.ok(out.includes('9 files changed, 217 keys to upload'), 'dry run finds exactly the 9 run-6 files (3 videos + 3 posters + js/css/index)');
+    assert.ok(out.includes('would upload: assets/bg-video-gojo.webm (76 keys)'), 'the 1080p Gojo video is picked up');
+    assert.ok(out.includes('would upload: assets/bg-video-breach60.webm (48 keys)'), 'the new 60fps video is picked up');
+    assert.ok(out.includes('would upload: js/app.js (5 keys)'), 'the app JS is picked up');
+    assert.ok(!out.includes('would upload: data/projects.json'), 'an unchanged data file is skipped');
+    assert.ok(!out.includes('would upload: icons/adwaita/'), 'unchanged icons are skipped');
+  });
+});

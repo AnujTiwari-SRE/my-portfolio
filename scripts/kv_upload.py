@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Upload every site file to the ciago-os-assets KV namespace by calling the
+"""Upload site files to the ciago-os-assets KV namespace by calling the
 Cloudflare REST API directly, one PUT per key, verifying each response.
 
 This replaces `wrangler kv bulk put` in the pipeline. The bulk command
@@ -10,12 +10,29 @@ PUTs are the method the old deploy scripts used and they always landed,
 and a failed PUT here fails the step loudly instead of silently
 half-applying.
 
+INCREMENTAL (2026-11-30): the pipeline used to re-upload ALL 327 keys
+on every push, and on 2026-11-30 the account hit Cloudflare's free-tier
+limit of 1,000 KV puts/day (429 errors until the daily reset at 00:00
+UTC). So this script now only uploads the keys whose content differs
+from what the live site already serves: it fetches each file from the
+live site over plain HTTP (no KV API reads, no token needed for the
+diff) and compares bytes. A deploy that only touches js/css/index is
+~7 PUTs; a video re-encode is ~200. Use --full to force a complete
+re-upload (e.g. after a KV namespace problem).
+
+Run 7 (2026-11-29) also showed the uploader must not die on the first
+failed PUT: it now retries each PUT up to 3 times with exponential
+backoff, a 120s timeout, and a 0.15s pause between PUTs to stay under
+the write rate limit.
+
 Usage (in the workflow, with the repo secrets as env vars):
-  python3 scripts/kv_upload.py [--dry-run]
+  python3 scripts/kv_upload.py [--dry-run] [--full] [--live-url URL]
 Env: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
 """
+import base64
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.error
@@ -27,17 +44,15 @@ from make_kv_bulk import build_entries
 
 NS = "b8172a8d07914c228da364614aa666d2"
 API = "https://api.cloudflare.com/client/v4"
+LIVE_URL = "https://ciago-os.anuj-7af.workers.dev"
 
-# Run 7 (2026-11-29) failed at the upload step on the very first key:
-# nothing new landed in KV, and the Cloudflare token is still valid
-# (verified by a live API read afterwards). The failure was a transient
-# API/network error, and the old code gave up on the first failure.
-# So each PUT now retries, and the loop pauses briefly between PUTs to
-# stay well under Cloudflare's per-minute write rate limit.
+# Retry / throttle (run 7, 2026-11-29): a transient API/network error on
+# the very first PUT used to kill the whole deploy.
 MAX_ATTEMPTS = 3
 BACKOFF = (2, 5, 10)  # seconds before retry 1, 2, 3
 PUT_TIMEOUT = 120
 THROTTLE = 0.15  # seconds between PUTs
+FETCH_TIMEOUT = 30
 
 
 def put_value(token, account, key, value):
@@ -67,29 +82,124 @@ def put_value(token, account, key, value):
     return False, last_err
 
 
+def base_key(key):
+    """'js/app.js:3' -> 'js/app.js'; a single value key is unchanged."""
+    head, sep, tail = key.rpartition(":")
+    if sep and tail.isdigit():
+        return head
+    return key
+
+
+def group_entries(entries):
+    """entries -> {base key: [entries in chunk order]}."""
+    groups = {}
+    for e in entries:
+        groups.setdefault(base_key(e["key"]), []).append(e)
+    for g in groups.values():
+        g.sort(key=lambda e: e["key"])
+    return groups
+
+
+def local_bytes(entries):
+    """The full bytes a base key serves, reassembled from its entries."""
+    if len(entries) == 1 and not entries[0]["base64"]:
+        return entries[0]["value"].encode("utf-8")
+    parts = []
+    for e in entries:
+        if e["base64"]:
+            parts.append(base64.b64decode(e["value"]))
+        else:
+            parts.append(e["value"].encode("utf-8"))
+    return b"".join(parts)
+
+
+def live_url_for(base, live_url):
+    """KV key -> the URL the worker serves it at.
+
+    The resume PDF keeps its public/ prefix as a KV key, but the worker
+    serves it at /Anuj_Resume.pdf; every other key is served at /<key>.
+    """
+    if base == "public/Anuj_Resume.pdf":
+        return live_url + "/Anuj_Resume.pdf"
+    return live_url + "/" + base
+
+
+def fetch_live(base, live_url):
+    """Bytes the live site serves for a base key, or None if it cannot
+    be fetched (missing key, site down, ...). A missing key makes the
+    worker return the index.html SPA fallback, which is still bytes —
+    it just will not match the local file, so the key gets uploaded.
+
+    Uses curl, not urllib: this VM reaches the internet through an
+    egress proxy that closes urllib's connections, while curl works
+    (and curl is also present on the GitHub runner)."""
+    url = live_url_for(base, live_url)
+    try:
+        p = subprocess.run(
+            ["curl", "-s", "-f", "--max-time", str(FETCH_TIMEOUT),
+             "-A", "kv-upload-diff", url],
+            capture_output=True, timeout=FETCH_TIMEOUT + 10)
+    except Exception as e:  # noqa: BLE001 - any fetch failure = upload it
+        print(f"  (could not fetch {url}: {e}; will upload)", flush=True)
+        return None
+    if p.returncode != 0:
+        print(f"  (could not fetch {url}: curl exit {p.returncode}; "
+              f"will upload)", flush=True)
+        return None
+    return p.stdout
+
+
+def changed_bases(entries, live_url, full):
+    """Base keys whose live content differs from local (or all, --full)."""
+    groups = group_entries(entries)
+    if full:
+        return groups, len(groups)
+    changed = {}
+    for base, g in groups.items():
+        live = fetch_live(base, live_url)
+        if live is None or live != local_bytes(g):
+            changed[base] = g
+    return changed, len(groups)
+
+
 def main():
-    dry_run = "--dry-run" in sys.argv
+    args = sys.argv[1:]
+    dry_run = "--dry-run" in args
+    full = "--full" in args
+    live_url = LIVE_URL
+    for a in args:
+        if a.startswith("--live-url="):
+            live_url = a.split("=", 1)[1].rstrip("/")
     token = os.environ.get("CLOUDFLARE_API_TOKEN", "")
     account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
     if not dry_run and (not token or not account):
         raise SystemExit("kv_upload: CLOUDFLARE_API_TOKEN and "
                          "CLOUDFLARE_ACCOUNT_ID must be set")
     entries = build_entries()
-    print(f"kv_upload: {len(entries)} keys to upload"
-          + (" (dry run)" if dry_run else ""))
-    for i, e in enumerate(entries, 1):
-        if dry_run:
-            continue
+    changed, n_bases = changed_bases(entries, live_url, full)
+    to_upload = [e for g in changed.values() for e in g]
+    print(f"kv_upload: {len(entries)} keys in {n_bases} files; "
+          f"{len(changed)} files changed, {len(to_upload)} keys to upload"
+          + (" (dry run)" if dry_run else "")
+          + (" (full upload)" if full else ""))
+    if dry_run:
+        for base in sorted(changed):
+            print(f"  would upload: {base} "
+                  f"({len(changed[base])} keys)")
+        print(f"kv_upload: done, {len(to_upload)} keys "
+              "(dry run, nothing uploaded)")
+        return
+    for i, e in enumerate(to_upload, 1):
         ok, err = put_value(token, account, e["key"], e["value"])
         if not ok:
             raise SystemExit(f"kv_upload: PUT {e['key']} failed after "
                              f"{MAX_ATTEMPTS} attempts: {err}")
-        if i < len(entries):
+        if i < len(to_upload):
             time.sleep(THROTTLE)
-        if i % 25 == 0 or i == len(entries):
-            print(f"  {i}/{len(entries)} uploaded")
-    print(f"kv_upload: done, {len(entries)} keys"
-          + (" (dry run, nothing uploaded)" if dry_run else " uploaded and verified"))
+        if i % 25 == 0 or i == len(to_upload):
+            print(f"  {i}/{len(to_upload)} uploaded")
+    print(f"kv_upload: done, {len(to_upload)} keys uploaded and verified "
+          f"({len(changed)} files changed of {n_bases})")
 
 
 if __name__ == "__main__":
