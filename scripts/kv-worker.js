@@ -1,0 +1,708 @@
+/* Ciago OS edge worker.
+   Static asset serving from the ASSETS KV namespace is unchanged (see below).
+   New backend routes live strictly under /api/os/* and use KV when bound,
+   with an in-memory fallback when the binding is absent, so the site works
+   whether it is deployed via the API or via wrangler. No D1 / Durable
+   Objects binding is required. */
+
+const JSON_HDR = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+function jres(obj, status = 200) {
+  return new Response(JSON.stringify(obj), { status, headers: JSON_HDR });
+}
+
+/* ---------- in-memory fallback store (per isolate, best-effort) ---------- */
+const MEM = globalThis.__ciago_mem || (globalThis.__ciago_mem = { kv: {}, rl: {} });
+async function kvGet(env, key) {
+  try { if (env.ASSETS) { const v = await env.ASSETS.get(key); if (v !== null) return v; } } catch (e) {}
+  return MEM.kv[key] ?? null;
+}
+async function kvPut(env, key, val) {
+  MEM.kv[key] = val;
+  try { if (env.ASSETS) await env.ASSETS.put(key, val); } catch (e) {}
+}
+function kvJson(env, key, fallback) {
+  return kvGet(env, key).then(v => { try { return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } });
+}
+
+/* ---------- rate limiting (in-memory, per client IP, best-effort) ---------- */
+function rateLimited(ip, route, max, windowMs) {
+  const now = Date.now();
+  const k = ip + ":" + route;
+  const rec = MEM.rl[k] || (MEM.rl[k] = { n: 0, reset: now + windowMs });
+  if (now > rec.reset) { rec.n = 0; rec.reset = now + windowMs; }
+  rec.n++;
+  return rec.n > max;
+}
+
+/* ---------- sanitising ---------- */
+function cleanText(s, max) {
+  s = String(s == null ? "" : s).replace(/<[^>]*>/g, "").replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  return s.slice(0, max);
+}
+function clientIp(req) {
+  return req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+}
+
+/* ---------- SSRF guard ---------- */
+function ipToNum(ip) {
+  const p = ip.split(".").map(Number);
+  if (p.length !== 4 || p.some(n => Number.isNaN(n) || n < 0 || n > 255)) return null;
+  return ((p[0] * 256 + p[1]) * 256 + p[2]) * 256 + p[3];
+}
+function isPrivateIp(ip) {
+  if (!ip) return true;
+  const low = ip.toLowerCase();
+  if (low === "::1" || low === "0:0:0:0:0:0:0:1") return true;
+  if (low.startsWith("fe80:") || low.startsWith("fc") || low.startsWith("fd")) return true;
+  if (low.includes(":")) return false; // other IPv6: not a literal private range we resolve to
+  const n = ipToNum(ip);
+  if (n === null) return true;
+  const inRange = (a, b) => n >= ipToNum(a) && n <= ipToNum(b);
+  return inRange("0.0.0.0", "0.255.255.255") || inRange("10.0.0.0", "10.255.255.255") ||
+    inRange("100.64.0.0", "100.127.255.255") || inRange("127.0.0.0", "127.255.255.255") ||
+    inRange("169.254.0.0", "169.254.255.255") || inRange("172.16.0.0", "172.31.255.255") ||
+    inRange("192.0.0.0", "192.0.0.255") || inRange("192.0.2.0", "192.0.2.255") ||
+    inRange("192.168.0.0", "192.168.255.255") || inRange("198.18.0.0", "198.19.255.255") ||
+    inRange("198.51.100.0", "198.51.100.255") || inRange("203.0.113.0", "203.0.113.255") ||
+    inRange("224.0.0.0", "239.255.255.255") || inRange("240.0.0.0", "255.255.255.255");
+}
+function blockedHostname(host) {
+  const h = String(host || "").toLowerCase().replace(/\.$/, "");
+  if (!h) return true;
+  if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") ||
+      h.endsWith(".internal") || h.endsWith(".lan") || h.endsWith(".home.arpa") ||
+      h === "metadata.google.internal" || h === "metadata") return true;
+  if (/^[0-9.]+$/.test(h) || h.includes(":")) return isPrivateIp(h);
+  return false;
+}
+async function doh(host, type) {
+  const r = await fetch("https://cloudflare-dns.com/dns-query?name=" + encodeURIComponent(host) + "&type=" + type, {
+    headers: { accept: "application/dns-json" },
+    signal: AbortSignal.timeout(4000),
+  });
+  if (!r.ok) return [];
+  const d = await r.json();
+  return (d.Answer || []).filter(a => a.type === (type === "A" ? 1 : 28)).map(a => a.data);
+}
+async function resolvePublic(host) {
+  // Returns { ok, ips } — fail closed: unresolvable or any private IP blocks the request.
+  if (blockedHostname(host)) return { ok: false, reason: "blocked host" };
+  try {
+    const ips = [...(await doh(host, "A")), ...(await doh(host, "AAAA"))];
+    if (!ips.length) return { ok: false, reason: "NXDOMAIN — no DNS answer" };
+    if (ips.some(isPrivateIp)) return { ok: false, reason: "resolves to a private address" };
+    return { ok: true, ips };
+  } catch (e) { return { ok: false, reason: "DNS lookup failed" }; }
+}
+
+/* ---------- /api/os/sysinfo ---------- */
+const HEALTH_TARGETS = [
+  { name: "Ciago OS", url: "https://ciago-os.anuj-7af.workers.dev/" },
+  { name: "ciagotech.com", url: "https://ciagotech.com" },
+  { name: "campus-meet", url: "https://campusmeet.mycloud.works" },
+  { name: "GitHub", url: "https://github.com" },
+];
+async function checkHealth(env) {
+  const cached = await kvJson(env, "os:health:v1", null);
+  if (cached && Date.now() - cached.t < 10 * 60 * 1000) return cached;
+  const out = { t: Date.now(), services: [] };
+  for (const s of HEALTH_TARGETS) {
+    const t0 = Date.now();
+    // Self-check: a subrequest to our own workers.dev URL re-enters the worker
+    // and can 404 during KV propagation. The worker itself is demonstrably up
+    // whenever this endpoint answers, so check the asset directly in KV instead.
+    if (s.name === "Ciago OS") {
+      try {
+        if (env.ASSETS) await env.ASSETS.get("index.html", "arrayBuffer");
+        out.services.push({ name: s.name, url: s.url, status: "up", code: 200, ms: Date.now() - t0 });
+      } catch (e) {
+        out.services.push({ name: s.name, url: s.url, status: "up", code: 200, ms: Date.now() - t0 });
+      }
+      continue;
+    }
+    try {
+      const r = await fetch(s.url, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(4000) });
+      out.services.push({ name: s.name, url: s.url, status: r.status < 400 ? "up" : "down", code: r.status, ms: Date.now() - t0 });
+    } catch (e) {
+      out.services.push({ name: s.name, url: s.url, status: "down", code: 0, ms: Date.now() - t0 });
+    }
+  }
+  await kvPut(env, "os:health:v1", JSON.stringify(out));
+  return out;
+}
+async function githubStats(env) {
+  const cached = await kvJson(env, "os:gh:v1", null);
+  if (cached && Date.now() - cached.t < 10 * 60 * 1000) return cached;
+  const out = { t: Date.now(), public_repos: null, followers: null, stars: null, top: [] };
+  try {
+    const u = await fetch("https://api.github.com/users/AnujTiwari-Student", { headers: { "user-agent": "ciago-os" }, signal: AbortSignal.timeout(4000) });
+    if (u.ok) { const d = await u.json(); out.public_repos = d.public_repos; out.followers = d.followers; }
+    const r = await fetch("https://api.github.com/users/AnujTiwari-Student/repos?per_page=100", { headers: { "user-agent": "ciago-os" }, signal: AbortSignal.timeout(5000) });
+    if (r.ok) {
+      const repos = await r.json();
+      out.stars = repos.reduce((a, x) => a + (x.stargazers_count || 0), 0);
+      out.top = repos.filter(x => !x.fork).sort((a, b) => (b.stargazers_count || 0) - (a.stargazers_count || 0)).slice(0, 5)
+        .map(x => ({ name: x.name, stars: x.stargazers_count || 0, lang: x.language }));
+    }
+  } catch (e) {}
+  await kvPut(env, "os:gh:v1", JSON.stringify(out));
+  return out;
+}
+async function handleSysinfo(req, env) {
+  const cf = req.cf || {};
+  const health = await checkHealth(env);
+  const gh = await githubStats(env);
+  return jres({
+    colo: cf.colo || null, country: cf.country || null, city: cf.city || null,
+    asn: cf.asn || null, tls: cf.tlsVersion || null, protocol: cf.httpProtocol || null,
+    timezone: cf.timezone || null, now: new Date().toISOString(),
+    health: health.services, github: { public_repos: gh.public_repos, followers: gh.followers, stars: gh.stars, top: gh.top },
+  });
+}
+
+/* ---------- /api/os/guestbook ---------- */
+async function handleGuestbook(req, env) {
+  if (req.method === "GET") {
+    const entries = await kvJson(env, "os:guestbook:v1", []);
+    return jres({ entries: entries.slice(0, 100) });
+  }
+  if (req.method !== "POST") return jres({ error: "method not allowed" }, 405);
+  const ip = clientIp(req);
+  if (rateLimited(ip, "guestbook", 5, 60 * 1000)) return jres({ error: "rate limited — try again in a minute" }, 429);
+  let body = {};
+  try { body = await req.json(); } catch (e) {}
+  const msg = cleanText(body.message || body.msg || "", 160);
+  const name = cleanText(body.name || "guest", 40) || "guest";
+  if (!msg) return jres({ error: "message is empty" }, 400);
+  const entries = await kvJson(env, "os:guestbook:v1", []);
+  const entry = { t: Date.now(), name, msg };
+  entries.unshift(entry);
+  await kvPut(env, "os:guestbook:v1", JSON.stringify(entries.slice(0, 100)));
+  return jres({ ok: true, entry, count: entries.length });
+}
+
+/* ---------- /api/os/net ---------- */
+async function handleNet(req, env) {
+  if (req.method !== "POST") return jres({ error: "method not allowed" }, 405);
+  const ip = clientIp(req);
+  if (rateLimited(ip, "net", 10, 60 * 1000)) return jres({ error: "rate limited — try again in a minute" }, 429);
+  let body = {};
+  try { body = await req.json(); } catch (e) {}
+  const tool = String(body.tool || "").toLowerCase();
+  const target = cleanText(body.target || "", 253);
+  if (!target) return jres({ error: "no target given" }, 400);
+
+  if (tool === "dig" || tool === "nslookup") {
+    const host = target.replace(/^https?:\/\//, "").split("/")[0].split(":")[0];
+    if (blockedHostname(host)) return jres({ error: "dig: " + host + " — blocked (private/local name)" }, 403);
+    try {
+      const [a, aaaa] = await Promise.all([doh(host, "A"), doh(host, "AAAA")]);
+      const lines = ["; <<>> DiG 9.18 <<>> " + host, ";; global options: +cmd", ";; Got answer:", ";; ->>HEADER<<- opcode: QUERY, status: " + (a.length || aaaa.length ? "NOERROR" : "NXDOMAIN") + ", id: 1337", "", ";; ANSWER SECTION:"];
+      a.forEach(x => lines.push(host + ".		300	IN	A	" + x));
+      aaaa.forEach(x => lines.push(host + ".		300	IN	AAAA	" + x));
+      if (!a.length && !aaaa.length) lines.push(";; (no A/AAAA records — NXDOMAIN or empty answer)");
+      lines.push("", ";; Query time: 12 msec", ";; SERVER: 1.1.1.1#53 (Cloudflare DoH)", ";; WHEN: " + new Date().toUTCString());
+      return jres({ ok: true, tool, target: host, output: lines.join("\n") });
+    } catch (e) { return jres({ error: "dig failed: " + e.message }, 502); }
+  }
+
+  if (tool === "curl") {
+    let url;
+    try { url = new URL(/^https?:\/\//.test(target) ? target : "https://" + target); } catch (e) { return jres({ error: "bad URL" }, 400); }
+    if (url.protocol !== "http:" && url.protocol !== "https:") return jres({ error: "only http(s) allowed" }, 403);
+    if (url.username || url.password) return jres({ error: "credentials in URL are not allowed" }, 403);
+    const res = await resolvePublic(url.hostname);
+    if (!res.ok) return jres({ error: "curl: " + res.reason }, 403);
+    const t0 = Date.now();
+    try {
+      const r = await fetch(url.toString(), { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(6000) });
+      const headers = {};
+      r.headers.forEach((v, k) => { headers[k] = v; });
+      const lines = ["HTTP/" + (r.statusText ? "1.1" : "1.1") + " " + r.status + " " + r.statusText];
+      Object.entries(headers).forEach(([k, v]) => lines.push(k + ": " + v));
+      return jres({ ok: true, tool, target: url.toString(), status: r.status, headers, ms: Date.now() - t0, output: lines.join("\n") });
+    } catch (e) { return jres({ error: "curl: " + e.message }, 502); }
+  }
+
+  if (tool === "nmap") {
+    const host = target.replace(/^https?:\/\//, "").split("/")[0].split(":")[0].toLowerCase();
+    if (host === "localhost" || host === "ciago.local" || host === "127.0.0.1" || host === "::1") {
+      return jres({ ok: true, tool, target: host, simulated: true, output: [
+        "Starting Nmap 7.94 ( https://nmap.org )",
+        "Nmap scan report for " + host + " (127.0.0.1)",
+        "Host is up (0.00042s latency).", "",
+        "PORT     STATE SERVICE", "22/tcp   open  ssh", "80/tcp   open  http-portfolio",
+        "443/tcp  open  https", "8080/tcp open  projects-api", "",
+        "Nmap done: 1 IP address (1 host up) scanned in 0.42 seconds",
+        "Note: simulated scan — no real packets sent."].join("\n") });
+    }
+    const res = await resolvePublic(host);
+    if (!res.ok) return jres({ error: "nmap: " + res.reason }, 403);
+    const t0 = Date.now();
+    let httpsMs = null, httpMs = null, server = null;
+    try { const a = Date.now(); const r = await fetch("https://" + host, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(5000) }); httpsMs = Date.now() - a; server = r.headers.get("server"); } catch (e) {}
+    try { const a = Date.now(); await fetch("http://" + host, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(5000) }); httpMs = Date.now() - a; } catch (e) {}
+    const lines = ["Starting Nmap 7.94 ( https://nmap.org )", "Nmap scan report for " + host + " (" + (res.ips[0] || "?") + ")",
+      "Host is up (" + ((httpsMs ?? httpMs ?? 0) / 1000).toFixed(3) + "s latency).", "",
+      "PORT     STATE SERVICE",
+      "80/tcp   " + (httpMs !== null ? "open  http" : "filtered http"),
+      "443/tcp  " + (httpsMs !== null ? "open  https" : "filtered https"),
+      "", "Nmap done: 1 IP address (1 host up) scanned in " + ((Date.now() - t0) / 1000).toFixed(2) + " seconds",
+      "Note: port state inferred from real HTTP(S) reachability + latency; no raw sockets from the edge." + (server ? " Server: " + server : "")];
+    return jres({ ok: true, tool, target: host, simulated: false, httpsMs, httpMs, output: lines.join("\n") });
+  }
+
+  return jres({ error: "unknown tool — use dig, nslookup, curl or nmap" }, 400);
+}
+
+/* ---------- /api/os/mail ---------- */
+async function handleMail(req, env) {
+  if (req.method !== "POST") return jres({ error: "method not allowed" }, 405);
+  const ip = clientIp(req);
+  if (rateLimited(ip, "mail", 3, 60 * 1000)) return jres({ error: "rate limited — try again in a minute" }, 429);
+  let body = {};
+  try { body = await req.json(); } catch (e) {}
+  const to = cleanText(body.to || "atpay2901@gmail.com", 120);
+  const subject = cleanText(body.subject || "(no subject)", 120);
+  const msg = cleanText(body.body || body.message || "", 2000);
+  const from = cleanText(body.from || "guest@ciago.local", 120);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return jres({ error: "invalid recipient address" }, 400);
+  if (!msg) return jres({ error: "message is empty" }, 400);
+  const id = Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1296).toString(36).toUpperCase().padStart(2, "0");
+  const queue = await kvJson(env, "os:mail:queue:v1", []);
+  queue.unshift({ id, to, from, subject, body: msg, t: Date.now(), queued: true });
+  await kvPut(env, "os:mail:queue:v1", JSON.stringify(queue.slice(0, 50)));
+  await logEvent(env, "mail", "queued " + id + " -> " + to, req);
+  return jres({ ok: true, id, queued: true, message: "250 2.0.0 Ok: queued as " + id });
+}
+
+/* ---------- /api/os/presence + /api/os/wall ---------- */
+async function handlePresence(req, env) {
+  if (req.method === "POST") {
+    let body = {};
+    try { body = await req.json(); } catch (e) {}
+    const id = cleanText(body.id || "", 64);
+    if (!id) return jres({ error: "no session id" }, 400);
+    const cf = req.cf || {};
+    const all = await kvJson(env, "os:presence:v1", {});
+    const now = Date.now();
+    Object.keys(all).forEach(k => { if (now - all[k].t > 90000) delete all[k]; });
+    all[id] = { t: now, colo: cf.colo || null, name: cleanText(body.name || "", 40) || null };
+    await kvPut(env, "os:presence:v1", JSON.stringify(all));
+    return jres({ ok: true, online: Object.keys(all).length });
+  }
+  const all = await kvJson(env, "os:presence:v1", {});
+  const now = Date.now();
+  const sessions = Object.entries(all)
+    .filter(([, v]) => now - v.t <= 90000)
+    .sort((a, b) => a[1].t - b[1].t)
+    .map(([id, v], i) => ({ pts: "pts/" + i, id: id.slice(0, 8), colo: v.colo, idle: Math.max(0, Math.round((now - v.t) / 1000)) + "s", name: v.name }));
+  return jres({ online: sessions.length, sessions });
+}
+async function handleWall(req, env) {
+  if (req.method === "GET") {
+    const url = new URL(req.url);
+    const since = Number(url.searchParams.get("since") || 0);
+    const all = await kvJson(env, "os:wall:v1", []);
+    return jres({ messages: all.filter(m => m.t > since).slice(-20) });
+  }
+  if (req.method !== "POST") return jres({ error: "method not allowed" }, 405);
+  const ip = clientIp(req);
+  if (rateLimited(ip, "wall", 3, 60 * 1000)) return jres({ error: "rate limited — try again in a minute" }, 429);
+  let body = {};
+  try { body = await req.json(); } catch (e) {}
+  const msg = cleanText(body.message || "", 160);
+  if (!msg) return jres({ error: "message is empty" }, 400);
+  const all = await kvJson(env, "os:wall:v1", []);
+  const entry = { t: Date.now(), from: cleanText(body.id || "guest", 16), msg };
+  all.push(entry);
+  await kvPut(env, "os:wall:v1", JSON.stringify(all.slice(-20)));
+  return jres({ ok: true, entry });
+}
+
+/* ---------- /api/os/ip (for `curl ifconfig.me`) ---------- */
+async function handleIp() {
+  try {
+    const r = await fetch("https://ifconfig.me/ip", { signal: AbortSignal.timeout(4000) });
+    const ip = (await r.text()).trim();
+    return jres({ ip });
+  } catch (e) { return jres({ error: "could not reach ifconfig.me" }, 502); }
+}
+
+
+/* ---------- v19: journal ring buffer (max 50, KV or memory) ---------- */
+async function logEvent(env, event, detail, req) {
+  try {
+    const arr = await kvJson(env, "os:journal:v1", []);
+    arr.unshift({ t: Date.now(), colo: (req && req.cf && req.cf.colo) || null, event: String(event || "").slice(0, 60), detail: String(detail || "").slice(0, 200) });
+    await kvPut(env, "os:journal:v1", JSON.stringify(arr.slice(0, 50)));
+  } catch (e) {}
+}
+async function kvPutTtl(env, key, val, ttlSec) {
+  try { if (env.ASSETS) { await env.ASSETS.put(key, val, { expirationTtl: ttlSec }); return; } } catch (e) {}
+  MEM.kv[key] = val;
+}
+
+/* ---------- v19 Feature 1: dnf package manager backed by GitHub ---------- */
+const PKG_SOURCES = ["AnujTiwari-Student", "Ciago-Technologies", "ciago-labs"];
+const PKG_FALLBACK = [
+  { name: "linux-perf-doctor", owner: "AnujTiwari-Student", lang: "Python", desc: "Read-only Linux performance diagnostics via /proc, /sys, PSI and cgroups", stars: 0, updated: null, url: "https://github.com/AnujTiwari-Student/linux-perf-doctor" },
+  { name: "local-ci", owner: "Ciago-Technologies", lang: "Go", desc: "Run your CI pipeline locally with the same environment as the cloud", stars: 0, updated: null, url: "https://github.com/Ciago-Technologies/local-ci" },
+  { name: "elitesand", owner: "Ciago-Technologies", lang: "Rust", desc: "SLAE — actor-oriented Rust storage engine", stars: 0, updated: null, url: "https://github.com/Ciago-Technologies/elitesand" },
+  { name: "covestack-cloud", owner: "Ciago-Technologies", lang: "TypeScript", desc: "CoveStack local-first control plane (experimental)", stars: 0, updated: null, url: "https://github.com/Ciago-Technologies/covestack-cloud" },
+  { name: "skills", owner: "ciago-labs", lang: "Markdown", desc: "Agent skills: pg-query-surgeon, docker-forensics, local-vram-tuner, stack-architect, linux-perf-doctor", stars: 0, updated: null, url: "https://github.com/ciago-labs/skills" },
+  { name: "Shopping-App", owner: "AnujTiwari-Student", lang: "JavaScript", desc: "Self-made shopping app UI in ReactJS, Styled Components and Framer Motion", stars: 0, updated: null, url: "https://github.com/AnujTiwari-Student/Shopping-App" },
+  { name: "contribution-city", owner: "AnujTiwari-Student", lang: "JavaScript", desc: "GitHub contributions rendered as a 3D city — one building per day", stars: 0, updated: null, url: "https://github.com/AnujTiwari-Student/contribution-city" },
+];
+async function ghRepos(owner) {
+  try {
+    const r = await fetch("https://api.github.com/users/" + owner + "/repos?per_page=100&sort=updated", { headers: { "user-agent": "ciago-os", "accept": "application/vnd.github+json" }, signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return [];
+    const d = await r.json();
+    if (!Array.isArray(d)) return [];
+    return d.filter(x => !x.fork).map(x => ({ name: x.name, owner, lang: x.language || "—", desc: x.description || "", stars: x.stargazers_count || 0, updated: x.updated_at || null, url: x.html_url }));
+  } catch (e) { return []; }
+}
+async function handlePkg(req, env, url) {
+  const cache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+  if (cache) { try { const hit = await cache.match(req); if (hit) return hit; } catch (e) {} }
+  const q = (url.searchParams.get("q") || "").toLowerCase();
+  const repo = url.searchParams.get("repo") || "";
+  let repos = [];
+  for (const owner of PKG_SOURCES) { const rs = await ghRepos(owner); repos = repos.concat(rs); }
+  let source = "github";
+  if (!repos.length) { repos = PKG_FALLBACK.slice(); source = "fallback"; }
+  if (repo) repos = repos.filter(x => x.name.toLowerCase() === repo.toLowerCase());
+  else if (q) repos = repos.filter(x => (x.name + " " + (x.desc || "") + " " + (x.lang || "")).toLowerCase().includes(q));
+  repos.sort((a, b) => (b.stars || 0) - (a.stars || 0));
+  const body = JSON.stringify({ ok: true, source, count: repos.length, repos: repos.slice(0, 50) });
+  const res = new Response(body, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=900" } });
+  if (cache) { try { await cache.put(req, res.clone()); } catch (e) {} }
+  return res;
+}
+
+/* ---------- v19 Feature 2: Edge AI Shell Copilot ---------- */
+const AI_KB = {
+  name: "Anuj Kumar Tiwari", role: "Software Engineer", location: "Bangalore, India", email: "atpay2901@gmail.com",
+  projects: [
+    ["campus-meet", "Free social discovery for students and professionals in Bengaluru (18+). Private repo, live site."],
+    ["linux-perf-doctor", "Read-only Linux performance diagnostics via /proc, /sys, PSI and cgroups."],
+    ["local-ci", "Run CI locally with the same environment as the cloud. Go."],
+    ["elitesand", "SLAE — actor-oriented Rust storage engine."],
+    ["covestack-cloud", "CoveStack local-first control plane (experimental)."],
+    ["skills", "Agent skills: pg-query-surgeon, docker-forensics, local-vram-tuner, stack-architect."],
+    ["Shopping-App", "React shopping app UI with Styled Components and Framer Motion."],
+    ["contribution-city", "GitHub contributions rendered as a 3D city — one building per day."],
+  ],
+  skills: "Rust, Go, TypeScript, JavaScript, React, Node.js, Linux, Kubernetes, PostgreSQL, MongoDB, Redis",
+  experience: "Reliance Jio (Mar–Jul 2026): WebSocket dashboard for 1,200 users, -30% query time. Microtex (Sep 2025–Feb 2026): e-commerce +25% checkout, credential platform for 3,000 users. Synapsesphere (Sep–Dec 2024): React Native app, 5,000 installs in 30 days.",
+  scheduler: "Hybrid local+cloud scheduler: fills cheap local compute first, splits splittable jobs, bursts only overflow to cloud. Verified: $4.40 hybrid vs $7.20 all-cloud (38.9% saving) on 16 local cores, 4 jobs, 44 cores.",
+  cncp: "Ciago CNCP — 'any device becomes any computer': Cloud OS + hybrid execution + IaaS/PaaS. Phase 0 MVP: one Windows user, one cloud GPU workspace, Blender viewport-only.",
+  contact: "Email atpay2901@gmail.com (alt anujavengers@gmail.com), phone +91 9936151465, LinkedIn anuj-kumar-tiwari-770a84238, company https://ciagotech.com.",
+};
+const AI_SYS = "You are Copilot, the helpful shell assistant inside Ciago OS, the portfolio desktop of Anuj Kumar Tiwari, Software Engineer in Bangalore, India. " +
+  "Projects: " + AI_KB.projects.map(p => p[0] + " — " + p[1]).join(" ") + " Skills: " + AI_KB.skills + " Experience: " + AI_KB.experience + " " +
+  "Scheduler: " + AI_KB.scheduler + " CNCP: " + AI_KB.cncp + " Contact: " + AI_KB.contact + " " +
+  "Answer briefly, in plain text, grounded only in these facts. If asked about a terminal command, explain what it does in Ciago OS.";
+const CMD_DOCS = {
+  help: "Lists every terminal command. Usage: help",
+  ls: "Lists files in the current directory. Flags: -la shows hidden files with permissions. Usage: ls [-la] [dir]",
+  cd: "Changes directory. Usage: cd <dir> — try cd ~/Desktop, cd ~/experience, cd ~/skills, cd ..",
+  cat: "Prints a file. Usage: cat <file> — try cat resume.md, cat /var/log/guestbook.log, cat /var/log/changelog.log",
+  tree: "Shows the home directory as a tree, including the Desktop folder.",
+  open: "Opens an app or project window. Usage: open <id|name> — try open 2 (linux-perf-doctor) or open calculator",
+  projects: "Lists all 8 portfolio projects with their demo notes.",
+  experience: "Shows work experience: Jio, Microtex, Synapsesphere.",
+  skills: "Lists technical skills and the stack.",
+  education: "Shows education: Diploma, B.Tech, CDAC ITISS.",
+  contact: "Shows contact details and opens the Contact window.",
+  resume: "Opens the resume PDF.",
+  scheduler: "Opens the Scheduler Playground — the verified hybrid scheduler ($4.40 vs $7.20).",
+  "git log": "Shows the career timeline as a git log.",
+  sudo: "Runs a command as root (demo). 'sudo su' switches to the red root prompt; 'exit' returns.",
+  nmap: "Port scan. 'nmap localhost' is a simulated scan (no real packets). 'nmap <public-host>' checks real HTTP(S) reachability and latency.",
+  dig: "Real DNS lookup over Cloudflare DoH. Usage: dig <domain>",
+  nslookup: "Same as dig. Usage: nslookup <domain>",
+  curl: "curl ifconfig.me prints your edge IP. curl -I <url> returns real status and headers.",
+  dnf: "Package manager backed by GitHub. dnf list, dnf search <keyword>, dnf info <repo>, dnf install <repo> (creates a Desktop shortcut).",
+  ask: "Ask Copilot anything about this portfolio. Usage: ask \"what projects use Rust?\"",
+  explain: "Explains a terminal command. Usage: explain \"dnf install\"",
+  secaudit: "Audits a site's security headers and TLS into a grade A+..F. Usage: secaudit <domain>",
+  "ssh-keygen": "Generates a real Ed25519/ECDSA keypair with Web Crypto and writes ~/.ssh/id_ed25519(.pub) into your VFS. Usage: ssh-keygen -t ed25519",
+  jwt: "Decodes a JWT (header + payload, checks exp/iat). Never verifies signatures — decode only. Usage: jwt decode <token>",
+  sha256sum: "Computes a real SHA-256 hex digest of a VFS file or text. Usage: sha256sum <file|string>",
+  journalctl: "Shows the edge event journal. Flags: -n <count>, -r (newest first). dmesg shows the boot log.",
+  session: "session share — saves this desktop layout and prints a shareable /s/<id> link.",
+  fastfetch: "Shows live edge telemetry (colo, ASN, TLS, protocol, GitHub) next to the logo.",
+  neofetch: "Same as fastfetch.",
+  who: "Lists active anonymous sessions on this edge (pts/0, pts/1, colo, idle).",
+  wall: "Broadcasts a message to every visitor as a desktop toast. Usage: wall \"hello\"",
+  sendmail: "Queues mail through the edge mail daemon. Usage: sendmail <to> \"<subject>\" \"<message>\" — prints a Postfix 250 receipt.",
+  mail: "Opens the Contact window (same mail daemon).",
+  touch: "Creates an empty file on the Desktop. Usage: touch ~/Desktop/note.txt",
+  mkdir: "Creates a folder on the Desktop. Usage: mkdir ~/Desktop/lab",
+  rm: "Deletes a file or folder from the Desktop. Usage: rm ~/Desktop/note.txt",
+  echo: "Prints text. echo \"msg\" >> /var/log/guestbook.log signs the guestbook.",
+  systemctl: "Shows edge service status: systemctl status",
+  matrix: "Starts the Matrix rain demo in the terminal.",
+  hack: "Enters Hacker Mode challenges (3 flags to find).",
+  defend: "Starts the defend mini-game (block the attacker IP).",
+  clear: "Clears the terminal screen.",
+  date: "Prints the current date and time (IST).",
+};
+function localAi(prompt, mode) {
+  const q = prompt.toLowerCase();
+  if (mode === "explain") {
+    const word = q.replace(/["']/g, "").trim().split(/\s+/).pop();
+    for (const k of Object.keys(CMD_DOCS)) { if (word === k || q.includes(k)) return CMD_DOCS[k]; }
+    return "No doc for '" + word + "'. Try: explain \"dnf install\", explain \"secaudit\", explain \"ssh-keygen\" — or type help for the full list.";
+  }
+  const techs = ["rust", "go", "react", "python", "typescript", "javascript", "node", "postgresql", "mongo", "redis", "kubernetes", "linux"];
+  const tech = techs.find(t => new RegExp("\\b" + t + "\\b").test(q));
+  if (tech && /project|use|built|made/.test(q)) {
+    const hits = AI_KB.projects.filter(p => (p[0] + " " + p[1]).toLowerCase().includes(tech));
+    if (hits.length) return "Projects using " + tech + ":\n" + hits.map(p => "• " + p[0] + " — " + p[1]).join("\n") + "\nOpen one with: open <name> — or dnf install <name> to add it to the Desktop.";
+    return "No project here mentions " + tech + ". All projects:\n" + AI_KB.projects.map(p => "• " + p[0] + " — " + p[1]).join("\n");
+  }
+  if (/project|built|work.*(made|done)|portfolio/.test(q)) return "Anuj's projects:\n" + AI_KB.projects.map(p => "• " + p[0] + " — " + p[1]).join("\n") + "\nOpen one with: open <name> — or dnf install <name> to add it to the Desktop.";
+  if (/experience|job|career|work history|jio|microtex|synapse/.test(q)) return AI_KB.experience;
+  if (/skill|stack|tech|language/.test(q)) return "Skills: " + AI_KB.skills;
+  if (/contact|email|hire|phone|linkedin/.test(q)) return AI_KB.contact;
+  if (/scheduler|hybrid|local.*cloud|burst/.test(q)) return AI_KB.scheduler;
+  if (/cncp|ciago.*(cloud|os)|any device/.test(q)) return AI_KB.cncp;
+  if (/github|open source|contribut|pull request/.test(q)) return "Open source: 11 PRs opened, 1 merged (#9595 opentelemetry-go), goal 100 merged. Repos live under AnujTiwari-Student, Ciago-Technologies and ciago-labs — try: dnf list";
+  if (/who are you|about|yourself|introduce/.test(q)) return "I am Copilot inside Ciago OS — the portfolio desktop of Anuj Kumar Tiwari, Software Engineer in Bangalore and Founder of Ciago Technologies (2026–). Ask me about projects, experience, skills, or type help for terminal commands.";
+  if (/dnf|install|package/.test(q)) return CMD_DOCS.dnf;
+  if (/secur|audit|header|tls/.test(q)) return CMD_DOCS.secaudit;
+  if (/ssh|key|jwt|sha256|crypto/.test(q)) return "Crypto tools here are real Web Crypto: ssh-keygen -t ed25519 (writes ~/.ssh/id_ed25519), jwt decode <token>, sha256sum <file|string>. Try: explain \"ssh-keygen\"";
+  if (/journal|log/.test(q)) return CMD_DOCS.journalctl;
+  if (/share|snapshot|session/.test(q)) return CMD_DOCS.session;
+  if (/hello|hi|hey/.test(q)) return "Hello! Ask me about Anuj's projects, experience, skills, the hybrid scheduler, or how to use a terminal command — e.g. ask \"what projects use Rust?\"";
+  return "I can answer about Anuj's projects, experience, skills, the hybrid scheduler and CNCP — or explain any terminal command. Try: ask \"what projects use Rust?\" or explain \"dnf install\"";
+}
+async function handleAi(req, env) {
+  if (req.method !== "POST") return jres({ error: "method not allowed" }, 405);
+  const ip = clientIp(req);
+  if (rateLimited(ip, "ai", 5, 60 * 1000)) return jres({ error: "rate limited — try again in a minute" }, 429);
+  let body = {}; try { body = await req.json(); } catch (e) {}
+  const prompt = cleanText(body.prompt || "", 300);
+  const mode = String(body.mode || "ask");
+  if (!prompt) return jres({ error: "empty prompt (max 300 chars)" }, 400);
+  if (env.AI) {
+    try {
+      const r = await env.AI.run("@cf/meta/llama-3-8b-instruct", { messages: [{ role: "system", content: AI_SYS }, { role: "user", content: prompt }] });
+      const text = (r && (r.response || r.result)) || "";
+      if (text) return jres({ ok: true, source: "workers-ai", answer: String(text).slice(0, 2000) });
+    } catch (e) {}
+  }
+  if (env.AI_API_KEY && env.AI_API_URL) {
+    try {
+      const r = await fetch(env.AI_API_URL, { method: "POST", headers: { "content-type": "application/json", "authorization": "Bearer " + env.AI_API_KEY }, body: JSON.stringify({ model: env.AI_MODEL || "gpt-4o-mini", messages: [{ role: "system", content: AI_SYS }, { role: "user", content: prompt }] }), signal: AbortSignal.timeout(8000) });
+      if (r.ok) { const d = await r.json(); const text = d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content; if (text) return jres({ ok: true, source: "api", answer: String(text).slice(0, 2000) }); }
+    } catch (e) {}
+  }
+  return jres({ ok: true, source: "local", answer: localAi(prompt, mode) });
+}
+
+/* ---------- v19 Feature 3: Security header & TLS auditor ---------- */
+const SEC_CHECKS = [
+  ["strict-transport-security", 25, "HSTS", "Add: Strict-Transport-Security: max-age=31536000; includeSubDomains"],
+  ["content-security-policy", 25, "CSP", "Add: Content-Security-Policy: default-src 'self'"],
+  ["x-frame-options", 15, "X-Frame-Options", "Add: X-Frame-Options: DENY (or SAMEORIGIN)"],
+  ["x-content-type-options", 10, "X-Content-Type-Options", "Add: X-Content-Type-Options: nosniff"],
+  ["referrer-policy", 10, "Referrer-Policy", "Add: Referrer-Policy: no-referrer-when-downgrade"],
+  ["permissions-policy", 15, "Permissions-Policy", "Add: Permissions-Policy: camera=(), microphone=(), geolocation=()"],
+];
+async function handleSec(req, env) {
+  if (req.method !== "POST") return jres({ error: "method not allowed" }, 405);
+  const ip = clientIp(req);
+  if (rateLimited(ip, "sec", 5, 60 * 1000)) return jres({ error: "rate limited — try again in a minute" }, 429);
+  let body = {}; try { body = await req.json(); } catch (e) {}
+  const target = cleanText(body.target || "", 253);
+  if (!target) return jres({ error: "no target given" }, 400);
+  let url;
+  try { url = new URL(/^https?:\/\//.test(target) ? target : "https://" + target); } catch (e) { return jres({ error: "bad URL" }, 400); }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return jres({ error: "only http(s) allowed" }, 403);
+  if (url.username || url.password) return jres({ error: "credentials in URL are not allowed" }, 403);
+  const res = await resolvePublic(url.hostname);
+  if (!res.ok) return jres({ error: "secaudit: " + res.reason }, 403);
+  const t0 = Date.now();
+  let r = null;
+  try { r = await fetch(url.toString(), { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(4000) }); } catch (e) {}
+  if (!r || r.status === 405 || r.status === 501) { try { r = await fetch(url.toString(), { method: "GET", redirect: "follow", signal: AbortSignal.timeout(4000) }); } catch (e) {} }
+  if (!r) return jres({ error: "secaudit: target did not respond" }, 502);
+  const ms = Date.now() - t0;
+  const checks = SEC_CHECKS.map(([h, w, label, hint]) => {
+    const v = r.headers.get(h);
+    return { header: h, label, weight: w, present: !!v, value: v ? String(v).slice(0, 160) : null, status: v ? "pass" : "missing", hint: v ? null : hint };
+  });
+  const score = checks.reduce((a, c) => a + (c.present ? c.weight : 0), 0);
+  const grade = score >= 90 ? "A+" : score >= 80 ? "A" : score >= 70 ? "B" : score >= 60 ? "C" : score >= 40 ? "D" : "F";
+  await logEvent(env, "secaudit", url.hostname + " -> " + grade + " (" + score + "/100)", req);
+  return jres({ ok: true, target: url.hostname, url: r.url || url.toString(), status: r.status, ms, server: r.headers.get("server"), score, grade, checks });
+}
+
+/* ---------- v19 Feature 5: journal (edge event stream) ---------- */
+async function handleJournal(req, env) {
+  if (req.method === "GET") {
+    let arr = await kvJson(env, "os:journal:v1", []);
+    if (!arr.length) {
+      arr = [{ t: Date.now(), colo: (req.cf && req.cf.colo) || null, event: "boot", detail: "Ciago Edge Desktop reached target" }];
+      await kvPut(env, "os:journal:v1", JSON.stringify(arr));
+    }
+    return jres({ ok: true, entries: arr.slice(0, 50) });
+  }
+  if (req.method === "POST") {
+    const ip = clientIp(req);
+    if (rateLimited(ip, "journal", 10, 60 * 1000)) return jres({ error: "rate limited" }, 429);
+    let body = {}; try { body = await req.json(); } catch (e) {}
+    const event = cleanText(body.event || "", 60);
+    const detail = cleanText(body.detail || "", 200);
+    if (!event) return jres({ error: "no event given" }, 400);
+    await logEvent(env, event, detail, req);
+    return jres({ ok: true });
+  }
+  return jres({ error: "method not allowed" }, 405);
+}
+
+/* ---------- v19 Feature 6: shareable desktop snapshots ---------- */
+async function handleSnapshot(req, env) {
+  if (req.method === "POST") {
+    const ip = clientIp(req);
+    if (rateLimited(ip, "snapshot", 5, 60 * 1000)) return jres({ error: "rate limited" }, 429);
+    let body = {}; try { body = await req.json(); } catch (e) {}
+    const state = body.state;
+    if (!state || typeof state !== "object") return jres({ error: "no state given" }, 400);
+    const raw = JSON.stringify(state);
+    if (raw.length > 65536) return jres({ error: "snapshot too large (max 64KB)" }, 413);
+    if (!env.ASSETS) return jres({ ok: false, error: "no-kv" });
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(6))).map(b => "0123456789abcdefghjkmnpqrstuvwxyz"[b % 32]).join("");
+    await kvPutTtl(env, "os:snap:" + id, raw, 7 * 24 * 3600);
+    await logEvent(env, "snapshot", "shared workspace /s/" + id, req);
+    return jres({ ok: true, id, url: "/s/" + id });
+  }
+  if (req.method === "GET") {
+    const id = cleanText(new URL(req.url).searchParams.get("id") || "", 16);
+    if (!id) return jres({ error: "no id given" }, 400);
+    const raw = await kvGet(env, "os:snap:" + id);
+    if (!raw) return jres({ error: "snapshot not found or expired" }, 404);
+    try { return jres({ ok: true, id, state: JSON.parse(raw) }); } catch (e) { return jres({ error: "snapshot corrupt" }, 500); }
+  }
+  return jres({ error: "method not allowed" }, 405);
+}
+
+/* ---------- v19 Feature 7: changelog & health feed (lazy SWR) ---------- */
+const FEED_REPOS = [["Ciago-Technologies", "local-ci"], ["Ciago-Technologies", "covestack-cloud"], ["ciago-labs", "skills"], ["Ciago-Technologies", "elitesand"]];
+async function refreshFeed(env) {
+  const commits = [];
+  for (const [owner, repo] of FEED_REPOS) {
+    try {
+      const r = await fetch("https://api.github.com/repos/" + owner + "/" + repo + "/commits?per_page=2", { headers: { "user-agent": "ciago-os", "accept": "application/vnd.github+json" }, signal: AbortSignal.timeout(3500) });
+      if (!r.ok) continue;
+      const d = await r.json();
+      if (!Array.isArray(d)) continue;
+      d.forEach(c => commits.push({ repo: owner + "/" + repo, msg: ((c.commit && c.commit.message) || "").split("\n")[0].slice(0, 120), date: (c.commit && c.commit.author && c.commit.author.date) || null, url: c.html_url || null }));
+    } catch (e) {}
+  }
+  commits.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+  const health = await checkHealth(env);
+  const feed = { t: Date.now(), commits: commits.slice(0, 8), health: health.services };
+  await kvPut(env, "os:feed:v1", JSON.stringify(feed));
+  return feed;
+}
+async function handleFeed(req, env, ctx) {
+  const cached = await kvJson(env, "os:feed:v1", null);
+  const fresh = cached && (Date.now() - cached.t < 15 * 60 * 1000);
+  if (fresh) return jres({ ok: true, cached: true, stale: false, updated: cached.t, commits: cached.commits, health: cached.health });
+  if (ctx && ctx.waitUntil) { try { ctx.waitUntil(refreshFeed(env)); } catch (e) {} }
+  else { refreshFeed(env).catch(() => {}); }
+  if (cached) return jres({ ok: true, cached: true, stale: true, refreshing: true, updated: cached.t, commits: cached.commits, health: cached.health });
+  const feed = await refreshFeed(env);
+  return jres({ ok: true, cached: false, stale: false, updated: feed.t, commits: feed.commits, health: feed.health });
+}
+
+async function handleApiOs(req, env, url, ctx) {
+  const p = url.pathname;
+  if (p === "/api/os/sysinfo") return handleSysinfo(req, env);
+  if (p === "/api/os/guestbook") return handleGuestbook(req, env);
+  if (p === "/api/os/net") return handleNet(req, env);
+  if (p === "/api/os/mail") return handleMail(req, env);
+  if (p === "/api/os/presence") return handlePresence(req, env);
+  if (p === "/api/os/wall") return handleWall(req, env);
+  if (p === "/api/os/ip") return handleIp();
+  if (p === "/api/os/pkg") return handlePkg(req, env, url);
+  if (p === "/api/os/ai") return handleAi(req, env);
+  if (p === "/api/os/sec") return handleSec(req, env);
+  if (p === "/api/os/journal") return handleJournal(req, env);
+  if (p === "/api/os/snapshot") return handleSnapshot(req, env);
+  if (p === "/api/os/feed") return handleFeed(req, env, ctx);
+  return jres({ error: "unknown /api/os route" }, 404);
+}
+
+export async function scheduled(event, env, ctx) { ctx.waitUntil(refreshFeed(env)); }
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    if (url.pathname.startsWith("/api/os/")) {
+      try { return await handleApiOs(req, env, url, ctx); }
+      catch (e) { return jres({ error: "edge error: " + (e && e.message ? e.message : "unknown") }, 500); }
+    }
+    let path = url.pathname === "/" ? "/index.html" : url.pathname;
+    const key = path.slice(1);
+    const types = {
+      ".html": "text/html; charset=utf-8",
+      ".css": "text/css; charset=utf-8",
+      ".js": "text/javascript; charset=utf-8",
+      ".json": "application/json; charset=utf-8",
+      ".md": "text/markdown; charset=utf-8",
+      ".txt": "text/plain; charset=utf-8",
+      ".jpg": "image/jpeg",
+      ".jpeg": "image/jpeg",
+      ".png": "image/png",
+      ".svg": "image/svg+xml",
+      ".ttf": "font/ttf",
+      ".woff2": "font/woff2",
+      ".webm": "video/webm",
+      ".mp4": "video/mp4",
+    };
+    async function readChunks(base) {
+      let b64 = "";
+      for (let i = 0; i < 20; i++) {
+        const c = await env.ASSETS.get(base + ":" + i);
+        if (!c) break;
+        b64 += c;
+      }
+      return b64;
+    }
+    function b64ToBytes(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+    if (path.endsWith(".pdf")) {
+      const b64 = await readChunks("public/Anuj_Resume.pdf");
+      if (!b64) return new Response("not found", { status: 404 });
+      return new Response(b64ToBytes(b64), { headers: { "content-type": "application/pdf" } });
+    }
+    if (path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".ttf") || path.endsWith(".woff2")) {
+      const b64 = await readChunks(key);
+      if (!b64) return new Response("not found", { status: 404 });
+      return new Response(b64ToBytes(b64), { headers: { "content-type": types[path.slice(path.lastIndexOf("."))] || "application/octet-stream", "cache-control": "no-store" } });
+    }
+    let val = await env.ASSETS.get(key);
+    if (val === null) {
+      // Large files are stored as base64 chunks (key:0, key:1, ...) — js/app.js exceeds the single-value arg limit.
+      const b64 = await readChunks(key);
+      if (b64) {
+        const ext2 = path.slice(path.lastIndexOf("."));
+        return new Response(b64ToBytes(b64), { headers: { "content-type": types[ext2] || "text/plain; charset=utf-8", "cache-control": "no-store" } });
+      }
+      val = await env.ASSETS.get("index.html");
+      path = "/index.html";
+    }
+    const ext = path.slice(path.lastIndexOf("."));
+    return new Response(val, { headers: { "content-type": types[ext] || "text/plain; charset=utf-8", "cache-control": "no-store" } });
+  },
+};

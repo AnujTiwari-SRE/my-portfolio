@@ -1,0 +1,1514 @@
+// Ciago OS — automated tests, no browser required.
+// Run:  node --test tests/test.js
+//   or: node tests/test.js
+// Covers: data/*.json validity + content, projects, open-source PRs,
+// profile, the scheduler math (extracted from the real js/app.js),
+// index.html wiring, terminal commands in js/app.js, wrangler.toml.
+'use strict';
+
+const { test, describe } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+
+function read(rel) {
+  return fs.readFileSync(path.join(ROOT, rel), 'utf8');
+}
+function readJson(rel) {
+  return JSON.parse(read(rel));
+}
+function exists(rel) {
+  return fs.existsSync(path.join(ROOT, rel));
+}
+
+// --- Extract the real schedCalc from js/app.js, so the test checks the
+// shipped code rather than a duplicate. app.js is browser JS (it touches
+// localStorage/document at load), so it cannot be require()d in Node;
+// instead we pull out just the schedCalc function definition and rebuild
+// it with `new Function`. If that extraction ever fails, the test fails
+// loudly instead of silently testing a copy.
+function loadSchedCalc() {
+  const src = read('js/app.js');
+  const m = src.match(
+    /function schedCalc\(localCores,totalCores,urgent\)\{([\s\S]*?)\n\}/,
+  );
+  assert.ok(m, 'schedCalc function not found in js/app.js');
+  return new Function('localCores', 'totalCores', 'urgent', m[1]); // eslint-disable-line no-new-func
+}
+
+const DATA_JSONS = [
+  'data/company.json',
+  'data/education.json',
+  'data/experience.json',
+  'data/opensource.json',
+  'data/profile.json',
+  'data/projects.json',
+  'data/skills.json',
+  'data/socials.json',
+  'data/system.json',
+];
+
+describe('data/*.json parse', () => {
+  for (const rel of DATA_JSONS) {
+    test(`${rel} exists and parses as JSON`, () => {
+      assert.ok(exists(rel), `${rel} is missing`);
+      const data = readJson(rel);
+      assert.ok(data !== null && data !== undefined, `${rel} parsed to null`);
+    });
+  }
+});
+
+describe('profile.json', () => {
+  test('name and email', () => {
+    const p = readJson('data/profile.json');
+    assert.equal(p.name, 'Anuj Kumar Tiwari');
+    assert.equal(p.email, 'atpay2901@gmail.com');
+    assert.equal(p.resumeFile, 'public/Anuj_Resume.pdf');
+  });
+});
+
+describe('projects.json — 8 projects', () => {
+  const EXPECTED = [
+    { slug: 'campus-meet', liveUrl: 'https://campusmeet.mycloud.works', githubUrl: null },
+    { slug: 'linux-perf-doctor', githubUrl: 'https://github.com/AnujTiwari-Student/linux-perf-doctor' },
+    { slug: 'local-ci', githubUrl: 'https://github.com/Ciago-Technologies/local-ci' },
+    { slug: 'elitesand', githubUrl: 'https://github.com/Ciago-Technologies/elitesand' },
+    { slug: 'covestack-cloud', githubUrl: 'https://github.com/Ciago-Technologies/covestack-cloud' },
+    { slug: 'skills', githubUrl: 'https://github.com/ciago-labs/skills' },
+    { slug: 'shopping-app', githubUrl: 'https://github.com/AnujTiwari-Student/Shopping-App' },
+    { slug: 'contribution-city', githubUrl: 'https://github.com/AnujTiwari-Student/contribution-city' },
+  ];
+
+  test('has exactly 8 projects, in order, each with name/stack/description', () => {
+    const projects = readJson('data/projects.json');
+    assert.equal(projects.length, 8, `expected 8 projects, got ${projects.length}`);
+    assert.deepEqual(
+      projects.map((p) => p.slug),
+      EXPECTED.map((e) => e.slug),
+    );
+    for (const p of projects) {
+      assert.ok(typeof p.name === 'string' && p.name.length > 0, `${p.slug}: name`);
+      assert.ok(typeof p.tagline === 'string' && p.tagline.length > 0, `${p.slug}: tagline`);
+      assert.ok(typeof p.description === 'string' && p.description.length > 0, `${p.slug}: description`);
+      assert.ok(Array.isArray(p.stack) && p.stack.length > 0, `${p.slug}: stack`);
+      assert.ok(['public', 'private'].includes(p.visibility), `${p.slug}: visibility`);
+    }
+  });
+
+  test('each project has the correct link', () => {
+    const projects = readJson('data/projects.json');
+    const bySlug = Object.fromEntries(projects.map((p) => [p.slug, p]));
+    for (const e of EXPECTED) {
+      const p = bySlug[e.slug];
+      assert.ok(p, `missing project ${e.slug}`);
+      if (e.liveUrl) assert.equal(p.liveUrl, e.liveUrl, `${e.slug} liveUrl`);
+      if (e.githubUrl) assert.equal(p.githubUrl, e.githubUrl, `${e.slug} githubUrl`);
+    }
+    // campus-meet is private, so it links to the live site, not GitHub.
+    assert.equal(bySlug['campus-meet'].githubUrl, null);
+    assert.equal(bySlug['campus-meet'].liveUrl, 'https://campusmeet.mycloud.works');
+    // Every public project must have a GitHub URL.
+    for (const p of projects) {
+      if (p.visibility === 'public') {
+        assert.ok(
+          typeof p.githubUrl === 'string' && p.githubUrl.startsWith('https://github.com/'),
+          `${p.slug}: public project needs a github.com URL`,
+        );
+      }
+    }
+  });
+
+  test('each project has a matching projects/*.md file', () => {
+    const projects = readJson('data/projects.json');
+    for (const p of projects) {
+      assert.ok(exists(`projects/${p.slug}.md`), `projects/${p.slug}.md is missing`);
+    }
+  });
+});
+
+describe('opensource.json — 11 PRs, 1 merged', () => {
+  test('counts', () => {
+    const o = readJson('data/opensource.json');
+    assert.equal(o.opened, 11);
+    assert.equal(o.merged, 1);
+    assert.equal(o.goalMerged, 100);
+    assert.equal(o.prs.length, 11, `expected 11 PR entries, got ${o.prs.length}`);
+  });
+
+  test('exactly one merged PR, #9595 opentelemetry-go, rest open', () => {
+    const o = readJson('data/opensource.json');
+    const merged = o.prs.filter((p) => p.status === 'Merged');
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0].number, 9595);
+    assert.equal(merged[0].repo, 'open-telemetry/opentelemetry-go');
+    const open = o.prs.filter((p) => p.status.startsWith('Open'));
+    assert.equal(open.length, 10);
+    for (const p of o.prs) {
+      assert.ok(typeof p.number === 'number', 'PR number');
+      assert.ok(typeof p.repo === 'string' && p.repo.includes('/'), 'PR repo');
+      assert.ok(typeof p.url === 'string' && p.url.startsWith('https://github.com/'), 'PR url');
+      assert.ok(typeof p.title === 'string' && p.title.length > 0, 'PR title');
+    }
+  });
+});
+
+describe('scheduler math (real schedCalc from js/app.js)', () => {
+  test('16 local / 44 total cores: $4.40 hybrid vs $7.20 all-cloud, 38.9% saving', () => {
+    const schedCalc = loadSchedCalc();
+    const r = schedCalc(16, 44, false);
+    assert.equal(r.localUsed, 16);
+    assert.equal(r.cloud, 28);
+    assert.equal(r.hybrid, 4.40);
+    assert.equal(r.allCloud, 7.20);
+    assert.equal(r.saving, 2.80);
+    assert.equal(r.pct, 38.9);
+    assert.equal(r.mode, 'Spot');
+  });
+
+  test('urgent 16/44 uses On-Demand, same verified totals', () => {
+    const schedCalc = loadSchedCalc();
+    const r = schedCalc(16, 44, true);
+    assert.equal(r.hybrid, 4.40);
+    assert.equal(r.allCloud, 7.20);
+    assert.equal(r.pct, 38.9);
+    assert.equal(r.mode, 'On-Demand');
+  });
+
+  test('sanity: hybrid never costs more than all-cloud, saving is consistent', () => {
+    const schedCalc = loadSchedCalc();
+    for (const [local, total, urgent] of [[0, 10, false], [8, 20, true], [32, 32, false], [4, 100, false]]) {
+      const r = schedCalc(local, total, urgent);
+      assert.ok(r.hybrid <= r.allCloud, `${local}/${total}: hybrid $${r.hybrid} > all-cloud $${r.allCloud}`);
+      assert.equal(r.saving, +(r.allCloud - r.hybrid).toFixed(2));
+      assert.equal(r.localUsed + r.cloud, total);
+    }
+  });
+});
+
+describe('index.html wiring', () => {
+  test('exists and references css/styles.css and js/app.js', () => {
+    assert.ok(exists('index.html'), 'index.html is missing');
+    const html = read('index.html');
+    assert.ok(html.includes('css/styles.css'), 'index.html must reference css/styles.css');
+    assert.ok(html.includes('js/app.js'), 'index.html must reference js/app.js');
+    assert.ok(html.includes('Ciago OS'), 'index.html must mention Ciago OS');
+  });
+});
+
+describe('js/app.js terminal commands', () => {
+  test('contains help, whoami, neofetch, projects, scheduler, sudo, ls -a', () => {
+    const js = read('js/app.js');
+    for (const cmd of ['help', 'whoami', 'neofetch', 'projects', 'scheduler', 'sudo', 'ls -a']) {
+      assert.ok(js.includes(cmd), `js/app.js is missing terminal command: ${cmd}`);
+    }
+    // The commands must be real switch cases, not just words in a comment.
+    for (const c of ['help', 'whoami', 'neofetch', 'projects', 'scheduler', 'sudo']) {
+      assert.ok(js.includes(`case '${c}'`), `js/app.js has no case '${c}' in the terminal switch`);
+    }
+  });
+});
+
+describe('wrangler.toml', () => {
+  test('exists and names the worker ciago-os', () => {
+    assert.ok(exists('wrangler.toml'), 'wrangler.toml is missing');
+    const toml = read('wrangler.toml');
+    assert.ok(toml.includes('name = "ciago-os"'), 'wrangler.toml must set name = "ciago-os"');
+  });
+});
+
+describe('resume PDF', () => {
+  test('public/Anuj_Resume.pdf exists and starts with %PDF', () => {
+    const buf = fs.readFileSync(path.join(ROOT, 'public/Anuj_Resume.pdf'));
+    assert.ok(buf.length > 1000, 'resume PDF looks too small');
+    assert.equal(buf.subarray(0, 4).toString('latin1'), '%PDF');
+  });
+});
+
+describe('instruction.txt inside the OS', () => {
+  test('instruction.txt is in the /home/anuj file list and readable via fileContent', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("'instruction.txt'"), 'js/app.js must mention instruction.txt');
+    assert.ok(js.includes("'/home/anuj': ['about.txt','instruction.txt'"), 'VFS /home/anuj must list instruction.txt');
+    assert.ok(js.includes("if(name==='instruction.txt') return INSTRUCTION_TXT"), 'fileContent must return INSTRUCTION_TXT');
+  });
+
+  test('instruction.txt covers terminal, all 8 projects, hacker mode, scheduler, settings, search', () => {
+    const js = read('js/app.js');
+    const m = js.match(/const INSTRUCTION_TXT = `([\s\S]*?)`;\n/);
+    assert.ok(m, 'INSTRUCTION_TXT template literal not found in js/app.js');
+    const txt = m[1];
+    for (const needle of ['help', 'whoami', 'neofetch', 'open 2', 'scheduler', 'ls -a', 'cat .flag.txt', 'HACKER MODE', 'defend', 'block 203.0.113.7', '$4.40 hybrid vs $7.20 all-cloud', '38.9% saving', 'Ctrl+K', 'Background style', 'Matrix Rain', 'Anuj_Resume.pdf']) {
+      assert.ok(txt.includes(needle), `instruction.txt is missing: ${needle}`);
+    }
+    // One how-to-play line per project, same wording as the project windows.
+    for (const line of ['Click Match on a profile', 'Pick a symptom, click Run diagnosis', 'Change a Local value', 'credits drop 100 → 75', 'Create VM Instance', 'Pick a skill to see what it does', 'cart total updates in ₹', 'taller = more contributions']) {
+      assert.ok(txt.includes(line), `instruction.txt is missing project line: ${line}`);
+    }
+  });
+
+  test('README.txt points to instruction.txt, help mentions it, Ctrl+K finds it, cat ~/ works', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('See instruction.txt for the full guide'), 'README.txt must reference instruction.txt');
+    assert.ok(js.includes('Full guide: cat instruction.txt'), 'terminal help must mention instruction.txt');
+    assert.ok(js.includes("'about.txt','instruction.txt','experience.log'"), 'Ctrl+K search index must include instruction.txt');
+    assert.ok(js.includes("f.startsWith('~/')"), 'cat must handle ~/ paths (cat ~/instruction.txt)');
+  });
+});
+
+describe('Settings — user-changeable background', () => {
+  test('background settings are persisted and applied', () => {
+    const js = read('js/app.js');
+    for (const needle of ['ciago_bg', 'applyBackground', 'BG_DEFAULTS', 'saveBgSettings', 'bgSettings.style']) {
+      assert.ok(js.includes(needle), `js/app.js is missing background wiring: ${needle}`);
+    }
+    assert.ok(js.includes("document.body.dataset.bg=bgSettings.style"), 'applyBackground must set body data-bg');
+    assert.ok(js.includes("localStorage.getItem('ciago_bg')"), 'background settings must load from localStorage');
+  });
+
+  test('Settings window offers the 6 photo backgrounds, no emblem or rain controls', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('set-bg-style'), 'Settings is missing control: set-bg-style');
+    assert.ok(!js.includes('set-bg-emblem'), 'no Emblem control left in Settings');
+    assert.ok(!js.includes('set-bg-rain'), 'no Rain control left in Settings');
+    for (const v of ['value="assassin"', 'value="hacker"', 'value="anime"', 'value="skull"', 'value="mystic"', 'value="itachi"']) {
+      assert.ok(js.includes(v), `Settings background style missing option ${v}`);
+    }
+    assert.ok(js.includes('localStorage.removeItem(\'ciago_bg\')'), 'Reset must clear saved background settings');
+  });
+
+  test('canvas draw loop honours the chosen style (rain/nodes toggles)', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('function bgRainOn()'), 'bgRainOn toggle missing');
+    assert.ok(js.includes('function bgNodesOn()'), 'bgNodesOn toggle missing');
+    assert.ok(js.includes('if(bgRainOn())'), 'draw loop must gate rain on bgRainOn()');
+    assert.ok(js.includes('if(bgNodesOn())'), 'draw loop must gate nodes on bgNodesOn()');
+    assert.ok(js.includes('BG_RAIN'), 'rain intensity table BG_RAIN missing');
+  });
+});
+
+describe('UI polish CSS', () => {
+  test('windows are capped to the viewport and scroll internally', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('max-height:calc(100vh - 96px)'), '.window must cap height to the viewport');
+    assert.ok(css.includes('max-width:calc(100vw - 16px)'), '.window must cap width to the viewport');
+    assert.ok(css.includes('.win-body{flex:1;overflow:auto'), '.win-body must scroll internally');
+  });
+
+  test('styled scrollbars, focus ring, hover states present', () => {
+    const css = read('css/styles.css');
+    for (const needle of ['::-webkit-scrollbar', 'scrollbar-width:thin', ':focus-visible', '.dock-item:hover', '.btn:hover', '.card:hover', 'body[data-bg="minimal"]']) {
+      assert.ok(css.includes(needle), `css/styles.css is missing UI polish: ${needle}`);
+    }
+  });
+});
+
+describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Music, Control Center', () => {
+  function loadCalcEval() {
+    const src = read('js/app.js');
+    const m = src.match(/function calcEval\(expr\)\{([\s\S]*?)\n\}/);
+    assert.ok(m, 'calcEval function not found in js/app.js');
+    return new Function('expr', m[1]); // eslint-disable-line no-new-func
+  }
+
+  test('Calculator: real calcEval honours precedence, %, division', () => {
+    const calcEval = loadCalcEval();
+    assert.equal(calcEval('2+3*4'), 14);
+    assert.equal(calcEval('10%'), 0.1);
+    assert.equal(calcEval('7-2'), 5);
+    assert.equal(calcEval('8/2'), 4);
+    assert.equal(calcEval('1.5+1.5'), 3);
+    const js = read('js/app.js');
+    assert.ok(js.includes('function openCalculator()'), 'openCalculator missing');
+    assert.ok(js.includes('calcHTML()'), 'calcHTML missing');
+    assert.ok(js.includes("case 'calc'"), 'terminal has no case calc');
+  });
+
+  test('Notes: localStorage key ciago_notes, load/save helpers, openNotes', () => {
+    const js = read('js/app.js');
+    for (const needle of ['ciago_notes', 'function loadNotes()', 'function saveNotes(', 'function openNotes()', "case 'notes'"]) {
+      assert.ok(js.includes(needle), `Notes missing: ${needle}`);
+    }
+  });
+
+  test('Calendar: real IST date, today highlighted, prev/next, openCalendar', () => {
+    const js = read('js/app.js');
+    for (const needle of ['function openCalendar()', "case 'calendar'", 'Asia/Kolkata', 'istTodayParts', 'cal-day', 'today']) {
+      assert.ok(js.includes(needle), `Calendar missing: ${needle}`);
+    }
+  });
+
+  test('System Monitor: 1s updates, labelled demo (not real hardware telemetry), process list', () => {
+    const js = read('js/app.js');
+    for (const needle of ['function openMonitor()', "case 'monitor'", 'performance.memory', 'are simulated in your browser', 'mon-edge', 'mon-health', '/api/os/sysinfo', 'mon-spark', 'setInterval']) {
+      assert.ok(js.includes(needle), `System Monitor missing: ${needle}`);
+    }
+  });
+
+  test('File Search: dedicated app over files/projects/skills/commands, search <text> command', () => {
+    const js = read('js/app.js');
+    for (const needle of ['function openFileSearch(', 'function searchItems()', "case 'search'", 'fs-q', 'search-result']) {
+      assert.ok(js.includes(needle), `File Search missing: ${needle}`);
+    }
+  });
+
+  test('Music Player: 3 demo synth tracks, WebAudio, play/pause/next/prev/volume', () => {
+    const js = read('js/app.js');
+    const m = js.match(/const MUSIC_TRACKS=(\[[\s\S]*?\]);\n/);
+    assert.ok(m, 'MUSIC_TRACKS array not found in js/app.js');
+    const tracks = new Function(`return ${m[1]}`)(); // eslint-disable-line no-new-func
+    assert.equal(tracks.length, 3, `expected 3 demo tracks, got ${tracks.length}`);
+    for (const t of tracks) {
+      assert.ok(typeof t.name === 'string' && t.name.length > 0, 'track name');
+      assert.ok(Array.isArray(t.notes) && t.notes.length > 0, `${t.name}: notes`);
+      assert.ok(typeof t.bpm === 'number' && t.bpm > 0, `${t.name}: bpm`);
+    }
+    for (const needle of ['function openMusic()', "case 'music'", 'AudioContext', 'Demo synth tracks', 'mu-play', 'mu-vol']) {
+      assert.ok(js.includes(needle), `Music Player missing: ${needle}`);
+    }
+  });
+
+  test('Control Center: Fedora GNOME quick settings DROPDOWN (top-right), not a window', () => {
+    const js = read('js/app.js');
+    const html = read('index.html');
+    const css = read('css/styles.css');
+    // Panel implementation, not a window
+    for (const needle of ['function toggleCcPanel()', 'function hideCcPanel()', 'function renderCcPanel()', "case 'control'", 'cc-pill', 'cc-vol', 'cc-bright', 'cc-batt', 'cc-gear', 'cc-lock', 'cc-power', 'cc-shot', 'data-cc="', "pill('wifi'", "pill('bt'", "pill('power'", "pill('night'", "pill('dark'", "pill('dnd'", "pill('airplane'", "pill('wallpaper'", 'ciago_cc', 'CC_DEFAULTS', 'function saveCc()', 'function applyCc()', 'function lockOS()', 'function applyDarkStyle()', 'soundOn()', 'saveBgSettings()', 'applyBackground()', 'function openKeyboard()', 'function kbIsOpen()', 'function kbType(', 'getDisplayMedia']) {
+      assert.ok(js.includes(needle), `Control Center panel missing: ${needle}`);
+    }
+    // It must NOT be a window: no openWindow('control'), no old openControlCenter.
+    // The on-screen keyboard IS a window again (Fedora parity: the Keyboard pill needs it).
+    assert.ok(!js.includes("openWindow('control'"), 'Control Center must not open a window');
+    assert.ok(!js.includes('function openControlCenter()'), 'openControlCenter must be gone');
+    assert.ok(js.includes('id="set-keyboard"'), 'On-screen Keyboard control lives in Settings now');
+    assert.ok(js.includes('function openKeyboard()'), 'on-screen keyboard window must exist for the Keyboard pill');
+    assert.ok(!js.includes('function oskType'), 'old oskType must be gone (kbType replaces it)');
+    assert.ok(!js.includes('cc-tile'), 'old tile-grid Control Center must be gone');
+    assert.ok(!js.includes('ccCycle'), 'old ccCycle tile cycler must be gone');
+    // No duplicate form selects in the panel
+    assert.ok(!js.includes('cc-theme'), 'Control Center must not duplicate the Settings theme select');
+    assert.ok(!js.includes('cc-bg-style'), 'Control Center must not duplicate the Settings background select');
+    // Settings keeps its full form
+    for (const needle of ['function openSettings()', 'set-theme', 'set-bg-style']) {
+      assert.ok(js.includes(needle), `Settings form missing: ${needle}`);
+    }
+    // Panel element exists in the HTML, top-right, fixed, hidden by default
+    assert.ok(html.includes('id="cc-panel"'), 'index.html must have the #cc-panel element');
+    assert.ok(html.includes('style="display:none"'), '#cc-panel must be hidden by default');
+    assert.ok(css.includes('#cc-panel{') && css.includes('position:fixed') && css.includes('top:44px') && css.includes('right:8px'), '#cc-panel must be a fixed top-right dropdown under the 36px top bar');
+    assert.ok(css.includes('#cc-panel.open{display:block}'), '#cc-panel.open must show it');
+    // Control Center must be in NEITHER menu — the tray is the only entry point
+    const apps = js.match(/\$\('#menu-apps'\)\.innerHTML = (.*?)\.map/);
+    const sys = js.match(/\$\('#menu-system'\)\.innerHTML = (.*?)\.map/);
+    assert.ok(apps && sys, 'menu lists not found');
+    assert.ok(!apps[1].includes("'Control Center'"), 'Control Center must NOT be in the Applications menu');
+    assert.ok(!sys[1].includes("'Control Center'"), 'Control Center must NOT be in the System menu');
+    // ...but Ctrl+K search can still find it
+    assert.ok(js.includes("['Control Center','control']"), 'Ctrl+K search must still find Control Center');
+  });
+
+  test('Window buttons: Libadwaita HeaderBar, 24px circular, real Adwaita symbolic icons, centred title', () => {
+    const css = read('css/styles.css');
+    const js = read('js/app.js');
+    for (const needle of ['.win-title{height:40px;background:#2a2a2f', '.win-title-text{position:absolute', 'justify-content:center', '.win-btns{display:flex;gap:6px', 'width:24px;height:24px', 'border-radius:50%', '.win-btns button.close:hover{background:#e81123', '.window{position:absolute;background:#1e1e22;border:1px solid #38383f;border-radius:14px', 'box-shadow:0 20px 50px rgba(0,0,0,.65)']) {
+      assert.ok(css.includes(needle), `Libadwaita window CSS missing: ${needle}`);
+    }
+    assert.ok(!css.includes('width:46px;height:40px'), 'old Windows 11 flush buttons must be gone');
+    assert.ok(!css.includes('.win-btns button.close{border-radius:0 9px 0 0'), 'old Windows close corner must be gone');
+    assert.ok(js.includes('class="win-title-text"'), 'window title span must carry .win-title-text');
+    for (const b of ['data-a="min"', 'data-a="max"', 'data-a="close"']) {
+      assert.ok(js.includes(b), `window button missing: ${b}`);
+    }
+    for (const ic of ["icon('winMin')", "icon('winMax')", "icon('winClose')"]) {
+      assert.ok(js.includes(ic), `window button must use the real Adwaita symbolic icon: ${ic}`);
+    }
+    assert.ok(js.includes("if(e.target.tagName==='BUTTON')return;"), 'drag-to-move must ignore clicks on window buttons');
+    assert.ok(css.includes('@media (max-width:768px){.window{left:0!important;top:0!important;width:100%!important;height:100%!important'), 'screens under 768px maximise windows below the top bar');
+  });
+
+  test('Control Center volume slider drives Music Player gain + tray icon', () => {
+    const js = read('js/app.js');
+    for (const needle of ['id="cc-vol"', 'function applyVolume()', 'musicGain.gain.value=soundOn()?cc.volume/100:0', "cc.volume=+vol.value", "cc.volume=+e.target.value", 'cc.volume', "localStorage.setItem('ciago_cc'"]) {
+      assert.ok(js.includes(needle), `volume wiring missing: ${needle}`);
+    }
+    // Tray volume icon reflects the level (mute / low / full)
+    assert.ok(js.includes("cc.volume===0?'volumeOff'"), 'tray must show muted when volume is 0');
+    assert.ok(js.includes("cc.volume<50?'volumeLow'"), 'tray must show low-volume icon below 50');
+  });
+
+  test('Control Center brightness slider really dims the desktop', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    for (const needle of ['id="cc-bright"', 'min="40" max="100"', "cc.brightness=+br.value", "cc.brightness=Math.min(100,Math.max(40,cc.brightness||100))", "getElementById('desktop')"]) {
+      assert.ok(js.includes(needle), `brightness wiring missing: ${needle}`);
+    }
+    assert.ok(css.includes('input[type=range]'), 'range inputs need dedicated CSS');
+  });
+
+  test('Wi-Fi / Bluetooth / Airplane Mode toggles exist and sync the tray', () => {
+    const js = read('js/app.js');
+    for (const needle of ["pill('wifi'", "pill('bt'", "pill('airplane'", 'data-cc="', "cc.wifiPrev=cc.wifi", 'cc.wifi=false; cc.bt=false', 'cc.wifi=cc.wifiPrev', 'wifiOn=cc.wifi && !cc.airplane && navigator.onLine', "Anuj's S24", "cc.bt?'On':'Off'", "Turn off Airplane Mode first."]) {
+      assert.ok(js.includes(needle), `Wi-Fi/Bluetooth/Airplane wiring missing: ${needle}`);
+    }
+  });
+
+  test('Night Light, Dark Style and Do Not Disturb actually take effect', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    const html = read('index.html');
+    for (const needle of ['function applyDarkStyle()', "document.body.dataset.theme='matrix'", "localStorage.setItem('ciago_theme','matrix')", "classList.toggle('nightlight'", 'function dndOn()', 'if(dndOn()) return;']) {
+      assert.ok(js.includes(needle), `Night Light / Dark Style / DND wiring missing: ${needle}`);
+    }
+    assert.ok(html.includes('id="night-overlay"'), 'night-light overlay element must exist in index.html');
+    assert.ok(css.includes('#night-overlay{') && css.includes('body.nightlight #night-overlay{display:block}'), 'night-light overlay CSS missing');
+  });
+
+  test('Control Center top row: battery pill, Settings gear, lock, power menu', () => {
+    const js = read('js/app.js');
+    for (const needle of ['id="cc-batt"', 'battText', 'id="cc-gear"', 'id="cc-lock"', 'id="cc-power"', 'id="cc-power-menu"', 'id="cc-restart"', 'id="cc-shutdown"', 'function lockOS()', "location.reload()", "route('shutdown')"]) {
+      assert.ok(js.includes(needle), `Control Center top row missing: ${needle}`);
+    }
+  });
+
+  test('Tray click toggles the panel; outside click and Esc close it', () => {
+    const js = read('js/app.js');
+    for (const needle of ["tray.addEventListener('click'", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideCalPopover(); hideAppGrid(); }"]) {
+      assert.ok(js.includes(needle), `panel open/close wiring missing: ${needle}`);
+    }
+    // Volume button clicks must NOT toggle the panel
+    assert.ok(js.includes("tv.onclick=e=>{ e.stopPropagation(); setSound(!soundOn()); };"), 'tray volume button must keep its sound toggle without opening the panel');
+  });
+
+  test("Terminal 'control' toggles the panel (no window opens)", () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("case 'control': toggleCcPanel();"), "terminal 'control' must toggle the panel");
+    assert.ok(js.includes("ccPanelOpen()?'opened':'closed'"), "terminal 'control' must report opened/closed state");
+    assert.ok(js.includes("function ccPanelOpen()"), 'panel open-state must be one helper (class OR display) so a desync cannot break the toggle');
+    assert.ok(js.includes("if(ccPanelOpen()){ hideCcPanel(); }"), 'toggle must close when the helper says open');
+    assert.ok(!js.includes("case 'control': openControlCenter()"), 'old window-based control command must be gone');
+  });
+
+  test('Panel is not a window: not in the windows registry, no title bar, no taskbar entry', () => {
+    const js = read('js/app.js');
+    const html = read('index.html');
+    assert.ok(!js.includes("openWindow('control'"), 'panel must never be created via openWindow');
+    assert.ok(!js.includes("windows['control']"), 'panel must not be in the windows registry');
+    assert.ok(!html.includes('id="win-control"'), 'no window element for the panel');
+    assert.ok(html.indexOf('id="cc-panel"') < html.indexOf('id="main"'), '#cc-panel must sit outside #main (not inside the windows area)');
+    assert.ok(js.includes("if(id==='control') return toggleCcPanel();"), 'route(control) must toggle the panel');
+  });
+
+  test('Docs say dock is at the bottom and Control Center is the top-right dropdown', () => {
+    const js = read('js/app.js');
+    for (const needle of ['dock, bottom', 'The dock is at the BOTTOM', 'top-right corner', 'dropdown panel, not a window', 'press Esc', 'Keyboard']) {
+      assert.ok(js.includes(needle), `docs missing: ${needle}`);
+    }
+    assert.ok(!js.includes('dock, right side'), 'docs must not say the dock is on the right');
+    assert.ok(!js.includes('The dock is on the RIGHT edge'), 'docs must not say the dock is on the right edge');
+    assert.ok(!js.includes('Dock is on the right'), 'docs must not say the dock is on the right');
+    assert.ok(!js.includes('dock, left side'), 'docs must not say the dock is on the left any more');
+    assert.ok(!js.includes('The dock is on the LEFT edge'), 'docs must not say the dock is on the left edge any more');
+    assert.ok(!js.includes('Dock is on the left.'), 'README must not say the dock is on the left any more');
+  });
+
+  test('On-screen keyboard exists for the Keyboard pill (Fedora parity)', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    for (const needle of ['function openKeyboard()', 'function kbIsOpen()', 'function kbType(', 'id="set-keyboard"', "openWindow('keyboard'", 'kb-row', 'kb-key']) {
+      assert.ok(js.includes(needle) || css.includes(needle), `keyboard missing: ${needle}`);
+    }
+    assert.ok(!js.includes('function oskType'), 'old oskType must be gone (kbType replaces it)');
+    assert.ok(js.includes("term.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))"), 'keyboard Enter must run the terminal command');
+  });
+
+  test('Settings lives under System menu only, not in Applications menu', () => {
+    const js = read('js/app.js');
+    const apps = js.match(/\$\('#menu-apps'\)\.innerHTML = (.*?)\.map/);
+    const sys = js.match(/\$\('#menu-system'\)\.innerHTML = (.*?)\.map/);
+    assert.ok(apps, 'Applications menu list not found');
+    assert.ok(sys, 'System menu list not found');
+    assert.ok(!apps[1].includes("'Settings'"), 'Settings must NOT appear in the Applications menu');
+    assert.ok(sys[1].includes("['Settings','settings']"), 'Settings must appear in the System menu');
+    assert.ok(!sys[1].includes("'Control Center'"), 'Control Center must NOT appear in the System menu either — the tray is its entry point');
+  });
+
+  test('Dock is a GNOME Dash: real Adwaita icons 44px, 4px running dots, separator + Show Apps', () => {
+    const css = read('css/styles.css');
+    const js = read('js/app.js');
+    const dockRule = css.match(/#dock\{[^}]*\}/)[0];
+    assert.ok(/position:fixed/.test(dockRule), 'the dock must be fixed to the viewport, not a flex column on the left');
+    assert.ok(/left:50%/.test(dockRule) && /bottom:10px/.test(dockRule), 'the dock must be centred at the bottom (left:50%, bottom:10px)');
+    assert.ok(/border-radius:20px/.test(dockRule), 'the dock must be a rounded floating bar like the GNOME dash (20px)');
+    assert.ok(/backdrop-filter:blur\(20px\)/.test(dockRule), 'the dock must blur the wallpaper behind it (blur-xl)');
+    assert.ok(/#222226/.test(dockRule), 'the dock uses the GNOME dash surface #222226 at 85%');
+    assert.ok(/rgba\(255,255,255,.1\)/.test(dockRule), 'the dock border is white/10');
+    assert.ok(!/(?:^|[\{\s;])order\s*:/.test(dockRule), 'the dock rule must not set flex order — it is fixed, not a flex item (note: "border:1px" is not an order property)');
+    assert.ok(!/width:92px/.test(dockRule), 'the old 92px left column must be gone');
+    assert.ok(css.includes('.dock-item .ico img{width:44px;height:44px'), 'dock app icons are 44px tiles');
+    assert.ok(css.includes('filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))'), 'dock icons have a subtle drop shadow');
+    assert.ok(css.includes('.dock-item.active::after,.dock-item.running::after,.dock-item.minimized::after'), 'running/focused/minimized dots exist');
+    assert.ok(css.includes('width:4px;height:4px;border-radius:50%'), 'running dots are 4px');
+    assert.ok(css.includes('.dock-item.minimized .ico{opacity:.5}'), 'minimized apps are dimmed');
+    assert.ok(css.includes('.dock-sep{width:1px;height:28px;background:rgba(255,255,255,.12)'), 'a vertical separator sits before Show Apps');
+    assert.ok(js.includes('const DOCK_ICONS='), 'dock must use the real Adwaita icon files');
+    assert.ok(js.includes("icons/adwaita/org.gnome.Nautilus.svg"), 'Files dock icon is the real Nautilus icon');
+    assert.ok(js.includes("icons/adwaita/org.gnome.Terminal.svg"), 'Terminal dock icon is the real GNOME Terminal icon');
+    assert.ok(js.includes("icons/adwaita/org.gnome.Builder.svg"), 'Projects dock icon is the real Builder icon');
+    assert.ok(js.includes("icons/adwaita/org.gnome.Calculator.svg"), 'Calculator dock icon is the real GNOME Calculator icon');
+    assert.ok(js.includes("icons/adwaita/org.gnome.TextEditor.svg"), 'Notes dock icon is the real Text Editor icon');
+    assert.ok(js.includes("icons/adwaita/org.gnome.Calendar.svg"), 'Calendar dock icon is the real GNOME Calendar icon');
+    assert.ok(js.includes("icons/adwaita/org.gnome.SystemMonitor.svg"), 'Monitor dock icon is the real System Monitor icon');
+    assert.ok(js.includes("icons/adwaita/org.gnome.Music.svg"), 'Music dock icon is the real GNOME Music icon');
+    assert.ok(js.includes('data-apps="1"'), 'Show Applications button exists at the end of the dock');
+    assert.ok(js.includes("icon('appGrid')"), 'Show Applications uses the real view-app-grid-symbolic icon');
+    assert.ok(js.includes('function toggleAppGrid()'), 'Show Applications toggles the App Grid overlay');
+    assert.ok(js.includes('function syncDockDots()'), 'dock dots sync focused/running/minimized state');
+    assert.ok(js.includes("title=\"'+l+'\""), 'dock items must have tooltips (icon-only, Fedora style)');
+    assert.ok(css.includes('#taskbar{display:none'), 'the old bottom taskbar strip is gone — the dock + top-bar clock replace it');
+    assert.ok(js.includes("$('#clock')"), 'top-bar clock still shows the date');
+    assert.ok(css.includes('#dock{bottom:6px;padding:6px 8px;gap:6px}'), 'small screens keep the fixed bottom bar with smaller icons');
+  });
+
+  test('Dock has a custom hover tooltip (native title alone did not show in checks)', () => {
+    const html = read('index.html');
+    const css = read('css/styles.css');
+    const js = read('js/app.js');
+    assert.ok(html.includes('id="dock-tip"'), 'a #dock-tip element must exist');
+    assert.ok(css.includes('#dock-tip{position:fixed;'), 'the tooltip must be a fixed label above the dock');
+    assert.ok(css.includes('#dock-tip.show{opacity:1}'), 'the tooltip shows via a .show class');
+    assert.ok(js.includes('dock.onmouseover='), 'dock mouseover must show the tooltip');
+    assert.ok(js.includes("tip.classList.add('show')"), 'mouseover must add .show');
+    assert.ok(js.includes("tip.classList.remove('show')"), 'mouseout must hide the tooltip');
+    assert.ok(js.includes('tip.textContent=b.title'), 'the tooltip must show the app name');
+  });
+
+  test('Cyber Assassin wallpaper is the default background; Itachi still served from KV as image chunks', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    const worker = read('scripts/kv-worker.js');
+    assert.ok(fs.existsSync(path.join(ROOT, 'assets/itachi.jpg')), 'resized wallpaper must exist in the project');
+    assert.ok(js.includes("const BG_DEFAULTS={style:'assassin'"), 'Cyber Assassin must be the default background style');
+    assert.ok(js.includes('<option value="assassin">Cyber Assassin (default)</option>'), 'Settings must offer Cyber Assassin first');
+    assert.ok(js.includes('<option value="itachi">Itachi Wallpaper</option>'), 'Settings must still offer Itachi');
+    assert.ok(js.includes('ciago_bg_v23'), 'one-time migration (v23 flag) must move removed styles to the new default');
+    assert.ok(css.includes('body[data-bg="itachi"]{background:url(/assets/itachi.jpg)'), 'the wallpaper rule must point at the KV-served image');
+    assert.ok(js.includes("if(em){ em.style.display='none'; }"), 'the emblem stays hidden on photo wallpapers');
+    assert.ok(worker.includes('readChunks'), 'worker must reassemble base64 chunks for binary assets');
+    assert.ok(worker.includes("path.endsWith(\".jpg\")"), 'worker must serve .jpg from chunks');
+  });
+
+  test('Panel quirks fixed: brightness capped at 100, pill clicks do not close the panel, toggle uses open-class', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes('id="cc-bright" min="40" max="100"'), 'brightness slider max must be 100, not 115');
+    assert.ok(js.includes('cc.brightness=Math.min(100,Math.max(40,cc.brightness||100))'), 'applyCc must clamp brightness to 40–100 (old saved values above 100 must not survive)');
+    assert.ok(js.includes("t.onclick=(e)=>{ e.stopPropagation();"), 'pill clicks must stopPropagation so the re-rendered pill does not trip the outside-click closer');
+    assert.ok(js.includes("function ccPanelOpen()"), 'toggleCcPanel must use the ccPanelOpen helper as source of truth, not style.display alone');
+    assert.ok(js.includes("!e.target.closest('.window')"), 'clicks inside an open window must NOT close the panel — tapping the Terminal to type `control` must not close it first, or the toggle re-opens it');
+    assert.ok(/#dock\{[^}]*position:fixed/.test(css), 'the dock is fixed to the bottom — no flex order involved any more');
+  });
+
+  test('Quick Settings is exactly the Fedora panel: same measurements, full labels, Fedora dark default', () => {
+    const css = read('css/styles.css');
+    const js = read('js/app.js');
+    const html = read('index.html');
+    // Fedora dark is the default theme; green lives in Settings
+    assert.ok(html.includes('data-theme="fedora"'), 'index.html must default to the fedora theme');
+    assert.ok(js.includes("savedTheme||'fedora'"), 'JS default theme must be fedora');
+    assert.ok(js.includes('<option value="fedora">Fedora Dark (default)</option>'), 'Settings must list Fedora Dark first as the default');
+    assert.ok(js.includes('<option value="parrot">Parrot Green</option>'), 'Parrot Green must still be available in Settings');
+    assert.ok(css.includes('body[data-theme="fedora"]{--bg:#242424'), 'fedora theme vars must exist (dark gray + blue accent)');
+    assert.ok(css.includes('--green:#3584e4'), 'fedora accent is Fedora blue #3584e4');
+    assert.ok(!js.includes('#00ff9c'), 'no hardcoded parrot green left in JS (terminal prompt must use var(--green2))');
+    assert.ok(js.includes('function accentRGB()'), 'rain/node colours must follow the theme accent');
+    // Panel measurements like the Fedora screenshot
+    assert.ok(css.includes('width:min(400px,calc(100vw - 16px))'), 'panel is 400px like Fedora (was 360)');
+    assert.ok(css.includes('font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif'), 'panel uses the Fedora system sans font so labels fit');
+    assert.ok(css.includes('.cc-pill.on{background:var(--green);border-color:var(--green);color:var(--btn-text)}'), 'active pill uses the theme accent with readable text');
+    assert.ok(css.includes('overflow-y:auto;overflow-x:hidden'), 'panel must scroll vertically but never sideways');
+    assert.ok(css.includes('.cc-pill{') && /\.cc-pill\{[^}]*min-width:0/.test(css), 'pills must be allowed to shrink (min-width:0)');
+    assert.ok(css.includes('.cc-pill-txt b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'), 'pill labels ellipsize only as a last resort');
+    assert.ok(/\.cc-pill-chev\{[^}]*border-left:1px solid/.test(css), 'pill chevron has the reference-style divider line');
+    assert.ok(css.includes('@media (max-width:400px){#cc-panel{padding:12px'), 'very narrow screens get tighter panel padding');
+    // Exactly Fedora's contents: 8 pills incl Keyboard, 4 top buttons incl Screenshot, no title, no app launcher
+    assert.ok(js.includes('id="set-keyboard"'), 'On-screen Keyboard control lives in Settings now');
+    assert.ok(js.includes('id="cc-shot"'), 'screenshot round button must exist (Fedora has 4 top buttons)');
+    assert.ok(js.includes('getDisplayMedia'), 'screenshot button must really capture (getDisplayMedia)');
+    assert.ok(!js.includes('Quick Settings</h2>'), 'no panel title — Fedora has none');
+    assert.ok(!js.includes('Launch an app'), 'no app-launcher row — Fedora has none');
+    assert.ok(!js.includes('data-app="'), 'no data-app wiring left (data-apps is the Show Applications button, not the old launcher row)');
+  });
+
+  test('Fedora icons: real Adwaita-style SVG icons everywhere, no emoji left', () => {
+    const js = read('js/app.js');
+    const html = read('index.html');
+    const css = read('css/styles.css');
+    const pictograph = /[\u{1F000}-\u{1FAFF}]/u;
+    assert.ok(!pictograph.test(js), 'js/app.js must not contain emoji pictographs — icons are SVG now');
+    assert.ok(!pictograph.test(html), 'index.html must not contain emoji pictographs — icons are SVG now');
+    assert.ok(js.includes('function icon('), 'icon() helper must exist');
+    assert.ok(js.includes('viewBox="0 0 24 24"'), 'icons are 24×24 symbolic SVGs');
+    for (const needle of ["icon('home')", "icon('folder')", "icon('calculator')", "icon('note')", "icon('calendar')", "icon('chart')", "icon('music')", "icon('doc')", "icon('wifi')", "icon('bluetooth')", "icon('gauge')", "icon('moon')", "icon('contrast')", "icon('bellOff')", "icon('keyboard')", "icon('airplane')", "icon('camera')", "icon('gear')", "icon('lock')", "icon('power')", "icon('volume')", "icon('sun')", "icon('search')"]) {
+      assert.ok(js.includes(needle), `icon missing: ${needle}`);
+    }
+    // Terminal and Contact are real Adwaita app icons on the GNOME dash now (loaded as <img>, appIcon() is the error fallback)
+    assert.ok(js.includes("icons/adwaita/org.gnome.Terminal.svg"), 'Terminal dock icon must be the real GNOME Terminal icon');
+    assert.ok(js.includes("icons/adwaita/avatar-anuj.jpg"), 'Contact dock icon must be the user photo');
+    assert.ok(js.includes("data-fallback="), 'dock images fall back to the drawn appIcon() if a file fails to load');
+    // The real symbolic icons are inlined (currentColor) for tray/panel/window controls
+    // (Step 0: the brand pill no longer uses icon('emblemSys') — it renders the real Ciago OS logo PNG)
+    for (const ic of ["icon('panDown')", "icon('battFull')", "icon('winMin')", "icon('winMax')", "icon('winClose')", "icon('appGrid')"]) {
+      assert.ok(js.includes(ic), `real Adwaita symbolic icon must be wired: ${ic}`);
+    }
+    assert.ok(js.includes('viewBox="0 0 16 16"'), 'real Adwaita symbolic icons are 16×16 with currentColor fills');
+    // Settings rows carry icons
+    for (const needle of ["icon('contrast')+' Theme", "icon('image')+' Background style", "icon('grid')+'", "icon('refresh')+' Reset progress"]) {
+      assert.ok(js.includes(needle), `Settings row icon missing: ${needle}`);
+    }
+    // Docs icon: README in the dock and in Files
+    assert.ok(js.includes("icons/adwaita/x-office-document.svg"), 'dock README.txt must use the real Adwaita document icon');
+    assert.ok(js.includes("icon('doc')+' Anuj_Resume.pdf"), 'Files sidebar resume must use the doc icon');
+    // Tray icons are set from JS (updateTray) with the real Adwaita symbolic icons
+    assert.ok(html.includes('id="tray-wifi"') && js.includes("icon('wifi')"), 'tray Wi-Fi must use the real network-wireless-signal-excellent icon');
+    assert.ok(js.includes("icon('battFull')"), 'tray battery must use the real battery-full-charged icon while charging');
+    assert.ok(css.includes('.dock-item .ico img{width:44px;height:44px'), 'dock icons sized for real app icons');
+    assert.ok(css.includes('.cc-pill-ico svg{width:20px;height:20px;display:block}'), 'panel pill icons sized for SVG');
+  });
+
+  test('Fedora shift complete: no hardcoded green surfaces or hover tints left', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('.window{position:absolute;background:#1e1e22;border:1px solid #38383f;border-radius:14px'), 'window body must use the Libadwaita surface #1e1e22 with #38383f border and 14px radius');
+    assert.ok(!css.includes('background:#07120c'), 'no dark-green window background left');
+    assert.ok(!css.includes('background:#0d2117'), 'no dark-green title-bar / button background left');
+    assert.ok(!css.includes('background:rgba(2,12,7'), 'no dark-green taskbar background left');
+    assert.ok(!css.includes('rgba(0,230,138'), 'no hardcoded green hover tints left — they must follow the theme accent');
+    assert.ok(css.includes('color-mix(in srgb,var(--green)'), 'hover tints must use color-mix with the theme accent');
+    // The last two green remnants found in the v10 browser check: scrollbars and form fields
+    assert.ok(css.includes('scrollbar-color:var(--border)'), 'scrollbars must use the theme border colour, not green');
+    assert.ok(css.includes('::-webkit-scrollbar-thumb{background:var(--border)'), 'scrollbar thumb must use the theme border colour');
+    assert.ok(css.includes('input,select,textarea{background:var(--panel2)'), 'inputs/selects must use the theme panel colour, not dark green');
+    assert.ok(!css.includes('background:#02100a'), 'no dark-green field/sparkline background left');
+    assert.ok(css.includes('body[data-bg="minimal"]{background:var(--bg)}'), 'Minimal Dark background must follow the theme');
+    assert.ok(css.includes('#boot,#lock{position:fixed;inset:0;z-index:10000;background:var(--bg)'), 'boot/lock screens must follow the theme background');
+  });
+
+  test('System tray in topbar: Wi-Fi, battery (getBattery, plug fallback), volume toggle', () => {
+    const html = read('index.html');
+    const js = read('js/app.js');
+    for (const needle of ['id="tray"', 'id="tray-wifi"', 'id="tray-batt"', 'id="tray-vol"']) {
+      assert.ok(html.includes(needle), `topbar tray missing: ${needle}`);
+    }
+    for (const needle of ['function updateTray()', 'navigator.getBattery', 'function soundOn()', 'function setSound(', "localStorage.setItem('ciago_sound'", 'ciago_sound', 'navigator.onLine']) {
+      assert.ok(js.includes(needle), `tray/sound logic missing: ${needle}`);
+    }
+    // Music Player respects the sound flag
+    assert.ok(js.includes("if(!soundOn()){ toast('Sound is off"), 'musicStart must refuse to play when sound is off');
+  });
+
+  test('Taskbar shows the date (IST) next to the status', () => {
+    const html = read('index.html');
+    const js = read('js/app.js');
+    assert.ok(html.includes('id="task-date"'), 'taskbar must have a #task-date element');
+    assert.ok(js.includes("$('#task-date')"), 'clock() must fill #task-date');
+    assert.ok(js.includes('toLocaleDateString'), 'task date must use toLocaleDateString');
+  });
+
+  test('all 7 apps are wired: dock, Applications menu, terminal commands, Ctrl+K search', () => {
+    const js = read('js/app.js');
+    for (const [label, id] of [['Calculator', 'calc'], ['Notes', 'notes'], ['Calendar', 'calendar'], ['System Monitor', 'monitor'], ['Music Player', 'music']]) {
+      assert.ok(js.includes(`['${label}','${id}']`), `dock/menu missing ${label}`);
+    }
+    for (const cmd of ['calc', 'notes', 'calendar', 'monitor', 'search', 'music', 'control']) {
+      assert.ok(js.includes(`case '${cmd}'`), `terminal has no case '${cmd}'`);
+      assert.ok(js.includes(`'${cmd}'`), `COMMANDS missing ${cmd}`);
+    }
+    assert.ok(js.includes("['App: '+l, ()=>route(id)]"), 'Ctrl+K must index the new apps');
+  });
+
+  test('README.txt and instruction.txt list the new apps with their commands', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('5. NEW APPS'), 'README.txt must have a New apps section');
+    assert.ok(js.includes('9. NEW APPS'), 'instruction.txt must have a New apps section');
+    for (const needle of ['Calculator — calc', 'Notes — notes', 'Calendar — calendar', 'System Monitor — monitor', 'File Search — search', 'Music Player — music', 'Control Center — control']) {
+      assert.ok(js.includes(needle), `new-apps docs missing: ${needle}`);
+    }
+  });
+
+  test('new-app CSS exists (calculator grid, notes layout, calendar, monitor bars, sparkline)', () => {
+    const css = read('css/styles.css');
+    for (const needle of ['.calc-grid', '.notes-layout', '.cal-day', '.mon-bar', '.spark', '.search-result']) {
+      assert.ok(css.includes(needle), `css/styles.css is missing: ${needle}`);
+    }
+  });
+});
+
+describe('GNOME Shell top bar (v15)', () => {
+  test('Top bar is a 30px GNOME Shell panel: workspace pill, centred clock, unified quick-settings pill', () => {
+    const css = read('css/styles.css');
+    const html = read('index.html');
+    const js = read('js/app.js');
+    assert.ok(css.includes('#topbar{height:36px;'), 'top bar must be 36px like GNOME Shell (v21: a little taller)');
+    assert.ok(css.includes('backdrop-filter:blur(16px)'), 'top bar blurs the wallpaper like a GNOME panel');
+    assert.ok(!html.includes('id="ws-pill"'), 'the leftmost workspace 1 pill is removed (v21)');
+    assert.ok(js.includes('function toggleAppGrid()') && js.includes("appsBtn.onclick=()=>toggleAppGrid()"), 'App Grid stays reachable via the dock Show Apps button and Super key');
+    assert.ok(html.includes('id="clock" class="tb-pill tb-clock"'), 'clock must be a pill');
+    assert.ok(css.includes('.tb-clock{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)'), 'clock pill must sit at the exact horizontal centre');
+    assert.ok(html.includes('id="tray" class="tb-pill tb-tray"'), 'tray icons must live in one rounded quick-settings pill');
+    assert.ok(html.includes('id="tray-power"'), 'shutdown icon belongs in the unified pill');
+    assert.ok(css.includes('.tb-pill{display:inline-flex') && css.includes('border-radius:999px'), 'top-bar items are GNOME pills (rounded-full)');
+    assert.ok(css.includes('.tb-pill:hover{background:rgba(255,255,255,.15)}'), 'pill hover is white/15 like GNOME');
+    assert.ok(js.includes("icon('panDown')"), 'menu carets use the real pan-down-symbolic icon');
+    assert.ok(js.includes('icons/ciago-os-logo.png'), 'brand uses the real Ciago OS logo PNG (Step 0)');
+    assert.ok(js.includes("icon('search')"), 'Search button uses the real system-search-symbolic icon');
+    assert.ok(css.includes('background:#28282d') && css.includes('border:1px solid rgba(255,255,255,.09)') && css.includes('border-radius:14px'), 'menus are Libadwaita popovers (14px radius, #28282d, white/09 border)');
+  });
+
+  test('Clock pill opens a Calendar + World Clocks (IST) + Notifications popover', () => {
+    const js = read('js/app.js');
+    const html = read('index.html');
+    const css = read('css/styles.css');
+    assert.ok(html.includes('id="cal-popover"'), 'calendar popover element must exist');
+    assert.ok(css.includes('.gnome-pop{position:fixed;top:44px;left:50%;transform:translateX(-50%)'), 'popover is centred under the clock pill');
+    for (const needle of ['function renderCalPopover()', 'function toggleCalPopover()', 'function hideCalPopover()', 'function updateWorldClocks()', 'Bengaluru (IST)', "fmt('Asia/Kolkata')", "fmt('UTC')", "fmt('America/New_York')", 'No Notifications', 'Add World Clocks', 'Select Weather Location', 'Do Not Disturb', 'notif-card', 'notif-x', "id=\"cal-clear\">Clear<"]) {
+      assert.ok(js.includes(needle), `calendar popover missing: ${needle}`);
+    }
+    assert.ok(js.includes("ck.onclick=e=>{ e.stopPropagation(); toggleCalPopover(); };"), 'clicking the clock pill toggles the popover');
+  });
+
+  test('App Grid overlay: Show Applications + workspace pill open it, search filters it', () => {
+    const js = read('js/app.js');
+    const html = read('index.html');
+    const css = read('css/styles.css');
+    assert.ok(html.includes('id="app-grid"'), 'app grid overlay element must exist');
+    assert.ok(css.includes('#app-grid{position:fixed;inset:0;'), 'app grid is a full-screen overlay');
+    assert.ok(css.includes('#app-grid.open{display:flex}'), 'app grid shows via .open');
+    for (const needle of ['function renderAppGrid()', 'function toggleAppGrid()', 'function hideAppGrid()', 'const AG_APPS=', 'Open Windows', 'Applications', 'id="ag-input"', 'Type to search', 'dock-on-top']) {
+      assert.ok(js.includes(needle), `app grid missing: ${needle}`);
+    }
+    assert.ok(!js.includes("ws.onclick"), 'no workspace-pill wiring left (App Grid opens from the dock and Super key)');
+    assert.ok(js.includes("appsBtn.onclick=()=>toggleAppGrid();"), 'Show Applications button opens the grid');
+  });
+});
+
+describe('Real Adwaita assets (v15)', () => {
+  test('Real Adwaita icons and fonts live in the project with upstream licences', () => {
+    for (const f of ['public/icons/adwaita/org.gnome.Nautilus.svg', 'public/icons/adwaita/org.gnome.Terminal.svg', 'public/icons/adwaita/org.gnome.Builder.svg', 'public/icons/adwaita/org.gnome.TextEditor.svg', 'public/icons/adwaita/org.gnome.Calendar.svg', 'public/icons/adwaita/org.gnome.SystemMonitor.svg', 'public/icons/adwaita/org.gnome.Music.svg', 'public/icons/adwaita/org.gnome.Settings.svg', 'public/icons/adwaita/org.gnome.Calculator.svg', 'public/icons/adwaita/system-search-symbolic.svg', 'public/icons/adwaita/pan-down-symbolic.svg', 'public/icons/adwaita/network-wireless-signal-excellent-symbolic.svg', 'public/icons/adwaita/audio-volume-high-symbolic.svg', 'public/icons/adwaita/battery-full-charged-symbolic.svg', 'public/icons/adwaita/system-shutdown-symbolic.svg', 'public/icons/adwaita/window-close-symbolic.svg', 'public/icons/adwaita/window-maximize-symbolic.svg', 'public/icons/adwaita/window-minimize-symbolic.svg', 'public/icons/adwaita/emblem-system-symbolic.svg', 'public/icons/adwaita/view-app-grid-symbolic.svg', 'public/icons/adwaita/COPYING', 'public/fonts/AdwaitaSans-Regular.ttf', 'public/fonts/AdwaitaMono-Regular.ttf', 'public/fonts/AdwaitaMono-Bold.ttf', 'public/fonts/OFL.txt']) {
+      assert.ok(fs.existsSync(path.join(ROOT, f)), `missing asset: ${f}`);
+    }
+    const css = read('css/styles.css');
+    assert.ok(css.includes("@font-face{font-family:'Adwaita Sans'"), 'Adwaita Sans must be loaded via @font-face');
+    assert.ok(css.includes("@font-face{font-family:'Adwaita Mono'"), 'Adwaita Mono must be loaded via @font-face');
+    assert.ok(css.includes("font-family:'Adwaita Sans',system-ui"), 'UI text uses Adwaita Sans');
+    assert.ok(css.includes("font-family:'Adwaita Mono'"), 'terminal and badges use Adwaita Mono');
+    const sym = read('public/icons/adwaita/system-search-symbolic.svg');
+    assert.ok(sym.includes('fill="currentColor"'), 'symbolic icons must inherit currentColor');
+    const worker = read('scripts/kv-worker.js');
+    assert.ok(worker.includes('".svg": "image/svg+xml"'), 'worker must serve .svg with the right MIME type');
+    assert.ok(worker.includes('".ttf": "font/ttf"'), 'worker must serve .ttf with the right MIME type');
+    assert.ok(worker.includes('path.endsWith(".ttf")'), 'worker must serve fonts from base64 chunks');
+    assert.ok(worker.includes('"cache-control": "no-store"'), 'worker must send no-store so stale pages cannot come back');
+  });
+});
+
+describe('Kali terminal (v15)', () => {
+  test('Two-line Kali Zsh prompt, root mode via sudo su, exit returns', () => {
+    const js = read('js/app.js');
+    for (const needle of ['function kaliPromptHTML(', 'function kaliPromptLine1(', 'function setTermTitle()', '\\u327fciago', '#2777ff', '#2ecc71', '#ef4444', 'termRoot=true', 'termRoot=false', 'root session', 'logout — back to anuj@ciago']) {
+      assert.ok(js.includes(needle), `Kali prompt missing: ${needle}`);
+    }
+    assert.ok(js.includes("case 'sudo': if(arg==='su')"), 'sudo su must switch to root mode');
+    assert.ok(js.includes("case 'exit':"), 'exit must leave root mode (or close the tab)');
+  });
+
+  test('Terminal tabs, theme pill, highlighting and autosuggestions', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    for (const needle of ['function newTermTab()', 'function loadTermTab(', 'function closeTermTab(', 'function renderTermTabs()', 'function termSuggest()', 'function renderTermHL()', '#4ade80', '#f87171', '#38bdf8', '#facc15', '#6b7280', 'id="term-theme"', 'Kali Dark', 'Adwaita Dark', "termTheme=termTheme==='kali'?'adwaita':'kali'", "localStorage.setItem('ciago_term_theme'"]) {
+      assert.ok(js.includes(needle) || css.includes(needle), `terminal feature missing: ${needle}`);
+    }
+    assert.ok(css.includes('#term.term-kali{background:rgba(19,21,26,.92)'), 'Kali Dark surface is translucent with blur');
+    assert.ok(css.includes('#term.term-adwaita{background:#18181b'), 'Adwaita Dark surface is #18181b');
+    assert.ok(css.includes('#term-hl{position:absolute'), 'highlight overlay sits behind the transparent input');
+    assert.ok(css.includes('color:transparent;caret-color:#2ecc71'), 'input text is transparent with a green caret (overlay shows the colours)');
+    assert.ok(js.includes("inp.value+=sug; renderTermHL();"), 'Tab / ArrowRight accept the ghost suggestion');
+    assert.ok(js.includes("win.addEventListener('click',()=>inp.focus());"), 'clicking the terminal body keeps focus locked to the input');
+  });
+
+  test('Virtual filesystem: experience/skills dirs, resume.md, tree, ls -la, fastfetch, nmap', () => {
+    const js = read('js/app.js');
+    const worker = read('scripts/kv-worker.js');
+    for (const needle of ["'/home/anuj/experience':", "'/home/anuj/skills':", "'resume.md'", "case 'tree':", "case 'fastfetch':", "case 'nmap':", "apiNet(out,'nmap',host)", 'zsh 5.9', 'Ciago OS 1.0 (Fedora + Kali Hybrid)', "raw.includes('-la')", 'drwxr-xr-x', "openFiles('/home/anuj')"]) {
+      assert.ok(js.includes(needle), `terminal command missing: ${needle}`);
+    }
+    for (const needle of ['22/tcp   open  ssh', '80/tcp   open  http-portfolio', '443/tcp  open  https', '8080/tcp open  projects-api']) {
+      assert.ok(worker.includes(needle), `worker nmap output missing: ${needle}`);
+    }
+    assert.ok(js.includes("dest==='/home/anuj/experience'") && js.includes("dest==='/home/anuj/skills'"), 'cd must reach ~/experience and ~/skills');
+  });
+});
+
+describe('v16 fixes (browser verification 2026-11-28 20:55 IST)', () => {
+  test('App Grid actually opens: no inline display:none on #app-grid, toggle sets style.display', () => {
+    const html = read('index.html');
+    const js = read('js/app.js');
+    assert.ok(!html.includes('id="app-grid" role="dialog" aria-label="Activities — open windows and applications" style="display:none"'), 'inline style="display:none" on #app-grid beats the .open class in the stylesheet — that is why Show Applications did nothing in v15');
+    assert.ok(js.includes("g.style.display='flex'"), 'toggleAppGrid must set style.display explicitly so the class toggle cannot be overridden');
+    assert.ok(js.includes("g.style.display='none'"), 'hideAppGrid must set style.display explicitly');
+    assert.ok(js.includes("const g=appGridEl(); if(!g) return;"), 'toggleAppGrid must guard a missing grid element');
+  });
+
+  test('Clock reads month-first like GNOME: "Nov 28  20:55", not "28 Nov 20:55"', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("parts.month+' '+parts.day+'  '+parts.hour+':'+parts.minute"), 'clock must build month-first text from IST parts (en-IN toLocaleString renders day-first)');
+    assert.ok(!js.includes("toLocaleString('en-IN',{timeZone:'Asia/Kolkata',month:'short',day:'2-digit'"), 'old day-first clock format must be gone');
+  });
+
+  test('Reset Layout lives in Settings (v21): full label, minimizes all windows', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('id="set-layout"'), 'Settings has a Reset Layout button');
+    assert.ok(js.includes('Reset Layout — minimize all windows'), 'Settings Reset Layout label is explicit');
+    assert.ok(!js.includes("pill('reset'"), 'no Reset Layout pill left in Quick Settings');
+  });
+
+  test('Background migration v23: removed styles move to the new default once, and the result persists', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("ciago_bg_v23"), 'a new one-time migration flag must exist for the v23 wallpaper set');
+    assert.ok(js.includes("![...BG_ORDER,'video-custom'].includes(saved.style) && !localStorage.getItem('ciago_bg_v23')"), 'migration must move any removed saved style to the new default once');
+    assert.ok(js.includes("localStorage.setItem('ciago_bg_v23','1'); saveBgSettings();"), 'migration must persist the new style so it cannot drift back on the next load');
+  });
+});
+
+describe('v17: edge backend + Fedora-exact desktop (2026-11-28)', () => {
+  test('Worker /api/os/* routes exist with KV + in-memory fallback and SSRF guard', () => {
+    const w = read('scripts/kv-worker.js');
+    for (const needle of ['/api/os/sysinfo', '/api/os/guestbook', '/api/os/net', '/api/os/mail', '/api/os/presence', '/api/os/wall', '/api/os/ip', 'handleSysinfo', 'handleGuestbook', 'handleNet', 'handleMail', 'handlePresence', 'handleWall', 'isPrivateIp', 'blockedHostname', '169.254', 'rateLimited', 'cloudflare-dns.com/dns-query', '250 2.0.0 Ok: queued as', 'MEM.kv']) {
+      assert.ok(w.includes(needle), `worker missing: ${needle}`);
+    }
+    // static serving is untouched: the API branch runs before it
+    assert.ok(w.indexOf('url.pathname.startsWith("/api/os/")') < w.indexOf('let path = url.pathname'), 'API branch must run before static asset serving');
+    assert.ok(w.includes('env.ASSETS.get(key)'), 'static KV serving unchanged');
+  });
+
+  test('Desktop icons + persistent store + context menu', () => {
+    const js = read('js/app.js');
+    const html = read('index.html');
+    for (const needle of ['DESK_KEY', 'function renderDesktopIcons()', 'function deskWrite(', 'function deskMkdir(', 'function deskRm(', 'function openDesktopItem(', 'function openCtxMenu(', 'function ctxMenuAction(', 'Open Terminal Here', 'Change Wallpaper', 'function openGuestbook()', '/api/os/guestbook']) {
+      assert.ok(js.includes(needle), `desktop missing: ${needle}`);
+    }
+    assert.ok(html.includes('id="desktop-icons"'), 'desktop icons container must exist');
+    assert.ok(html.includes('id="ctx-menu"'), 'context menu container must exist');
+    assert.ok(js.includes("renderDesktopIcons(); updateTaskbar();") || js.includes('renderDesktopIcons()'), 'desktop icons render on entering the OS');
+  });
+
+  test('GNOME notify store + toasts under the clock + Conky widget + presence', () => {
+    const js = read('js/app.js');
+    const html = read('index.html');
+    for (const needle of ['function notify(o)', 'function toast(m)', 'NOTIFS', 'ciago_notifs', 'function fetchSysinfo(', '/api/os/sysinfo', 'function presenceBeat(', '/api/os/presence', 'function wallPoll(', '/api/os/wall', 'function renderConky(', 'function conkyOn()', 'function setConky(', 'Edge connected', 'id="online-pill"']) {
+      assert.ok(js.includes(needle) || html.includes(needle), `notify/presence missing: ${needle}`);
+    }
+    assert.ok(html.includes('id="toasts"'), 'toast container must exist');
+    assert.ok(html.includes('id="conky"'), 'Conky widget must exist');
+    assert.ok(js.includes('id="set-widget"'), 'Desktop Widget toggle lives in Settings now');
+    assert.ok(!js.includes("pill('conky'"), 'no Desktop Widget pill left in Quick Settings');
+  });
+
+  test('GDM lock screen, fast boot splash, snap zones, hot corner', () => {
+    const js = read('js/app.js');
+    const html = read('index.html');
+    for (const needle of ['function showGdmLock(', 'function unlockGdm(', 'lock-screen', 'Reached target Ciago Edge Desktop', 'function lockOS()', 'snap-preview', "e.metaKey && (e.key.toLowerCase()==='l')", 'hot-corner', 'dock-on-top']) {
+      assert.ok(js.includes(needle) || html.includes(needle), `lock/snap missing: ${needle}`);
+    }
+    assert.ok(html.includes('id="lock-screen"'), 'GDM lock screen element must exist');
+    assert.ok(html.includes('id="lock-unlock"'), 'Unlock button must exist');
+    assert.ok(js.includes('function bootFromPower()'), 'power splash hands off to GRUB on every load');
+  });
+
+  test('Terminal edge commands: dig/curl/nmap live, sendmail, who, wall, guestbook, Desktop fs', () => {
+    const js = read('js/app.js');
+    for (const needle of ["case 'dig':", "case 'nslookup':", "case 'curl':", "case 'systemctl':", "case 'sendmail':", "case 'mail':", "case 'who':", "case 'wall':", "case 'touch':", "case 'mkdir':", "case 'rm':", "apiNet(out,'dig'", "apiNet(out,'curl'", "curl ifconfig.me", "/api/os/ip", "/api/os/mail", "sendMailCmd", "whoCmd", "wallCmd", "printGuestbook", "&gt;&gt; /var/log/guestbook.log", "deskWrite(p,", "deskMkdir(p)", "deskRm(p)", "resolveTermPath", "printFetch(out)"]) {
+      assert.ok(js.includes(needle), `terminal edge command missing: ${needle}`);
+    }
+    assert.ok(js.includes("case 'neofetch': case 'fastfetch': printFetch(out);"), 'fastfetch/neofetch must use the live edge printer');
+  });
+
+  test('Icons: real Adwaita symbolics inherit currentColor (no dark-on-dark fills)', () => {
+    const js = read('js/app.js');
+    assert.ok(!js.includes(" 'gear':'<svg class=\"ic\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path fill=\"#2e3436\""), 'Settings gear must not use the fixed dark #2e3436 fill');
+    assert.ok(js.includes("'battGood'"), 'level-aware battery icons must exist');
+    assert.ok(js.includes("['Resume','resume','icons/adwaita/x-office-document.svg']"), 'Resume tile must use the real document icon');
+  });
+});
+
+describe('v18: GDM lock, Bluetooth default, boot auto-advance (2026-11-28)', () => {
+  test('GDM lock screen lives outside #desktop so hiding the desktop cannot hide it', () => {
+    const html = read('index.html');
+    const deskIdx = html.indexOf('id="desktop"');
+    const lockIdx = html.indexOf('id="lock-screen"');
+    assert.ok(deskIdx > -1 && lockIdx > deskIdx, 'both elements must exist, lock after desktop');
+    const between = html.slice(deskIdx, lockIdx);
+    const opens = (between.match(/<div/g) || []).length;
+    const closes = (between.match(/<\/div>/g) || []).length;
+    assert.strictEqual(opens, closes, '#lock-screen must sit outside #desktop (balanced divs between them)');
+    assert.ok(html.includes('id="lock-unlock"'), 'Unlock button must exist');
+    const js = read('js/app.js');
+    assert.ok(js.includes("function lockOS(){ hideCcPanel(); hideCalPopover(); hideAppGrid();"), 'lockOS must hide panels before locking');
+    assert.ok(js.includes("l.classList.add('open')"), 'showGdmLock must add .open');
+  });
+
+  test('Bluetooth defaults to On (real Fedora) with a one-time migration for saved state', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('bt:true'), 'CC_DEFAULTS must have bt:true');
+    assert.ok(js.includes("ciago_bt_v18"), 'one-time Bluetooth migration flag must exist');
+  });
+
+  test('Boot log auto-advances to the lock screen when the lines finish', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('function finishBoot(){ if(bootDone) return; bootDone=true; clearInterval(bootTimer); showLock(); }'), 'finishBoot must auto-advance via showLock()');
+    assert.ok(js.includes("$('#boot-enter').onclick = showLock;"), 'Enter button still offers a manual skip');
+  });
+});
+
+describe('v19: draggable desktop icons, icon menu, Fedora notifications, centred 75% windows (2026-11-28)', () => {
+  test('windows open centred at 75% of the viewport', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("const smallWin=['calc','keyboard','shutdown'].includes(id);"), 'only calc/keyboard/shutdown stay small');
+    assert.ok(js.includes('const frameW=innerWidth>=1920?1440:innerWidth;'), 'ultrawide spawns inside a centred 1440px reference frame (Step 1)');
+    assert.ok(js.includes('Math.round(frameW*0.8)'), 'openWindow defaults to 80% of the frame');
+    assert.ok(js.includes('Math.round((innerHeight-36)*0.8)'), 'openWindow height is 80% under the 36px top bar');
+    assert.ok(js.includes("el.style.left=Math.max(0,Math.round((((dual&&!smallWin)?innerWidth/2:innerWidth)-W)/2))+'px';"), 'window is centred horizontally (left segment on dual-screen foldables)');
+    assert.ok(!js.includes("el.style.left=(40+ (winCount%5)*36)+'px';"), 'old cascade offset is gone');
+  });
+
+  test('desktop icons are draggable with persisted positions and a right-click menu', () => {
+    const js = read('js/app.js');
+    for (const n of ['DESK.pos', 'function deskMoveEntry(', 'function deskRename(', 'function deskMoveToTrash(', 'function emptyTrash(', 'function openIconMenu(', 'function iconMenuAction(', 'function startIconRename(', "b.addEventListener('pointerdown'", "b.addEventListener('contextmenu'", "style=\"left:'+pos.x+'px;top:'+pos.y+'px\""]) assert.ok(js.includes(n), 'missing: ' + n);
+    const html = read('index.html');
+    assert.ok(html.includes('id="icon-menu"'), 'icon menu shell exists');
+    const css = read('css/styles.css');
+    assert.ok(css.includes('#icon-menu{'), 'icon menu CSS exists');
+    assert.ok(css.includes('.dicon{position:absolute'), 'icons are absolutely positioned for dragging');
+    assert.ok(css.includes('.dicon-rename'), 'rename input CSS exists');
+  });
+
+  test('About and Scheduler no longer share the Settings gear icon', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("const AG_ICONS={scheduler:'clock',opensource:'code',search:'search',resume:'doc',about:'info'};"), 'AG_ICONS uses clock/info');
+    assert.ok(js.includes(" 'clock':'<svg"), 'clock icon defined');
+    assert.ok(js.includes(" 'info':'<svg"), 'info icon defined');
+    assert.ok(!js.includes("about:'emblemSys'"), 'About no longer uses the gear emblem');
+  });
+
+  test('notification panel is Fedora-realistic: cards, app name, time-ago, dismiss, DND, Clear', () => {
+    const js = read('js/app.js');
+    for (const n of ['NOTIF_APP', 'function timeAgo(', 'notif-card', 'notif-time', 'Do Not Disturb', 'notif-x', "ciago_notifs_seeded", 'Software Updates Downloaded', 'File Operations']) assert.ok(js.includes(n), 'missing: ' + n);
+    const css = read('css/styles.css');
+    for (const n of ['.notif-card', '.notif-head', '.notif-title', '.notif-body', '.notif-foot', '.dnd-switch']) assert.ok(css.includes(n), 'missing css: ' + n);
+  });
+
+  test('Copilot popover and Whats New card shells exist', () => {
+    const html = read('index.html');
+    assert.ok(html.includes('id="copilot-btn"'), 'Copilot top-bar button exists');
+    assert.ok(html.includes('id="copilot-popover"'), 'Copilot popover exists');
+    assert.ok(html.includes('id="whatsnew"'), 'Whats New card exists');
+    const js = read('js/app.js');
+    for (const n of ['function toggleCopilot(', 'function renderCopilot(', 'function renderWhatsNew(', 'function whatsnewOn(', "pill('whatsnew'", "pill('share'"]) assert.ok(js.includes(n), 'missing: ' + n);
+  });
+});
+
+describe('v19: worker — pkg, ai, sec, journal, snapshot, feed, scheduled (2026-11-28)', () => {
+  test('all seven new /api/os/* routes are wired and the scheduled export exists', () => {
+    const w = read('scripts/kv-worker.js');
+    for (const n of ['"/api/os/pkg"', '"/api/os/ai"', '"/api/os/sec"', '"/api/os/journal"', '"/api/os/snapshot"', '"/api/os/feed"', 'export async function scheduled(', 'function handlePkg(', 'function handleAi(', 'function handleSec(', 'function handleJournal(', 'function handleSnapshot(', 'function handleFeed(', 'function refreshFeed(', 'function logEvent(', 'function kvPutTtl(']) assert.ok(w.includes(n), 'missing: ' + n);
+    assert.ok(w.includes('async fetch(req, env, ctx)'), 'fetch takes ctx for waitUntil');
+  });
+
+  test('worker uses Web-standard APIs only — zero node:* imports, guarded optional bindings', () => {
+    const w = read('scripts/kv-worker.js');
+    assert.ok(!w.includes('node:'), 'no node: imports');
+    assert.ok(!w.includes('require('), 'no require()');
+    assert.ok(w.includes('AbortSignal.timeout(4000)'), 'pkg/ai/sec use AbortSignal timeouts');
+    assert.ok(w.includes('caches.default'), 'pkg uses caches.default');
+    assert.ok(w.includes('if (env.AI)'), 'Workers AI is optional');
+    assert.ok(w.includes('if (!env.ASSETS) return jres({ ok: false, error: "no-kv" });'), 'snapshot falls back to URL hash without KV');
+  });
+
+  test('sec scoring weights sum to 100 with A+..F grades and SSRF guard reuse', () => {
+    const w = read('scripts/kv-worker.js');
+    for (const n of ['"strict-transport-security", 25', '"content-security-policy", 25', '"x-frame-options", 15', '"x-content-type-options", 10', '"referrer-policy", 10', '"permissions-policy", 15', 'resolvePublic(url.hostname)']) assert.ok(w.includes(n), 'missing: ' + n);
+  });
+});
+
+describe('v19: terminal — dnf, ask, secaudit, crypto, journalctl, session share (2026-11-28)', () => {
+  test('new terminal commands are registered, listed in help and COMMANDS', () => {
+    const js = read('js/app.js');
+    for (const n of ["case 'dnf':", "case 'ask':", "case 'explain':", "case 'secaudit':", "case 'ssh-keygen':", "case 'jwt':", "case 'sha256sum':", "case 'journalctl':", "case 'dmesg':", "case 'session':", 'dnf list|search|info|install', 'secaudit &lt;domain&gt;', 'ssh-keygen -t ed25519|ecdsa', 'journalctl [-n N] [-r]', 'session share', "'dnf','ask','explain','secaudit','ssh-keygen','jwt','sha256sum','journalctl','dmesg','session'"]) assert.ok(js.includes(n), 'missing: ' + n);
+  });
+
+  test('crypto helpers are real Web Crypto: Ed25519/ECDSA keygen, JWT decode, SHA-256', () => {
+    const js = read('js/app.js');
+    for (const n of ['async function genSshKey(', "crypto.subtle.generateKey({name:'Ed25519'}", "namedCurve:'P-256'", 'function randomart(', 'function jwtDecode(', 'async function sha256Hex(', "crypto.subtle.digest('SHA-256'", 'SSH_KEYS', "dest==='/home/anuj/.ssh'", "id_'+SSH_KEYS.type+'.pub"]) assert.ok(js.includes(n), 'missing: ' + n);
+  });
+
+  test('snapshot share + restore and changelog are wired', () => {
+    const js = read('js/app.js');
+    for (const n of ['async function shareWorkspace(', 'function collectDesktopState(', 'async function maybeRestoreSnapshot(', "maybeRestoreSnapshot();", "async function printChangelog(", "arg==='/var/log/changelog.log'", "X-Ciago-Project=", 'function pkgFetch(']) assert.ok(js.includes(n), 'missing: ' + n);
+  });
+});
+
+describe('v20: Fedora-style boot — GRUB kernel menu, step-by-step log, GDM login (2026-11-28)', () => {
+  test('GRUB menu exists with kernel choices, 5s countdown, arrow-key + click boot', () => {
+    const html = read('index.html');
+    for (const n of ['id="grub"', 'id="grub-list"', 'id="grub-sub"', 'id="grub-count"', 'Ciago OS 1.0 (recovery mode)', 'Advanced options for Ciago OS', '6.11.0-ciago', '6.10.0-ciago (fallback)', 'data-kernel', 'data-mode']) assert.ok(html.includes(n), 'missing: ' + n);
+    const js = read('js/app.js');
+    for (const n of ['function showGrub(', 'function grubBoot(', 'function grubPaint(', 'function grubStopCountdown(', "grubCount=5", "ArrowDown", "ArrowUp", "dataset.kernel", "dataset.mode"]) assert.ok(js.includes(n), 'missing: ' + n);
+  });
+
+  test('boot log starts with kernel lines, then the career [ OK ] lines', () => {
+    const js = read('js/app.js');
+    for (const n of ['function makeBootLines(', "'Loading Linux '+kernel+' ...'", "'Loading initial ramdisk ...'", '[ OK ] Reached target Ciago Edge Desktop', "[ OK ] Recovery mode — minimal services"]) assert.ok(js.includes(n), 'missing: ' + n);
+    assert.ok(js.includes('function startBootLog('), 'boot log starts after GRUB selection');
+  });
+
+  test('login screen is GDM-style: avatar, Anuj Tiwari, Log In button, no password field', () => {
+    const html = read('index.html');
+    assert.ok(html.includes('id="login-clock"'), 'login clock exists');
+    assert.ok(html.includes('id="login-date"'), 'login date exists');
+    assert.ok(html.includes('id="login-user"'), 'login user tile exists');
+    assert.ok(html.includes('>Anuj Tiwari<'), 'login shows Anuj Tiwari');
+    assert.ok(html.includes('id="lock-recruiter">Log In<'), 'Log In button (recruiter wiring kept)');
+    assert.ok(html.includes('No password needed.'), 'no-password note is shown');
+    assert.ok(!html.includes('type="password"'), 'no password input anywhere on the login screen');
+    const js = read('js/app.js');
+    assert.ok(js.includes("$('#lock-recruiter').onclick=()=>enterOS('recruiter');"), 'Log In still enters Recruiter mode');
+    assert.ok(js.includes("if(bootMode==='recovery'){ setConky(false);"), 'recovery mode is a real minimal-services boot');
+  });
+
+  test('boot plays every load, auto-advance and manual skip are preserved', () => {
+    const js = read('js/app.js');
+    assert.ok(!js.includes('ciago_boot'), 'no session skip: boot plays on every load');
+    assert.ok(js.includes('function finishBoot(){ if(bootDone) return; bootDone=true; clearInterval(bootTimer); showLock(); }'), 'finishBoot must auto-advance via showLock()');
+    assert.ok(js.includes("$('#boot-enter').onclick = showLock;"), 'Enter button still offers a manual skip');
+    assert.ok(js.includes('showGrub();'), 'first visit in a session shows the GRUB menu');
+  });
+});
+
+describe('v22: photo avatar, real boot every load, verification fixes (2026-11-28)', () => {
+  test('login + lock screens use the user photo, and the file exists', () => {
+    const html = read('index.html');
+    assert.ok(html.includes('src="icons/adwaita/avatar-anuj.jpg"'), 'login and lock avatars use avatar-anuj.jpg');
+    assert.ok(!html.includes('avatar-default.svg'), 'no generic avatar left on login/lock');
+    assert.ok(exists('public/icons/adwaita/avatar-anuj.jpg'), 'avatar photo is in the repo');
+    assert.ok(fs.statSync(path.join(ROOT, 'public/icons/adwaita/avatar-anuj.jpg')).size > 10000, 'avatar photo is a real JPEG, not an empty file');
+  });
+  test('boot plays every load: power splash, then GRUB — no session skip', () => {
+    const js = read('js/app.js'); const html = read('index.html');
+    assert.ok(!js.includes('ciago_boot'), 'the ciago_boot session skip is gone');
+    assert.ok(html.includes('id="power"'), 'power-on splash exists');
+    assert.ok(js.includes('function bootFromPower()'), 'splash hands off to GRUB');
+    assert.ok(js.includes('setTimeout(bootFromPower, 1000)'), 'splash auto-advances after ~1s');
+    assert.ok(js.includes('showGrub();'), 'GRUB shows on every load');
+  });
+  test('GRUB countdown-stop is visible: footer says paused, paint does not repaint it', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('Countdown paused'), 'footer reports the paused countdown');
+    assert.ok(js.includes('if(c && grubTimer) c.textContent=grubCount;'), 'grubPaint only repaints while the timer runs');
+  });
+  test('icon menu closes on outside click and on Escape', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("if(im&&im.classList.contains('open')&&!im.contains(e.target)) hideIconMenu();"), 'outside click closes the icon menu');
+    assert.ok(js.includes("if(e.key==='Escape'){ hideIconMenu(); hideCtxMenu(); }"), 'Escape closes both menus');
+  });
+  test('desktop icon selection clears on any click that is not on an icon', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("if(!e.target.closest('.dicon')) document.querySelectorAll('.dicon.sel').forEach(x=>x.classList.remove('sel'));"), 'document click handler clears .sel unless the click is on an icon');
+    assert.ok(!js.includes('el.onclick=e=>{ if(!e.target.closest'), 'no dead container handler (the icon layer has pointer-events:none)');
+  });
+  test('desktop icons clamp to the viewport when rendered (no clipping on narrow windows)', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('Math.min(innerWidth-110,pos0.x)'), 'icon x clamps to the viewport width');
+    assert.ok(js.includes('Math.min(ch-110,pos0.y)'), 'icon y clamps to the icon area height');
+  });
+  test('dnf shows activity immediately instead of a silent async gap', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("print(out,'Fetching packages"), 'dnf list/search prints Fetching first');
+  });
+  test('local AI filters projects by the tech asked about', () => {
+    const worker = read('scripts/kv-worker.js');
+    assert.ok(worker.includes('const techs = '), 'worker has a tech keyword list');
+    assert.ok(worker.includes('Projects using '), 'worker lists only the matching projects');
+    assert.ok(worker.includes('new RegExp("\\\\b" + t + "\\\\b")'), 'tech matching uses word boundaries (go vs goal)');
+  });
+  test('narrow top bar hides pill labels so nothing overlaps the clock', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('@media (max-width:1199px){ .tb-left .tb-label{display:none} }'), 'labels hide below 1200px (Step 2 fix)');
+    assert.ok(css.includes('#topbar{height:36px;'), 'top bar is 36px tall');
+  });
+  test('notification column is wider than the calendar column and the popover is wider', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('#cal-popover{width:640px;'), 'calendar popover is 640px wide');
+    assert.ok(css.includes('.cal-left{flex:1.15;'), 'notification column gets the wider share');
+    assert.ok(css.includes('.cal-right{flex:1;'), 'calendar column is narrower');
+  });
+  test('Conky redesign keeps the blurry background', () => {
+    const css = read('css/styles.css'); const js = read('js/app.js');
+    assert.ok(css.includes('#conky{') && css.includes('backdrop-filter:blur(12px)'), 'Conky keeps its blurry background');
+    assert.ok(js.includes('ck-head') && js.includes('ck-live'), 'Conky has the new LIVE header');
+    assert.ok(css.includes('#conky .ck-live{'), 'LIVE badge is styled');
+  });
+});
+
+describe('v23: wallpapers, vertical centring, Copilot alignment, Conky polish, Trash (2026-11-28)', () => {
+  test('only the 6 photo backgrounds exist; Cyber Assassin is the default', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("const BG_DEFAULTS={style:'assassin'"), 'assassin is the default background');
+    assert.ok(js.includes("const BG_LABELS={assassin:'Cyber Assassin',hacker:'Faceless Hacker',anime:'Pink-Haired Hacker',skull:'Red Data Skull',mystic:'Mystic Hacker',itachi:'Itachi Wallpaper'"), 'the 6 photo backgrounds are labelled');
+    assert.ok(js.includes("'video-rain':'Matrix Rain — video'") && js.includes("'video-neon':'Neon Grid — video'"), 'Step 3 video wallpapers are labelled too');
+    assert.ok(!js.includes("matrix:'Matrix Rain'"), 'Matrix Rain is gone from the options');
+    assert.ok(!js.includes("network:'Network Only'"), 'Network Only is gone from the options');
+    assert.ok(js.includes("const BG_ORDER=['assassin','hacker','anime','skull','mystic','itachi','video-rain','video-neon','video-gojo','video-breach'];"), 'one shared wallpaper cycle order (6 photos + 4 videos)');
+    assert.ok(js.includes("else if(k==='wallpaper'){ cycleWallpaper(); }"), 'the Quick Settings pill cycles via the shared order');
+    assert.ok(js.includes('ciago_bg_v23'), 'a v23 migration moves removed styles to the default');
+  });
+  test('wallpaper CSS rules exist for all 6 photos, Itachi still served', () => {
+    const css = read('css/styles.css');
+    for (const f of ['bg-assassin.jpg', 'bg-hacker.jpg', 'bg-anime.jpg', 'bg-skull.jpg', 'bg-mystic.jpg']) {
+      assert.ok(css.includes('url(/assets/' + f + ')'), 'missing CSS rule for ' + f);
+      assert.ok(exists('public/assets/' + f), 'missing local file ' + f);
+    }
+    assert.ok(css.includes('url(/assets/itachi.jpg)'), 'Itachi is still served');
+  });
+  test('Settings offers only the 6 photos; Emblem and Rain controls are gone', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('value="assassin">Cyber Assassin (default)'), 'Settings lists the assassin first');
+    assert.ok(js.includes('value="itachi">Itachi Wallpaper'), 'Settings still lists Itachi');
+    assert.ok(!js.includes('set-bg-emblem'), 'no Emblem control left in Settings');
+    assert.ok(!js.includes('set-bg-rain'), 'no Rain control left in Settings');
+  });
+  test('windows are centred on the full viewport vertically', () => {
+    const js = read('js/app.js');
+    // Windows are absolute inside #windows, which starts below the 36px top bar,
+    // so el.style.top is relative to #windows (rendered top = 36 + styledTop).
+    // The band is [0, innerHeight-36-91]: top bar above, ~91px dock zone below.
+    assert.ok(js.includes("el.style.top=Math.round(Math.max(0,(innerHeight-36-91-H)/2))+'px';"), 'window top centres in the #windows band between the top bar and the dock');
+    assert.ok(!js.includes('(36+(innerHeight-90)-H)/2'), 'the v24 viewport-relative formula is gone: it rendered 36px too low');
+    assert.ok(!js.includes("Math.max(0,(innerHeight-H)/2))+'px'"), 'full-viewport centring is gone: it left the window sitting on the dock');
+  });
+  test('Copilot input and Ask button share one line at the same height', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('#copilot-popover .co-row{align-items:center}'), 'input and button are vertically centred on one line');
+    assert.ok(css.includes('#copilot-popover .co-row .btn{margin-top:0;padding:9px 16px;font-size:13.5px}'), 'Ask button drops the .btn top margin and matches the input height');
+  });
+  test('Conky polish keeps the blurry background', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('backdrop-filter:blur(12px)'), 'Conky blur is untouched');
+    assert.ok(css.includes('#conky::before'), 'Conky has the new gradient accent line');
+    assert.ok(css.includes('#conky .ck-head{margin-bottom:10px}'), 'Conky header has roomier spacing');
+  });
+  test('Trash opens a real window with Restore, Delete permanently and Empty Trash', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("if(name==='Trash') return openTrash();"), 'double-clicking Trash opens the Trash window');
+    assert.ok(js.includes('function openTrash()'), 'openTrash exists');
+    assert.ok(js.includes('function renderTrash(win)'), 'renderTrash exists');
+    assert.ok(js.includes('function deskRestore(path)'), 'Restore moves an item back to the Desktop');
+    assert.ok(js.includes('data-restore='), 'each trashed item has a Restore button');
+    assert.ok(js.includes('data-del='), 'each trashed item has a Delete button');
+    assert.ok(js.includes('id="trash-empty"'), 'the Trash window has an Empty Trash button');
+    assert.ok(js.includes("if(windows.trash) renderTrash(windows.trash);"), 'emptyTrash refreshes an open Trash window');
+    assert.ok(!js.includes("return openFiles('/home/anuj/Desktop/Trash')"), 'Trash no longer opens the empty VFS window');
+  });
+});
+
+describe('Step 0: logo integration + mode switcher + backend guardrails (2026-11-29)', () => {
+  test('logo PNG exists and is a real PNG', () => {
+    const fs = require('fs');
+    const p = 'public/icons/ciago-os-logo.png';
+    assert.ok(fs.existsSync(p), 'public/icons/ciago-os-logo.png exists');
+    const buf = fs.readFileSync(p);
+    assert.ok(buf.length > 10000, 'logo is a substantial file, not a placeholder');
+    assert.ok(buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47, 'PNG magic bytes');
+  });
+  test('index.html wires the logo as favicon + OpenGraph', () => {
+    const html = read('index.html');
+    assert.ok(html.includes('<link rel="icon" type="image/png" href="icons/ciago-os-logo.png">'), 'favicon link');
+    assert.ok(html.includes('property="og:image" content="https://ciago-os.anuj-7af.workers.dev/icons/ciago-os-logo.png"'), 'og:image points at the live logo URL');
+    assert.ok(html.includes('property="og:title"'), 'og:title present');
+  });
+  test('logo renders on boot splash, lock screen and top-left pill', () => {
+    const html = read('index.html');
+    assert.ok(html.includes('<img class="power-logo-img" src="icons/ciago-os-logo.png"'), 'boot splash logo');
+    assert.ok(html.includes('<img id="lock-logo" src="icons/ciago-os-logo.png"'), 'lock screen logo');
+    const js = read('js/app.js');
+    assert.ok(js.includes("bi.innerHTML='<img src=\"icons/ciago-os-logo.png\" alt=\"Ciago OS logo\">';"), 'top-left brand pill uses the logo PNG');
+    const css = read('css/styles.css');
+    assert.ok(css.includes('#brand-ico img{width:18px;height:18px;border-radius:6px;display:block}'), 'brand pill logo is 18x18 rounded');
+    assert.ok(css.includes('.power-logo-img{width:96px;height:96px'), 'boot splash logo sized');
+    assert.ok(css.includes('#lock-logo{width:64px;height:64px'), 'lock screen logo sized');
+  });
+  test('About window shows the logo at 72x72', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('style="width:72px;height:72px;border-radius:14px;display:block;margin-bottom:10px"><h2>'), 'About logo is 72x72');
+  });
+  test('mode switcher pill exists in the top bar and switches modes', () => {
+    const html = read('index.html');
+    assert.ok(html.includes('id="mode-pill"'), 'mode pill in the top bar');
+    assert.ok(html.includes('data-mode="recruiter"'), 'Recruiter segment');
+    assert.ok(html.includes('data-mode="hacker"'), 'Hacker segment');
+    const js = read('js/app.js');
+    assert.ok(js.includes('function setMode(m){'), 'setMode exists');
+    assert.ok(js.includes('function syncModePill(){'), 'syncModePill exists');
+    assert.ok(js.includes("document.querySelectorAll('#mode-pill button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode)); syncModePill();"), 'pill wired at login and synced');
+    assert.ok(js.includes("runCmd(out,'fastfetch')"), 'Hacker mode pre-runs fastfetch in the terminal');
+    assert.ok(js.includes("route('readme')"), 'Recruiter mode opens the README');
+  });
+  test('README has quick actions for Resume PDF and Projects', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('window.__os.resume()">Open Resume (PDF)'), 'README opens the Resume PDF');
+    assert.ok(js.includes('window.__os.projects()">Open Projects'), 'README opens Projects');
+    assert.ok(js.includes("projects:()=>route('projects')"), 'window.__os exposes projects');
+  });
+  test('Quick Settings has a Mode pill that toggles the mode', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("pill('mode',icon('shield'),'Mode',mode==='hacker'?'Hacker':'Recruiter',mode==='hacker')"), 'Mode pill in Quick Settings');
+    assert.ok(js.includes("else if(k==='mode'){ hideCcPanel(); setMode(mode==='hacker'?'recruiter':'hacker'); }"), 'Mode pill toggles the session mode');
+  });
+  test('backend guardrail: all /api/os/* routes still exist in the worker', () => {
+    const w = read('scripts/kv-worker.js');
+    for (const r of ['sysinfo','guestbook','net','mail','presence','wall','ip','pkg','ai','sec','journal','snapshot','feed']) {
+      assert.ok(w.includes('"/api/os/' + r + '"'), 'route /api/os/' + r + ' intact');
+    }
+  });
+});
+
+describe('Step 1: viewport profiles — responsive layout engine (2026-11-29)', () => {
+  function viewportFn(){
+    const js = read('js/app.js');
+    const m = js.match(/function viewportProfile\(w, h\)\{[\s\S]*?\n\}/);
+    assert.ok(m, 'viewportProfile exists');
+    const fn = eval('(' + m[0].replace('function viewportProfile', 'function') + ')');
+    return fn;
+  }
+  test('viewportProfile returns the right profile at every boundary', () => {
+    const fn = viewportFn();
+    assert.strictEqual(fn(280, 800), 'cover');
+    assert.strictEqual(fn(359, 800), 'cover');
+    assert.strictEqual(fn(360, 800), 'phone');
+    assert.strictEqual(fn(479, 800), 'phone');
+    assert.strictEqual(fn(480, 800), 'fold');
+    assert.strictEqual(fn(712, 800), 'fold');
+    assert.strictEqual(fn(839, 800), 'fold');
+    assert.strictEqual(fn(840, 800), 'tablet');
+    assert.strictEqual(fn(1199, 800), 'tablet');
+    assert.strictEqual(fn(1200, 800), 'laptop');
+    assert.strictEqual(fn(1599, 800), 'laptop');
+    assert.strictEqual(fn(1600, 800), 'desktop');
+    assert.strictEqual(fn(2560, 800), 'desktop');
+    assert.strictEqual(fn(3840, 800), 'desktop');
+  });
+  test('applyViewportProfile sets body dataset and listens to resize/orientation/visualViewport', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("document.body.dataset.vp = viewportProfile();"), 'profile written to body[data-vp]');
+    assert.ok(js.includes("document.body.dataset.dual = viewportIsDual() ? '1' : '';"), 'dual-screen flag written to body[data-dual]');
+    assert.ok(js.includes("window.addEventListener('resize', applyViewportProfile);"), 'resize listener');
+    assert.ok(js.includes("window.addEventListener('orientationchange', applyViewportProfile);"), 'orientationchange listener');
+    assert.ok(js.includes("window.visualViewport.addEventListener('resize', applyViewportProfile);"), 'visualViewport listener');
+    assert.ok(js.includes("function clampWindows(){"), 'clampWindows keeps titlebars reachable after rotation/fold');
+    assert.ok(js.includes("matchMedia('(horizontal-viewport-segments: 2)')"), 'dual-screen foldable detection');
+  });
+  test('windows open as sheets on small profiles and never overflow horizontally', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('html,body{height:100vh;height:100dvh}'), '100dvh respected');
+    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:30px!important;'), 'cover sheet: top 30px');
+    assert.ok(css.includes('height:calc(100dvh - 30px - 60px)!important'), 'cover sheet: bottom 60px');
+    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:32px!important;'), 'phone sheet: top 32px');
+    assert.ok(css.includes('height:calc(100dvh - 32px - 66px)!important'), 'phone sheet: bottom 66px');
+    assert.ok(css.includes('env(safe-area-inset-left)') && css.includes('env(safe-area-inset-bottom)'), 'safe-area insets respected');
+    assert.ok(css.includes('#dock{scrollbar-width:none}'), 'dock scrollbar hidden on touch scroll');
+  });
+  test('cover top bar is minimal and desktop icons grid (2 cols cover, 3-4 phone)', () => {
+    const css = read('css/styles.css');
+    const js = read('js/app.js');
+    assert.ok(css.includes('body[data-vp="cover"] .menu,body[data-vp="cover"] #search-btn,body[data-vp="cover"] #copilot-btn,body[data-vp="cover"] #mode-pill{display:none}'), 'cover hides menus/search/copilot/mode');
+    assert.ok(css.includes('body[data-vp="cover"] #desktop-icons{grid-template-columns:repeat(2,1fr)'), 'cover: 2-column icon grid');
+    assert.ok(css.includes('body[data-vp="fold"] #search-btn,body[data-vp="fold"] #mode-pill{display:none}'), 'fold hides Search + Mode so the tray is never clipped (audit fix)');
+    assert.ok(css.includes('body[data-vp="phone"] #desktop-icons{grid-template-columns:repeat(3,1fr)'), 'phone: 3-column icon grid');
+    assert.ok(css.includes('@media (min-width:400px){body[data-vp="phone"] #desktop-icons{grid-template-columns:repeat(4,1fr)}}'), 'phone: 4 columns from 400px');
+    assert.ok(js.includes("if(['cover','phone'].includes(viewportProfile())) return;"), 'icon drag disabled in grid mode');
+  });
+  test('CIAGO EDGE card is a collapsible bottom sheet on small profiles', () => {
+    const css = read('css/styles.css');
+    const js = read('js/app.js');
+    assert.ok(css.includes('body[data-vp="cover"] #conky,body[data-vp="phone"] #conky{display:block;'), 'conky is shown (not hidden) on small profiles');
+    assert.ok(css.includes('body[data-vp="cover"] #conky.collapsed .row,'), 'collapsed conky hides its rows');
+    assert.ok(js.includes("if(['cover','phone'].includes(viewportProfile())) el.classList.add('collapsed');"), 'conky starts collapsed on small profiles');
+    assert.ok(js.includes("el.classList.toggle('collapsed')"), 'tapping the header toggles the card');
+  });
+  test('ultrawide spawn frame, dual-screen segment and 3-column tiling', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes('if(dual && !smallWin) W=Math.min(W, Math.round(innerWidth/2)-24);'), 'dual-screen windows stay in the left segment');
+    assert.ok(js.includes("else if(innerWidth>=1920 && e.clientY<=4) showSnap('center');"), 'top edge snaps the centre third on wide screens');
+    assert.ok(js.includes("el.style.left='33.33%'; el.style.width='33.33%';"), 'centre third tiling');
+    assert.ok(css.includes('#snap-preview.center{left:33.33%;width:33.33%}'), 'snap preview covers the centre third');
+    assert.ok(css.includes('@media (horizontal-viewport-segments: 2){.window{max-width:calc(50vw - 24px)}}'), 'dual-screen CSS guard');
+    assert.ok(css.includes('body[data-vp="desktop"]{font-size:clamp(14px,.85vw,16px)}'), 'fluid clamp() scaling on ultrawide');
+  });
+  test('windows are resizable with a 20px grip (hidden on touch-sheet profiles)', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes('<div class="win-resize" title="Drag to resize"></div>'), 'resize grip in every window');
+    assert.ok(js.includes("const grip=el.querySelector('.win-resize');"), 'grip drag resizes the window');
+    assert.ok(css.includes('.win-resize{position:absolute;right:0;bottom:0;width:20px;height:20px;cursor:nwse-resize'), '20px resize hitbox');
+    assert.ok(css.includes('body[data-vp="cover"] .win-resize,body[data-vp="phone"] .win-resize,body[data-vp="fold"] .win-resize{display:none}'), 'no resize handles on touch sheets');
+  });
+  test('terminal gets 12px mono + tappable command chips on small profiles', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes("['help','fastfetch','git status','kiri ps','btop','clear']"), 'chip row: help, fastfetch, git status, kiri ps, btop, clear');
+    assert.ok(css.includes('body[data-vp="cover"] .term-chips,body[data-vp="phone"] .term-chips{display:flex}'), 'chips show only on small profiles');
+    assert.ok(css.includes('.term-chip{flex:none;'), 'chips are horizontally scrollable');
+    assert.ok(css.includes('min-height:44px'), 'chips meet the 44px touch target');
+    assert.ok(css.includes('body[data-vp="phone"] #term-out,body[data-vp="cover"] #term-input,body[data-vp="phone"] #term-input'), 'phone terminal is 12px');
+  });
+});
+
+describe('Step 2 — macOS spring animations + optional macOS theme', () => {
+  test('6 viewport tiers map to the right profiles (functional)', () => {
+    const src = read('js/app.js');
+    const m = src.match(/function viewportProfile\(w, h\)\{([\s\S]*?)\n\}/);
+    assert.ok(m, 'viewportProfile not found in js/app.js');
+    const vp = new Function('w', 'h', 'innerWidth', 'innerHeight', m[1]);
+    const cases = [
+      [280, 'cover'], [359, 'cover'],
+      [360, 'phone'], [479, 'phone'],
+      [480, 'fold'], [839, 'fold'],
+      [840, 'tablet'], [1199, 'tablet'],
+      [1200, 'laptop'], [1599, 'laptop'],
+      [1600, 'desktop'], [3840, 'desktop'],
+    ];
+    for (const [w, want] of cases) assert.equal(vp(w, 800, 1920, 1080), want, w + 'px -> ' + want);
+  });
+  test('top-bar pill labels: visible on laptops >=1200px, hidden below 1200px', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('@media (max-width:1199px){ .tb-left .tb-label{display:none} }'), 'labels hide below 1200px');
+    assert.ok(!css.includes('1250px'), 'no stale 1250px breakpoint remains');
+    assert.ok(!css.includes('.tb-left.tb-label'), 'no broken combined-class selector remains');
+  });
+  test('window open/close use the macOS spring curve, transform/opacity only (web-perf CLS)', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('cubic-bezier(0.22,1,0.36,1)'), 'spring curve present');
+    assert.ok(css.includes('@keyframes winIn{from{opacity:0;transform:scale(.96) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}'), 'winIn animates transform/opacity only');
+    assert.ok(css.includes('.window.closing{animation:winOut .18s cubic-bezier(0.22,1,0.36,1) forwards}'), 'close animates out');
+    assert.ok(!css.includes('@import'), 'no CSS @import (render-blocking)');
+  });
+  test('close waits for the spring-out, guarded against double-close', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("el.classList.add('closing')"), 'close adds .closing');
+    assert.ok(js.includes("if(el.classList.contains('closing')) return;"), 'double-close guarded');
+    assert.ok(js.includes("},180);"), 'window removed 180ms after close starts');
+  });
+  test('minimize is a genie shrink toward the dock; restore replays the spring-in', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes("el.classList.add('genie')"), 'minimize adds .genie');
+    assert.ok(css.includes('.window.genie{transition:transform .45s cubic-bezier(0.22,1,0.36,1),opacity .45s;transform:translateY(38vh) scale(.06);opacity:0;transform-origin:50% 100%}'), 'genie shrinks to the dock');
+    assert.ok(js.includes("el.style.animation='none'; void el.offsetWidth; el.style.animation='';"), 'restore replays the spring-in');
+  });
+  test('drag floats the window (scale 1.012, deep shadow, velocity tilt)', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes("el.classList.add('dragging')"), 'drag adds .dragging');
+    assert.ok(js.includes("el.style.transform='scale(1.012)';"), 'drag starts at scale 1.012');
+    assert.ok(js.includes("const tilt=Math.max(-2,Math.min(2,vx*0.12));"), 'tilt follows drag velocity, capped at 2deg');
+    assert.ok(js.includes("el.classList.remove('dragging'); el.style.transform='';"), 'drag state cleared on drop');
+    assert.ok(css.includes('.window.dragging{box-shadow:0 28px 60px rgba(0,0,0,0.65);'), 'drag shadow is 0 28px 60px rgba(0,0,0,0.65)');
+  });
+  test('dock magnifies on hover (pointer:fine, rAF-throttled) and bounces on launch', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes("matchMedia('(pointer:fine)')"), 'magnification is mouse-only');
+    assert.ok(js.includes('requestAnimationFrame'), 'magnification is rAF-throttled (INP)');
+    assert.ok(js.includes("b.querySelector('.ico').style.transform='translateY(-'"), 'icons lift + scale by cursor distance');
+    assert.ok(js.includes("b.classList.add('launch')"), 'launch adds .launch');
+    assert.ok(css.includes('.dock-item.launch .ico{animation:dockBounce .5s cubic-bezier(0.22,1,0.36,1)}'), 'launch bounce uses the spring curve');
+    assert.ok(css.includes('@keyframes dockBounce{0%{transform:scale(1)}30%{transform:scale(1.28) translateY(-10px)}60%{transform:scale(.94)}100%{transform:scale(1)}}'), 'bounce keyframes are transform-only');
+  });
+  test('optional macOS theme: traffic lights, frosted titlebar, translucent dock, SF type', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes('<option value="macos">macOS (optional)</option>'), 'macOS offered in Settings');
+    assert.ok(css.includes('body[data-theme="macos"]'), 'macOS theme rules exist');
+    assert.ok(css.includes('background:#ff5f57'), 'close light #ff5f57');
+    assert.ok(css.includes('background:#febc2e'), 'minimize light #febc2e');
+    assert.ok(css.includes('background:#28c840'), 'maximize light #28c840');
+    assert.ok(css.includes("content:'×'") && css.includes("content:'−'") && css.includes("content:'+'"), 'glyphs ×/−/+ on hover');
+    assert.ok(css.includes('backdrop-filter:blur(20px) saturate(1.4)'), 'frosted titlebar');
+    assert.ok(css.includes('font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text"'), 'SF typography stack');
+  });
+});
+
+describe('Step 3 — video wallpapers + Guestbook alignment', () => {
+  test('background video layer exists with the required attributes', () => {
+    const html = read('index.html');
+    assert.ok(html.includes('<video id="bg-video" autoplay loop muted playsinline preload="metadata"'), 'video layer: autoplay loop muted playsinline preload=metadata');
+    const css = read('css/styles.css');
+    assert.ok(css.includes('#bg-video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none'), 'video is full-bleed, cover, pointer-events none');
+    assert.ok(css.includes('body[data-bg="video-rain"],body[data-bg="video-neon"],body[data-bg="video-custom"]{background:#000}'), 'black body behind videos');
+  });
+  test('video presets are local files, small enough for the 20-chunk KV limit', () => {
+    assert.ok(exists('public/assets/bg-video-rain.webm'), 'rain video exists');
+    assert.ok(exists('public/assets/bg-video-neon.webm'), 'neon video exists');
+    assert.ok(exists('public/assets/bg-video-rain.jpg'), 'rain poster exists');
+    assert.ok(exists('public/assets/bg-video-neon.jpg'), 'neon poster exists');
+    for (const f of ['public/assets/bg-video-rain.webm', 'public/assets/bg-video-neon.webm', 'public/assets/bg-video-gojo.webm', 'public/assets/bg-video-breach.webm']) {
+      const bytes = fs.statSync(path.join(ROOT, f)).size;
+      assert.ok(bytes < 850000, f + ' is ' + bytes + ' bytes — under the ~900KB chunk budget');
+    }
+    assert.ok(exists('public/assets/bg-video-gojo-desktop.mp4'), 'user desktop original (Gojo 1080p) is saved');
+    assert.ok(exists('public/assets/bg-video-data-breach.mp4'), 'user Data Breach original is saved');
+  });
+  test('applyBackground switches the video layer and picks src/poster per preset', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("const VIDEO_PRESETS={'video-rain':{src:'assets/bg-video-rain.webm',poster:'assets/bg-video-rain.jpg'},'video-neon':{src:'assets/bg-video-neon.webm',poster:'assets/bg-video-neon.jpg'},'video-gojo':{src:'assets/bg-video-gojo.webm',poster:'assets/bg-video-gojo.jpg'},'video-breach':{src:'assets/bg-video-breach.webm',poster:'assets/bg-video-breach.jpg'}}"), 'video preset registry (incl. user Gojo + Data Breach)');
+    assert.ok(js.includes("function isVideoBg(s){ return s==='video-custom' || !!VIDEO_PRESETS[s]; }"), 'video style detection');
+    assert.ok(js.includes("v.poster=videoPosterFor(bgSettings.style);"), 'poster fallback is set');
+    assert.ok(js.includes("v.style.display='block';"), 'video shown in video mode');
+    assert.ok(js.includes("} else { v.pause(); v.style.display='none'; }"), 'video hidden + paused in static mode');
+  });
+  test('video pauses when the tab hides or reduced motion is on', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("document.addEventListener('visibilitychange', maybePlayVideo);"), 'pause on tab hidden');
+    assert.ok(js.includes("matchMedia('(prefers-reduced-motion: reduce)')"), 'reduced-motion check');
+    assert.ok(js.includes("function videoShouldPlay(){ return isVideoBg(bgSettings.style) && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches; }"), 'play guard combines both conditions');
+  });
+  test('worker serves .webm/.mp4 with the right MIME type', () => {
+    const w = read('scripts/kv-worker.js');
+    assert.ok(w.includes('".webm": "video/webm"'), '.webm MIME type');
+    assert.ok(w.includes('".mp4": "video/mp4"'), '.mp4 MIME type');
+  });
+  test('wallpaper switcher offers videos everywhere (QS, context menu, Settings)', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("const BG_ORDER=['assassin','hacker','anime','skull','mystic','itachi','video-rain','video-neon','video-gojo','video-breach'];"), 'single cycle order incl. videos');
+    assert.ok(js.includes("else if(k==='wallpaper'){ cycleWallpaper(); }"), 'Quick Settings cycles via the shared order');
+    assert.ok(js.includes('<option value="video-rain">Matrix Rain — video</option>'), 'Settings offers Matrix Rain video');
+    assert.ok(js.includes('<option value="video-neon">Neon Grid — video</option>'), 'Settings offers Neon Grid video');
+    assert.ok(js.includes('<option value="video-custom">Custom video URL…</option>'), 'Settings offers a custom video URL');
+    assert.ok(js.includes('id="set-bg-url"'), 'custom URL input exists');
+    assert.ok(js.includes("bgSettings.videoUrl"), 'custom URL is persisted in ciago_bg');
+  });
+  test('Guestbook form: equal 40px height, 8px radius, centred, gap 10px; stacks below 640px', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes('<div class="gb-form">'), 'Guestbook uses the .gb-form class');
+    assert.ok(!js.includes('display:flex;gap:8px;margin-top:12px'), 'old inline-flex form row is gone');
+    assert.ok(css.includes('.gb-form{display:flex;gap:10px;margin-top:12px;align-items:center}'), 'form row: gap 10px, items-center');
+    assert.ok(css.includes('.gb-form input,.gb-form button{height:40px;border-radius:8px}'), 'name/message/Sign share h-10 + rounded-lg');
+    assert.ok(css.includes('@media (max-width:639px){.gb-form{flex-direction:column;align-items:stretch}.gb-form #gb-name{width:100%}}'), 'stacks full-width below 640px');
+  });
+  test('notification list scrolls with a hidden scrollbar (user, 2026-11-29)', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('.notif-list{') && css.includes('overflow-y:auto'), 'notification list stays scrollable');
+    assert.ok(css.includes('scrollbar-width:none'), 'scrollbar hidden in Firefox');
+    assert.ok(css.includes('.notif-list::-webkit-scrollbar{display:none'), 'scrollbar hidden in Chrome/Safari/Edge');
+  });
+});

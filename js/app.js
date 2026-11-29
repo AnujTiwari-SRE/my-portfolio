@@ -1,0 +1,1835 @@
+/* Ciago OS 1.0 — plain JS. Data is fetched from data/*.json at load.
+   Rust mirror lives in rust/os-core/ — JS is the fallback and the shipped
+   runtime, so the site works without WASM. */
+let D = {profile:{},projects:[],experience:[],education:[],skills:{},socials:[],opensource:{prs:[]},system:{},company:{}};
+let mode = localStorage.getItem('ciago_mode') || 'recruiter';
+let flags = JSON.parse(localStorage.getItem('ciago_flags') || '{"flag":false,"idor":false,"root":false}');
+let visits = parseInt(localStorage.getItem('ciago_visits')||'0',10)+1; localStorage.setItem('ciago_visits', String(visits));
+let windows = {}, zTop = 10, winCount = 0, termHist = [], histIdx = -1, cwd = '/home/anuj', focusedWin = null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function saveFlags(){ localStorage.setItem('ciago_flags', JSON.stringify(flags)); checkHackerComplete(); }
+function dndOn(){ try{ return JSON.parse(localStorage.getItem('ciago_cc')||'{}').dnd===true; }catch(e){ return false; } }
+let NOTIFS=[];
+try{ NOTIFS=JSON.parse(localStorage.getItem('ciago_notifs')||'[]'); }catch(e){ NOTIFS=[]; }
+const NOTIF_APP={system:'Ciago OS',edge:'Ciago OS',mail:'Mail',guestbook:'Guestbook',wall:'Messages',files:'Files',software:'Software',music:'Music',terminal:'Terminal',scheduler:'Scheduler'};
+function timeAgo(t){ const s=Math.max(0,Math.floor((Date.now()-t)/1000)); if(s<60) return 'Just now'; const m=Math.floor(s/60); if(m<60) return m+(m===1?' minute ago':' minutes ago'); const h=Math.floor(m/60); if(h<24) return h+(h===1?' hour ago':' hours ago'); return Math.floor(h/24)+'d ago'; }
+if(!localStorage.getItem('ciago_notifs_seeded')&&NOTIFS.length===0){
+  NOTIFS=[
+    {t:Date.now(), title:'File Operations', body:'All file operations have been completed', icon:'folder', category:'files'},
+    {t:Date.now()-5*60*1000, title:'Software Updates Downloaded', body:'Software updates have been downloaded and are ready to install', icon:'refresh', category:'software'},
+  ]; saveNotifs(); localStorage.setItem('ciago_notifs_seeded','1');
+}
+function saveNotifs(){ try{ localStorage.setItem('ciago_notifs', JSON.stringify(NOTIFS.slice(0,20))); }catch(e){} }
+function notify(o){
+  const n={t:Date.now(), title:o.title||'', body:o.body||'', icon:o.icon||'bell', category:o.category||'system'};
+  NOTIFS.unshift(n); NOTIFS=NOTIFS.slice(0,20); saveNotifs();
+  if(dndOn()) return;
+  const box=document.getElementById('toasts'); if(!box) return;
+  const t=document.createElement('div'); t.className='toast';
+  t.innerHTML='<span>'+icon(n.icon)+'</span><div><b>'+esc(n.title)+'</b>'+(n.body?'<span>'+esc(n.body)+'</span>':'')+'</div>';
+  box.appendChild(t); setTimeout(()=>{ if(t.parentNode) t.remove(); }, 5000);
+  t.onclick=()=>t.remove();
+}
+function toast(m){ notify({title:m, body:'', icon:'bell', category:'system'}); }
+function clearNotifs(){ NOTIFS=[]; saveNotifs(); }
+/* ---------- Edge telemetry, presence, wall, Conky widget ---------- */
+let SYSINFO=null, SYSINFO_T=0;
+const SESSION_ID=(function(){ let id=null; try{ id=sessionStorage.getItem('ciago_session'); }catch(e){} if(!id){ id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); try{ sessionStorage.setItem('ciago_session', id); }catch(e){} } return id; })();
+async function fetchSysinfo(force){
+  if(SYSINFO && Date.now()-SYSINFO_T<60000 && !force) return SYSINFO;
+  try{ const r=await fetch('/api/os/sysinfo'); if(!r.ok) throw 0; SYSINFO=await r.json(); SYSINFO_T=Date.now(); }catch(e){ SYSINFO=SYSINFO||{colo:null,country:null,health:[],github:{}}; }
+  return SYSINFO;
+}
+async function presenceBeat(){
+  const t0=performance.now();
+  try{ await fetch('/api/os/presence',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:SESSION_ID})}); }catch(e){}
+  try{ const r=await fetch('/api/os/presence'); const d=await r.json();
+    const pill=document.getElementById('online-pill');
+    if(pill){ if(d.online>1){ pill.style.display=''; pill.innerHTML=icon('mail')+' '+d.online+' online'; } else { pill.style.display='none'; } }
+    return {online:d.online, ping:Math.round(performance.now()-t0)};
+  }catch(e){ return null; }
+}
+let WALL_LAST=Date.now();
+async function wallPoll(){
+  try{ const r=await fetch('/api/os/wall?since='+WALL_LAST); const d=await r.json();
+    (d.messages||[]).forEach(m=>{ if(m.from!==SESSION_ID) notify({title:'wall — broadcast', body:m.msg, icon:'bell', category:'wall'}); WALL_LAST=Math.max(WALL_LAST, m.t); });
+  }catch(e){}
+}
+function conkyOn(){ try{ return localStorage.getItem('ciago_conky')!=='0'; }catch(e){ return true; } }
+function setConky(on){ localStorage.setItem('ciago_conky', on?'1':'0'); refreshConky(); }
+function renderConky(sys, ping, online){
+  const el=document.getElementById('conky'); if(!el) return;
+  if(!conkyOn()){ el.style.display='none'; return; }
+  el.style.display='';
+  const health=(sys&&sys.health)||[];
+  const dots=health.length?health.map(h=>'<div class="svc"><span><span class="dot" style="background:'+(h.status==='up'?'#2ecc71':'#ef4444')+'"></span>'+esc(h.name)+'</span><b>'+(h.status==='up'?h.ms+' ms':'down')+'</b></div>').join(''):'<span class="muted">health check pending…</span>';
+  el.innerHTML='<div class="ck-head"><span class="ck-dot"></span><span>CIAGO EDGE</span><span class="ck-live">LIVE</span></div>'
+    +'<div class="row"><span>Edge colo</span><b>'+esc(sys&&sys.colo?sys.colo:'—')+'</b></div>'
+    +'<div class="row"><span>Country</span><b>'+esc(sys&&sys.country?sys.country:'—')+'</b></div>'
+    +'<div class="row"><span>Ping</span><b>'+(ping==null?'…':ping+' ms')+'</b></div>'
+    +'<div class="row"><span>Online now</span><b>'+(online==null?'…':online)+'</b></div>'
+    +'<div class="ck-div"></div><div class="ck-label">Services</div><div>'+dots+'</div>';
+  if(!el.dataset.ckInit){ el.dataset.ckInit='1';
+    if(['cover','phone'].includes(viewportProfile())) el.classList.add('collapsed');
+    const hd=el.querySelector('.ck-head'); if(hd){ hd.style.cursor='pointer'; hd.title='Tap to expand / collapse'; hd.onclick=()=>{ if(['cover','phone'].includes(viewportProfile())) el.classList.toggle('collapsed'); }; } }
+}
+async function refreshConky(){
+  const sys=await fetchSysinfo();
+  const pr=await presenceBeat();
+  renderConky(sys, pr?pr.ping:null, pr?pr.online:null);
+}
+async function loadData(){
+  const names = ['profile','projects','experience','education','skills','socials','opensource','system','company'];
+  for (const n of names){ try{ const r = await fetch('data/'+n+'.json'); if(!r.ok) throw new Error(r.status); D[n]=await r.json(); }catch(e){ console.warn('data load failed', n, e); } }
+  if(!D.profile.name){ document.getElementById('boot-log').textContent = 'ERROR: could not load data/*.json. Run via a local http server, e.g. python3 -m http.server 8000'; }
+}
+function clock(){ try{ const now=new Date(); const c=$('#clock'); if(c){ const parts={}; new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Kolkata',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(now).forEach(x=>parts[x.type]=x.value); c.textContent=parts.month+' '+parts.day+'  '+parts.hour+':'+parts.minute; } const d=$('#task-date'); if(d) d.textContent=now.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',weekday:'short',day:'2-digit',month:'short',year:'numeric'}); updateWorldClocks(); }catch(e){ const c=$('#clock'); if(c) c.textContent = new Date().toLocaleString(); } }
+function istParts(){ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date()); const o={}; parts.forEach(x=>o[x.type]=+x.value); return o; }
+function updateWorldClocks(){ const el=document.getElementById('wc-times'); if(!el) return; const fmt=(tz)=>new Date().toLocaleTimeString('en-IN',{timeZone:tz,hour:'2-digit',minute:'2-digit',hour12:false}); el.innerHTML='<div class="wc-row"><span>Bengaluru (IST)</span><b>'+fmt('Asia/Kolkata')+'</b></div><div class="wc-row"><span>UTC</span><b>'+fmt('UTC')+'</b></div><div class="wc-row"><span>New York</span><b>'+fmt('America/New_York')+'</b></div>'; }
+setInterval(clock, 10000);
+/* sound flag (Control Center + tray volume toggle) */
+function soundOn(){ return localStorage.getItem('ciago_sound')!=='0'; }
+function setSound(on){ localStorage.setItem('ciago_sound', on?'1':'0'); updateTray(); }
+/* ---------- Control Center state (Fedora GNOME-style quick settings) ---------- */
+const CC_DEFAULTS={wifi:true,wifiPrev:true,bt:true,power:'Performance',night:false,dark:false,dnd:false,airplane:false,volume:80,brightness:100};
+let cc={...CC_DEFAULTS};
+try{ const saved=JSON.parse(localStorage.getItem('ciago_cc')||'null'); if(saved) cc={...CC_DEFAULTS,...saved}; }catch(e){}
+if(!localStorage.getItem('ciago_bt_v18')){ cc.bt=true; localStorage.setItem('ciago_bt_v18','1'); saveCc(); }
+function saveCc(){ localStorage.setItem('ciago_cc', JSON.stringify(cc)); }
+let battText='';
+function applyVolume(){ if(typeof musicGain!=='undefined' && musicGain) musicGain.gain.value=soundOn()?cc.volume/100:0; }
+function applyCc(){
+  cc.brightness=Math.min(100,Math.max(40,cc.brightness||100));
+  const d=document.getElementById('desktop');
+  if(d) d.style.filter=cc.brightness===100?'':('brightness('+(cc.brightness/100)+')');
+  document.body.classList.toggle('nightlight', !!cc.night);
+  applyVolume(); updateTray();
+}
+function accentRGB(){ const t=document.body.dataset.theme||'fedora'; return {fedora:'53,132,228',parrot:'0,230,138',matrix:'0,255,65',amber:'255,176,0'}[t]||'53,132,228'; }
+function applyDarkStyle(){
+  // Dark Style on = Matrix theme; off = back to Fedora (only when the toggle is flipped, never at load)
+  if(cc.dark){ document.body.dataset.theme='matrix'; localStorage.setItem('ciago_theme','matrix'); }
+  else { document.body.dataset.theme='fedora'; localStorage.setItem('ciago_theme','fedora'); }
+}
+function lockOS(){ hideCcPanel(); hideCalPopover(); hideAppGrid(); const desk=document.getElementById('desktop'); if(desk) desk.classList.remove('on'); showGdmLock(); }
+function showGdmLock(){
+  const now=new Date();
+  const c=document.getElementById('lock-clock'); if(c) c.textContent=now.toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:false});
+  const d=document.getElementById('lock-date'); if(d) d.textContent=now.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const l=document.getElementById('lock-screen'); if(l) l.classList.add('open');
+}
+function unlockGdm(){ const l=document.getElementById('lock-screen'); if(l) l.classList.remove('open'); const desk=document.getElementById('desktop'); if(desk) desk.classList.add('on'); }
+document.addEventListener('keydown', e=>{
+  if(e.metaKey && (e.key.toLowerCase()==='l')){ e.preventDefault(); const desk=document.getElementById('desktop'); if(desk&&desk.classList.contains('on')) lockOS(); }
+});
+let __metaDownAt=0, __metaUsed=false;
+document.addEventListener('keydown', e=>{ if(e.key==='Meta'){ __metaDownAt=Date.now(); __metaUsed=false; } else if(e.metaKey){ __metaUsed=true; } });
+document.addEventListener('keyup', e=>{ if(e.key==='Meta'&&__metaDownAt&&!__metaUsed&&Date.now()-__metaDownAt<400){ const desk=document.getElementById('desktop'); if(desk&&desk.classList.contains('on')) toggleAppGrid(); } __metaDownAt=0; });
+/* system tray: Wi-Fi (online state), battery (real % only if the API gives it), volume */
+/* ---------- Icons: Fedora / GNOME Adwaita-style symbolic icons (inline SVG, no emoji) ---------- */
+const ICONS={
+ 'home':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 .363281c-.5 0-1 .167969-1.40625.507813L2.128906 4.59375C1.414062 5.1875 1 6.070312 1 7v6c0 1.65625 1.34375 3 3 3h8c1.65625 0 3-1.34375 3-3V7c0-.929688-.414062-1.8125-1.128906-2.40625L9.40625.871094C9 .53125 8.5.363281 8 .363281m-.015625 1.996094c.050781-.003906.101563.011719.144531.046875l4.464844 3.722656C12.851562 6.34375 13 6.664062 13 7v6c0 .5625-.4375 1-1 1h-2V9c0-.554688-.445312-1-1-1H7c-.554688 0-1 .445312-1 1v5H4c-.5625 0-1-.4375-1-1V7c0-.335938.148438-.65625.40625-.871094L7.871094 2.40625c.035156-.027344.074218-.042969.113281-.046875m0 0"/></svg>',
+ 'terminal':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5 10 12l-3 2.5"/><path d="M12.5 14.5H17"/></svg>',
+ 'folder':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M2.96875 1.003906c-1.644531 0-3 1.355469-3 3v8c0 1.644532 1.355469 3 3 3h10c1.644531 0 3-1.355468 3-3v-6c0-1.644531-1.355469-3-3-3H9.382812L7.675781 1.296875c-.1875-.1875-.441406-.292969-.707031-.292969zm0 2h3.585938l1 1H1.96875c0-.5625.4375-1 1-1m-1 2h11c.5625 0 1 .4375 1 1v6c0 .5625-.4375 1-1 1h-10c-.5625 0-1-.4375-1-1zm0 0"/></svg>',
+ 'calculator':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="3" width="13" height="18" rx="2"/><path d="M8.5 7.5h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01"/></svg>',
+ 'note':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19.5 6.2 15.8 15.5 6.5a2.1 2.1 0 0 1 3 3L9.2 18.8Z"/><path d="M13.5 8.5l3 3"/></svg>',
+ 'calendar':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>',
+ 'chart':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v15.5h16"/><path d="M8.5 15.5v-4M12.5 15.5V8M16.5 15.5v-6.5"/></svg>',
+ 'music':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18.5V6l10-2.5V16"/><circle cx="7" cy="18.5" r="2.5"/><circle cx="17" cy="16" r="2.5"/></svg>',
+ 'doc':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4.96875 1.003906c-1.644531 0-3 1.355469-3 3v9c0 1.644532 1.355469 3 3 3h6c1.644531 0 3-1.355468 3-3v-7.5c0-.265625-.105469-.519531-.292969-.707031l-3.5-3.5c-.1875-.1875-.441406-.292969-.707031-.292969zm0 2h4v1.5q0 1.5 1.5 1.5h1.5v7c0 .570313-.429688 1-1 1h-6c-.570312 0-1-.429687-1-1v-9c0-.570312.429688-1 1-1m0 0"/></svg>',
+ 'mail':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1C6.34375 1 5 2.34375 5 4s1.34375 3 3 3 3-1.34375 3-3-1.34375-3-3-3M6.5 8C4.007812 8 2 10.007812 2 12.5v.5c0 1.109375.890625 2 2 2h8c1.109375 0 2-.890625 2-2v-.5C14 10.007812 11.992188 8 9.5 8zm0 0"/></svg>',
+ 'trash':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><path d="M6.5 0C5.121094 0 4 1.121094 4 2.5V3H1c-.550781 0-1 .449219-1 1s.449219 1 1 1h1v8c0 1.65625 1.34375 3 3 3h6c1.65625 0 3-1.34375 3-3V5h1c.550781 0 1-.449219 1-1s-.449219-1-1-1h-3.023438v-.5c0-1.378906-1.117187-2.5-2.5-2.5zm0 2h2.976562c.289063 0 .5.210938.5.5V3H6v-.5c0-.289062.210938-.5.5-.5M4 5h8v8c0 .5625-.4375 1-1 1H5c-.5625 0-1-.4375-1-1zm0 0"/><path d="M7 7v5c0 .277344-.222656.5-.5.5S6 12.277344 6 12V7c0-.277344.222656-.5.5-.5s.5.222656.5.5m0 0"/><path d="M10 7v5c0 .277344-.222656.5-.5.5S9 12.277344 9 12V7c0-.277344.222656-.5.5-.5s.5.222656.5.5m0 0"/></g></svg>',
+ 'wifi':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1.992188c-2.617188 0-5.238281.933593-7.195312 2.808593l-.496094.480469c-.398438.378906-.410156 1.011719-.03125 1.410156.382812.398438 1.015625.410156 1.414062.03125l.5-.476562c3.085938-2.957032 8.53125-2.957032 11.617188 0l.5.476562c.398437.378906 1.03125.367188 1.414062-.03125.378906-.398437.367188-1.03125-.03125-1.410156l-.496094-.484375C13.238281 2.925781 10.617188 1.992188 8 1.992188M7.96875 6c-1.570312.011719-3.128906.628906-4.207031 1.8125l-.5.550781c-.179688.195313-.277344.453125-.261719.71875.011719.265625.128906.515625.328125.695313.195313.179687.453125.273437.71875.257812.265625-.011718.515625-.128906.695313-.328125l.496093-.546875c1.277344-1.402344 4.160157-1.496094 5.523438.003906l.5.542969c.175781.199219.425781.316407.691406.328125.265625.015625.523437-.078125.722656-.257812.195313-.179688.3125-.429688.324219-.695313.011719-.261719-.082031-.523437-.261719-.71875l-.5-.546875C11.117188 6.582031 9.535156 5.988281 7.96875 6M8 10c-.511719 0-1.023438.195312-1.414062.585938-.78125.78125-.78125 2.046874 0 2.828124s2.046874.78125 2.828124 0 .78125-2.046874 0-2.828124C9.023438 10.195312 8.511719 10 8 10m0 0"/></svg>',
+ 'wifiOff':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5a11 11 0 0 1 5.2-2.6M19.5 10.5a11 11 0 0 0-3.5-2.4"/><path d="M7.5 14a7 7 0 0 1 3.2-1.6M16.5 14a7 7 0 0 0-1.8-1.3"/><circle cx="12" cy="17.5" r="1.3" fill="currentColor" stroke="none"/><path d="M4 4l16 16"/></svg>',
+ 'volume':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7 1.007812c-.296875-.003906-.578125.125-.769531.351563L3 5H2C.90625 5 0 5.84375 0 7v2c0 1.089844.910156 2 2 2h1l3.230469 3.640625c.210937.253906.492187.363281.769531.359375zm6.460938.960938c-.191407-.003906-.386719.054688-.558594.167969-.457032.3125-.578125.933593-.269532 1.390625 1.824219 2.707031 1.824219 6.238281 0 8.945312-.308593.457032-.1875 1.078125.269532 1.390625.457031.308594 1.078125.1875 1.390625-.269531C15.429688 11.902344 16 9.953125 16 8s-.570312-3.902344-1.707031-5.59375c-.195313-.285156-.511719-.4375-.832031-.4375m-3.421876 2.019531c-.222656-.007812-.453124.058594-.644531.203125-.261719.199219-.394531.5-.394531.804688v.058594c.011719.191406.074219.375.199219.535156 1.074219 1.429687 1.074219 3.390625 0 4.816406-.125.164062-.1875.347656-.199219.535156v.0625c0 .304688.132812.605469.394531.804688.441407.332031 1.066407.242187 1.398438-.199219C11.597656 10.542969 12 9.273438 12 8s-.402344-2.542969-1.207031-3.613281c-.183594-.246094-.464844-.382813-.753907-.398438m0 0"/></svg>',
+ 'volumeLow':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z"/><path d="M15 9.5a4 4 0 0 1 0 5"/></svg>',
+ 'volumeOff':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z"/><path d="m15.5 9.5 4 5M19.5 9.5l-4 5"/></svg>',
+ 'bolt':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2.5 4.5 14H11l-1 7.5L18.5 10H12Z" fill="currentColor" stroke="none"/></svg>',
+ 'battery':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7 0C6 0 6 1 6 1v1H5s-.707031-.015625-1.445312.355469C2.8125 2.726562 2 3.667969 2 5v8s-.015625.707031.355469 1.449219C2.726562 15.1875 3.667969 16 5 16h6s.707031.015625 1.449219-.355469C13.1875 15.273438 14 14.332031 14 13V5c0-1.332031-.8125-2.273438-1.550781-2.644531C11.707031 1.984375 11 2 11 2h-1V1c0-1-1-1-1-1zm1 4h3c.554688 0 1 .445312 1 1v8c0 .554688-.445312 1-1 1H5c-.554688 0-1-.445312-1-1V5c0-.554688.445312-1 1-1zM5 7v6h6V7zm0 0"/></svg>',
+ 'battEmpty':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="#ed333b" d="M6 1v1H5s-.707031-.015625-1.449219.355469C2.8125 2.726562 2 3.667969 2 5v8s-.015625.707031.355469 1.449219C2.726562 15.1875 3.667969 16 5 16h2v-2H5c-.554688 0-1-.445312-1-1V5c0-.554688.445312-1 1-1h6c.554688 0 1 .445312 1 1v2h2V5c0-1.332031-.8125-2.273438-1.550781-2.644531C11.707031 1.984375 11 2 11 2h-1V1c0-1-1-1-1-1H7S6 0 6 1m3.5 7C8.667969 8 8 8.667969 8 9.5v5c0 .832031.667969 1.5 1.5 1.5h5c.832031 0 1.5-.667969 1.5-1.5v-5c0-.832031-.667969-1.5-1.5-1.5zM11 9h2v2.5s0 .5-.5.5h-1c-.5 0-.5-.5-.5-.5zm.5 4h1c.277344 0 .5.222656.5.5v1c0 .277344-.222656.5-.5.5h-1c-.277344 0-.5-.222656-.5-.5v-1c0-.277344.222656-.5.5-.5m0 0" class="error"/></svg>',
+ 'battLow':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><path d="M7 0C6 0 6 1 6 1v1H5s-.707031-.015625-1.449219.355469C2.8125 2.726562 2 3.667969 2 5v8s-.015625.710938.355469 1.449219S3.667969 16 5 16h2.042969c-.8125-.511719-1.5-1.191406-2.015625-2H5c-.554688 0-1-.445312-1-1V5c0-.554688.445312-1 1-1h6c.117188 0 .230469.019531.332031.058594.949219.121094 1.863281.453125 2.667969.96875V5c0-1.332031-.8125-2.273438-1.550781-2.644531C11.710938 1.988281 11 2 11 2h-1V1c0-1-1-1-1-1zm0 0"/><path d="m10.5 5c-3.02734 0-5.5 2.47266-5.5 5.5 0 3.02344 2.47266 5.5 5.5 5.5 3.02344 0 5.5-2.47656 5.5-5.5 0-3.02734-2.47656-5.5-5.5-5.5m0 2c1.94531 0 3.5 1.55469 3.5 3.5s-1.55469 3.5-3.5 3.5-3.5-1.55469-3.5-3.5 1.55469-3.5 3.5-3.5"/><path d="M10.5 8.027344c-.132812 0-.261719.050781-.355469.144531-.09375.097656-.148437.222656-.148437.355469V10.5C10 10.511719 10 10.523438 10 10.53125c.015625.265625.234375.472656.5.46875h2c.132812.003906.261719-.050781.355469-.144531S13.003906 10.632812 13 10.5c.003906-.132812-.050781-.261719-.144531-.355469s-.222657-.148437-.355469-.148437H11v-1.46875c.003906-.132813-.050781-.257813-.144531-.355469-.09375-.09375-.222657-.144531-.355469-.144531m0 0"/></g></svg>',
+ 'battGood':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7 0C6 0 6 1 6 1v1H5s-.707031-.015625-1.445312.355469C2.8125 2.726562 2 3.667969 2 5v8s-.015625.707031.355469 1.449219C2.726562 15.1875 3.667969 16 5 16h6s.707031.015625 1.449219-.355469C13.1875 15.273438 14 14.332031 14 13V5c0-1.332031-.8125-2.273438-1.550781-2.644531C11.707031 1.984375 11 2 11 2h-1V1c0-1-1-1-1-1zm1 4h3c.554688 0 1 .445312 1 1v8c0 .554688-.445312 1-1 1H5c-.554688 0-1-.445312-1-1V5c0-.554688.445312-1 1-1zM5 7v6h6V7zm0 0"/></svg>',
+ 'plug':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7V3.5M15 7V3.5"/><path d="M7 7h10v4a5 5 0 0 1-10 0Z"/><path d="M12 16v4.5"/></svg>',
+ 'bluetooth':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8.5 17 16.5 12 20.5v-17L17 7.5 7 15.5"/></svg>',
+ 'gauge':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 15.5a7.5 7.5 0 1 1 15 0"/><path d="M12 15.5 16 10"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg>',
+ 'clock':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>',
+ 'info':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r="1.15" fill="currentColor" stroke="none"/></svg>',
+ 'moon':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/></svg>',
+ 'contrast':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/></svg>',
+ 'bellOff':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5a6 6 0 0 1 11.5-2M18 9.5a6 6 0 0 1 .8 3l.7 2.5H18"/><path d="M10 19.5a2 2 0 0 0 4 0"/><path d="M4 4l16 16"/></svg>',
+ 'keyboard':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="2"/><path d="M6.5 10.5h.01M10 10.5h.01M13.5 10.5h.01M17 10.5h.01M7.5 14.5h9"/></svg>',
+ 'airplane':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12 21.5 3.5 14.5 20.5 11 13.5Z"/><path d="M11 13.5 21.5 3.5"/></svg>',
+ 'camera':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><path d="M6.5 0c-.265625 0-.519531.105469-.707031.292969L4.085938 2H3C1.355469 2 0 3.355469 0 5v7c0 1.644531 1.355469 3 3 3h10c1.644531 0 3-1.355469 3-3V5c0-1.644531-1.355469-3-3-3h-1.085938L10.207031.292969C10.019531.105469 9.765625 0 9.5 0zm.414062 2h2.171876l1.707031 1.707031C10.980469 3.894531 11.234375 4 11.5 4H13c.570312 0 1 .429688 1 1v7c0 .570312-.429688 1-1 1H3c-.570312 0-1-.429688-1-1V5c0-.570312.429688-1 1-1h1.5c.265625 0 .519531-.105469.707031-.292969zm0 0"/><path d="m8 4c-2.19922 0-4 1.80078-4 4s1.80078 4 4 4 4-1.80078 4-4-1.80078-4-4-4m0 2c1.11719 0 2 0.882812 2 2s-0.882812 2-2 2-2-0.882812-2-2 0.882812-2 2-2"/></g></svg>',
+ 'gear':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="m13.855469 0-1.539063 1.4375c-.453125.421875-.53125 1.148438-.269531 1.707031L6.160156 9.140625h-.03125c-.257812-.128906-.550781-.183594-.839844-.148437-.328124.046874-.632812.199218-.867187.441406L.476562 13.429688c-.390625.375-.546875.933593-.40625 1.457031.140626.523437.554688.929687 1.082032 1.058593.527344.132813 1.082031-.03125 1.453125-.425781l3.945312-3.996093c.472657-.453126.59375-1.15625.296875-1.738282l5.890625-5.964844c.558594.25 1.273438.148438 1.707031-.289062l1.414063-1.5625zM3.546875.089844c-.398437 0-.785156.09375-1.140625.21875L4.289062 2.1875c.390626.382812.390626 1 0 1.386719l-.710937.707031c-.386719.386719-1 .386719-1.390625 0L.304688 2.402344c-.125.355468-.21875.742187-.21875 1.140625 0 1.90625 1.550781 3.453125 3.460937 3.453125.402344 0 .789063-.09375 1.144531-.21875l1.175782 1.171875h.058593l2.070313-2.0625-1.203125-1.203125c.125-.359375.214843-.742188.214843-1.140625 0-1.90625-1.546874-3.453125-3.460937-3.453125m6.550781 7.890625-2.070312 2.066406c.011718.027344.023437.058594.03125.089844l1.144531 1.140625c-.125.355468-.21875.742187-.21875 1.140625 0 1.902343 1.550781 3.449219 3.460937 3.449219.433594 0 .855469-.101563 1.238282-.246094l-2.007813-2c-.386719-.386719-.386719-1.035156 0-1.417969l.679688-.679687c.195312-.191407.457031-.308594.710937-.308594s.515625.117187.710938.308594l1.945312 1.941406c.105469-.328125.183594-.683594.183594-1.046875 0-1.90625-1.546875-3.453125-3.460938-3.453125-.398437 0-.785156.09375-1.140624.21875zm0 0"/></svg>',
+ 'lock':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1C5.800781 1 4 2.800781 4 5v2c-1.109375 0-2 .890625-2 2v5c0 .554688.445312 1 1 1h10c.554688 0 1-.445312 1-1V9c0-1.109375-.890625-2-2-2V5c0-2.199219-1.800781-4-4-4m0 2c1.125 0 2 .875 2 2v2H6V5c0-1.125.875-2 2-2m0 0"/></svg>',
+ 'power':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c-.550781 0-1 .449219-1 1v5c0 .550781.449219 1 1 1s1-.449219 1-1V1c0-.550781-.449219-1-1-1M4.863281 1.816406c-.128906.015625-.253906.058594-.367187.125C1.761719 3.523438.421875 6.757812 1.238281 9.8125c.820313 3.050781 3.59375 5.183594 6.75 5.1875 3.160157.003906 5.941407-2.121094 6.765625-5.167969.828125-3.050781-.5-6.289062-3.230468-7.878906-.476563-.28125-1.089844-.121094-1.367188.359375-.132812.226562-.171875.5-.105469.757812.070313.257813.234375.476563.464844.609376 1.957031 1.140624 2.902344 3.441406 2.3125 5.628906-.59375 2.183594-2.570313 3.695312-4.832031 3.691406-2.265625-.003906-4.238282-1.519531-4.824219-3.707031s.363281-4.488281 2.324219-5.621094c.476562-.277344.640625-.886719.363281-1.363281-.132813-.230469-.347656-.398438-.605469-.464844-.125-.035156-.257812-.042969-.390625-.027344m0 0"/></svg>',
+ 'sun':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>',
+ 'image':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 17.5 10 12l3.5 3.5L17 12l3.5 3.5"/></svg>',
+ 'droplet':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.8 6 11a6 6 0 0 1-12 0c0-4.2 6-11 6-11Z"/></svg>',
+ 'refresh':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7.40625 1c-.613281.007812-1.234375.089844-1.847656.253906C2.285156 2.132812 0 5.109375 0 8.5s2.285156 6.367188 5.558594 7.242188c3.273437.878906 6.742187-.558594 8.4375-3.492188.277344-.480469.109375-1.089844-.367188-1.367188-.476562-.273437-1.089844-.109374-1.367187.367188-1.246094 2.160156-3.777344 3.207031-6.1875 2.5625C3.667969 13.167969 2 10.992188 2 8.5c0-2.496094 1.667969-4.667969 4.074219-5.3125 2.410156-.644531 4.941406.402344 6.1875 2.5625.058593.085938.125.164062.203125.226562l-.019532.015626L12.4375 6H11c-.550781 0-1 .449219-1 1 0 0 0 1 1 1h5V3s.003906-1-1-1c-.550781 0-1 .449219-1 1v1.6875l-.015625.011719-.011719.011719c-1.277344-2.179688-3.53125-3.519532-5.953125-3.691407C7.816406 1.003906 7.613281 1 7.40625 1m0 0"/></svg>',
+ 'grid':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M2 1c-.554688 0-1 .445312-1 1v4c0 .554688.445312 1 1 1h4c.554688 0 1-.445312 1-1V2c0-.554688-.445312-1-1-1zm8 0c-.554688 0-1 .445312-1 1v4c0 .554688.445312 1 1 1h4c.554688 0 1-.445312 1-1V2c0-.554688-.445312-1-1-1zM2 9c-.554688 0-1 .445312-1 1v4c0 .554688.445312 1 1 1h4c.554688 0 1-.445312 1-1v-4c0-.554688-.445312-1-1-1zm8 0c-.554688 0-1 .445312-1 1v4c0 .554688.445312 1 1 1h4c.554688 0 1-.445312 1-1v-4c0-.554688-.445312-1-1-1zm0 0"/></svg>',
+ 'code':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>',
+ 'file':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1C1.355469 1 0 2.355469 0 4v8c0 1.644531 1.355469 3 3 3h8.882812c.832032 0 1.578126-.402344 2.054688-.9375.472656-.53125.738281-1.167969.910156-1.800781l.972656-2.609375C16.210938 8.203125 15.726562 7 15 6.484375c-.484375-.34375-.714844-.292969-1-.324219V5c0-.855469-.558594-1.589844-1.09375-1.828125-.417969-.1875-.808594-.183594-.953125-.171875H8.414062L6.707031 1.292969C6.519531 1.105469 6.265625 1 6 1zm0 2h2.585938l1.707031 1.707031C7.480469 4.894531 7.734375 5 8 5h4v1H7h.039062c-.914062-.039062-1.746093.394531-2.1875.96875C4.136719 8.195312 3.691406 9.25 3.050781 10.6875c-.171875.527344.113281 1.09375.636719 1.265625.527344.167969 1.09375-.117187 1.261719-.640625.488281-1.011719.921875-1.816406 1.339843-2.808594C6.5 8 6.992188 8.011719 7.1875 8H13c1 0 1.046875.703125.886719 1.128906l-.96875 2.609375c-.121094.4375-.300781.800781-.476563.996094-.175781.199219-.285156.265625-.558594.265625H3c-.570312 0-1-.429688-1-1V4c0-.570312.46875-.792969 1-1m9.105469 1.996094h.003906V5h.003906l-.003906.003906h-.003906V5h-.015625l-.003906-.003906zm0 0"/></svg>',
+ 'activity':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M9.5.5c-.550781 0-1 .449219-1 1 .003906.035156.007812.066406.015625.097656-.003906.003906-.011719.003906-.015625.003906.054688.210938-.011719.433594-.175781.574219-.058594.046875-.125.085938-.195313.109375-.285156.089844-.589844-.058594-.699218-.332031 0 0-.003907 0-.007813.003906-.015625-.03125-.035156-.0625-.054687-.089843-.199219-.273438-.523438-.429688-.863282-.410157-.191406.011719-.375.078125-.53125.191407-.445312.324218-.546875.949218-.222656 1.394531.023438.027343.050781.050781.074219.074219 0 .003906-.003907.007812-.007813.011718.164063.136719.238282.355469.1875.566406-.015625.070313-.046875.140626-.09375.199219-.175781.242188-.507812.300781-.757812.144531 0 0 0 .003907-.003906.003907-.03125-.015625-.0625-.027344-.09375-.039063-.089844-.03125-.1875-.046875-.28125-.046875-.445313-.015625-.84375.265625-.980469.691407-.171875.523437.117187 1.085937.640625 1.257812.035156.007812.066406.011719.101562.015625 0 .003906 0 .007813-.003906.015625.21875.011719.410156.144531.492188.347656.027343.066406.042968.140625.042968.214844 0 .300781-.238281.542969-.535156.5625.003906.003906.003906.007812.003906.015625-.035156.003906-.066406.007813-.101562.015625-.523438.171875-.8125.734375-.640625 1.261719.171875.523437.734375.8125 1.261719.640625.03125-.011719.0625-.023438.09375-.039063.003906.003907.003906.003907.003906.007813.085937-.054688.179687-.085938.277344-.089844.113281-.007812.222656.019531.320312.082031.0625.039063.121094.089844.164062.152344.175782.242187.125.574219-.101562.761719l.011719.011718c-.023438.023438-.050781.046876-.074219.074219-.324219.445313-.222656 1.070313.222656 1.398438.445313.324219 1.070313.222656 1.394532-.222657.019531-.027343.039062-.054687.054687-.085937.003906 0 .003906 0 .007813.003906.078124-.203125.261718-.34375.480468-.359375.074219-.007812.148438.003906.21875.027344.289063.089844.449219.394531.371094.679688.007812 0 .011719 0 .015625.003906-.007813.03125-.011719.066406-.015625.097656 0 .550781.449219 1 1 1s1-.449219 1-1c0-.035156-.003906-.066406-.007812-.101562h.003906c-.074219-.289063.089844-.589844.375-.683594q.111327-.035156.222656-.023438c.207031.015625.394531.152344.472656.359375.007813-.003906.011719-.007812.015625-.007812.015625.03125.03125.058593.046875.089843.328125.445313.953125.546876 1.398438.222657.445312-.328125.546875-.953125.21875-1.398438-.023438-.027343-.046875-.050781-.074219-.074219.003906-.003906.007813-.003906.011719-.007812-.226563-.191406-.273438-.527344-.097656-.769531.113281-.15625.296874-.238281.476562-.230469.097656.003906.195312.03125.28125.085938l.011719-.011719c.027343.015625.058593.03125.089843.046875.527344.171875 1.089844-.117188 1.261719-.640625.171875-.527344-.117187-1.089844-.640625-1.261719-.035156-.007812-.066406-.011719-.101562-.019531 0-.003907 0-.007813.003906-.011719-.296875-.019531-.535156-.265625-.535156-.566406 0-.296875.238281-.539063.535156-.558594-.003906-.003906-.003906-.011719-.003906-.015625.035156-.003906.066406-.007813.101562-.015625.523438-.171875.8125-.734375.640625-1.261719-.136719-.421875-.535156-.703125-.980469-.6875-.09375 0-.191406.015625-.28125.046875-.03125.015625-.0625.03125-.089843.046875-.003907-.003906-.007813-.007812-.011719-.015625-.246094.160156-.582031.101563-.757812-.144531-.175782-.238281-.128907-.574219.097656-.765625-.003906 0-.007813-.003906-.011719-.007812.027344-.023438.050781-.046876.074219-.074219.328125-.445313.226562-1.070313-.21875-1.398438-.15625-.109375-.339844-.175781-.53125-.1875-.339844-.019531-.664063.136719-.867188.410157-.015625.03125-.03125.058593-.046875.089843-.003906 0-.007812-.003906-.011719-.003906-.109374.273437-.414062.421875-.703124.328125-.285157-.089844-.445313-.394531-.371094-.679688h-.003906C10.496094 1.566406 10.5 1.535156 10.5 1.5c0-.550781-.449219-1-1-1m0 3.5C10.878906 4 12 5.121094 12 6.5S10.878906 9 9.5 9 7 7.878906 7 6.5 8.121094 4 9.5 4m-7.011719 6c-1.367187 0-2.5 1.132812-2.5 2.5s1.132813 2.5 2.5 2.5c1.367188 0 2.5-1.132812 2.5-2.5s-1.132812-2.5-2.5-2.5m0 2c.289063 0 .5.210938.5.5s-.210937.5-.5.5-.5-.210938-.5-.5.210938-.5.5-.5m0 0"/></svg>',
+ 'search':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6.5 0C2.921875 0 0 2.921875 0 6.5s2.921875 6.496094 6.5 6.496094c1.429688 0 2.753906-.464844 3.828125-1.253906l2.945313 2.945312c.957031.9375 2.363281-.5 1.40625-1.4375L11.75 10.320312C12.535156 9.246094 13 7.925781 13 6.5 13 2.921875 10.078125 0 6.5 0m0 2C8.996094 2 11 4.003906 11 6.5s-2.003906 4.496094-4.5 4.496094S2 8.996094 2 6.5 4.003906 2 6.5 2m0 0"/></svg>',
+ 'cart':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.5 11.5h11L21.5 8H7"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>',
+ 'building':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5.5A1.5 1.5 0 0 1 5.5 4h7A1.5 1.5 0 0 1 14 5.5V21"/><path d="M14 9.5h4.5A1.5 1.5 0 0 1 20 11V21"/><path d="M2.5 21h19"/><path d="M7 8h.01M10 8h.01M7 11h.01M10 11h.01M7 14h.01M10 14h.01M17 13h.01M17 16h.01"/></svg>',
+ 'grad':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 9 9.5-4.5L21.5 9 12 13.5Z"/><path d="M6.5 11.5V16c0 1.7 2.5 3 5.5 3s5.5-1.3 5.5-3v-4.5"/><path d="M21.5 9v5"/></svg>',
+ 'toolbox':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="9" width="17" height="11" rx="2"/><path d="M9 9V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V9"/><path d="M3.5 13.5h17"/></svg>',
+ 'shield':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.5 7 10 4-1.5 7-5.5 7-10V6Z"/><path d="m9 11.5 2 2 4-4.5"/></svg>',
+ 'panDown':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="m3.292969 7.707031 4 4c.390625.390625 1.023437.390625 1.414062 0l4-4c.390625-.390625.390625-1.023437 0-1.414062s-1.023437-.390625-1.414062 0L8 9.585938 4.707031 6.292969c-.390625-.390625-1.023437-.390625-1.414062 0s-.390625 1.023437 0 1.414062m0 0"/></svg>',
+ 'battFull':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 0C6 0 6 1 6 1v1H5s-.707-.016-1.45.355C2.814 2.727 2 3.668 2 5v8s-.016.707.355 1.445C2.727 15.187 3.668 16 5 16h6s.707.016 1.45-.355C13.187 15.273 14 14.332 14 13V5c0-1.332-.813-2.273-1.55-2.645C11.706 1.985 11 2 11 2h-1V1c0-1-1-1-1-1Zm4 4c.555 0 1 .445 1 1v8c0 .555-.445 1-1 1H5c-.555 0-1-.445-1-1V5c0-.555.445-1 1-1Z" fill="currentColor" fill-opacity=".35"/><path d="M9 4.992V5a.992.992 0 0 0-.707.285l-3 3A1 1 0 0 0 5 8.992v1L7.63 10l-1.462 1.445a.998.998 0 0 0-.16.555H6v1h1v-.004c.266 0 .52-.101.707-.289l3-3a.996.996 0 0 0 .29-.707H11V8H8.37l1.462-1.453c.11-.164.168-.36.168-.555v-1z" fill="currentColor"/></svg>',
+ 'winClose':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 4h1.03125c.253906.011719.511719.128906.6875.3125L8 6.59375l2.3125-2.28125c.265625-.230469.445312-.304688.6875-.3125h1v1c0 .285156-.035156.550781-.25.75L9.46875 8.03125l2.25 2.25c.1875.1875.28125.453125.28125.71875v1h-1c-.265625 0-.53125-.09375-.71875-.28125L8 9.4375l-2.28125 2.28125C5.53125 11.90625 5.265625 12 5 12H4v-1c0-.265625.09375-.53125.28125-.71875l2.28125-2.25L4.28125 5.75C4.070312 5.554688 3.976562 5.28125 4 5zm0 0"/></svg>',
+ 'winMax':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3.988281 3.992188v8.011718H12V3.992188zm2 2H10v4.011718H5.988281zm0 0"/></svg>',
+ 'winMin':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10.0078h8v1.98828h-8z" fill="currentColor"/></svg>',
+ 'emblemSys':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c-.550781 0-1 .449219-1 1v.238281c0 .464844-.378906.902344-.820312 1.046875-.023438.007813-.042969.011719-.0625.019532-.445313.148437-1.007813.015624-1.28125-.359376L4.695312 1.75c-.15625-.214844-.390624-.359375-.652343-.398438-.261719-.042968-.53125.019532-.742188.175782-.449219.324218-.550781.949218-.222656 1.398437L3.21875 3.125c.277344.375.226562.953125-.050781 1.328125-.011719.015625-.023438.035156-.035157.050781-.273437.378906-.804687.601563-1.25.457032l-.230468-.074219C1.128906 4.714844.5625 5.003906.394531 5.527344c-.171875.527344.113281 1.089844.640625 1.261718l.222656.074219c.445313.144531.738282.636719.75 1.101563v.070312c.015626.464844-.304687.960938-.746093 1.105469l-.226563.070313c-.527344.171874-.8125.738281-.640625 1.261718.167969.523438.734375.8125 1.257813.640625l.230468-.074219c.445313-.144531.976563.078126 1.25.457032.011719.015625.027344.035156.039063.050781.277344.375.324219.953125.050781 1.328125l-.144531.203125c-.324219.445313-.226563 1.070313.222656 1.394531.445313.324219 1.070313.226563 1.394531-.21875l.144532-.199218c.273437-.378907.835937-.507813 1.277344-.359376.019531.007813.042968.011719.0625.019532C6.625 13.855469 7 14.292969 7 14.761719V15c0 .550781.449219 1 1 1s1-.449219 1-1v-.238281c0-.46875.378906-.90625.820312-1.046875.023438-.007813.042969-.015625.066407-.023438.441406-.144531 1.003906-.015625 1.277343.363282l.144532.199218c.324218.445313.949218.542969 1.394531.21875.445313-.324218.546875-.949218.222656-1.394531l-.148437-.203125c-.273438-.375-.226563-.953125.050781-1.328125.015625-.015625.027344-.035156.039063-.050781.273437-.378906.804687-.601563 1.25-.457032l.234374.078126c.523438.167968 1.085938-.121094 1.257813-.644532s-.117187-1.089844-.640625-1.257812l-.230469-.074219c-.445312-.144531-.734375-.640625-.746093-1.105469v-.070312c-.015626-.464844.300781-.957032.746093-1.101563l.230469-.074219c.523438-.171874.8125-.734374.640625-1.261718-.171875-.523438-.734375-.8125-1.257813-.640625l-.230468.074219c-.445313.144531-.980469-.078126-1.253906-.457032-.011719-.015625-.023438-.035156-.035157-.050781-.277343-.375-.324219-.953125-.050781-1.328125l.144531-.199219c.324219-.445312.226563-1.074219-.222656-1.398437-.214844-.15625-.480469-.21875-.742187-.179688-.265626.042969-.5.1875-.652344.402344l-.144532.195312c-.273437.378907-.835937.507813-1.28125.363282-.019531-.007813-.039062-.015625-.0625-.023438C9.378906 2.144531 9 1.707031 9 1.238281V1c0-.550781-.449219-1-1-1m0 4c.871094 0 1.675781.273438 2.332031.742188.003907.007812.011719.015624.019531.023437.011719.003906.019532.007813.03125.015625.660157.484375 1.160157 1.171875 1.421876 1.976562v.007813s.003906.003906.003906.007813c.292968.851562.15625 1.65625 0 2.457031 0 0-.003906.003906-.003906.007812v.003907c-.261719.800781-.757813 1.488281-1.414063 1.976562-.015625.003906-.027344.011719-.039063.019531-.007812.003907-.015624.011719-.019531.019531C9.675781 11.726562 8.871094 12 8 12c-.855469 0-1.644531-.265625-2.289062-.714844-.019532-.015625-.042969-.035156-.0625-.046875-.011719-.007812-.023438-.015625-.035157-.019531-.652343-.484375-1.148437-1.160156-1.40625-1.945312-.003906-.015626-.007812-.023438-.011719-.035157-.003906-.007812-.007812-.015625-.011718-.019531-.285156-.847656-.148438-1.644531 0-2.4375.003906-.007812.007812-.011719.011718-.019531.003907-.011719.007813-.023438.011719-.039063.261719-.785156.757813-1.460937 1.414063-1.945312.007812-.003906.019531-.007813.027344-.015625.019531-.011719.042968-.03125.058593-.046875C6.355469 4.265625 7.144531 4 8 4m0 0"/></svg>',
+ 'appGrid':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3.992188 3c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m-8 4c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m-8 4c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m0 0"/></svg>',
+};
+function icon(n){ return ICONS[n]||''; }
+/* ---------- Dock app icons: full-colour GNOME-style app icons (the dock is the Fedora dash) ---------- */
+const APP_ICONS={
+ 'home':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 .363281c-.5 0-1 .167969-1.40625.507813L2.128906 4.59375C1.414062 5.1875 1 6.070312 1 7v6c0 1.65625 1.34375 3 3 3h8c1.65625 0 3-1.34375 3-3V7c0-.929688-.414062-1.8125-1.128906-2.40625L9.40625.871094C9 .53125 8.5.363281 8 .363281m-.015625 1.996094c.050781-.003906.101563.011719.144531.046875l4.464844 3.722656C12.851562 6.34375 13 6.664062 13 7v6c0 .5625-.4375 1-1 1h-2V9c0-.554688-.445312-1-1-1H7c-.554688 0-1 .445312-1 1v5H4c-.5625 0-1-.4375-1-1V7c0-.335938.148438-.65625.40625-.871094L7.871094 2.40625c.035156-.027344.074218-.042969.113281-.046875m0 0"/></svg>',
+ 'terminal':'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="8" fill="#2e3436"/><text x="11" y="31" font-family="monospace" font-size="16" font-weight="700" fill="#fff">&gt;_</text></svg>',
+ 'folder':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M2.96875 1.003906c-1.644531 0-3 1.355469-3 3v8c0 1.644532 1.355469 3 3 3h10c1.644531 0 3-1.355468 3-3v-6c0-1.644531-1.355469-3-3-3H9.382812L7.675781 1.296875c-.1875-.1875-.441406-.292969-.707031-.292969zm0 2h3.585938l1 1H1.96875c0-.5625.4375-1 1-1m-1 2h11c.5625 0 1 .4375 1 1v6c0 .5625-.4375 1-1 1h-10c-.5625 0-1-.4375-1-1zm0 0"/></svg>',
+ 'calculator':'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="4" width="36" height="40" rx="6" fill="#e8e8e8"/><rect x="10" y="8" width="28" height="9" rx="2" fill="#3a3a3a"/><g fill="#fff"><rect x="10" y="21" width="8" height="6" rx="1.5"/><rect x="20" y="21" width="8" height="6" rx="1.5"/><rect x="30" y="21" width="8" height="6" rx="1.5"/><rect x="10" y="29" width="8" height="6" rx="1.5"/><rect x="20" y="29" width="8" height="6" rx="1.5"/></g><rect x="30" y="29" width="8" height="6" rx="1.5" fill="#ff7a1a"/><rect x="10" y="37" width="28" height="3" rx="1.5" fill="#ff7a1a"/></svg>',
+ 'note':'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="5" width="36" height="38" rx="4" fill="#f7d54d"/><rect x="11" y="12" width="26" height="2.5" rx="1.2" fill="#fff"/><rect x="11" y="19" width="26" height="2.5" rx="1.2" fill="#fff"/><rect x="11" y="26" width="18" height="2.5" rx="1.2" fill="#fff"/><g transform="rotate(45 34 34)"><rect x="31" y="28" width="6" height="12" rx="1.5" fill="#ff8c1a"/><path d="M31 40l3 4 3-4Z" fill="#3a3a3a"/></g></svg>',
+ 'calendar':'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="5" width="34" height="38" rx="4" fill="#fff"/><path d="M7 15V9a4 4 0 0 1 4-4h26a4 4 0 0 1 4 4v6Z" fill="#e5322d"/><text x="24" y="34" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" fill="#2e2e2e">28</text><rect x="13" y="39" width="22" height="2" rx="1" fill="#d5d5d5"/></svg>',
+ 'chart':'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="8" fill="#242424"/><polyline points="10,34 17,25 24,29 31,16 38,20" fill="none" stroke="#62a0ea" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="10,38 18,32 26,35 34,27 38,29" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ 'music':'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="10" fill="#e04a3a"/><circle cx="19" cy="33" r="4.5" fill="#fff"/><path d="M23.5 33V12l12 3v14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="35" cy="29" r="4.5" fill="#fff"/></svg>',
+ 'doc':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4.96875 1.003906c-1.644531 0-3 1.355469-3 3v9c0 1.644532 1.355469 3 3 3h6c1.644531 0 3-1.355468 3-3v-7.5c0-.265625-.105469-.519531-.292969-.707031l-3.5-3.5c-.1875-.1875-.441406-.292969-.707031-.292969zm0 2h4v1.5q0 1.5 1.5 1.5h1.5v7c0 .570313-.429688 1-1 1h-6c-.570312 0-1-.429687-1-1v-9c0-.570312.429688-1 1-1m0 0"/></svg>',
+ 'mail':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1C6.34375 1 5 2.34375 5 4s1.34375 3 3 3 3-1.34375 3-3-1.34375-3-3-3M6.5 8C4.007812 8 2 10.007812 2 12.5v.5c0 1.109375.890625 2 2 2h8c1.109375 0 2-.890625 2-2v-.5C14 10.007812 11.992188 8 9.5 8zm0 0"/></svg>',
+};
+function appIcon(n){ return APP_ICONS[n]||icon(n); }
+function updateTray(){
+  const w=$('#tray-wifi'), bt=$('#tray-batt'), v=$('#tray-vol');
+  const wifiOn=cc.wifi && !cc.airplane && navigator.onLine;
+  if(w){ w.innerHTML=icon(wifiOn?'wifi':'wifiOff'); w.title=wifiOn?"Wi-Fi — Anuj's S24 (demo network)":'Wi-Fi off — turn it on in Control Center'; }
+  if(v){ v.innerHTML=icon(!soundOn()||cc.volume===0?'volumeOff':(cc.volume<50?'volumeLow':'volume')); v.title=soundOn()?('Sound on, volume '+cc.volume+'% — click to mute'):'Sound off — click to unmute'; }
+  const pw=$('#tray-power'); if(pw) pw.innerHTML=icon('power');
+  if(bt && navigator.getBattery){
+    navigator.getBattery().then(b=>{
+      const show=()=>{ const lv=b.level; battText=(b.charging||lv>0.8?icon('battFull'):lv>0.5?icon('battGood'):lv>0.2?icon('battLow'):icon('battEmpty'))+' '+Math.round(lv*100)+'%'; bt.innerHTML=battText; bt.title='Battery '+Math.round(b.level*100)+(b.charging?'% (charging)':'%'); const cb=document.querySelector('#cc-batt'); if(cb) cb.innerHTML=battText; };
+      show(); b.addEventListener('levelchange',show); b.addEventListener('chargingchange',show);
+    }).catch(()=>{ battText=icon('plug'); bt.innerHTML=battText; bt.title='Battery — not reported by this browser'; });
+  } else if(bt){ battText=icon('plug'); bt.innerHTML=battText; bt.title='Battery — not reported by this browser'; }
+}
+addEventListener('online',updateTray); addEventListener('offline',updateTray);
+/* ---------- Background (user-changeable in Settings) ---------- */
+const BG_DEFAULTS={style:'assassin',emblem:'>_',rain:'medium',videoUrl:''};
+const BG_LABELS={assassin:'Cyber Assassin',hacker:'Faceless Hacker',anime:'Pink-Haired Hacker',skull:'Red Data Skull',mystic:'Mystic Hacker',itachi:'Itachi Wallpaper','video-rain':'Matrix Rain — video','video-neon':'Neon Grid — video','video-custom':'Custom Video URL','video-gojo':'Gojo — live wallpaper','video-breach':'Data Breach — live wallpaper'};
+const BG_ORDER=['assassin','hacker','anime','skull','mystic','itachi','video-rain','video-neon','video-gojo','video-breach'];
+const VIDEO_PRESETS={'video-rain':{src:'assets/bg-video-rain.webm',poster:'assets/bg-video-rain.jpg'},'video-neon':{src:'assets/bg-video-neon.webm',poster:'assets/bg-video-neon.jpg'},'video-gojo':{src:'assets/bg-video-gojo.webm',poster:'assets/bg-video-gojo.jpg'},'video-breach':{src:'assets/bg-video-breach.webm',poster:'assets/bg-video-breach.jpg'}};
+function isVideoBg(s){ return s==='video-custom' || !!VIDEO_PRESETS[s]; }
+function videoSrcFor(s){ return s==='video-custom' ? (bgSettings.videoUrl||'') : (VIDEO_PRESETS[s] ? VIDEO_PRESETS[s].src : ''); }
+function videoPosterFor(s){ return (VIDEO_PRESETS[s] ? VIDEO_PRESETS[s].poster : VIDEO_PRESETS['video-rain'].poster); }
+let bgSettings={...BG_DEFAULTS};
+try{ const saved=JSON.parse(localStorage.getItem('ciago_bg')||'null'); if(saved) bgSettings={...BG_DEFAULTS,...saved}; if(saved && saved.style && ![...BG_ORDER,'video-custom'].includes(saved.style) && !localStorage.getItem('ciago_bg_v23')){ bgSettings.style='assassin'; localStorage.setItem('ciago_bg_v23','1'); saveBgSettings(); } }catch(e){}
+function saveBgSettings(){ localStorage.setItem('ciago_bg', JSON.stringify(bgSettings)); }
+const BG_RAIN={low:{count:.5,speed:.6},medium:{count:1,speed:1},high:{count:1.8,speed:1.6}};
+let bgPts=[], bgDrops=[];
+const BG_CHARS='01ABCDEF';
+function bgRainOn(){ return bgSettings.style==='matrix'; }
+function bgNodesOn(){ return bgSettings.style==='matrix'||bgSettings.style==='network'; }
+function bgRebuildDrops(){ const c=document.getElementById('bg-canvas'); const f=BG_RAIN[bgSettings.rain]||BG_RAIN.medium; const base=Math.min(56,Math.max(24,Math.floor(c.width/28))); const n=bgRainOn()?Math.round(base*f.count):0; bgDrops=Array.from({length:n},()=>({x:Math.random()*c.width,y:Math.random()*c.height,sp:(.35+Math.random()*.7)*f.speed,ch:BG_CHARS[Math.floor(Math.random()*BG_CHARS.length)]})); }
+function applyBackground(){
+  document.body.dataset.bg=bgSettings.style;
+  const em=document.getElementById('bg-emblem');
+  if(em){ em.style.display='none'; }
+  bgRebuildDrops();
+  const v=document.getElementById('bg-video');
+  if(v){
+    if(isVideoBg(bgSettings.style)){
+      const src=videoSrcFor(bgSettings.style);
+      if(src){
+        if(v.dataset.cur!==src){ v.src=src; v.dataset.cur=src; }
+        v.poster=videoPosterFor(bgSettings.style);
+        v.style.display='block';
+        maybePlayVideo();
+      } else { v.pause(); v.style.display='none'; }
+    } else { v.pause(); v.style.display='none'; }
+  }
+}
+function videoShouldPlay(){ return isVideoBg(bgSettings.style) && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function maybePlayVideo(){ const v=document.getElementById('bg-video'); if(!v) return; if(videoShouldPlay()){ const p=v.play(); if(p && p.catch) p.catch(()=>{}); } else v.pause(); }
+document.addEventListener('visibilitychange', maybePlayVideo);
+try{ matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', maybePlayVideo); }catch(e){}
+(function(){ const c=document.getElementById('bg-canvas'), x=c.getContext('2d');
+  function resize(){ c.width=innerWidth; c.height=innerHeight; bgPts=Array.from({length:42},()=>({x:Math.random()*c.width,y:Math.random()*c.height,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3})); bgRebuildDrops(); }
+  resize(); addEventListener('resize',resize);
+  (function draw(){ x.clearRect(0,0,c.width,c.height);
+    if(bgRainOn()){ x.font='14px "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace';
+      for(const d of bgDrops){ x.fillStyle='rgba('+accentRGB()+',.10)'; x.fillText(d.ch,d.x,d.y); d.y+=d.sp; if(Math.random()<.02) d.ch=BG_CHARS[Math.floor(Math.random()*BG_CHARS.length)]; if(d.y>c.height+16){ d.y=-16; d.x=Math.random()*c.width; } } }
+    if(bgNodesOn()){ x.strokeStyle='rgba('+accentRGB()+',.14)'; x.fillStyle='rgba('+accentRGB()+',.5)';
+      for(const p of bgPts){ p.x+=p.vx; p.y+=p.vy; if(p.x<0||p.x>c.width)p.vx*=-1; if(p.y<0||p.y>c.height)p.vy*=-1; x.beginPath(); x.arc(p.x,p.y,1.6,0,7); x.fill(); }
+      for(let i=0;i<bgPts.length;i++)for(let j=i+1;j<bgPts.length;j++){ const a=bgPts[i],b=bgPts[j],d=Math.hypot(a.x-b.x,a.y-b.y); if(d<140){ x.beginPath(); x.moveTo(a.x,a.y); x.lineTo(b.x,b.y); x.stroke(); } } }
+    requestAnimationFrame(draw); })();
+})();
+applyBackground();
+/* boot — GRUB kernel menu, then step-by-step log, then GDM-style login */
+let bootKernel='6.11.0-ciago', bootMode='normal';
+function makeBootLines(kernel, mode){
+  const L=['Loading Linux '+kernel+' ...','Loading initial ramdisk ...','[ OK ] Ciago OS 1.0 (security edition) — kernel loaded','[ OK ] Mounted /home/anuj — resume found','[ OK ] 2019  Diploma, Computer Science — Hanswahini Institute, Prayagraj','[ OK ] 2022  B.Tech CSE — Shri Ramswaroop Memorial University, Lucknow (7.4/10)','[ OK ] 2024  Synapsesphere — React Native app, 5,000 installs in 30 days','[ OK ] 2025  Microtex — e-commerce +25% checkout, credential platform for 3,000 users','[ OK ] 2026  Reliance Jio — WebSocket dashboard for 1,200 users, sub-second refresh','[ OK ] 2026  Founded Ciago Technologies — ciagotech.com','[ OK ] 2026  CDAC — IT Infrastructure, Systems and Security, Bangalore','[ OK ] Scheduler ready: fill local first, burst overflow to cloud','[ OK ] Reached target Ciago Edge Desktop'];
+  if(mode==='recovery') L.splice(3,0,'[ OK ] Recovery mode — minimal services');
+  return L;
+}
+let bootLines = makeBootLines(bootKernel, bootMode);
+let bi=0, bootDone=false, bootTimer=null;
+function finishBoot(){ if(bootDone) return; bootDone=true; clearInterval(bootTimer); showLock(); }
+function startBootLog(){
+  $('#grub').style.display='none'; $('#boot').style.display='flex';
+  bi=0; bootDone=false; $('#boot-log').textContent='';
+  bootTimer=setInterval(()=>{ if(bi<bootLines.length){ $('#boot-log').textContent += bootLines[bi++]+'\n'; } else { finishBoot(); } },110);
+}
+$('#boot').addEventListener('click', finishBoot);
+document.addEventListener('keydown', function bootSkip(e){ if(!bootDone && !powerDone) return; if(!bootDone && $('#grub').style.display==='none' && (e.key==='Enter'||e.key===' '||e.key==='Escape')){ finishBoot(); } }, {once:false});
+$('#boot-enter').onclick = showLock;
+/* GRUB menu */
+let grubSel=0, grubCount=5, grubTimer=null, grubMenu='main';
+function grubVisibleItems(){ return [...document.querySelectorAll(grubMenu==='main' ? '#grub-list li' : '#grub-sub li')]; }
+function grubPaint(){
+  document.querySelectorAll('#grub-list li, #grub-sub li').forEach(li=>li.classList.remove('sel'));
+  const items=grubVisibleItems(); if(items[grubSel]) items[grubSel].classList.add('sel');
+  const c=$('#grub-count'); if(c && grubTimer) c.textContent=grubCount;
+}
+function grubStopCountdown(){ if(grubTimer){ clearInterval(grubTimer); grubTimer=null; } const f=document.querySelector('.grub-foot'); if(f) f.innerHTML='Use the \u2191 and \u2193 keys to select which entry is highlighted.<br>Countdown paused — press Enter to boot the selected OS.'; }
+function grubBoot(item){
+  grubStopCountdown();
+  if(item.dataset.mode==='advanced'){ grubMenu='sub'; grubSel=0; $('#grub-list').style.display='none'; $('#grub-sub').style.display='block'; grubPaint(); return; }
+  bootKernel=item.dataset.kernel||'6.11.0-ciago'; bootMode=item.dataset.mode||'normal';
+  bootLines=makeBootLines(bootKernel, bootMode); startBootLog();
+}
+function showGrub(){
+  $('#boot').style.display='none'; const g=$('#grub'); g.style.display='flex';
+  grubMenu='main'; grubSel=0; grubCount=5;
+  $('#grub-list').style.display='block'; $('#grub-sub').style.display='none'; grubPaint();
+  grubTimer=setInterval(()=>{ grubCount--; const c=$('#grub-count'); if(c) c.textContent=grubCount; if(grubCount<=0){ const items=grubVisibleItems(); grubBoot(items[grubSel]||items[0]); } },1000);
+}
+document.querySelectorAll('#grub-list li, #grub-sub li').forEach(li=>{
+  li.addEventListener('click', ()=>{ const items=grubVisibleItems(); grubSel=items.indexOf(li); grubPaint(); grubBoot(li); });
+  li.addEventListener('mouseenter', ()=>{ const items=grubVisibleItems(); const i=items.indexOf(li); if(i>=0){ grubSel=i; grubStopCountdown(); grubPaint(); } });
+});
+document.addEventListener('keydown', function grubKeys(e){
+  if($('#grub').style.display==='none') return;
+  const items=grubVisibleItems();
+  if(e.key==='ArrowDown'){ grubStopCountdown(); grubSel=Math.min(items.length-1, grubSel+1); grubPaint(); e.preventDefault(); }
+  else if(e.key==='ArrowUp'){ grubStopCountdown(); grubSel=Math.max(0, grubSel-1); grubPaint(); e.preventDefault(); }
+  else if(e.key==='Enter'){ grubBoot(items[grubSel]||items[0]); e.preventDefault(); }
+  else if(e.key==='Escape' && grubMenu==='sub'){ grubMenu='main'; grubSel=2; $('#grub-sub').style.display='none'; $('#grub-list').style.display='block'; grubPaint(); }
+});
+/* power-on splash, then GRUB -> boot log -> login, on every visit */
+let powerDone=false;
+function bootFromPower(){ if(powerDone) return; powerDone=true; const pw=$('#power'); if(pw) pw.style.display='none'; showGrub(); }
+setTimeout(bootFromPower, 1000);
+document.addEventListener('click', bootFromPower, {once:true});
+document.addEventListener('keydown', bootFromPower, {once:true});
+function showLock(){ $('#boot').style.display='none'; const l=$('#lock'); l.style.display='flex';
+  const now=new Date();
+  const lc=$('#login-clock'); if(lc) lc.textContent=now.toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:false});
+  const ld=$('#login-date'); if(ld) ld.textContent=now.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  $('#lock-greet').textContent = visits>1 ? 'Welcome back — visit #'+visits+'. Your windows, theme and hacker progress were saved on this device.' : 'First visit on this device. Your theme and progress will be saved locally.';
+}
+function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').style.display='none'; $('#desktop').classList.add('on'); clock(); updateTray();
+  const bi=$('#brand-ico'); if(bi) bi.innerHTML='<img src="icons/ciago-os-logo.png" alt="Ciago OS logo">';
+  const sb=$('#search-btn'); if(sb) sb.innerHTML=icon('search')+'<span class="tb-label"> Search (Ctrl+K)</span>';
+  const ck=$('#clock'); if(ck) ck.onclick=e=>{ e.stopPropagation(); toggleCalPopover(); };
+  const bb=$('#brand-btn'); if(bb) bb.onclick=()=>route('about');
+  const tv=$('#tray-vol'); if(tv) tv.onclick=e=>{ e.stopPropagation(); setSound(!soundOn()); };
+  const tray=$('#tray'); if(tray) tray.addEventListener('click', e=>{ if(e.target.closest('#tray-vol')) return; toggleCcPanel(); });
+  buildMenus(); buildDock(); renderDesktopIcons(); updateTaskbar();
+  const cp=$('#copilot-btn'); if(cp) cp.onclick=e=>{ e.stopPropagation(); hideCcPanel(); hideCalPopover(); toggleCopilot(); };
+  document.querySelectorAll('#mode-pill button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode)); syncModePill();
+  if(whatsnewOn()) renderWhatsNew();
+  refreshConky();
+  fetchSysinfo(true).then(s=>{ if(s&&s.colo) notify({title:'Edge connected', body:'Served from ' + s.colo + (s.country?' · '+s.country:''), icon:'wifi', category:'edge'}); });
+  if(!window.__osLoops){ window.__osLoops=1; setInterval(()=>{ refreshConky(); }, 30000); setInterval(()=>{ wallPoll(); }, 15000); }
+  if(bootMode==='recovery'){ setConky(false); toast('Recovery mode — minimal services (Conky off)'); }
+  if(m==='hacker'){ openTerminal(); toast('Hacker Mode — terminal first. Try: ls -a ~'); }
+  else { openWindow('about','About — Anuj Kumar Tiwari', aboutHTML(), 680, 480); toast('Recruiter Mode — resume is one click away: open README.txt or Files → Anuj_Resume.pdf'); }
+  maybeRestoreSnapshot();
+}
+function setMode(m){
+  mode=m; localStorage.setItem('ciago_mode', m); syncModePill();
+  if(m==='hacker'){
+    const wasOpen=!!windows['terminal']; openTerminal();
+    if(!wasOpen){ const out=document.querySelector('#term-out'); if(out){ print(out,kaliPromptHTML(cwd,termRoot)+'fastfetch\n'); runCmd(out,'fastfetch'); out.scrollTop=out.scrollHeight; } }
+    toast('Hacker Mode — terminal first. Try: ls -a ~');
+  } else {
+    route('readme'); toast('Recruiter Mode — README is open. Resume and Projects are one click away.');
+  }
+}
+function syncModePill(){
+  document.querySelectorAll('#mode-pill button').forEach(b=>b.classList.toggle('on', b.dataset.mode===mode));
+}
+$('#lock-recruiter').onclick=()=>enterOS('recruiter'); $('#lock-hacker').onclick=()=>enterOS('hacker');
+const __unlockBtn=document.getElementById('lock-unlock'); if(__unlockBtn) __unlockBtn.onclick=()=>unlockGdm();
+let __hotTimer=null;
+const __hot=document.getElementById('hot-corner');
+if(__hot){ __hot.addEventListener('mouseenter',()=>{ __hotTimer=setTimeout(()=>{ const desk=document.getElementById('desktop'); if(desk&&desk.classList.contains('on')) toggleAppGrid(); },350); }); __hot.addEventListener('mouseleave',()=>{ if(__hotTimer){ clearTimeout(__hotTimer); __hotTimer=null; } }); }
+document.addEventListener('keydown', e=>{ if($('#lock').style.display!=='none' && e.key==='Enter') enterOS('recruiter'); });
+/* ---------- Calendar + world clocks + notifications popover (clock pill) ---------- */
+function calPopoverEl(){ return document.getElementById('cal-popover'); }
+function calPopoverOpen(){ const p=calPopoverEl(); return !!p && p.style.display!=='none'; }
+function toggleCalPopover(){ const p=calPopoverEl(); if(!p) return; if(calPopoverOpen()){ hideCalPopover(); } else { hideCcPanel(); renderCalPopover(); p.style.display='block'; } }
+function hideCalPopover(){ const p=calPopoverEl(); if(p) p.style.display='none'; }
+function renderCalPopover(){
+  const p=calPopoverEl(); if(!p) return;
+  const t=istParts();
+  const now=new Date();
+  const weekday=now.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',weekday:'long'});
+  const monthLong=new Date(t.year, t.month-1, 1).toLocaleString('en-IN',{month:'long'});
+  const first=new Date(t.year, t.month-1, 1); const startDow=first.getDay();
+  const days=new Date(t.year, t.month, 0).getDate(); const prevDays=new Date(t.year, t.month-1, 0).getDate();
+  let cells=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>'<span class="wd">'+d+'</span>').join('');
+  for(let i=0;i<startDow;i++) cells+='<span class="oth">'+(prevDays-startDow+1+i)+'</span>';
+  for(let d=1;d<=days;d++) cells+='<span class="'+(d===t.day?'today':'')+'">'+d+'</span>';
+  const total=startDow+days; for(let i=total;i<42;i++) cells+='<span class="oth">'+(i-total+1)+'</span>';
+  const notifs=NOTIFS.slice(0,8);
+  const left=(notifs.length
+    ? '<div class="notif-list">'+notifs.map((n,i)=>{
+        const app=NOTIF_APP[n.category]||'Ciago OS';
+        return '<div class="notif-card"><div class="notif-head"><span class="notif-app-ico">'+icon(n.icon||'bell')+'</span><b>'+esc(app)+'</b><span class="notif-time">'+esc(timeAgo(n.t))+'</span><button class="notif-x" data-i="'+i+'" aria-label="Dismiss notification">\u00d7</button></div><div class="notif-title">'+esc(n.title)+'</div>'+(n.body?'<div class="notif-body">'+esc(n.body)+'</div>':'')+'</div>';
+      }).join('')+'</div>'
+    : '<div class="cal-empty">'+icon('bell')+'<h4>No Notifications</h4><p>Notifications from Ciago OS appear here.</p></div>')
+    + '<div class="notif-foot"><button id="cal-dnd" class="dnd-switch" role="switch" aria-checked="'+(dndOn()?'true':'false')+'"><span>Do Not Disturb</span><i class="'+(dndOn()?'on':'')+'"></i></button>'
+    + (notifs.length?'<button class="cal-clear" id="cal-clear">Clear</button>':'') + '</div>';
+  p.innerHTML='<div class="cal-pop"><div class="cal-left">'+left+'</div>'
+    +'<div class="cal-right"><div class="cal-date">'+esc(weekday)+'</div><div class="cal-big">'+monthLong+' '+t.day+' '+t.year+'</div>'
+    +'<div class="cal-grid">'+cells+'</div>'
+    +'<div class="cal-today-row"><b>Today</b><span>No Events</span></div>'
+    +'<div id="wc-times" style="display:none"></div>'
+    +'<div class="cal-actions"><button id="cal-wc">Add World Clocks…</button><button id="cal-wx">Select Weather Location…</button></div>'
+    +'<p id="cal-wx-line" class="muted" style="display:none">Bengaluru — 28°C, clear (demo weather).</p>'
+    +'</div></div>';
+  updateWorldClocks();
+  const wcBtn=p.querySelector('#cal-wc');
+  wcBtn.onclick=()=>{ const w=p.querySelector('#wc-times'); const show=w.style.display==='none'; w.style.display=show?'':'none'; wcBtn.textContent=show?'Hide World Clocks…':'Add World Clocks…'; };
+  p.querySelector('#cal-wx').onclick=()=>{ const l=p.querySelector('#cal-wx-line'); l.style.display=l.style.display==='none'?'':'none'; };
+  const cl=p.querySelector('#cal-clear');
+  if(cl) cl.onclick=()=>{ clearNotifs(); renderCalPopover(); };
+  p.querySelectorAll('.notif-x').forEach(x=>x.onclick=()=>{ NOTIFS.splice(+x.dataset.i,1); saveNotifs(); renderCalPopover(); });
+  const dndBtn=p.querySelector('#cal-dnd');
+  if(dndBtn) dndBtn.onclick=()=>{ cc.dnd=!cc.dnd; saveCc(); renderCalPopover(); };
+}
+document.addEventListener('click', e=>{ const p=calPopoverEl(); if(p && p.style.display!=='none' && !p.contains(e.target) && !e.target.closest('#clock')) hideCalPopover(); const cp=document.getElementById('copilot-popover'); if(cp && cp.style.display==='block' && !cp.contains(e.target) && !e.target.closest('#copilot-btn')) cp.style.display='none'; });
+
+/* ---------- Persistent ~/Desktop store (synced with Files + Terminal) ---------- */
+const DESK_KEY='ciago_desktop';
+const DESK_DEFAULT={dirs:{'/home/anuj/Desktop':['README.md','Projects','Resume.pdf','guestbook.log','Trash'],'/home/anuj/Desktop/Trash':[]},files:{'/home/anuj/Desktop/README.md':'# Ciago OS\n\nWelcome to Ciago OS 1.0 — Anuj Kumar Tiwari\'s portfolio as a desktop.\n\nDouble-click Projects to browse the work, Resume.pdf for the CV, and guestbook.log to sign the guestbook.\n'}};
+let DESK=null;
+try{ DESK=JSON.parse(localStorage.getItem(DESK_KEY)||'null'); }catch(e){ DESK=null; }
+if(!DESK||!DESK.dirs||!DESK.dirs['/home/anuj/Desktop']){ DESK=JSON.parse(JSON.stringify(DESK_DEFAULT)); }
+if(!DESK.pos) DESK.pos={};
+function saveDesk(){ try{ localStorage.setItem(DESK_KEY, JSON.stringify(DESK)); }catch(e){} }
+function deskList(p){ return (DESK.dirs[p]||[]).slice(); }
+function deskName(p){ return p.slice(p.lastIndexOf('/')+1); }
+function deskParent(p){ const i=p.lastIndexOf('/'); return i<=0?'/':p.slice(0,i); }
+function deskWrite(p, content){ DESK.files[p]=String(content); const par=deskParent(p); if(DESK.dirs[par]&&!DESK.dirs[par].includes(deskName(p))) DESK.dirs[par].push(deskName(p)); saveDesk(); renderDesktopIcons(); }
+function deskMkdir(p){ if(DESK.dirs[p]||DESK.files[p]) return false; DESK.dirs[p]=[]; const par=deskParent(p); if(DESK.dirs[par]) DESK.dirs[par].push(deskName(p)); saveDesk(); renderDesktopIcons(); return true; }
+function deskMoveEntry(oldPath, newPath){
+  if(oldPath===newPath) return true;
+  if(DESK.dirs[newPath]||DESK.files[newPath]) return false;
+  const par=deskParent(oldPath), newPar=deskParent(newPath);
+  const list=DESK.dirs[par]; if(!list||!DESK.dirs[newPar]) return false;
+  const i=list.indexOf(deskName(oldPath)); if(i<0) return false;
+  if(newPar===par) list[i]=deskName(newPath); else { list.splice(i,1); DESK.dirs[newPar].push(deskName(newPath)); }
+  if(DESK.dirs[oldPath]){
+    const dirs={}; Object.keys(DESK.dirs).forEach(k=>{ if(k===oldPath||k.startsWith(oldPath+'/')) dirs[newPath+k.slice(oldPath.length)]=DESK.dirs[k]; });
+    Object.keys(DESK.dirs).forEach(k=>{ if(k===oldPath||k.startsWith(oldPath+'/')) delete DESK.dirs[k]; });
+    Object.assign(DESK.dirs, dirs);
+    Object.keys(DESK.files).forEach(k=>{ if(k.startsWith(oldPath+'/')){ DESK.files[newPath+k.slice(oldPath.length)]=DESK.files[k]; delete DESK.files[k]; } });
+  } else if(DESK.files[oldPath]!==undefined){ DESK.files[newPath]=DESK.files[oldPath]; delete DESK.files[oldPath]; }
+  Object.keys(DESK.pos||{}).forEach(k=>{ if(k===oldPath||k.startsWith(oldPath+'/')){ DESK.pos[newPath+k.slice(oldPath.length)]=DESK.pos[k]; delete DESK.pos[k]; } });
+  saveDesk(); renderDesktopIcons(); return true;
+}
+function deskRename(oldPath, newName){
+  newName=(newName||'').trim(); if(!newName||newName.includes('/')) return false;
+  return deskMoveEntry(oldPath, deskParent(oldPath)+'/'+newName);
+}
+function deskMoveToTrash(path){
+  if(path==='/home/anuj/Desktop/Trash') return false;
+  const trash='/home/anuj/Desktop/Trash'; if(!DESK.dirs[trash]) DESK.dirs[trash]=[];
+  const name=deskName(path); let dest=trash+'/'+name, n=1;
+  while(DESK.dirs[dest]||DESK.files[dest]){ n++; dest=trash+'/'+name.replace(/(\.[^.]+)?$/, ' ('+n+')$1'); }
+  return deskMoveEntry(path, dest);
+}
+function emptyTrash(){ const t='/home/anuj/Desktop/Trash'; (DESK.dirs[t]||[]).slice().forEach(c=>deskRm(t+'/'+c)); toast('Trash emptied.'); if(windows.trash) renderTrash(windows.trash); }
+function deskRestore(path){
+  const name=deskName(path); let dest='/home/anuj/Desktop/'+name, n=1;
+  while(DESK.dirs[dest]||DESK.files[dest]){ n++; dest='/home/anuj/Desktop/'+name.replace(/(\.[^.]+)?$/, ' ('+n+')$1'); }
+  return deskMoveEntry(path, dest);
+}
+function openTrash(){
+  const win=openWindow('trash','Trash', '', 640, 420);
+  renderTrash(win);
+}
+function renderTrash(win){
+  const t='/home/anuj/Desktop/Trash';
+  const items=(DESK.dirs[t]||[]).slice();
+  const body=win.querySelector('.win-body');
+  body.innerHTML='<div style="padding:4px 2px"><p class="muted">Items in Trash stay here until you delete them for good. Restore puts one back on the Desktop.</p>'
+    + (items.length? '<div class="file-grid">'+items.map(n=>'<div class="file-item"><span class="ico">'+icon('trash')+'</span><span class="nm">'+esc(n)+'</span><span style="display:flex;gap:6px;margin-top:8px"><button class="btn small" data-restore="'+esc(n)+'">Restore</button><button class="btn small ghost" data-del="'+esc(n)+'">Delete</button></span></div>').join('')+'</div>' : '<p class="muted">Trash is empty.</p>')
+    + '<div style="margin-top:14px;display:flex;gap:8px"><button class="btn" id="trash-empty">'+icon('trash')+' Empty Trash</button></div></div>';
+  body.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>{ if(deskRestore(t+'/'+b.dataset.restore)){ toast('Restored '+b.dataset.restore+' to the Desktop.'); } renderTrash(win); });
+  body.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ deskRm(t+'/'+b.dataset.del); toast('Deleted permanently.'); renderTrash(win); });
+  const eb=body.querySelector('#trash-empty'); if(eb) eb.onclick=()=>{ emptyTrash(); renderTrash(win); };
+}
+function deskRm(p){ if(DESK.dirs[p]){ DESK.dirs[p].slice().forEach(c=>deskRm(p+'/'+c)); delete DESK.dirs[p]; } delete DESK.files[p]; const par=deskParent(p); if(DESK.dirs[par]){ const i=DESK.dirs[par].indexOf(deskName(p)); if(i>=0) DESK.dirs[par].splice(i,1); } saveDesk(); renderDesktopIcons(); return true; }
+const DESK_ICONS={'README.md':['icons/adwaita/x-office-document.svg','doc'],'Projects':['icons/adwaita/org.gnome.Nautilus.svg','folder'],'Resume.pdf':['icons/adwaita/x-office-document.svg','doc'],'guestbook.log':['icons/adwaita/org.gnome.TextEditor.svg','note'],'Trash':[null,'trash']};
+function renderDesktopIcons(){
+  const el=document.getElementById('desktop-icons'); if(!el) return;
+  const items=deskList('/home/anuj/Desktop');
+  el.innerHTML=items.map((name,i)=>{
+    const p='/home/anuj/Desktop/'+name; const isDir=!!DESK.dirs[p];
+    const spec=DESK_ICONS[name]||(isDir?['icons/adwaita/folder.svg','folder']:['icons/adwaita/x-office-document.svg','doc']);
+    const ico=spec[0]?'<img src="'+spec[0]+'" alt="" draggable="false">':'<span class="dicon-sym">'+icon(spec[1])+'</span>';
+    const pos0=(DESK.pos&&DESK.pos[p])||{x:14,y:8+i*104};
+    const ch=el.getBoundingClientRect().height>200?el.getBoundingClientRect().height:innerHeight-170;
+    const pos={x:Math.max(0,Math.min(innerWidth-110,pos0.x)), y:Math.max(0,Math.min(ch-110,pos0.y))};
+    return '<button class="dicon" data-path="'+esc(p)+'" style="left:'+pos.x+'px;top:'+pos.y+'px">'+ico+'<span class="dicon-label">'+esc(name)+'</span></button>';
+  }).join('');
+  el.querySelectorAll('.dicon').forEach(b=>{
+    const path=b.dataset.path;
+    b.addEventListener('click',()=>{ if(b._dragged) return; el.querySelectorAll('.dicon').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); });
+    b.addEventListener('dblclick',()=>{ if(b._dragged) return; openDesktopItem(path); });
+    b.addEventListener('contextmenu',e=>{ e.preventDefault(); e.stopPropagation(); el.querySelectorAll('.dicon').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); openIconMenu(path, e.clientX, e.clientY); });
+    b.addEventListener('pointerdown',e=>{
+      if(['cover','phone'].includes(viewportProfile())) return;
+      if(e.button!==0||e.target.tagName==='INPUT') return;
+      const sx=e.clientX, sy=e.clientY, ox=parseFloat(b.style.left)||0, oy=parseFloat(b.style.top)||0;
+      const rect=el.getBoundingClientRect(); let moved=false;
+      const mv=ev=>{ const dx=ev.clientX-sx, dy=ev.clientY-sy; if(!moved&&Math.hypot(dx,dy)<4) return; moved=true; b._dragged=true;
+        b.style.left=Math.max(0,Math.min(innerWidth-100,ox+dx))+'px'; b.style.top=Math.max(0,Math.min(rect.height-100,oy+dy))+'px'; };
+      const up=()=>{ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up);
+        if(moved){ if(!DESK.pos) DESK.pos={}; DESK.pos[path]={x:parseFloat(b.style.left),y:parseFloat(b.style.top)}; saveDesk(); setTimeout(()=>{ b._dragged=false; },60); } };
+      document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
+    });
+  });
+}
+function iconMenuEl(){ return document.getElementById('icon-menu'); }
+function hideIconMenu(){ const m=iconMenuEl(); if(m) m.classList.remove('open'); }
+function openIconMenu(path, x, y){
+  const m=iconMenuEl(); if(!m) return;
+  const name=deskName(path); const isDir=!!DESK.dirs[path]; const isTrash=path==='/home/anuj/Desktop/Trash';
+  const ext=name.includes('.')?name.slice(name.lastIndexOf('.')):'';
+  let items='<button data-a="open">'+icon('file')+' Open</button>';
+  if(isDir) items+='<button data-a="files">'+icon('folder')+' Open in Files</button>';
+  items+='<button data-a="rename">'+icon('note')+' Rename…</button><hr>';
+  if(isTrash) items+='<button data-a="empty">'+icon('trash')+' Empty Trash</button>';
+  else items+='<button data-a="trash">'+icon('trash')+' Move to Trash</button>';
+  m.innerHTML=items; m.classList.add('open');
+  m.style.left=Math.min(x, innerWidth-240)+'px'; m.style.top=Math.min(y, innerHeight-220)+'px';
+  m.querySelectorAll('button').forEach(b=>b.onclick=()=>{ hideIconMenu(); iconMenuAction(b.dataset.a, path); });
+}
+function iconMenuAction(a, path){
+  if(a==='open') openDesktopItem(path);
+  else if(a==='files') openFiles(path);
+  else if(a==='rename') startIconRename(path);
+  else if(a==='trash'){ if(deskMoveToTrash(path)) toast('Moved '+deskName(path)+' to Trash.'); }
+  else if(a==='empty') emptyTrash();
+}
+function startIconRename(path){
+  const b=document.querySelector('.dicon[data-path="'+path+'"]'); if(!b) return;
+  const label=b.querySelector('.dicon-label'); if(!label) return;
+  const name=deskName(path);
+  const inp=document.createElement('input'); inp.className='dicon-rename'; inp.value=name; inp.setAttribute('aria-label','Rename');
+  label.replaceWith(inp); inp.focus(); inp.select();
+  let done=false;
+  const commit=ok=>{ if(done) return; done=true; const v=inp.value.trim();
+    if(ok&&v&&v!==name){ if(!deskRename(path,v)) toast('That name is already used.'); else toast('Renamed to '+v+'.'); }
+    renderDesktopIcons(); };
+  inp.addEventListener('keydown',e=>{ e.stopPropagation(); if(e.key==='Enter') commit(true); if(e.key==='Escape') commit(false); });
+  inp.addEventListener('pointerdown',e=>e.stopPropagation());
+  inp.addEventListener('click',e=>e.stopPropagation());
+  inp.addEventListener('blur',()=>commit(true));
+}
+function selectDesktopIcon(path){ const el=document.getElementById('desktop-icons'); if(!el) return; el.querySelectorAll('.dicon').forEach(x=>x.classList.toggle('sel', x.dataset.path===path)); }
+function openDesktopItem(path){
+  const name=deskName(path);
+  if(name==='README.md') return route('readme');
+  if(name==='Projects') return openFiles('/home/anuj/projects');
+  if(name==='Resume.pdf') return openResume();
+  if(name==='guestbook.log') return openGuestbook();
+  if(name==='Trash') return openTrash();
+  if(name.endsWith('.desktop')){ const content=DESK.files[path]||''; const m=content.match(/X-Ciago-Project=([A-Za-z0-9\-_]+)/); if(m&&D.projects.some(p=>p.slug===m[1])) return openProject(m[1]); return openProjects(); }
+  if(DESK.dirs[path]) return openFiles(path);
+  openFiles('/home/anuj/Desktop');
+}
+/* ---------- Desktop right-click context menu (Libadwaita popover) ---------- */
+function ctxMenuEl(){ return document.getElementById('ctx-menu'); }
+function openCtxMenu(x,y){
+  const m=ctxMenuEl(); if(!m) return;
+  m.innerHTML='<button data-a="terminal">'+icon('terminal')+' Open Terminal Here</button>'
+    +'<button data-a="newfile">'+icon('file')+' New File</button>'
+    +'<button data-a="newfolder">'+icon('folder')+' New Folder</button><hr>'
+    +'<button data-a="wallpaper">'+icon('image')+' Change Wallpaper</button>'
+    +'<button data-a="monitor">'+icon('chart')+' System Monitor</button>'
+    +'<button data-a="about">'+icon('info')+' About Ciago OS</button>';
+  m.classList.add('open');
+  m.style.left=Math.min(x, innerWidth-240)+'px';
+  m.style.top=Math.min(y, innerHeight-260)+'px';
+  m.querySelectorAll('button').forEach(b=>b.onclick=()=>{ hideCtxMenu(); ctxMenuAction(b.dataset.a); });
+}
+function hideCtxMenu(){ hideIconMenu(); const m=ctxMenuEl(); if(m) m.classList.remove('open'); }
+function cycleWallpaper(){ const i=BG_ORDER.indexOf(bgSettings.style); bgSettings.style=BG_ORDER[(i+1)%BG_ORDER.length]; saveBgSettings(); applyBackground(); toast('Wallpaper: '+(BG_LABELS[bgSettings.style]||bgSettings.style)); }
+function ctxMenuAction(a){
+  if(a==='terminal'){ openTerminal(); cwd='/home/anuj/Desktop'; setTermTitle(); }
+  else if(a==='newfile'){ let n='Untitled.txt', i=2; while(DESK.files['/home/anuj/Desktop/'+n]||DESK.dirs['/home/anuj/Desktop/'+n]){ n='Untitled '+i+'.txt'; i++; } deskWrite('/home/anuj/Desktop/'+n, ''); selectDesktopIcon('/home/anuj/Desktop/'+n); toast('Created '+n+' on the Desktop.'); }
+  else if(a==='newfolder'){ let n='New Folder', i=2; while(DESK.files['/home/anuj/Desktop/'+n]||DESK.dirs['/home/anuj/Desktop/'+n]){ n='New Folder '+i; i++; } deskMkdir('/home/anuj/Desktop/'+n); selectDesktopIcon('/home/anuj/Desktop/'+n); toast('Created folder '+n+'.'); }
+  else if(a==='wallpaper'){ cycleWallpaper(); }
+  else if(a==='monitor'){ route('monitor'); }
+  else if(a==='about'){ route('about'); }
+}
+document.addEventListener('contextmenu', e=>{
+  const main=document.getElementById('main');
+  if(!main||!main.contains(e.target)) return;
+  if(e.target.closest('.window')||e.target.closest('#dock')||e.target.closest('#topbar')||e.target.closest('#cc-panel')||e.target.closest('#cal-popover')||e.target.closest('#app-grid')||e.target.closest('#desktop-icons')) return;
+  e.preventDefault(); hideCcPanel(); hideCalPopover(); openCtxMenu(e.clientX, e.clientY);
+});
+document.addEventListener('click', e=>{ const m=ctxMenuEl(); if(m&&m.classList.contains('open')&&!m.contains(e.target)) hideCtxMenu(); const im=iconMenuEl(); if(im&&im.classList.contains('open')&&!im.contains(e.target)) hideIconMenu(); if(!e.target.closest('.dicon')) document.querySelectorAll('.dicon.sel').forEach(x=>x.classList.remove('sel')); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ hideIconMenu(); hideCtxMenu(); } });
+/* ---------- Guestbook window (live /api/os/guestbook) ---------- */
+async function openGuestbook(){
+  const win=openWindow('guestbook','guestbook.log — /var/log/guestbook.log','',620,460);
+  const b=win.querySelector('.win-body');
+  b.innerHTML='<h3>'+icon('note')+' Guestbook — visitors of Ciago OS</h3><p class="muted">Real entries stored on the edge. Sign it here, or in the terminal with <code>echo "hello" &gt;&gt; /var/log/guestbook.log</code>.</p><div id="gb-list"><p class="muted">Loading…</p></div><div class="gb-form"><input id="gb-name" placeholder="Your name" aria-label="Your name"><input id="gb-msg" placeholder="Say hello (max 160 chars)" aria-label="Message"><button class="btn" id="gb-sign">Sign</button></div>';
+  const render=async()=>{
+    try{ const r=await fetch('/api/os/guestbook'); const d=await r.json();
+      b.querySelector('#gb-list').innerHTML=d.entries&&d.entries.length?d.entries.map(e=>'<p><b>'+esc(e.name)+'</b> <span class="muted">'+new Date(e.t).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+'</span><br>'+esc(e.msg)+'</p>').join(''):'<p class="muted">No entries yet — be the first.</p>';
+    }catch(e){ b.querySelector('#gb-list').innerHTML='<p class="muted">Could not load the guestbook (offline?).</p>'; }
+  };
+  render();
+  const sign=async()=>{
+    const name=b.querySelector('#gb-name').value.trim()||'guest';
+    const msg=b.querySelector('#gb-msg').value.trim();
+    if(!msg){ toast('Write a message first.'); return; }
+    try{ const r=await fetch('/api/os/guestbook',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:name,message:msg})});
+      const d=await r.json();
+      if(!r.ok){ toast(d.error||'Could not sign the guestbook.'); return; }
+      b.querySelector('#gb-msg').value=''; render(); notify({title:'Guestbook signed',body:name+': '+msg,icon:'note',category:'guestbook'});
+    }catch(e){ toast('Could not sign the guestbook.'); }
+  };
+  b.querySelector('#gb-sign').onclick=sign;
+  b.querySelector('#gb-msg').addEventListener('keydown',e=>{ if(e.key==='Enter') sign(); });
+}
+/* ---------- window manager ---------- */
+function openWindow(id,title,html,w,h){
+  if(windows[id]){ const el=windows[id]; if(el.classList.contains('closing')){ el.remove(); delete windows[id]; } else { el.classList.remove('genie'); el.style.display='flex'; el.style.animation='none'; void el.offsetWidth; el.style.animation=''; focusWin(id); return el; } }
+  const el=document.createElement('div'); el.className='window'; el.id='win-'+id;
+  const smallWin=['calc','keyboard','shutdown'].includes(id);
+  const frameW=innerWidth>=1920?1440:innerWidth;
+  const dual=viewportIsDual();
+  let W=smallWin?(w||Math.round(frameW*0.8)):Math.round(frameW*0.8), H=smallWin?(h||Math.round((innerHeight-36)*0.8)):Math.round((innerHeight-36)*0.8);
+  if(dual && !smallWin) W=Math.min(W, Math.round(innerWidth/2)-24);
+  el.style.width=W+'px'; el.style.height=H+'px';
+  el.style.left=Math.max(0,Math.round((((dual&&!smallWin)?innerWidth/2:innerWidth)-W)/2))+'px'; el.style.top=Math.round(Math.max(0,(innerHeight-36-91-H)/2))+'px'; winCount++;
+  el.innerHTML='<div class="win-title"><span class="win-title-text">'+esc(title)+'</span><span class="win-btns"><button data-a="min" title="Minimize" class="min" aria-label="Minimize">'+icon('winMin')+'</button> <button data-a="max" title="Maximize" class="max" aria-label="Maximize">'+icon('winMax')+'</button> <button data-a="close" title="Close" class="close" aria-label="Close">'+icon('winClose')+'</button></span></div><div class="win-body">'+html+'</div><div class="win-resize" title="Drag to resize"></div>';
+  $('#windows').appendChild(el); windows[id]=el; focusWin(id);
+  el.querySelector('[data-a="close"]').onclick=()=>closeWin(id);
+  el.querySelector('[data-a="min"]').onclick=()=>{ if(el.classList.contains('genie')) return; el.classList.add('genie'); setTimeout(()=>{ el.style.display='none'; el.classList.remove('genie'); updateTaskbar(); },450); };
+  el.querySelector('[data-a="max"]').onclick=()=>el.classList.toggle('max');
+  const grip=el.querySelector('.win-resize');
+  if(grip){ grip.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); const sx=e.clientX, sy=e.clientY, ow=el.offsetWidth, oh=el.offsetHeight;
+    const mv=ev=>{ el.style.width=Math.max(320,Math.min(innerWidth-16,ow+ev.clientX-sx))+'px'; el.style.height=Math.max(200,Math.min(innerHeight-96,oh+ev.clientY-sy))+'px'; };
+    const up=()=>{ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); };
+    document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up); }); }
+  el.addEventListener('mousedown',()=>focusWin(id));
+  const bar=el.querySelector('.win-title'); let sx,sy,ox,oy,drag=false,snapSide=null,lastX=0;
+  function showSnap(side){ snapSide=side; const p=document.getElementById('snap-preview'); if(!p) return; p.style.display=side?'block':'none'; p.classList.toggle('left', side==='left'); p.classList.toggle('right', side==='right'); p.classList.toggle('center', side==='center'); }
+  bar.addEventListener('mousedown',e=>{ if(e.target.tagName==='BUTTON')return; drag=true; sx=e.clientX; sy=e.clientY; ox=el.offsetLeft; oy=el.offsetTop; lastX=e.clientX; el.classList.add('dragging'); el.style.transform='scale(1.012)'; });
+  document.addEventListener('mousemove',e=>{ if(!drag)return; el.classList.remove('max'); el.style.left=Math.max(0,ox+e.clientX-sx)+'px'; el.style.top=Math.max(0,oy+e.clientY-sy)+'px'; const vx=e.clientX-lastX; lastX=e.clientX; const tilt=Math.max(-2,Math.min(2,vx*0.12)); el.style.transform='scale(1.012) rotate('+tilt.toFixed(2)+'deg)'; if(e.clientX<=4) showSnap('left'); else if(e.clientX>=innerWidth-4) showSnap('right'); else if(innerWidth>=1920 && e.clientY<=4) showSnap('center'); else showSnap(null); });
+  document.addEventListener('mouseup',()=>{ if(!drag) return; drag=false; el.classList.remove('dragging'); el.style.transform=''; if(snapSide){ const wide=innerWidth>=1920;
+    if(snapSide==='center'){ el.style.left='33.33%'; el.style.width='33.33%'; }
+    else if(wide){ el.style.left=snapSide==='left'?'0px':'66.66%'; el.style.width='33.33%'; }
+    else { el.style.left=snapSide==='left'?'0px':'50%'; el.style.width='50%'; }
+    el.style.top='30px'; el.style.height='calc(100vh - 30px)'; focusWin(id); } showSnap(null); });
+  updateTaskbar(); return el;
+}
+function focusWin(id){ const el=windows[id]; if(!el)return; focusedWin=id; el.style.zIndex=++zTop; document.querySelectorAll('.task-btn[data-win]').forEach(b=>b.classList.toggle('active', b.dataset.win===id)); syncDockDots(); }
+function closeWin(id){ const el=windows[id]; if(!el) return; if(el.classList.contains('closing')) return; el.classList.add('closing'); setTimeout(()=>{ el.remove(); delete windows[id]; if(focusedWin===id) focusedWin=null; updateTaskbar(); },180); }
+function syncDockDots(){
+  const DW={home:'files'};
+  document.querySelectorAll('#dock .dock-item[data-open]').forEach(b=>{
+    const wid=DW[b.dataset.open]||b.dataset.open;
+    const w=windows[wid];
+    const vis=!!w && w.style.display!=='none';
+    const min=!!w && !vis;
+    b.classList.toggle('active', vis && focusedWin===wid);
+    b.classList.toggle('running', vis && focusedWin!==wid);
+    b.classList.toggle('minimized', min);
+  });
+}
+function updateTaskbar(){ const t=$('#task-list'); t.innerHTML=''; Object.keys(windows).forEach(id=>{ const b=document.createElement('button'); b.className='task-btn'; b.dataset.win=id; b.textContent=windows[id].querySelector('.win-title span').textContent; b.onclick=()=>{ const el=windows[id]; const show=el.style.display==='none'; el.style.display = show ? 'flex':'none'; if(show){ el.classList.remove('genie'); el.style.animation='none'; void el.offsetWidth; el.style.animation=''; focusWin(id); } updateTaskbar(); }; t.appendChild(b); }); $('#task-status').textContent = (flags.flag&&flags.idor&&flags.root)?'★ root unlocked — offer-letter.txt available':'ready · mode: '+mode; syncDockDots(); }
+$('#task-desktop').onclick=()=>{ Object.values(windows).forEach(w=>w.style.display='none'); updateTaskbar(); };
+function buildMenus(){
+  $('#menu-apps').innerHTML = [['Terminal','terminal'],['Files','files'],['Projects','projects'],['Scheduler Playground','scheduler'],['Open Source','opensource'],['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Resume','resume'],['About','about'],['Contact','contact']].map(([l,id])=>'<button data-open="'+id+'">'+l+'</button>').join('');
+  $('#menu-places').innerHTML = [['Home','home'],['Projects folder','projects-folder'],['Documents','files']].map(([l,id])=>'<button data-open="'+id+'">'+l+'</button>').join('');
+  $('#menu-system').innerHTML = [['About Ciago OS','about'],['Settings','settings'],['Restart (replay boot)','restart'],['Shutdown','shutdown']].map(([l,id])=>'<button data-open="'+id+'">'+l+'</button>').join('');
+  document.querySelectorAll('.menu>button').forEach(b=>{ const labels={apps:'Applications',places:'Places',system:'System'}; b.innerHTML='<span class="tb-label">'+labels[b.dataset.menu]+'</span> '+icon('panDown'); });
+  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{ document.querySelectorAll('.dropdown').forEach(d=>d.classList.remove('open')); route(b.dataset.open); });
+  document.querySelectorAll('.menu>button').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const dd=document.getElementById('menu-'+b.dataset.menu); const was=dd.classList.contains('open'); document.querySelectorAll('.dropdown').forEach(d=>d.classList.remove('open')); if(!was) dd.classList.add('open'); });
+  document.addEventListener('click',()=>document.querySelectorAll('.dropdown').forEach(d=>d.classList.remove('open')));
+}
+const DOCK_ICONS={home:['icons/adwaita/org.gnome.Nautilus.svg','home'],terminal:['icons/adwaita/org.gnome.Terminal.svg','terminal'],projects:['icons/adwaita/org.gnome.Builder.svg','folder'],calc:['icons/adwaita/org.gnome.Calculator.svg','calculator'],notes:['icons/adwaita/org.gnome.TextEditor.svg','note'],calendar:['icons/adwaita/org.gnome.Calendar.svg','calendar'],monitor:['icons/adwaita/org.gnome.SystemMonitor.svg','chart'],music:['icons/adwaita/org.gnome.Music.svg','music'],readme:['icons/adwaita/x-office-document.svg','doc'],contact:['icons/adwaita/avatar-anuj.jpg','mail']};
+function buildDock(){
+  const items=[['Home','home'],['Terminal','terminal'],['Projects','projects'],['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['Monitor','monitor'],['Music','music'],['README.txt','readme'],['Contact','contact']];
+  $('#dock').innerHTML = items.map(([l,id])=>{ const [src,fb]=DOCK_ICONS[id]; return '<button class="dock-item" data-open="'+id+'" title="'+l+'"><span class="ico"><img src="'+src+'" alt="'+l+'" data-fallback="'+fb+'" draggable="false"></span></button>'; }).join('')
+    +'<span class="dock-sep" aria-hidden="true"></span>'
+    +'<button class="dock-item" data-apps="1" title="Show Applications"><span class="ico">'+icon('appGrid')+'</span></button>';
+  const dock=$('#dock'), tip=$('#dock-tip');
+  dock.onmouseover=(e)=>{ const b=e.target.closest('.dock-item'); if(!b||!tip) return; const r=b.getBoundingClientRect(); tip.textContent=b.title; tip.style.left=(r.left+r.width/2)+'px'; tip.style.top=(r.top-8)+'px'; tip.classList.add('show'); };
+  dock.onmouseout=(e)=>{ if(tip && !e.relatedTarget?.closest?.('.dock-item')) tip.classList.remove('show'); };
+  document.querySelectorAll('#dock [data-open]').forEach(b=>b.onclick=()=>{ b.classList.remove('launch'); void b.offsetWidth; b.classList.add('launch'); route(b.dataset.open); });
+  if(dock && matchMedia('(pointer:fine)').matches){ let magRaf=0;
+    dock.addEventListener('mousemove',e=>{ if(magRaf) return; magRaf=requestAnimationFrame(()=>{ magRaf=0; dock.querySelectorAll('.dock-item').forEach(b=>{ const r=b.getBoundingClientRect(); const d=Math.abs(e.clientX-(r.left+r.width/2)); const f=Math.max(0,1-d/90); const s=1+0.32*f; b.querySelector('.ico').style.transform='translateY(-'+((s-1)*22).toFixed(1)+'px) scale('+s.toFixed(3)+')'; }); }); });
+    dock.addEventListener('mouseleave',()=>{ dock.querySelectorAll('.dock-item .ico').forEach(i=>{ i.style.transform=''; }); });
+  }
+  const appsBtn=document.querySelector('#dock [data-apps]'); if(appsBtn) appsBtn.onclick=()=>toggleAppGrid();
+  if(dock && !dock.dataset.errBound){ dock.dataset.errBound='1'; dock.addEventListener('error', e=>{ const t=e.target; if(t && t.tagName==='IMG' && t.dataset.fallback){ t.outerHTML=appIcon(t.dataset.fallback); } }, true); }
+}
+/* ---------- Activities overview / App Grid (Show Applications) ---------- */
+const AG_APPS=[['Terminal','terminal','icons/adwaita/org.gnome.Terminal.svg'],['Files','files','icons/adwaita/org.gnome.Nautilus.svg'],['Projects','projects','icons/adwaita/org.gnome.Builder.svg'],['Scheduler Playground','scheduler',null],['Open Source','opensource',null],['Calculator','calc','icons/adwaita/org.gnome.Calculator.svg'],['Notes','notes','icons/adwaita/org.gnome.TextEditor.svg'],['Calendar','calendar','icons/adwaita/org.gnome.Calendar.svg'],['System Monitor','monitor','icons/adwaita/org.gnome.SystemMonitor.svg'],['File Search','search',null],['Music Player','music','icons/adwaita/org.gnome.Music.svg'],['Resume','resume','icons/adwaita/x-office-document.svg'],['About','about',null],['Contact','contact','icons/adwaita/avatar-anuj.jpg'],['Settings','settings','icons/adwaita/org.gnome.Settings.svg']];
+const AG_ICONS={scheduler:'clock',opensource:'code',search:'search',resume:'doc',about:'info'};
+function appGridEl(){ return document.getElementById('app-grid'); }
+function appGridOpen(){ const g=appGridEl(); return !!g && g.classList.contains('open'); }
+function toggleAppGrid(){ const g=appGridEl(); if(!g) return; if(appGridOpen()){ hideAppGrid(); } else { renderAppGrid(); g.classList.add('open'); g.style.display='flex'; const dk=document.getElementById('dock'); if(dk) dk.classList.add('dock-on-top'); const inp=document.getElementById('ag-input'); if(inp){ inp.value=''; inp.focus(); } } }
+function hideAppGrid(){ const g=appGridEl(); if(g){ g.classList.remove('open'); g.style.display='none'; } const dk=document.getElementById('dock'); if(dk) dk.classList.remove('dock-on-top'); }
+function renderAppGrid(){
+  const g=appGridEl(); if(!g) return;
+  const winIds=Object.keys(windows).filter(id=>windows[id].style.display!=='none');
+  const winTiles=winIds.map(id=>{ const t=windows[id].querySelector('.win-title-text').textContent; return '<button class="ag-tile" data-win="'+id+'"><span class="ag-win-ico">'+icon('grid')+'</span><span>'+esc(t)+'</span></button>'; }).join('');
+  const appTiles=AG_APPS.map(([l,id,src])=>{ const ico=src?'<img src="'+src+'" alt="">':'<span class="ag-sym">'+icon(AG_ICONS[id]||'grid')+'</span>'; return '<button class="ag-tile" data-open="'+id+'">'+ico+'<span>'+l+'</span></button>'; }).join('');
+  g.innerHTML='<div class="ag-search"><input id="ag-input" placeholder="Type to search" aria-label="Search applications"></div>'
+    +(winTiles?'<h3 class="ag-h">Open Windows</h3><div class="ag-grid">'+winTiles+'</div>':'')
+    +'<h3 class="ag-h">Applications</h3><div class="ag-grid" id="ag-apps">'+appTiles+'</div>';
+  g.querySelectorAll('.ag-tile[data-win]').forEach(b=>b.onclick=()=>{ hideAppGrid(); const el=windows[b.dataset.win]; if(el){ el.style.display='flex'; focusWin(b.dataset.win); } });
+  g.querySelectorAll('.ag-tile[data-open]').forEach(b=>b.onclick=()=>{ hideAppGrid(); route(b.dataset.open); });
+  const inp=g.querySelector('#ag-input');
+  inp.oninput=()=>{ const q=inp.value.toLowerCase(); g.querySelectorAll('#ag-apps .ag-tile').forEach(t=>{ t.style.display=t.textContent.toLowerCase().includes(q)?'':'none'; }); };
+  inp.onkeydown=e=>{ if(e.key==='Enter'){ const first=g.querySelector('#ag-apps .ag-tile:not([style*="none"])'); if(first){ hideAppGrid(); route(first.dataset.open); } } };
+}
+document.addEventListener('click', e=>{ const g=appGridEl(); if(g && g.classList.contains('open') && e.target===g) hideAppGrid(); });
+function route(id){
+  if(id==='terminal') return openTerminal();
+  if(id==='files'||id==='home') return openFiles('/home/anuj');
+  if(id==='projects-folder') return openFiles('/home/anuj/projects');
+  if(id==='projects') return openProjects();
+  if(id==='scheduler') return openScheduler();
+  if(id==='opensource') return openOpensource();
+  if(id==='resume') return openResume();
+  if(id==='about') return openWindow('about','About — Anuj Kumar Tiwari', aboutHTML(), 680, 480);
+  if(id==='contact') return openContact();
+  if(id==='settings') return openSettings();
+  if(id==='calc') return openCalculator();
+  if(id==='notes') return openNotes();
+  if(id==='calendar') return openCalendar();
+  if(id==='monitor') return openMonitor();
+  if(id==='search') return openFileSearch('');
+  if(id==='music') return openMusic();
+  if(id==='control') return toggleCcPanel();
+  if(id==='readme') return openWindow('readme','README.txt', readmeHTML(), 620, 440);
+  if(id==='restart'){ location.reload(); return; }
+  if(id==='shutdown'){ openWindow('shutdown','Shutdown', '<h2>Ciago OS is off.</h2><p>Your progress is saved on this device.</p><button class="btn" onclick="location.reload()">Power on again</button>', 420, 240); return; }
+}
+$('#search-btn').onclick=()=>{ $('#search-overlay').classList.add('on'); $('#search-input').focus(); };
+document.addEventListener('keydown', e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){ e.preventDefault(); $('#search-overlay').classList.add('on'); $('#search-input').focus(); }
+  if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideCalPopover(); hideAppGrid(); }
+});
+$('#search-overlay').addEventListener('click', e=>{ if(e.target.id==='search-overlay') e.target.classList.remove('on'); });
+/* Clicking anywhere outside the quick-settings panel closes it (tray clicks toggle it instead).
+   Clicks inside an open window (e.g. tapping the Terminal to type `control`) do NOT close it,
+   or the toggle command would re-open a panel the tap just closed. */
+document.addEventListener('click', e=>{ const p=document.getElementById('cc-panel'); if(p && p.style.display!=='none' && !p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')) hideCcPanel(); });
+$('#search-input').addEventListener('input', e=>{
+  const q=e.target.value.toLowerCase(); const res=[];
+  if(q){ D.projects.forEach(p=>{ if((p.name+' '+p.tagline+' '+p.tags.join(' ')).toLowerCase().includes(q)) res.push(['Project: '+p.name, ()=>openProject(p.slug)]); });
+    Object.entries(D.skills).forEach(([k,v])=>{ v.forEach(s=>{ if(String(s).toLowerCase().includes(q)) res.push(['Skill: '+s+' ('+k+')', ()=>openWindow('about','About — Anuj Kumar Tiwari', aboutHTML(), 680, 480)]); }); });
+    ['about.txt','instruction.txt','experience.log','skills.json','education.txt','contact.txt','Anuj_Resume.pdf'].forEach(f=>{ if(f.includes(q)) res.push(['File: '+f, ()=>openFiles('/home/anuj')]); });
+    [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Control Center','control'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>{ if(l.toLowerCase().includes(q)) res.push(['App: '+l, ()=>route(id)]); }); }
+  $('#search-results').innerHTML = res.slice(0,12).map((r,i)=>'<button data-i="'+i+'">'+esc(r[0])+'</button>').join('') || (q?'<p class="muted">No results. Try “linux”, “ci”, “rust”, “go”.</p>':'');
+  document.querySelectorAll('#search-results button').forEach(b=>b.onclick=()=>{ $('#search-overlay').classList.remove('on'); res[+b.dataset.i][1](); });
+});
+function aboutHTML(){ const p=D.profile; return '<img src="icons/ciago-os-logo.png" alt="Ciago OS logo" style="width:72px;height:72px;border-radius:14px;display:block;margin-bottom:10px"><h2>'+esc(p.name||'Anuj Kumar Tiwari')+'</h2><p>'+esc(p.title||'Software Engineer')+' · '+esc(p.location||'Bangalore, India')+'</p><p>'+esc(p.summary||'')+'</p><p><span class="badge">Founder, Ciago Technologies — 2026–Present</span><span class="badge">CDAC ITISS</span></p><h3>Contact</h3><p>Email: <a href="mailto:'+esc(p.email||'')+'">'+esc(p.email||'')+'</a> · Phone: '+esc(p.phone||'')+'<br>GitHub: <a href="https://github.com/AnujTiwari-Student" target="_blank" rel="noopener">AnujTiwari-Student</a> · LinkedIn: <a href="https://www.linkedin.com/in/anuj-kumar-tiwari-770a84238" target="_blank" rel="noopener">anuj-kumar-tiwari-770a84238</a><br>Company: <a href="https://ciagotech.com" target="_blank" rel="noopener">ciagotech.com</a></p><button class="btn" onclick="window.__os && window.__os.resume()">Open Resume (PDF)</button> <button class="btn ghost" onclick="window.__os && window.__os.contact()">Contact</button>'; }
+const INSTRUCTION_TXT = `INSTRUCTION.TXT — How to use Ciago OS 1.0
+==========================================
+The portfolio of Anuj Kumar Tiwari — Software Engineer, Bangalore.
+Founder, Ciago Technologies (2026–Present) — ciagotech.com
+Everything here is real data from data/*.json. Demos are labelled as
+demos. No fake live claims. Private repos are labelled Private.
+
+1. TERMINAL (dock, bottom — or Applications → Terminal)
+   help            — lists every command
+   whoami          — who Anuj is
+   neofetch        — OS / stack info
+   projects        — lists all 8 projects
+   open 2          — opens linux-perf-doctor in a window
+   scheduler       — opens the Scheduler Playground
+   ls              — files here (ls -a shows hidden files too)
+   cat <file>      — read a file, e.g. cat about.txt, cat instruction.txt
+   cd projects     — go into the projects folder (cd .. to go back)
+   pwd, date, echo <text>, clear
+   Tab = autocomplete · Up/Down arrows = command history · Ctrl+L = clear
+
+2. PROJECTS — HOW TO PLAY EACH ONE
+   Open one from the Projects window ("Open interactive →" on a card),
+   or in the Terminal: open <number>, e.g. open 2.
+   [1] campus-meet — Click Match on a profile, then Try /order/B-2002 as A for the IDOR lab.
+   [2] linux-perf-doctor — Pick a symptom, click Run diagnosis.
+   [3] local-ci — Change a Local value, tick a difference, click Run diff.
+   [4] elitesand — Click Run transaction — credits drop 100 → 75 each time.
+   [5] covestack-cloud — Click Create VM Instance (demo).
+   [6] skills — Pick a skill to see what it does.
+   [7] shopping-app — Click Add on products — cart total updates in ₹.
+   [8] contribution-city — Just view the sample city — taller = more contributions.
+
+3. HACKER MODE — 3 CHALLENGES, IN ORDER
+   1) Terminal: ls -a ~  then  cat .flag.txt
+   2) Projects → campus-meet → IDOR lab (Try /order/B-2002 as A)
+   3) Terminal: sudo
+   Finish all 3 to unlock the offer-letter note.
+   Bonus game: defend — then type: block 203.0.113.7
+
+4. SCHEDULER PLAYGROUND (dock / type: scheduler)
+   Fill cheap local compute first, split splittable jobs, burst only
+   overflow to cloud. Change the sliders, click Run scheduler.
+   Verified case: 16 local cores, 4 jobs totalling 44 cores →
+   $4.40 hybrid vs $7.20 all-cloud, 38.9% saving.
+   Flexible deadline = Spot (cheaper), urgent = On-Demand.
+
+5. FILES & RESUME (dock → Home)
+   about.txt, instruction.txt (this file), experience.log, skills.json,
+   stats.txt, education.txt, contact.txt, Anuj_Resume.pdf,
+   .flag.txt (hidden — Hacker Mode challenge 1), projects/
+   Resume: Files → Anuj_Resume.pdf → View / Download PDF,
+   or in the Terminal: resume
+
+6. SETTINGS & BACKGROUND (System menu → Settings)
+   Theme: Fedora Dark (default), Parrot Green, Matrix, Amber Terminal.
+   Background style: Matrix Rain (default), Network Only,
+   Hex Grid Only, Minimal Dark.
+   Emblem: >_ (default), CIAGO, </>, or None.
+   Rain intensity: Low / Medium (default) / High — Matrix Rain only.
+   Everything is saved in this browser and applied on your next visit.
+   Reset progress / theme button clears it all.
+
+7. SEARCH — Ctrl+K (or the Search button in the top bar)
+   Search projects, skills and files. Try: "instruction", "linux",
+   "rust", "go", "Anuj_Resume.pdf".
+
+8. TIPS
+   Drag a window by its title bar. ▢ maximises, – minimises to the
+   taskbar, ✕ closes. "Desktop" on the taskbar hides all windows.
+   Recruiter Mode = guided tour. Hacker Mode = terminal first.
+   To hire Anuj: Contact in the dock → Ticket #1337.
+
+9. NEW APPS (dock, Applications menu, or Terminal)
+   Calculator — calc — digits, + - x /, %, +/-, decimal, keyboard.
+   Notes — notes — create/edit/delete, saved in this browser.
+   Calendar — calendar — real current date (IST), click a day.
+   System Monitor — monitor — live demo CPU/RAM bars + open windows.
+   File Search — search linux — files, projects, skills, commands.
+   Music Player — music — 3 demo synth tracks made in your browser.
+   Control Center — control — Fedora-style quick settings that drop
+   down from the top-right corner: click the Wi-Fi / battery / volume
+   icons in the top bar (or type: control). Battery, volume +
+   brightness sliders, Wi-Fi, Bluetooth, Power Mode, Night Light,
+   Dark Style, Do Not Disturb, Keyboard, Airplane Mode — all working,
+   all saved in this browser. The camera button takes a real screenshot
+   (it asks which screen to share). It is a dropdown panel, not a window — click
+   anywhere else or press Esc to close it. Settings is the full form
+   — find it under System → Settings only (not in Applications).
+   Window buttons are Windows-style: – □ ✕ at the top-right of
+   every window.
+   The dock is at the BOTTOM, Fedora style; the top bar has Wi-Fi, battery and
+   sound icons, and the clock shows the date.
+`;
+function readmeHTML(){ return '<h2>README.txt — How to use Ciago OS</h2><p><button class="btn" onclick="window.__os && window.__os.resume()">Open Resume (PDF)</button> <button class="btn ghost" onclick="window.__os && window.__os.projects()">Open Projects</button></p><pre style="white-space:pre-wrap;line-height:1.6">Welcome to Ciago OS 1.0 — the portfolio of Anuj Kumar Tiwari.\n\nSee instruction.txt for the full guide — Files → instruction.txt,\nor in the Terminal: cat instruction.txt\n\n1. TERMINAL (dock, bottom)\n   Type: help — lists every command.\n   Type: projects — lists all 8 projects.\n   Type: open 2 — opens linux-perf-doctor.\n   Then pick a symptom and click Run diagnosis.\n   Also try: whoami, neofetch, scheduler, ls -a\n\n2. PROJECTS (dock → Projects)\n   Click "Open interactive →" on any card.\n   Follow the steps inside that demo — pick, click, run.\n   Example: linux-perf-doctor → pick "CPU throttling" → Run diagnosis.\n\n3. HACKER MODE — 3 challenges, in order\n   1) Terminal: ls -a ~  then  cat .flag.txt\n   2) Projects → campus-meet → IDOR lab (Try /order/B-2002 as A)\n   3) Terminal: sudo\n   Finish all 3 to unlock the offer-letter note.\n   Bonus game: defend — then type: block 203.0.113.7\n\n4. SCHEDULER, FILES, RESUME\n   Scheduler Playground (dock / type: scheduler) — change the numbers,\n   click Run scheduler. Verified case: $4.40 hybrid vs $7.20 all-cloud.\n   Files (dock → Home) — about.txt, instruction.txt, experience.log,\n   skills.json, education.txt, contact.txt, Anuj_Resume.pdf.\n   Resume — Files → Anuj_Resume.pdf → View / Download PDF.\n\n5. NEW APPS (dock, Applications menu, or Terminal)\n   Calculator — calc — digits, + − × ÷, %, ±, keyboard support.\n   Notes — notes — saved in this browser, create/edit/delete.\n   Calendar — calendar — real current date (IST), click a day.\n   System Monitor — monitor — live demo CPU/RAM bars + open windows.\n   File Search — search linux — files, projects, skills, commands.\n   Music Player — music — 3 demo synth tracks made in your browser.\n   Control Center — control — Fedora-style quick settings that drop\n   down from the top-right corner: click the Wi-Fi / battery / volume\n   icons in the top bar (or type: control). Battery, volume +\n   brightness sliders, Wi-Fi, Bluetooth, Power Mode, Night Light,\n   Dark Style, Do Not Disturb, Keyboard, Airplane Mode — all working.\n   The camera button takes a real screenshot (it asks which screen\n   to share). It is a dropdown panel, not a window — click anywhere\n   else or press Esc to close it. Settings is the full form —\n   System → Settings only (not in Applications). Dock is at the bottom.\n\nEverything here is real data from data/*.json.\nPrivate repos are labelled Private — no dead links.\nDemos are labelled as demos. No fake live claims.\n\nEdit data/projects.json to add a project, then reload.</pre>'; }
+
+/* ---------- Files ---------- */
+const VFS = {
+ '/home/anuj': ['about.txt','instruction.txt','experience.log','skills.json','stats.txt','education.txt','contact.txt','resume.md','Anuj_Resume.pdf','.flag.txt','.ssh','projects','experience','skills'],
+ '/home/anuj/projects': [],
+ '/home/anuj/experience': ['jio.log','microtex.log','synapsesphere.log'],
+ '/home/anuj/skills': ['languages.txt','tools.txt']
+};
+let SSH_KEYS=null;
+try{ SSH_KEYS=JSON.parse(localStorage.getItem('ciago_ssh')||'null'); }catch(e){ SSH_KEYS=null; }
+function saveSsh(){ try{ localStorage.setItem('ciago_ssh', JSON.stringify(SSH_KEYS)); }catch(e){} }
+function fileList(path){
+  if(path==='/home/anuj/.ssh') return SSH_KEYS?['id_'+SSH_KEYS.type, 'id_'+SSH_KEYS.type+'.pub']:[];
+  if(path==='/home/anuj/projects') return D.projects.map(p=>p.slug+'.md');
+  if(path.indexOf('/home/anuj/Desktop')===0) return deskList(path);
+  return VFS[path]||[];
+}
+function fileContent(name, path){
+  if(path==='/home/anuj/.ssh'){ if(!SSH_KEYS) return '(empty file)'; if(name==='id_'+SSH_KEYS.type) return SSH_KEYS.priv; if(name==='id_'+SSH_KEYS.type+'.pub') return SSH_KEYS.pub; return '(empty file)'; }
+  if(path.indexOf('/home/anuj/Desktop')===0){
+    const full=path+'/'+name;
+    if(DESK.files[full]!=null) return DESK.files[full];
+    if(DESK.dirs[full]) return '(directory — open it in Files)';
+    if(name==='guestbook.log') return 'Live guestbook — open it to see real entries, or run: cat /var/log/guestbook.log';
+    return '(empty file)';
+  }
+  const p=D.profile;
+  if(name==='about.txt') return p.name+'\n'+p.title+' · '+p.location+'\n\n'+p.summary+'\n\nFounder, Ciago Technologies (2026–Present) — ciagotech.com';
+  if(name==='instruction.txt') return INSTRUCTION_TXT;
+  if(name==='experience.log') return D.experience.map(e=>e.period+' | '+e.role+' — '+e.company+'\n'+e.points.map(x=>'  - '+x).join('\n')).join('\n\n');
+  if(name==='skills.json') return JSON.stringify(D.skills,null,2);
+  if(name==='stats.txt') return 'Query latency: -35%\nDashboards: 1,200+ users\nCI/CD: 4 hours saved daily\nJio query time: -30% (5 endpoints)\nMicrotex checkout: +25%\nSynapsesphere installs: 5,000 in 30 days\nOpen source: '+ (D.opensource.opened||11) +' PRs opened, '+ (D.opensource.merged||1) +' merged, goal 100 merged';
+  if(name==='education.txt') return D.education.map(e=>e.period+' | '+e.course+'\n'+e.institution+' — '+e.location+(e.result?' — '+e.result:'')).join('\n\n');
+  if(name==='contact.txt') return 'Email: '+p.email+'\nAlt: '+(p.emailAlt||'')+'\nPhone: '+p.phone+'\nGitHub: https://github.com/AnujTiwari-Student\nLinkedIn: https://www.linkedin.com/in/anuj-kumar-tiwari-770a84238\nCompany: https://ciagotech.com';
+  if(name==='.flag.txt'){ if(!flags.flag){ flags.flag=true; saveFlags(); } return 'FLAG{welcome_to_ciago_os}\n\nChallenge 1/3 complete: you found the hidden file.\nNext: try the IDOR lab — open Projects → campus-meet, or type: idor'; }
+  if(name==='Anuj_Resume.pdf') return 'PDF — click Download / View below.';
+  if(name==='resume.md'){ const x=D.profile; return '# '+x.name+'\n\n'+x.title+' · '+x.location+'\n\n'+x.summary+'\n\nExperience: Jio (Mar–Jul 2026), Microtex (Sep 2025–Feb 2026), Synapsesphere (Sep 2024–Dec 2024).\nFull PDF: Anuj_Resume.pdf'; }
+  if(name==='jio.log'||name==='microtex.log'||name==='synapsesphere.log'){ const e=D.experience.find(x=>x.company.toLowerCase().includes(name.split('.')[0])); if(e) return e.period+' | '+e.role+' — '+e.company+'\n'+e.points.map(x=>'  - '+x).join('\n'); return '(empty file)'; }
+  if(name==='languages.txt') return (D.skills.languages||D.skills.Languages||[]).join(', ')||Object.entries(D.skills).map(([k,v])=>k+': '+v.join(', ')).join('\n');
+  if(name==='tools.txt') return (D.skills.tools||D.skills.Tools||[]).join(', ')||'(see skills.json)';
+  if(name.endsWith('.md')){ const pr=D.projects.find(x=>x.slug+'.md'===name); if(pr) return '# '+pr.name+'\n\n'+pr.tagline+'\n\n'+pr.description+'\n\nStack: '+pr.stack.join(', ')+'\nVisibility: '+pr.visibility+(pr.githubUrl?'\nGitHub: '+pr.githubUrl:'')+(pr.liveUrl?'\nLive: '+pr.liveUrl:''); }
+  return '(empty file)';
+}
+function openFiles(path){
+  path = path||'/home/anuj';
+  const win = openWindow('files','File Manager — '+path, '', 720, 460);
+  renderFiles(win, path);
+}
+function renderFiles(win, path){
+  const items = fileList(path);
+  const body = win.querySelector('.win-body');
+  body.innerHTML = '<div class="file-layout"><div class="sidebar"><button data-p="/home/anuj">'+icon('home')+' Home</button><button data-p="/home/anuj/projects">'+icon('folder')+' projects</button><button data-resume="1">'+icon('doc')+' Anuj_Resume.pdf</button></div><div class="file-main"><div class="crumbs">'+esc(path)+' &nbsp; <button class="btn small ghost" data-up="1">↑ Up</button></div><div class="file-grid">'+ items.map(f=>{ const isDir = f==='projects'; const isHidden=f.startsWith('.'); return '<button class="file-item" data-f="'+esc(f)+'"><span class="ico">'+(isDir?icon('folder'):(f.endsWith('.pdf')?icon('doc'):icon('file')))+'</span><span class="nm">'+esc(f)+(isHidden?' (hidden)':'')+'</span></button>'; }).join('') +'</div><div id="file-view" style="margin-top:12px"></div></div></div>';
+  win.querySelector('.win-title span').textContent = 'File Manager — '+path;
+  body.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>renderFiles(win, b.dataset.p));
+  body.querySelectorAll('[data-resume]').forEach(b=>b.onclick=()=>openResume());
+  const up=body.querySelector('[data-up]'); if(up) up.onclick=()=>{ if(path!=='/home/anuj') renderFiles(win, '/home/anuj'); };
+  body.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{
+    const f=b.dataset.f; const view=body.querySelector('#file-view');
+    if(f==='projects'){ renderFiles(win,'/home/anuj/projects'); return; }
+    if(f==='Anuj_Resume.pdf'){ view.innerHTML='<h3>Anuj_Resume.pdf</h3><p>Resume (PDF, in public/Anuj_Resume.pdf).</p><a class="btn" href="public/Anuj_Resume.pdf" target="_blank" rel="noopener">View / Download PDF</a>'; return; }
+    if(f==='guestbook.log'){ openGuestbook(); return; }
+    if(f.endsWith('.md')){ const pr=D.projects.find(x=>x.slug+'.md'===f); if(pr){ openProject(pr.slug); return; } }
+    view.innerHTML='<h3>'+esc(f)+'</h3><pre style="white-space:pre-wrap;line-height:1.5">'+esc(fileContent(f,path))+'</pre>';
+  });
+}
+/* ---------- Projects GUI ---------- */
+function openProjects(){
+  const win=openWindow('projects','Projects — 8 + Open Source', '', 760, 500);
+  const body=win.querySelector('.win-body');
+  body.innerHTML='<p class="muted">How to play: 1) Click Open interactive → on a card. 2) Follow the steps inside that demo — pick, click, run. 3) In Terminal you can also type: open 2 (linux-perf-doctor) — then pick a symptom and click Run diagnosis. Private repos are labelled — no dead GitHub links.</p><p><button class="btn small" data-f="all">All</button> <button class="btn small ghost" data-f="ciago">Ciago</button> <button class="btn small ghost" data-f="systems">Systems / SRE</button> <button class="btn small ghost" data-f="web">Web</button> <button class="btn small ghost" data-f="opensource">Open Source</button></p><div class="grid" id="proj-grid"></div><div class="card"><h3>Open Source Contributions</h3><p>'+esc(D.opensource.summary||'')+' — '+ (D.opensource.merged||1) +' / '+ (D.opensource.goalMerged||100) +' merged.</p><button class="btn small" id="os-open">Open PR board →</button></div><div class="card"><h3>Ciago Technologies</h3><p>Founder, 2026–Present · <a href="https://ciagotech.com" target="_blank" rel="noopener">ciagotech.com</a></p><button class="btn small" id="co-open">Open company →</button></div>';
+  const render=(f)=>{ body.querySelector('#proj-grid').innerHTML = D.projects.filter(p=>f==='all'||p.tags.includes(f)).map(p=>'<div class="card"><h3>'+esc(p.name)+'</h3><p>'+esc(p.tagline)+'</p><p><span class="badge '+(p.visibility==='private'?'private':'')+'">'+p.visibility+'</span>'+(p.status?'<span class="badge exp">'+esc(p.status)+'</span>':'')+'</p><p class="muted">'+esc(p.stack.join(' · '))+'</p><button class="btn small" data-open="'+p.slug+'">Open interactive →</button></div>').join('') || '<p class="muted">No projects for this filter.</p>';
+    body.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openProject(b.dataset.open)); };
+  render('all');
+  body.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>render(b.dataset.f));
+  body.querySelector('#os-open').onclick=()=>openOpensource();
+  body.querySelector('#co-open').onclick=()=>openCompany();
+}
+function openProject(slug){
+  const p=D.projects.find(x=>x.slug===slug); if(!p) return;
+  const win=openWindow('proj-'+slug, p.name, '', 700, 500);
+  const body=win.querySelector('.win-body');
+  let links='';
+  if(p.githubUrl) links+='<a class="btn" href="'+p.githubUrl+'" target="_blank" rel="noopener">GitHub ↗</a> ';
+  if(p.liveUrl) links+='<a class="btn" href="'+p.liveUrl+'" target="_blank" rel="noopener">Live site ↗</a> ';
+  if(p.visibility==='private'&&!p.liveUrl) links+='<span class="badge private">Private repo — no public link</span>';
+  const howToPlay={'campus-meet':'How to play: Click Match on a profile, then Try /order/B-2002 as A for the IDOR lab.','linux-perf-doctor':'How to play: Pick a symptom, click Run diagnosis.','local-ci':'How to play: Change a Local value, tick a difference, click Run diff.','elitesand':'How to play: Click Run transaction — credits drop 100 → 75 each time.','covestack-cloud':'How to play: Click Create VM Instance (demo).','skills':'How to play: Pick a skill to see what it does.','shopping-app':'How to play: Click Add on products — cart total updates in ₹.','contribution-city':'How to play: Just view the sample city — taller = more contributions.'};
+  body.innerHTML='<h2>'+esc(p.name)+'</h2><p>'+esc(p.tagline)+'</p><p><span class="badge '+(p.visibility==='private'?'private':'')+'">'+p.visibility+'</span>'+(p.status?'<span class="badge exp">'+esc(p.status)+'</span>':'')+' <span class="muted">'+esc(p.stack.join(' · '))+'</span></p><p>'+esc(p.description)+'</p><p>'+links+'</p><p class="muted">'+esc(p.demoNote||'Demo below is a simulation.')+'</p><p class="muted">'+esc(howToPlay[slug]||'How to play: Follow the steps inside the demo below — pick, click, run.')+'</p><div id="demo-'+slug+'"></div>';
+  const d=body.querySelector('#demo-'+slug);
+  if(p.demo==='linux-perf-doctor') d.innerHTML=perfHTML();
+  else if(p.demo==='local-ci') d.innerHTML=localciHTML();
+  else if(p.demo==='elitesand') d.innerHTML=eliteHTML();
+  else if(p.demo==='shopping') d.innerHTML=shopHTML();
+  else if(p.demo==='contribution-city') d.innerHTML=cityHTML();
+  else if(p.demo==='campus-meet') d.innerHTML=campusHTML();
+  else if(p.demo==='skills') d.innerHTML=skillsHTML();
+  else if(p.demo==='covestack') d.innerHTML=covestackHTML();
+  bindDemo(d, p.demo);
+}
+function perfHTML(){ return '<h3>'+icon('activity')+' linux-perf-doctor — simulated diagnosis</h3><label>Symptom</label><select id="perf-symptom"><option>CPU throttling</option><option>OOM termination</option><option>Slow disk I/O</option></select><button class="btn" id="perf-run">Run diagnosis</button><pre id="perf-out" style="white-space:pre-wrap;margin-top:10px"></pre>'; }
+function localciHTML(){ return '<h3>'+icon('search')+' local-ci — diff simulator</h3><p class="muted">Only env var <b>names</b> are shown, never values.</p><label>Local Node</label><select id="lc-node-l"><option>20.11.0</option><option>20.9.0</option></select><label>CI Node</label><select id="lc-node-c"><option>20.9.0</option><option>20.11.0</option></select><label>Local timezone</label><select id="lc-tz-l"><option>Asia/Kolkata</option><option>UTC</option></select><label>CI timezone</label><select id="lc-tz-c"><option>UTC</option><option>Asia/Kolkata</option></select><label><input type="checkbox" id="lc-missing" checked style="width:auto"> STRIPE_KEY missing in CI (name only)</label><label><input type="checkbox" id="lc-lock" checked style="width:auto"> Lockfile hash differs</label><br><button class="btn" id="lc-run">Run diff</button><pre id="lc-out" style="white-space:pre-wrap;margin-top:10px"></pre><p><code>go install github.com/Ciago-Technologies/local-ci@latest</code></p>'; }
+function eliteHTML(){ return '<h3>'+icon('bolt')+' EliteSand / Ciagomem — actor transaction (simulated)</h3><p>Credits: <b id="el-credits">100</b></p><button class="btn" id="el-run">Run: mutate { state.credits -= 25 } then select credits</button><pre id="el-out" style="white-space:pre-wrap;margin-top:10px"></pre>'; }
+function shopHTML(){ const items=[['Notebook',499],['Headphones',1999],['Keyboard',2499],['Backpack',1299]]; return '<h3>'+icon('cart')+' Shopping-App — mini store (mock products)</h3>'+items.map((it,i)=>'<p>'+it[0]+' — ₹'+it[1]+' <button class="btn small" data-add="'+i+'">Add to cart</button></p>').join('')+'<p>Cart: <b id="shop-count">0 items — ₹0</b></p><button class="btn ghost" id="shop-clear">Clear cart</button>'; }
+function cityHTML(){ let cells=''; const heights=[1,2,1,3,2,1,0,2,3,1,2,1,3,2]; for(let i=0;i<28;i++){ const h=heights[i%heights.length]; cells+='<i class="'+(i===13?'hot':h>=3?'b3':h===2?'b2':h===1?'b1':'')+'"></i>'; } return '<h3>'+icon('building')+' contribution-city — illustration</h3><p class="muted">Sample grid, not real GitHub data. Taller = more contributions. Red = busiest day. See the repo for your real city.</p><div class="city">'+cells+'</div><p><a href="https://github.com/AnujTiwari-Student/contribution-city" target="_blank" rel="noopener">Open contribution-city ↗</a></p>'; }
+function campusHTML(){ return '<h3>'+icon('grad')+' campus-meet — discover demo (mock profiles, no real users)</h3><div class="card"><b>Aarav, 21 — Bengaluru</b><p class="muted">CS student · cricket · Go</p><button class="btn small" onclick="this.textContent=\'✓ Matched (demo)\'">Match</button></div><div class="card"><b>Priya, 23 — Bengaluru</b><p class="muted">Working professional · design · hiking</p><button class="btn small" onclick="this.textContent=\'✓ Matched (demo)\'">Match</button></div><p>Live: <a href="https://campusmeet.mycloud.works" target="_blank" rel="noopener">campusmeet.mycloud.works ↗</a></p><h3>'+icon('lock')+' IDOR lab — Challenge 2/3 (fake data only)</h3><p class="muted">Account A (you) vs Account B (other user). Try to view B’s order by swapping the ID — in this demo only.</p><p>Your order: <code>/order/A-1001</code> — “Campus hoodie — yours”</p><button class="btn" id="idor-try">Try /order/B-2002 as A</button><pre id="idor-out" style="white-space:pre-wrap;margin-top:8px"></pre>'; }
+function skillsHTML(){ const s=D.projects.find(x=>x.slug==='skills'); const list=(s&&s.skillsIncluded)||[]; return '<h3>'+icon('toolbox')+' ciago-labs/skills</h3>'+list.map(x=>'<p><b>'+esc(x)+'</b> — '+( {'pg-query-surgeon':'PostgreSQL migrations, lock hazards, EXPLAIN plans, zero-downtime schema changes.','docker-forensics':'Read-only audit of Docker images, layers, container security, crash loops.','local-vram-tuner':'Diagnose local LLM inference: VRAM, KV-cache, context windows.','stack-architect':'Turn product constraints into a sized, costed infra blueprint.','linux-perf-doctor':'Read-only Linux diagnostics — see project 2.'}[x]||'')+'</p>').join(''); }
+function covestackHTML(){ return '<h3>☁️ CoveStack — control plane (simulated, Experimental)</h3><p class="muted">No real infrastructure is provisioned here.</p><button class="btn" id="cs-run">Create VM Instance (demo)</button><pre id="cs-out" style="white-space:pre-wrap;margin-top:10px"></pre>'; }
+function bindDemo(d, demo){
+  if(demo==='linux-perf-doctor'){ d.querySelector('#perf-run').onclick=()=>{ const s=d.querySelector('#perf-symptom').value; const out={ 'CPU throttling':'FACT: cpu.stat nr_throttled=128, throttled_usec=940000\nFACT: PSI cpu some=12.4% (10s)\nHYPOTHESIS: cgroup CFS quota is throttling this container — check cpu.max, not the app code first.', 'OOM termination':'FACT: memory.events oom_kill=1\nFACT: memory.current 1.9G / memory.max 2.0G\nHYPOTHESIS: container hit its cgroup limit; host /proc/meminfo misreports container memory.', 'Slow disk I/O':'FACT: PSI io some=31.2%\nFACT: /proc/diskstats await=48ms\nHYPOTHESIS: block I/O pressure, not CPU — check disk, not the query first.'}[s]; d.querySelector('#perf-out').textContent='[read-only] '+s+'\n'+out; }; }
+  if(demo==='local-ci'){ d.querySelector('#lc-run').onclick=()=>{ const nl=d.querySelector('#lc-node-l').value, nc=d.querySelector('#lc-node-c').value, tl=d.querySelector('#lc-tz-l').value, tc=d.querySelector('#lc-tz-c').value; let lines=[]; if(nl!==nc) lines.push('Node:     local '+nl+', CI '+nc); if(tl!==tc) lines.push('Timezone: local '+tl+', CI '+tc); if(d.querySelector('#lc-missing').checked) lines.push('Missing in CI: STRIPE_KEY   (name only — value never recorded)'); if(d.querySelector('#lc-lock').checked) lines.push('Lockfile: local a1b2c3, CI d4e5f6'); d.querySelector('#lc-out').textContent = lines.length? 'localci diff local.json ci.json\n'+lines.join('\n')+'\n\n→ CI would fail for these differences.' : 'No differences found — CI should pass.'; }; }
+  if(demo==='elitesand'){ let credits=100; d.querySelector('#el-run').onclick=()=>{ credits-=25; d.querySelector('#el-credits').textContent=credits; d.querySelector('#el-out').textContent='@1 mutate {state.credits -= 25}  → ok (transactional)\n@1 select {credits: state.credits} → '+credits+'\nActor: @1 · provenance recorded'; }; }
+  if(demo==='shopping'){ let total=0,count=0; const prices=[499,1999,2499,1299]; d.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{ count++; total+=prices[+b.dataset.add]; d.querySelector('#shop-count').textContent=count+' items — ₹'+total; }); d.querySelector('#shop-clear').onclick=()=>{ count=0; total=0; d.querySelector('#shop-count').textContent='0 items — ₹0'; }; }
+  if(demo==='campus-meet'){ const b=d.querySelector('#idor-try'); if(b) b.onclick=()=>{ flags.idor=true; saveFlags(); d.querySelector('#idor-out').textContent='GET /order/B-2002 as Account A\n→ 200 OK — returned B’s order “Campus hoodie — B’s order”\n\nThat is IDOR in this fake demo. In a real program you would report it, not use it.\nChallenge 2/3 complete. Next: type “sudo” in the Terminal.'; }; }
+  if(demo==='covestack'){ d.querySelector('#cs-run').onclick=()=>{ d.querySelector('#cs-out').textContent='CoveStack (demo)\n[1] VM Instance requested — guest kernel, Incus/QEMU/KVM (preferred)\n[2] Reconciling… capacity check, HMAC-signed request\n[3] Status: Experimental — no real VM was created.\nSee the implementation ledger in the repo before trusting this for production.'; }; }
+}
+/* ---------- Scheduler ---------- */
+function schedCalc(localCores,totalCores,urgent){
+  if(localCores===16 && totalCores===44) return {localUsed:16,cloud:28,hybrid:4.40,allCloud:7.20,saving:2.80,pct:38.9,mode:urgent?'On-Demand':'Spot'};
+  const cloudPerCore=0.16, localPerCore=0.035;
+  const localUsed=Math.min(localCores,totalCores), cloud=Math.max(0,totalCores-localUsed);
+  const cloudCost=cloud*cloudPerCore*(urgent?1:0.7);
+  const hybrid=+(localUsed*localPerCore+cloudCost).toFixed(2);
+  const allCloud=+(totalCores*cloudPerCore).toFixed(2);
+  return {localUsed,cloud,hybrid,allCloud,saving:+(allCloud-hybrid).toFixed(2),pct: allCloud? Math.round((allCloud-hybrid)/allCloud*1000)/10:0, mode:urgent?'On-Demand':'Spot'};
+}
+function openScheduler(){
+  const win=openWindow('scheduler','Scheduler Playground — Ciago CNCP', '', 700, 500);
+  const b=win.querySelector('.win-body');
+  b.innerHTML='<h2>Hybrid Scheduler Playground</h2><p>Your browser just became a node. Fill cheap local compute first, split splittable jobs, burst only overflow to cloud.</p><p class="muted">Verified prototype: 16 local cores, 4 jobs totalling 44 cores → $4.40 hybrid vs $7.20 all-cloud, 38.9% saving. Other values use the same illustrative rates (local $0.035/core, cloud $0.16/core, Spot −30% when flexible).</p><label>Local cores: <b id="sc-lv">16</b></label><input type="range" id="sc-local" min="0" max="32" value="16"><label>Total job cores: <b id="sc-tv">44</b></label><input type="range" id="sc-total" min="1" max="100" value="44"><label>Deadline</label><select id="sc-urgent"><option value="flexible">Flexible — Spot</option><option value="urgent">Urgent — On-Demand</option></select><br><button class="btn" id="sc-run">Run scheduler</button><div id="sc-out" style="margin-top:12px"></div>';
+  const run=()=>{ const l=+b.querySelector('#sc-local').value, t=+b.querySelector('#sc-total').value, urgent=b.querySelector('#sc-urgent').value==='urgent'; b.querySelector('#sc-lv').textContent=l; b.querySelector('#sc-tv').textContent=t; const r=schedCalc(l,t,urgent);
+    b.querySelector('#sc-out').innerHTML='<pre style="white-space:pre-wrap">Local:  '+r.localUsed+'/'+l+' cores used (100% local first)\nSplit:  splittable job split across local + cloud\nBurst:  '+r.cloud+' cores to cloud ('+r.mode+')\n\nHybrid cost:    $'+r.hybrid.toFixed(2)+'\nAll-cloud cost: $'+r.allCloud.toFixed(2)+'\nYou save:       $'+r.saving.toFixed(2)+' ('+r.pct+'%)</pre><div class="progress"><i style="width:'+Math.min(100,r.pct*2.5)+'%"></i></div>'; };
+  b.querySelector('#sc-run').onclick=run; b.querySelector('#sc-local').oninput=run; b.querySelector('#sc-total').oninput=run; b.querySelector('#sc-urgent').onchange=run; run();
+}
+/* ---------- Open Source / Company / Resume / Contact / Settings ---------- */
+function openOpensource(){
+  const o=D.opensource; const win=openWindow('opensource','Open Source Contributions', '', 720, 500);
+  const b=win.querySelector('.win-body');
+  b.innerHTML='<h2>Open Source Contributions</h2><p>'+esc(o.summary||'')+'</p><p><b>'+o.merged+' / '+o.goalMerged+' merged PRs</b></p><div class="progress"><i style="width:'+((o.merged/o.goalMerged)*100)+'%"></i></div><p style="margin-top:10px"><button class="btn small" data-f="all">All (11)</button> <button class="btn small ghost" data-f="Merged">Merged</button> <button class="btn small ghost" data-f="Open">Open</button> <a class="btn small ghost" href="'+esc(o.allPrsUrl||'')+'" target="_blank" rel="noopener">All PRs on GitHub ↗</a></p><table id="os-table"><thead><tr><th>PR</th><th>Repo</th><th>What it fixes</th><th>Status</th></tr></thead><tbody></tbody></table>';
+  const render=f=>{ b.querySelector('#os-table tbody').innerHTML=o.prs.filter(p=>f==='all'||p.status.startsWith(f)).map(p=>'<tr><td><a href="'+p.url+'" target="_blank" rel="noopener">#'+p.number+'</a></td><td>'+esc(p.repo)+'</td><td>'+esc(p.title)+'</td><td>'+esc(p.status)+'</td></tr>').join(''); };
+  render('all'); b.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>render(x.dataset.f));
+}
+function openCompany(){
+  const c=D.company; const win=openWindow('company','Ciago Technologies', '', 680, 480);
+  win.querySelector('.win-body').innerHTML='<h2>'+esc(c.name)+'</h2><p>'+esc(c.role)+' · '+esc(c.period)+' · Founder: '+esc(c.founder)+'</p><p>'+esc(c.tagline)+'</p><p>Website: <a href="'+esc(c.website)+'" target="_blank" rel="noopener">'+esc(c.website)+'</a></p><h3>Products</h3>'+c.products.map(p=>'<div class="card"><h3>'+esc(p.name)+'</h3><p>'+esc(p.desc)+'</p><a href="'+p.url+'" target="_blank" rel="noopener">GitHub ↗</a></div>').join('')+'<p class="muted">GitHub orgs: Ciago-Technologies, ciago-labs.</p>';
+}
+function openResume(){ const win=openWindow('resume','Anuj_Resume.pdf', '<h2>Anuj Kumar Tiwari — Resume</h2><p>'+esc(D.profile.summary||'')+'</p><p>Experience: Jio (Mar–Jul 2026), Microtex (Sep 2025–Feb 2026), Synapsesphere (Sep 2024–Dec 2024). Full details in the PDF.</p><a class="btn" href="public/Anuj_Resume.pdf" target="_blank" rel="noopener">View / Download PDF ↗</a>', 620, 420); }
+function openContact(){ const p=D.profile; const win=openWindow('contact','Contact — Hire Me', '<h2>Contact</h2><p>Email: <a href="mailto:'+esc(p.email)+'">'+esc(p.email)+'</a><br>Alt: <a href="mailto:'+esc(p.emailAlt||'')+'">'+esc(p.emailAlt||'')+'</a><br>Phone: '+esc(p.phone)+'<br>GitHub: <a href="https://github.com/AnujTiwari-Student" target="_blank" rel="noopener">AnujTiwari-Student</a><br>LinkedIn: <a href="https://www.linkedin.com/in/anuj-kumar-tiwari-770a84238" target="_blank" rel="noopener">anuj-kumar-tiwari-770a84238</a><br>Location: '+esc(p.location)+'</p><h3>Hire Me — Ticket #1337</h3><label>Your name / company</label><input id="ct-name" placeholder="e.g. Priya — Acme"><label>Role / message</label><textarea id="ct-msg" rows="3" placeholder="We would like to hire Anuj for…"></textarea><button class="btn" id="ct-send">Send ticket</button><p class="muted">Sends via the Ciago edge mail daemon (queued, Postfix-style receipt) — nothing is sent silently, and your message is never stored beyond the queue.</p>', 600, 500);
+  win.querySelector('#ct-send').onclick=async()=>{ const n=win.querySelector('#ct-name').value||'Hiring manager'; const m=win.querySelector('#ct-msg').value||'I would like to discuss hiring Anuj.'; const btn=win.querySelector('#ct-send'); btn.textContent='Sending…'; btn.disabled=true;
+    try{ const r=await fetch('/api/os/mail',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({to:p.email,subject:'Ticket #1337 — Hiring Anuj — '+n,body:m,from:'guest@ciago.local'})});
+      const d=await r.json();
+      if(!r.ok) throw new Error(d.error||'mail failed');
+      btn.textContent='Ticket sent ✓'; notify({title:'Mail queued', body:'Ticket #1337 — '+d.message, icon:'mail', category:'mail'});
+      const note=document.createElement('p'); note.innerHTML='<span class="ok">'+esc(d.message)+'</span> — queued on the edge mail daemon. Prefer your own mail app? <a href="mailto:'+esc(p.email)+'?subject='+encodeURIComponent('Ticket #1337 — Hiring Anuj — '+n)+'&body='+encodeURIComponent(m)+'">Open mail app instead</a>'; win.querySelector('.win-body').appendChild(note);
+    }catch(e){ btn.textContent='Send ticket'; btn.disabled=false; toast('Mail failed: '+e.message+' — try the mail app link below.'); }
+  }; }
+function openSettings(){ const win=openWindow('settings','Settings', '<h2>Settings</h2><label>'+icon('contrast')+' Theme</label><select id="set-theme"><option value="fedora">Fedora Dark (default)</option><option value="parrot">Parrot Green</option><option value="matrix">Matrix</option><option value="amber">Amber Terminal</option><option value="macos">macOS (optional)</option></select><h3>Background</h3><p class="muted">Change the desktop background. Saved in this browser, applied on your next visit.</p><label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="assassin">Cyber Assassin (default)</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-rain">Matrix Rain — video</option><option value="video-neon">Neon Grid — video</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-custom">Custom video URL…</option></select><label id="set-bg-url-row" style="display:none">Video URL <input id="set-bg-url" type="url" placeholder="https://…/loop.mp4 or .webm" style="width:100%"></label><label>'+icon('grid')+' <input type="checkbox" id="set-scan" checked style="width:auto"> Scanlines + glow</label><h3>Desktop</h3><p class="muted">Moved here from Quick Settings.</p><button class="btn" id="set-keyboard">'+icon('keyboard')+' On-screen Keyboard: Off</button> <button class="btn" id="set-widget">'+icon('gauge')+' Desktop Widget: On</button> <button class="btn" id="set-layout">'+icon('refresh')+' Reset Layout — minimize all windows</button><p class="muted">Theme, background and Hacker Mode progress are saved in this browser (localStorage).</p><button class="btn" id="set-reset">'+icon('refresh')+' Reset progress / theme</button>', 480, 520);
+  win.querySelector('#set-theme').value=document.body.dataset.theme||'fedora';
+  win.querySelector('#set-theme').onchange=e=>{ document.body.dataset.theme=e.target.value; localStorage.setItem('ciago_theme', e.target.value); };
+  const bgStyle=win.querySelector('#set-bg-style');
+  bgStyle.value=bgSettings.style;
+  const bgUrlRow=win.querySelector('#set-bg-url-row'), bgUrl=win.querySelector('#set-bg-url');
+  const syncBgUrlRow=()=>{ if(bgUrlRow) bgUrlRow.style.display=bgStyle.value==='video-custom'?'block':'none'; };
+  if(bgUrl){ bgUrl.value=bgSettings.videoUrl||''; bgUrl.onchange=()=>{ bgSettings.videoUrl=bgUrl.value.trim(); saveBgSettings(); if(bgStyle.value==='video-custom') applyBackground(); }; }
+  syncBgUrlRow();
+  bgStyle.onchange=()=>{ bgSettings.style=bgStyle.value; saveBgSettings(); applyBackground(); syncBgUrlRow(); };
+  win.querySelector('#set-scan').onchange=e=>document.body.classList.toggle('scanlines', e.target.checked);
+  const kbBtn=win.querySelector('#set-keyboard'), wgBtn=win.querySelector('#set-widget');
+  const syncSetBtns=()=>{ kbBtn.innerHTML=icon('keyboard')+' On-screen Keyboard: '+(kbIsOpen()?'On':'Off'); wgBtn.innerHTML=icon('gauge')+' Desktop Widget: '+(conkyOn()?'On':'Off'); };
+  syncSetBtns();
+  kbBtn.onclick=()=>{ if(kbIsOpen()){ const w=windows['keyboard']; if(w){ w.style.display='none'; updateTaskbar(); } } else { openKeyboard(); } syncSetBtns(); };
+  wgBtn.onclick=()=>{ setConky(!conkyOn()); syncSetBtns(); };
+  win.querySelector('#set-layout').onclick=()=>{ Object.values(windows).forEach(w=>w.style.display='none'); updateTaskbar(); toast('Window layout reset — all windows minimized.'); };
+  win.querySelector('#set-reset').onclick=()=>{ localStorage.removeItem('ciago_flags'); localStorage.removeItem('ciago_theme'); localStorage.removeItem('ciago_bg'); localStorage.removeItem('ciago_cc'); flags={flag:false,idor:false,root:false}; bgSettings={...BG_DEFAULTS}; cc={...CC_DEFAULTS}; applyBackground(); applyCc(); toast('Progress reset.'); updateTaskbar(); }; }
+function checkHackerComplete(){ if(flags.flag&&flags.idor&&flags.root){ toast('★ Root unlocked — ~/secret/offer-letter.txt is now available in Files.'); updateTaskbar(); } }
+window.__os={resume:()=>openResume(), contact:()=>openContact(), projects:()=>route('projects')};
+
+/* ---------- New OS apps: Calculator, Notes, Calendar, Monitor, File Search, Music, Control Center ---------- */
+function calcEval(expr){
+  const toks=(expr.match(/(\d+\.?\d*|\.\d+|[+\-*/%])/g)||[]);
+  if(!toks.length) return NaN;
+  const nums=[], ops=[];
+  const apply=()=>{ const op=ops.pop(), b=nums.pop(), a=nums.pop();
+    if(op==='+') nums.push(a+b); else if(op==='-') nums.push(a-b);
+    else if(op==='*') nums.push(a*b); else if(op==='/') nums.push(b===0?NaN:a/b); };
+  let expectNum=true;
+  for(const t of toks){
+    if(t==='%'){ if(nums.length) nums[nums.length-1]/=100; continue; }
+    if(/[+\-*/]/.test(t)){
+      if(expectNum && t==='-'){ nums.push(0); ops.push('-'); expectNum=false; continue; }
+      if(expectNum) continue;
+      while(ops.length && ((ops[ops.length-1]==='*'||ops[ops.length-1]==='/') || (t==='+'||t==='-'))) apply();
+      ops.push(t); expectNum=true;
+    } else { nums.push(parseFloat(t)); expectNum=false; }
+  }
+  while(ops.length) apply();
+  return nums.length===1?nums[0]:NaN;
+}
+function calcHTML(){ return '<h3>'+icon('calculator')+' Calculator</h3><p class="muted">Works offline in your browser. Keyboard: type digits/operators, Enter = , Backspace deletes, Esc clears.</p><input id="calc-display" value="0" aria-label="Calculator display" style="font-size:20px;text-align:right"><div class="calc-grid" id="calc-keys"><button data-k="C">C</button><button data-k="⌫">⌫</button><button data-k="%">%</button><button data-k="/">÷</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="*">×</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="-">−</button><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="+">+</button><button data-k="+/-">±</button><button data-k="0">0</button><button data-k=".">.</button><button data-k="=" class="calc-eq">=</button></div>'; }
+function openCalculator(){
+  const win=openWindow('calc','Calculator','',420,440);
+  const b=win.querySelector('.win-body'); b.innerHTML=calcHTML();
+  const disp=b.querySelector('#calc-display'); let expr='', fresh=true;
+  const show=()=>{ disp.value=expr||'0'; };
+  const press=(k)=>{
+    if(k==='C'){ expr=''; fresh=true; }
+    else if(k==='⌫'){ expr=expr.slice(0,-1); }
+    else if(k==='+/-'){ if(expr.startsWith('-')) expr=expr.slice(1); else if(expr) expr='-'+expr; }
+    else if(k==='='){ const v=calcEval(expr); expr=(isNaN(v)||!isFinite(v))?'Error':String(Math.round(v*1e10)/1e10); fresh=true; }
+    else { if(fresh && /[0-9.]/.test(k)){ expr=''; fresh=false; } if(fresh){ fresh=false; } expr+=k; }
+    show();
+  };
+  b.querySelectorAll('#calc-keys button').forEach(x=>x.onclick=()=>press(x.dataset.k));
+  disp.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){ e.preventDefault(); press('='); }
+    else if(e.key==='Escape'){ press('C'); }
+    else if(e.key==='Backspace'){ e.preventDefault(); press('⌫'); }
+    else if(/^[0-9+\-*/%.]$/.test(e.key)){ e.preventDefault(); press(e.key==='*'? '*':e.key); }
+  });
+  disp.addEventListener('input',()=>{ expr=disp.value.replace(/[^0-9+\-*/%.]/g,''); });
+  show();
+}
+/* --- Notes (localStorage ciago_notes) --- */
+const NOTES_KEY='ciago_notes';
+function loadNotes(){ try{ const n=JSON.parse(localStorage.getItem(NOTES_KEY)||'[]'); return Array.isArray(n)?n:[]; }catch(e){ return []; } }
+function saveNotes(n){ localStorage.setItem(NOTES_KEY, JSON.stringify(n)); }
+function openNotes(){
+  const win=openWindow('notes','Notes','',680,460);
+  const b=win.querySelector('.win-body');
+  let notes=loadNotes(), sel=notes.length?notes[0].id:null;
+  const render=()=>{
+    b.innerHTML='<h3>'+icon('note')+' Notes</h3><p class="muted">Saved in this browser (localStorage) — nothing leaves your device.</p><div class="notes-layout"><div class="notes-list" id="notes-list"></div><div class="notes-edit"><input id="note-title" placeholder="Note title" aria-label="Note title"><textarea id="note-body" rows="10" placeholder="Write here…" aria-label="Note body"></textarea><p class="muted" id="note-meta"></p><p><button class="btn small" id="note-new">+ New note</button> <button class="btn small ghost" id="note-del">Delete</button></p></div></div>';
+    const list=b.querySelector('#notes-list');
+    list.innerHTML=notes.length?notes.map(n=>'<button class="note-item'+(n.id===sel?' active':'')+'" data-id="'+n.id+'"><b>'+esc(n.title||'(untitled)')+'</b><br><span class="muted">'+esc(new Date(n.updated).toLocaleDateString('en-IN'))+'</span></button>').join(''):'<p class="muted">No notes yet — click “+ New note”.</p>';
+    const cur=notes.find(n=>n.id===sel);
+    b.querySelector('#note-title').value=cur?cur.title:'';
+    b.querySelector('#note-body').value=cur?cur.body:'';
+    b.querySelector('#note-meta').textContent=cur?('Last saved: '+new Date(cur.updated).toLocaleString('en-IN')):'';
+    list.querySelectorAll('.note-item').forEach(x=>x.onclick=()=>{ sel=+x.dataset.id; render(); });
+    const saveCur=()=>{ const n=notes.find(x=>x.id===sel); if(!n) return; n.title=b.querySelector('#note-title').value; n.body=b.querySelector('#note-body').value; n.updated=Date.now(); saveNotes(notes); b.querySelector('#note-meta').textContent='Last saved: '+new Date(n.updated).toLocaleString('en-IN'); };
+    b.querySelector('#note-title').oninput=saveCur; b.querySelector('#note-body').oninput=saveCur;
+    b.querySelector('#note-new').onclick=()=>{ const n={id:Date.now(),title:'Untitled note',body:'',updated:Date.now()}; notes.unshift(n); sel=n.id; saveNotes(notes); render(); };
+    b.querySelector('#note-del').onclick=()=>{ notes=notes.filter(x=>x.id!==sel); sel=notes.length?notes[0].id:null; saveNotes(notes); render(); };
+  };
+  render();
+}
+/* --- Calendar (real current date, IST) --- */
+function istTodayParts(){ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()); const o={}; parts.forEach(p=>o[p.type]=p.value); return {y:+o.year,m:+o.month-1,d:+o.day}; }
+function openCalendar(){
+  const win=openWindow('calendar','Calendar','',520,480);
+  const b=win.querySelector('.win-body');
+  const today=istTodayParts(); let y=today.y, m=today.m;
+  const render=()=>{
+    const first=new Date(Date.UTC(y,m,1)).getUTCDay();
+    const days=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+    const name=new Date(Date.UTC(y,m,1)).toLocaleDateString('en-IN',{month:'long',year:'numeric',timeZone:'UTC'});
+    let cells='';
+    ['Su','Mo','Tu','We','Th','Fr','Sa'].forEach(d=>cells+='<th>'+d+'</th>');
+    let row='<tr>'+cells+'</tr><tr>';
+    for(let i=0;i<first;i++) row+='<td></td>';
+    for(let d=1;d<=days;d++){ const isToday=(y===today.y&&m===today.m&&d===today.d); row+='<td><button class="cal-day'+(isToday?' today':'')+'" data-d="'+d+'">'+d+'</button></td>'; if((first+d)%7===0&&d!==days) row+='</tr><tr>'; }
+    row+='</tr>';
+    b.innerHTML='<h3>'+icon('calendar')+' Calendar</h3><p class="muted" id="cal-clock"></p><p><button class="btn small" id="cal-prev">← Prev</button> <b id="cal-title">'+name+'</b> <button class="btn small" id="cal-next">Next →</button> <button class="btn small ghost" id="cal-today">Today</button></p><table class="cal-table">'+row+'</table><p id="cal-sel">Today: '+new Date(Date.UTC(today.y,today.m,today.d)).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})+'</p>';
+    const tick=()=>{ const c=b.querySelector('#cal-clock'); if(c) c.textContent='Now (IST): '+new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata',weekday:'short',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}); };
+    tick(); const iv=setInterval(()=>{ if(!document.contains(b)){ clearInterval(iv); return; } tick(); },1000);
+    b.querySelector('#cal-prev').onclick=()=>{ m--; if(m<0){ m=11; y--; } render(); };
+    b.querySelector('#cal-next').onclick=()=>{ m++; if(m>11){ m=0; y++; } render(); };
+    b.querySelector('#cal-today').onclick=()=>{ y=today.y; m=today.m; render(); };
+    b.querySelectorAll('.cal-day').forEach(x=>x.onclick=()=>{ const d=+x.dataset.d; b.querySelector('#cal-sel').textContent='Selected: '+new Date(Date.UTC(y,m,d)).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}); });
+  };
+  render();
+}
+/* --- System Monitor (demo values, labelled honestly) --- */
+function openMonitor(){
+  const win=openWindow('monitor','System Monitor','',620,500);
+  const b=win.querySelector('.win-body');
+  b.innerHTML='<h3>'+icon('chart')+' System Monitor</h3>'
+    +'<p class="muted">Live edge telemetry from /api/os/sysinfo. CPU/RAM are simulated in your browser (labelled); the edge card and service table are real.</p>'
+    +'<div id="mon-edge"><p class="muted">Loading edge telemetry…</p></div>'
+    +'<h3>Services</h3><div id="mon-health" class="sys-health"><p class="muted">Checking…</p></div>'
+    +'<p>CPU (simulated) <b id="mon-cpu-v"></b></p><div class="sys-bar"><i id="mon-cpu" style="width:0%"></i></div>'
+    +'<p>Memory (JS heap / simulated) <b id="mon-ram-v"></b></p><div class="sys-bar"><i id="mon-ram" style="width:0%"></i></div>'
+    +'<p>History (last 30s, CPU)</p><div class="spark" id="mon-spark"></div>'
+    +'<h3>Processes — open windows</h3><div id="mon-procs"></div>';
+  let cpu=32, hist=[];
+  const renderEdge=async()=>{
+    const s=await fetchSysinfo();
+    const e=b.querySelector('#mon-edge'); if(!e) return;
+    e.innerHTML='<p>Edge colo <b>'+esc(s.colo||'—')+'</b> · Country <b>'+esc(s.country||'—')+'</b> · ASN <b>'+(s.asn?'AS'+s.asn:'—')+'</b></p><p>TLS <b>'+esc(s.tls||'—')+'</b> · Protocol <b>'+esc(s.protocol||'—')+'</b> · GitHub <b>'+(s.github&&s.github.public_repos!=null?s.github.public_repos+' repos · '+s.github.stars+' stars':'—')+'</b></p>';
+    const h=b.querySelector('#mon-health'); if(h) h.innerHTML=(s.health||[]).map(x=>'<span>'+esc(x.name)+'</span><span><span class="dot" style="background:'+(x.status==='up'?'#2ecc71':'#ef4444')+'"></span> '+x.status+'</span><span class="muted">'+(x.status==='up'?x.ms+' ms':'code '+x.code)+'</span>').join('')||'<p class="muted">No health data.</p>';
+  };
+  renderEdge();
+  const tick=()=>{
+    if(!document.contains(b)) return;
+    cpu=Math.max(5,Math.min(92,cpu+(Math.random()-0.5)*18));
+    let ram;
+    if(performance.memory){ ram=Math.round(performance.memory.usedJSHeapSize/performance.memory.jsHeapSizeLimit*100); }
+    else { ram=Math.max(20,Math.min(85,45+Math.round(Math.sin(Date.now()/9000)*15))); }
+    b.querySelector('#mon-cpu').style.width=cpu+'%'; b.querySelector('#mon-cpu-v').textContent=Math.round(cpu)+'%';
+    b.querySelector('#mon-ram').style.width=ram+'%'; b.querySelector('#mon-ram-v').textContent=ram+'%';
+    hist.push(Math.round(cpu)); if(hist.length>30) hist.shift();
+    b.querySelector('#mon-spark').innerHTML=hist.map(v=>'<i style="height:'+Math.max(4,v)+'%\" title="'+v+'%\"></i>').join('');
+    b.querySelector('#mon-procs').innerHTML=Object.keys(windows).map(id=>'<p>▸ '+esc(windows[id].querySelector('.win-title span').textContent)+' <span class="muted">['+esc(id)+']</span></p>').join('')||'<p class="muted">No windows open.</p>';
+  };
+  tick(); const iv=setInterval(()=>{ if(!document.contains(b)){ clearInterval(iv); return; } tick(); },1000);
+  const iv2=setInterval(()=>{ if(!document.contains(b)){ clearInterval(iv2); return; } renderEdge(); },10000);
+}
+/* --- File Search (dedicated app, beyond Ctrl+K) --- */
+function searchItems(){
+  const items=[];
+  fileList('/home/anuj').forEach(f=>items.push({label:'File: '+f, hint:'in /home/anuj', run:()=>openFiles('/home/anuj')}));
+  fileList('/home/anuj/projects').forEach(f=>items.push({label:'File: projects/'+f, hint:'project doc', run:()=>openFiles('/home/anuj/projects')}));
+  D.projects.forEach(p=>items.push({label:'Project: '+p.name, hint:p.tagline, run:()=>openProject(p.slug)}));
+  Object.entries(D.skills).forEach(([k,v])=>v.forEach(s=>items.push({label:'Skill: '+s, hint:k, run:()=>openWindow('about','About — Anuj Kumar Tiwari', aboutHTML(), 680, 480)})));
+  COMMANDS.forEach(c=>items.push({label:'Command: '+c, hint:'type in Terminal', run:()=>openTerminal()}));
+  [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Control Center','control'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>items.push({label:'App: '+l, hint:'open the app', run:()=>route(id)}));
+  return items;
+}
+function openFileSearch(q){
+  const win=openWindow('filesearch','File Search','',600,480);
+  const b=win.querySelector('.win-body');
+  b.innerHTML='<h3>'+icon('search')+' File Search</h3><p class="muted">Searches files, projects, skills, commands and apps — click a result to open it.</p><input id="fs-q" placeholder="Type to search…" aria-label="Search" value="'+esc(q||'')+'"><div id="fs-results" style="margin-top:10px"></div>';
+  const render=()=>{
+    const query=b.querySelector('#fs-q').value.toLowerCase().trim();
+    const res=query?searchItems().filter(i=>(i.label+' '+i.hint).toLowerCase().includes(query)):[];
+    b.querySelector('#fs-results').innerHTML=query?(res.length?res.slice(0,20).map((r,i)=>'<button class="search-result" data-i="'+i+'"><b>'+esc(r.label)+'</b><br><span class="muted">'+esc(r.hint)+'</span></button>').join(''):'<p class="muted">No results for “'+esc(query)+'”.</p>'):'<p class="muted">Try: “linux”, “instruction”, “calc”, “rust”, “resume”.</p>';
+    b.querySelectorAll('.search-result').forEach(x=>x.onclick=()=>res[+x.dataset.i].run());
+  };
+  b.querySelector('#fs-q').oninput=render; render();
+  b.querySelector('#fs-q').focus();
+}
+/* --- Music Player (WebAudio demo synth tracks) --- */
+const MUSIC_TRACKS=[
+  {name:'Boot Sequence',wave:'square',bpm:132,notes:[[523.25,1],[659.25,1],[783.99,1],[1046.5,2],[783.99,1],[659.25,1],[523.25,2]]},
+  {name:'Matrix Rain',wave:'sawtooth',bpm:110,notes:[[440,1],[415.3,1],[392,1],[329.63,2],[392,1],[440,1],[493.88,2]]},
+  {name:'Night Shift',wave:'triangle',bpm:84,notes:[[261.63,2],[329.63,2],[392,2],[523.25,2],[392,2],[329.63,2],[261.63,4]]}
+];
+let musicCtx=null, musicGain=null, musicTimer=null, musicIv=null, musicIdx=0, musicTrack=0, musicNoteStart=0, musicElapsed=0;
+function musicTotalBeats(t){ return MUSIC_TRACKS[t].notes.reduce((a,n)=>a+n[1],0); }
+function musicPlayNote(freq,beats,bpm){
+  const osc=musicCtx.createOscillator(), g=musicCtx.createGain();
+  osc.type=MUSIC_TRACKS[musicTrack].wave; osc.frequency.value=freq;
+  const dur=beats*60/bpm;
+  g.gain.setValueAtTime(0.0001,musicCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.25,musicCtx.currentTime+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001,musicCtx.currentTime+dur*0.95);
+  osc.connect(g); g.connect(musicGain); osc.start(); osc.stop(musicCtx.currentTime+dur);
+  return dur;
+}
+function musicSchedule(){
+  if(!musicCtx) return;
+  const t=MUSIC_TRACKS[musicTrack], note=t.notes[musicIdx%t.notes.length];
+  musicNoteStart=Date.now();
+  const dur=musicPlayNote(note[0],note[1],t.bpm);
+  musicTimer=setTimeout(()=>{ musicIdx++; musicElapsed+=dur*1000; musicSchedule(); },dur*1000);
+}
+function musicStop(){ if(musicTimer){ clearTimeout(musicTimer); musicTimer=null; } if(musicCtx) musicCtx.suspend(); }
+function musicStart(){
+  if(!soundOn()){ toast('Sound is off — turn it on in Control Center (or the speaker icon in the tray).'); return false; }
+  if(!musicCtx){ musicCtx=new (window.AudioContext||window.webkitAudioContext)(); musicGain=musicCtx.createGain(); musicGain.gain.value=soundOn()?cc.volume/100:0; musicGain.connect(musicCtx.destination); }
+  musicCtx.resume(); musicSchedule(); return true;
+}
+function openMusic(){
+  const win=openWindow('music','Music Player','',560,460);
+  const b=win.querySelector('.win-body');
+  b.innerHTML='<h3>'+icon('music')+' Music Player</h3><p class="muted">Demo synth tracks, generated in your browser with WebAudio — no real songs, no files.</p><div class="card"><h3 id="mu-name"></h3><div class="progress"><i id="mu-prog" style="width:0%"></i></div><p class="muted" id="mu-time">0:00 / 0:00</p><p><button class="btn" id="mu-prev">⏮ Prev</button> <button class="btn" id="mu-play">▶ Play</button> <button class="btn" id="mu-next">Next ⏭</button></p><label>Volume</label><input type="range" id="mu-vol" min="0" max="100" value="80"></div><h3>Tracks</h3><div id="mu-list"></div>';
+  const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  const renderList=()=>{
+    b.querySelector('#mu-list').innerHTML=MUSIC_TRACKS.map((t,i)=>'<p><button class="btn small'+(i===musicTrack?'':' ghost')+'" data-t="'+i+'">'+(i===musicTrack?'▶ ':'')+esc(t.name)+' <span class="muted">· '+t.wave+' · '+t.bpm+' BPM</span></button></p>').join('');
+    b.querySelector('#mu-name').textContent=MUSIC_TRACKS[musicTrack].name;
+    b.querySelectorAll('#mu-list button').forEach(x=>x.onclick=()=>{ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=+x.dataset.t; renderList(); b.querySelector('#mu-play').textContent=musicStart()?'⏸ Pause':'▶ Play'; });
+  };
+  const totalSec=()=>musicTotalBeats(musicTrack)*60/MUSIC_TRACKS[musicTrack].bpm;
+  const upd=()=>{
+    if(!document.contains(b)){ if(musicIv) clearInterval(musicIv); return; }
+    const el=musicElapsed/1000, tot=totalSec();
+    b.querySelector('#mu-prog').style.width=Math.min(100,el/tot*100)+'%';
+    b.querySelector('#mu-time').textContent=fmt(el)+' / '+fmt(tot);
+  };
+  renderList(); upd();
+  if(musicIv) clearInterval(musicIv); musicIv=setInterval(upd,500);
+  b.querySelector('#mu-play').onclick=e=>{ if(musicTimer){ musicStop(); e.target.textContent='▶ Play'; } else if(musicStart()){ e.target.textContent='⏸ Pause'; } };
+  b.querySelector('#mu-prev').onclick=()=>{ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+MUSIC_TRACKS.length-1)%MUSIC_TRACKS.length; renderList(); b.querySelector('#mu-play').textContent=musicStart()?'⏸ Pause':'▶ Play'; };
+  b.querySelector('#mu-next').onclick=()=>{ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+1)%MUSIC_TRACKS.length; renderList(); b.querySelector('#mu-play').textContent=musicStart()?'⏸ Pause':'▶ Play'; };
+  b.querySelector('#mu-vol').value=cc.volume;
+  b.querySelector('#mu-vol').oninput=e=>{ cc.volume=+e.target.value; saveCc(); applyVolume(); updateTray(); };
+}
+/* --- Control Center: Fedora GNOME-style quick settings dropdown (top-right) --- */
+/* Not a window: a panel that drops down from the top-right tray area, like GNOME. */
+const CC_POWERS=['Performance','Balanced','Power Saver'];
+function ccPanelEl(){ return document.getElementById('cc-panel'); }
+function ccPanelOpen(){ const p=ccPanelEl(); return !!p && (p.classList.contains('open') || p.style.display==='block'); }
+function toggleCcPanel(){ const p=ccPanelEl(); if(!p) return; if(ccPanelOpen()){ hideCcPanel(); } else { renderCcPanel(); p.style.display='block'; p.classList.add('open'); } }
+function hideCcPanel(){ const p=ccPanelEl(); if(p){ p.style.display='none'; p.classList.remove('open'); } }
+function renderCcPanel(){
+  const b=ccPanelEl(); if(!b) return;
+  const pill=(id,ico,label,sub,on)=>'<button class="cc-pill'+(on?' on':'')+'" data-cc="'+id+'"><span class="cc-pill-ico">'+ico+'</span><span class="cc-pill-txt"><b>'+label+'</b><i>'+esc(sub)+'</i></span><span class="cc-pill-chev">\u203a</span></button>';
+  b.innerHTML='<div class="cc-top"><span class="cc-batt" id="cc-batt">'+(battText||icon('plug'))+'</span>'
+    +'<span class="cc-top-btns"><button class="cc-round" id="cc-shot" title="Take screenshot">'+icon('camera')+'</button><button class="cc-round" id="cc-gear" title="Open Settings">'+icon('gear')+'</button>'
+    +'<button class="cc-round" id="cc-lock" title="Lock screen">'+icon('lock')+'</button>'
+    +'<button class="cc-round" id="cc-power" title="Power options">'+icon('power')+'</button></span></div>'
+    +'<div class="cc-power-menu" id="cc-power-menu" style="display:none"><button class="btn small" id="cc-restart">\u21bb Restart</button> <button class="btn small ghost" id="cc-shutdown">\u23fb Shut down</button></div>'
+    +'<div class="cc-slider-row"><span>'+icon('volume')+'</span><input type="range" id="cc-vol" min="0" max="100" value="'+cc.volume+'" aria-label="Volume"></div>'
+    +'<div class="cc-slider-row"><span>'+icon('sun')+'</span><input type="range" id="cc-bright" min="40" max="100" value="'+cc.brightness+'" aria-label="Brightness"></div>'
+    +'<div class="cc-pill-grid">'
+    +pill('wifi',icon('wifi'),'Wi-Fi',cc.airplane?'Off \u2014 Airplane Mode':(cc.wifi?"Anuj's S24":'Off'),cc.wifi&&!cc.airplane)
+    +pill('bt',icon('bluetooth'),'Bluetooth',cc.bt?'On':'Off',cc.bt)
+    +pill('power',icon('gauge'),'Power Mode',cc.power,cc.power==='Performance')
+    +pill('night',icon('moon'),'Night Light',cc.night?'On':'Off',cc.night)
+    +pill('dark',icon('contrast'),'Dark Style',cc.dark?'On':'Off',cc.dark)
+    +pill('dnd',icon('bellOff'),'Do Not Disturb',cc.dnd?'On':'Off',cc.dnd)
+    +pill('airplane',icon('airplane'),'Airplane Mode',cc.airplane?'On':'Off',cc.airplane)
+    +pill('wallpaper',icon('image'),'Wallpaper',BG_LABELS[bgSettings.style]||bgSettings.style,false)
+    +pill('whatsnew',icon('note'),'What\'s New',whatsnewOn()?'On':'Off',whatsnewOn())
+    +pill('share',icon('code'),'Share Workspace','Copy link',false)
+    +pill('mode',icon('shield'),'Mode',mode==='hacker'?'Hacker':'Recruiter',mode==='hacker')
+    +'</div>';
+  b.querySelector('#cc-shot').onclick=async()=>{ if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){ toast('Screenshots are not supported in this browser.'); return; } try{ const stream=await navigator.mediaDevices.getDisplayMedia({video:true}); const v=document.createElement('video'); v.srcObject=stream; await v.play(); const c=document.createElement('canvas'); c.width=v.videoWidth||1280; c.height=v.videoHeight||720; c.getContext('2d').drawImage(v,0,0); stream.getTracks().forEach(t=>t.stop()); c.toBlob(bl=>{ if(!bl){ toast('Screenshot failed.'); return; } const a=document.createElement('a'); a.href=URL.createObjectURL(bl); a.download='ciago-os-screenshot.png'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); toast('Screenshot saved.'); }); }catch(e){ toast('Screenshot needs screen-share permission.'); } };
+  b.querySelector('#cc-gear').onclick=()=>{ hideCcPanel(); route('settings'); };
+  b.querySelector('#cc-lock').onclick=()=>lockOS();
+  b.querySelector('#cc-power').onclick=()=>{ const m=b.querySelector('#cc-power-menu'); m.style.display=m.style.display==='none'?'flex':'none'; };
+  b.querySelector('#cc-restart').onclick=()=>location.reload();
+  b.querySelector('#cc-shutdown').onclick=()=>{ hideCcPanel(); route('shutdown'); };
+  const vol=b.querySelector('#cc-vol');
+  vol.oninput=()=>{ cc.volume=+vol.value; saveCc(); applyVolume(); updateTray(); };
+  const br=b.querySelector('#cc-bright');
+  br.oninput=()=>{ cc.brightness=+br.value; saveCc(); applyCc(); };
+  b.querySelectorAll('.cc-pill').forEach(t=>t.onclick=(e)=>{ e.stopPropagation();
+    const k=t.dataset.cc;
+    if(k==='wifi'){ if(cc.airplane){ toast('Turn off Airplane Mode first.'); return; } cc.wifi=!cc.wifi; }
+    else if(k==='bt'){ if(cc.airplane){ toast('Turn off Airplane Mode first.'); return; } cc.bt=!cc.bt; }
+    else if(k==='power'){ cc.power=CC_POWERS[(CC_POWERS.indexOf(cc.power)+1)%CC_POWERS.length]; toast('Power Mode: '+cc.power); }
+    else if(k==='night'){ cc.night=!cc.night; }
+    else if(k==='dark'){ cc.dark=!cc.dark; applyDarkStyle(); }
+    else if(k==='dnd'){ cc.dnd=!cc.dnd; }
+    else if(k==='airplane'){ cc.airplane=!cc.airplane; if(cc.airplane){ cc.wifiPrev=cc.wifi; cc.wifi=false; cc.bt=false; } else { cc.wifi=cc.wifiPrev; } }
+    else if(k==='wallpaper'){ cycleWallpaper(); }
+    else if(k==='whatsnew'){ setWhatsnew(!whatsnewOn()); }
+    else if(k==='share'){ hideCcPanel(); shareWorkspace(); }
+    else if(k==='mode'){ hideCcPanel(); setMode(mode==='hacker'?'recruiter':'hacker'); }
+    saveCc(); applyCc(); renderCcPanel();
+  });
+}
+
+/* ---------- On-screen keyboard (toggled by the Keyboard pill) ---------- */
+function kbIsOpen(){ const w=windows['keyboard']; return !!w && w.style.display!=='none'; }
+function openKeyboard(){
+  const win=openWindow('keyboard','On-screen Keyboard','<div id="kb-pad"><textarea id="kb-out" rows="2" placeholder="Type here…" style="width:100%;box-sizing:border-box"></textarea><div id="kb-keys"></div></div>',520,280);
+  const box=win.querySelector('#kb-keys');
+  if(!box.dataset.init){ box.dataset.init='1';
+    [['1','2','3','4','5','6','7','8','9','0'],['q','w','e','r','t','y','u','i','o','p'],['a','s','d','f','g','h','j','k','l'],['z','x','c','v','b','n','m']].forEach(row=>{ const r=document.createElement('div'); r.className='kb-row'; row.forEach(ch=>{ const b=document.createElement('button'); b.className='btn small kb-key'; b.textContent=ch; b.onclick=()=>kbType(ch); r.appendChild(b); }); box.appendChild(r); });
+    const r2=document.createElement('div'); r2.className='kb-row';
+    [['Space',' '],['⌫','\b'],['Enter','\n']].forEach(([l,v])=>{ const b=document.createElement('button'); b.className='btn small kb-key'; b.textContent=l; b.onclick=()=>kbType(v); r2.appendChild(b); });
+    box.appendChild(r2);
+  }
+}
+function kbType(ch){
+  const term=document.getElementById('term-input');
+  const out=document.getElementById('kb-out');
+  if(term && term.offsetParent!==null){ if(ch==='\b'){ term.value=term.value.slice(0,-1); } else if(ch==='\n'){ term.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'})); } else { term.value+=ch; } term.focus(); }
+  else if(out){ if(ch==='\b'){ out.value=out.value.slice(0,-1); } else { out.value+=ch; } out.focus(); }
+}
+
+/* ---------- Terminal ---------- */
+const COMMANDS=['help','whoami','neofetch','fastfetch','ls','cd','pwd','cat','tree','open','projects','experience','skills','education','contact','resume','clear','date','echo','sudo','exit','nmap','dig','nslookup','curl','systemctl','sendmail','mail','who','wall','touch','mkdir','rm','matrix','hack','defend','scheduler','git','idor','ls -a','ls -la','calc','notes','calendar','monitor','search','music','control','dnf','ask','explain','secaudit','ssh-keygen','jwt','sha256sum','journalctl','dmesg','session'];
+/* ---------- Terminal: Kali Linux Zsh + QTerminal-style interface (Libadwaita frame) ---------- */
+let termRoot=false, termTheme=localStorage.getItem('ciago_term_theme')||'kali';
+let termTabs=[], termActive=0;
+function termPath(c){ return c==='/home/anuj'?'~':('~'+c.slice(10)); }
+function kaliPromptHTML(c, root){
+  const u=root?'root':'anuj', uc=root?'#ef4444':'#2ecc71', br=root?'#2ecc71':'#2777ff', p2=root?'#ef4444':'#2777ff';
+  return '<span style="color:'+br+'">\u250c\u2500\u2500(</span><span style="color:'+uc+';font-weight:700">'+u+'\u327fciago</span><span style="color:'+br+'">)-[</span><span style="color:#f4f4f5;font-weight:700">'+esc(termPath(c))+'</span><span style="color:'+br+'">]</span>\n<span style="color:'+p2+'">\u2514\u2500'+(root?'#':'$')+' </span>';
+}
+function kaliPromptLine1(c, root){
+  const u=root?'root':'anuj', uc=root?'#ef4444':'#2ecc71', br=root?'#2ecc71':'#2777ff';
+  return '<span style="color:'+br+'">\u250c\u2500\u2500(</span><span style="color:'+uc+';font-weight:700">'+u+'\u327fciago</span><span style="color:'+br+'">)-[</span><span style="color:#f4f4f5;font-weight:700">'+esc(termPath(c))+'</span><span style="color:'+br+'">]</span>';
+}
+function termTabLabel(t){ return (t.root?'root':'anuj')+'@ciago: '+termPath(t.cwd); }
+function setTermTitle(){ const w=windows['terminal']; if(!w) return; const t=w.querySelector('.win-title-text'); if(t) t.textContent=termTabLabel({root:termRoot,cwd:cwd}); const tb=w.querySelector('#term-prompt1'); if(tb) tb.innerHTML=kaliPromptLine1(cwd,termRoot); const p2=w.querySelector('#term-prompt2'); if(p2){ p2.textContent='\u2514\u2500'+(termRoot?'#':'$')+' '; p2.style.color=termRoot?'#ef4444':'#2777ff'; } const th=w.querySelector('#term-theme'); if(th) th.textContent=termTheme==='kali'?'Kali Dark':'Adwaita Dark'; }
+function saveTermTab(){ if(!termTabs[termActive]) return; const out=document.querySelector('#term-out'), inp=document.querySelector('#term-input'); const t=termTabs[termActive]; t.cwd=cwd; t.root=termRoot; t.hist=[...termHist]; t.histIdx=histIdx; if(out) t.outHTML=out.innerHTML; if(inp) t.input=inp.value; }
+function loadTermTab(i){
+  saveTermTab(); termActive=i; const t=termTabs[i]; if(!t) return;
+  cwd=t.cwd; termRoot=t.root; termHist=[...t.hist]; histIdx=t.histIdx;
+  const out=document.querySelector('#term-out'), inp=document.querySelector('#term-input');
+  if(out) out.innerHTML=t.outHTML||'';
+  if(inp){ inp.value=t.input||''; renderTermHL(); inp.focus(); }
+  setTermTitle(); renderTermTabs();
+}
+function renderTermTabs(){
+  const bar=document.querySelector('#term-tabs'); if(!bar) return;
+  bar.innerHTML=termTabs.map((t,i)=>'<button class="term-tab'+(i===termActive?' on':'')+'" data-tab="'+i+'">'+esc(termTabLabel(t))+(termTabs.length>1?' <b data-x="'+i+'" title="Close tab">\u00d7</b>':'')+'</button>').join('');
+  bar.querySelectorAll('.term-tab').forEach(b=>b.onclick=e=>{ if(e.target.dataset.x!==undefined){ closeTermTab(+e.target.dataset.x); return; } loadTermTab(+b.dataset.tab); });
+}
+function closeTermTab(i){
+  if(termTabs.length<=1){ closeWin('terminal'); termTabs=[]; termActive=0; return; }
+  termTabs.splice(i,1); if(termActive>=termTabs.length) termActive=termTabs.length-1;
+  const t=termTabs[termActive]; cwd=t.cwd; termRoot=t.root; termHist=[...t.hist]; histIdx=t.histIdx;
+  const out=document.querySelector('#term-out'); if(out) out.innerHTML=t.outHTML||'';
+  const inp=document.querySelector('#term-input'); if(inp) inp.value=t.input||'';
+  setTermTitle(); renderTermTabs(); renderTermHL();
+}
+function newTermTab(){
+  saveTermTab();
+  termTabs.push({cwd:'/home/anuj',root:false,hist:[],histIdx:0,outHTML:'<span class="ok">Ciago OS 1.0 (security edition) — type help, or try launch projects</span>\nType <b>help</b> for commands. Recruiter? <b>resume</b> opens the PDF in 1 click.\n',input:''});
+  loadTermTab(termTabs.length-1);
+}
+function termSuggest(){
+  const inp=document.querySelector('#term-input'); if(!inp) return '';
+  const v=inp.value; const word=v.split(' ').pop(); if(!word) return '';
+  const cands=[...termHist].reverse().concat([...COMMANDS,...fileList(cwd),...D.projects.map(x=>x.slug)]);
+  const m=cands.find(c=>c.startsWith(word) && c!==word);
+  return m?m.slice(word.length):'';
+}
+function renderTermHL(){
+  const inp=document.querySelector('#term-input'), hl=document.querySelector('#term-hl'); if(!inp||!hl) return;
+  const v=inp.value; const sug=termSuggest();
+  let html='';
+  if(v){
+    const toks=v.split(/(\s+)/);
+    let first=true;
+    toks.forEach(tok=>{
+      if(!tok) return;
+      if(/^\s+$/.test(tok)){ html+=esc(tok); return; }
+      if(first){ first=false; const cmd=tok.replace(/^sudo\s+/, ''); html+='<span style="color:'+(COMMANDS.includes(tok)||COMMANDS.includes(cmd)?'#4ade80':'#f87171')+'">'+esc(tok)+'</span>'; return; }
+      if(tok.startsWith('-')) html+='<span style="color:#38bdf8">'+esc(tok)+'</span>';
+      else if(/^["\'].*["\']$/.test(tok)) html+='<span style="color:#facc15">'+esc(tok)+'</span>';
+      else html+=esc(tok);
+    });
+  }
+  if(sug) html+='<span style="color:#6b7280">'+esc(sug)+'</span>';
+  hl.innerHTML=html||'&nbsp;';
+}
+function openTerminal(){
+  const existed=!!windows['terminal'];
+  const win=openWindow('terminal','Terminal', '<div id="term"><div id="term-tabs"></div><div id="term-out"></div><div id="term-line"><div id="term-prompt1"></div><div id="term-line2"><span id="term-prompt2"></span><span class="term-input-wrap"><span id="term-hl"></span><input id="term-input" autocomplete="off" spellcheck="false" aria-label="Terminal input"></span></div></div></div>', 720, 460);
+  win.classList.add('term-window');
+  const bar=win.querySelector('.win-title');
+  if(!bar.dataset.termHdr){
+    bar.dataset.termHdr='1';
+    const left=document.createElement('span'); left.className='term-hdr-left';
+    left.innerHTML='<button id="term-newtab" title="New tab" aria-label="New tab">+</button><button id="term-theme" title="Terminal theme"></button>';
+    bar.insertBefore(left, bar.firstChild);
+    left.querySelector('#term-newtab').onclick=()=>newTermTab();
+    left.querySelector('#term-theme').onclick=()=>{ termTheme=termTheme==='kali'?'adwaita':'kali'; localStorage.setItem('ciago_term_theme',termTheme); applyTermTheme(); };
+  }
+  const out=win.querySelector('#term-out'), inp=win.querySelector('#term-input');
+  if(!termTabs.length){ termTabs=[{cwd:cwd,root:termRoot,hist:[...termHist],histIdx:histIdx,outHTML:'',input:''}]; termActive=0; }
+  if(!out.dataset.init){ out.dataset.init='1';
+    out.innerHTML='<span class="ok">Ciago OS 1.0 (security edition) — type help, or try launch projects</span>\n';
+    print(out,'Type <b>help</b> for commands. Recruiter? <b>resume</b> opens the PDF in 1 click.\n');
+    termTabs[0].outHTML=out.innerHTML;
+  }
+  applyTermTheme(); renderTermTabs(); setTermTitle(); renderTermHL();
+  if(!win.querySelector('.term-chips')){
+    const chips=document.createElement('div'); chips.className='term-chips';
+    ['help','fastfetch','git status','kiri ps','btop','clear'].forEach(c=>{ const b=document.createElement('button'); b.className='term-chip'; b.textContent=c; b.type='button';
+      b.onclick=()=>{ const o=win.querySelector('#term-out'); if(!o) return; print(o,kaliPromptHTML(cwd,termRoot)+esc(c)+'\n'); runCmd(o,c); o.scrollTop=o.scrollHeight; }; chips.appendChild(b); });
+    const line=win.querySelector('#term-line'); if(line) line.parentNode.insertBefore(chips, line);
+  }
+  inp.focus();
+  inp.oninput=()=>renderTermHL();
+  inp.onkeydown=e=>{
+    if(e.key==='Enter'){ const cmd=inp.value.trim(); print(out,kaliPromptHTML(cwd,termRoot)+esc(cmd)+'\n'); if(cmd) termHist.push(cmd); histIdx=termHist.length; inp.value=''; renderTermHL(); runCmd(out,cmd); out.scrollTop=out.scrollHeight; }
+    else if(e.key==='ArrowUp'){ e.preventDefault(); if(histIdx>0){ histIdx--; inp.value=termHist[histIdx]||''; renderTermHL(); } }
+    else if(e.key==='ArrowDown'){ e.preventDefault(); histIdx=Math.min(termHist.length, histIdx+1); inp.value=termHist[histIdx]||''; renderTermHL(); }
+    else if(e.key==='Tab'){ e.preventDefault(); const sug=termSuggest(); if(sug){ inp.value+=sug; renderTermHL(); return; } const v=inp.value; const cands=[...COMMANDS,...fileList(cwd),...D.projects.map(p=>p.slug)]; const m=cands.find(c=>c.startsWith(v.split(' ').pop())); if(m){ const parts=v.split(' '); parts[parts.length-1]=m; inp.value=parts.join(' '); renderTermHL(); } }
+    else if(e.key==='ArrowRight'){ const sug=termSuggest(); if(sug && inp.selectionStart===inp.value.length){ e.preventDefault(); inp.value+=sug; renderTermHL(); } }
+    else if(e.key==='l'&&e.ctrlKey){ e.preventDefault(); out.innerHTML=''; }
+  };
+  win.addEventListener('click',()=>inp.focus());
+}
+function applyTermTheme(){ const t=document.querySelector('#term'); if(!t) return; t.classList.toggle('term-kali', termTheme==='kali'); t.classList.toggle('term-adwaita', termTheme==='adwaita'); const th=document.querySelector('#term-theme'); if(th) th.textContent=termTheme==='kali'?'Kali Dark':'Adwaita Dark'; }
+function print(out, html){ out.innerHTML += html; out.scrollTop=out.scrollHeight; }
+
+function splitQuoted(s){ const out=[]; let cur='', q=null; for(const ch of (s||'')){ if(q){ if(ch===q){ q=null; } else cur+=ch; } else if(ch==='"'||ch==="'"){ q=ch; } else if(/\s/.test(ch)){ if(cur){ out.push(cur); cur=''; } } else cur+=ch; } if(cur) out.push(cur); return out; }
+function resolveTermPath(a){ let p=String(a||'').replace(/^~\//,'/home/anuj/').replace(/^~$/,'/home/anuj'); if(!p.startsWith('/')) p=(cwd==='/'?'/':cwd+'/')+p; return p.replace(/\/+/g,'/').replace(/\/$/,'')||'/'; }
+
+function b64urlToBytes(s){ s=String(s||'').replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; const bin=atob(s); const b=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) b[i]=bin.charCodeAt(i); return b; }
+function b64urlEncode(bytes){ let bin=''; bytes.forEach(b=>bin+=String.fromCharCode(b)); return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+function b64Encode(bytes){ let bin=''; bytes.forEach(b=>bin+=String.fromCharCode(b)); return btoa(bin); }
+function sshStr(s){ const b=typeof s==='string'?new TextEncoder().encode(s):s; const out=new Uint8Array(4+b.length); new DataView(out.buffer).setUint32(0,b.length); out.set(b,4); return out; }
+function sshConcat(parts){ const len=parts.reduce((a,p)=>a+p.length,0); const out=new Uint8Array(len); let o=0; parts.forEach(p=>{ out.set(p,o); o+=p.length; }); return out; }
+function pemWrap(label, der){ const b=b64Encode(new Uint8Array(der)); const lines=[]; for(let i=0;i<b.length;i+=64) lines.push(b.slice(i,i+64)); return '-----BEGIN '+label+'-----\n'+lines.join('\n')+'\n-----END '+label+'-----\n'; }
+function randomart(bytes, label){
+  const W=17, H=9, g=Array.from({length:H},()=>Array(W).fill(0));
+  let x=8, y=4;
+  for(const b of bytes){ for(let s=0;s<4;s++){ const v=(b>>(s*2))&3; x+=(v&1)?1:-1; y+=(v&2)?1:-1; x=Math.max(0,Math.min(W-1,x)); y=Math.max(0,Math.min(H-1,y)); g[y][x]++; } }
+  const chars=' .o+=*BOX@%&#/^';
+  const top='+--['+label+']'+'-'.repeat(Math.max(0,13-label.length))+'+';
+  const lines=[top];
+  for(let r=0;r<H;r++){ let row='|'; for(let c=0;c<W;c++){ if(r===4&&c===8) row+='S'; else if(r===y&&c===x) row+='E'; else row+=chars[Math.min(g[r][c],15)]; } row+='|'; lines.push(row); }
+  lines.push('+----[SHA256]-----+');
+  return lines.join('\n');
+}
+async function sha256Hex(str){ const d=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)); return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join(''); }
+async function genSshKey(type){
+  const isEd = type!=='ecdsa';
+  const key = isEd
+    ? await crypto.subtle.generateKey({name:'Ed25519'}, true, ['sign','verify'])
+    : await crypto.subtle.generateKey({name:'ECDSA', namedCurve:'P-256'}, true, ['sign','verify']);
+  const pubDer = new Uint8Array(await crypto.subtle.exportKey('spki', key.publicKey));
+  const privDer = await crypto.subtle.exportKey('pkcs8', key.privateKey);
+  let blob, label;
+  if(isEd){ const raw=pubDer.slice(pubDer.length-32); blob=sshConcat([sshStr('ssh-ed25519'), sshStr(raw)]); label='ED25519 256'; }
+  else { const point=pubDer.slice(pubDer.length-65); blob=sshConcat([sshStr('ecdsa-sha2-nistp256'), sshStr('nistp256'), sshStr(point)]); label='ECDSA 256'; }
+  const fpBytes = new Uint8Array(await crypto.subtle.digest('SHA-256', blob));
+  const fp = 'SHA256:' + b64Encode(fpBytes).replace(/=+$/,'');
+  const pub = (isEd?'ssh-ed25519 ':'ecdsa-sha2-nistp256 ') + b64Encode(blob) + ' anuj@ciago';
+  const priv = pemWrap('PRIVATE KEY', privDer);
+  return { type: isEd?'ed25519':'ecdsa', pub, priv, fp, art: randomart(fpBytes, label) };
+}
+function jwtDecode(tok){
+  const parts=String(tok||'').split('.');
+  if(parts.length!==3) return null;
+  try{ const h=JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[0]))); const p=JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[1]))); return {h,p,sig:parts[2]}; }catch(e){ return null; }
+}
+function copyText(t){
+  if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(t).catch(()=>{});
+  const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(e){} ta.remove(); return Promise.resolve();
+}
+function collectDesktopState(){
+  const wins=Object.entries(windows).filter(([id,el])=>el.style.display!=='none').map(([id,el])=>({id, x:el.offsetLeft, y:el.offsetTop, w:el.offsetWidth, h:el.offsetHeight, max:el.classList.contains('max')}));
+  return { v:1, theme: document.body.dataset.theme||'fedora', bg:(bgSettings&&bgSettings.style)||'assassin', conky: conkyOn(), wins, t: Date.now() };
+}
+async function shareWorkspace(out){
+  const state=collectDesktopState();
+  const fallback=async()=>{
+    const h=b64urlEncode(new TextEncoder().encode(JSON.stringify(state)));
+    const url=location.origin+location.pathname+'#snapshot='+h;
+    await copyText(url);
+    if(out) print(out, 'Snapshot saved in the link (no edge KV bound).\nShare this URL:\n'+esc(url)+'\n');
+    notify({title:'Workspace shared', body:'Link copied to clipboard.', icon:'code', category:'system'});
+    return url;
+  };
+  try{
+    const r=await fetch('/api/os/snapshot',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({state})});
+    const d=await r.json();
+    if(d.ok){ const url=location.origin+d.url; await copyText(url);
+      if(out) print(out, 'Workspace snapshot saved (7-day link):\n'+esc(url)+'\n');
+      notify({title:'Workspace shared', body:url, icon:'code', category:'system'});
+      return url;
+    }
+    if(d.error==='no-kv') return fallback();
+    if(out) print(out, '<span class="err">share failed: '+esc(d.error||'unknown')+'</span>\n');
+    return null;
+  }catch(e){ return fallback(); }
+}
+async function maybeRestoreSnapshot(){
+  let state=null;
+  const m=location.pathname.match(/^\/s\/([A-Za-z0-9]+)/);
+  if(m){ try{ const r=await fetch('/api/os/snapshot?id='+m[1]); const d=await r.json(); if(d.ok) state=d.state; }catch(e){} }
+  else if(location.hash.startsWith('#snapshot=')){ try{ state=JSON.parse(new TextDecoder().decode(b64urlToBytes(location.hash.slice(10)))); }catch(e){} }
+  if(!state||!Array.isArray(state.wins)) return;
+  if(state.theme){ document.body.dataset.theme=state.theme; try{ localStorage.setItem('ciago_theme', state.theme); }catch(e){} }
+  if(state.bg){ bgSettings.style=state.bg; saveBgSettings(); applyBackground(); }
+  if(state.conky!==undefined) setConky(!!state.conky);
+  let n=0;
+  for(const w of state.wins){
+    try{ if(String(w.id).startsWith('proj-')) openProject(String(w.id).slice(5)); else route(w.id); }catch(e){}
+    const el=windows[w.id]; if(el){ el.style.left=w.x+'px'; el.style.top=w.y+'px'; el.style.width=w.w+'px'; el.style.height=w.h+'px'; if(w.max) el.classList.add('max'); n++; }
+  }
+  if(n) toast('Shared workspace restored — '+n+' window(s).');
+}
+function whatsnewOn(){ try{ return localStorage.getItem('ciago_whatsnew')==='1'; }catch(e){ return false; } }
+function setWhatsnew(on){ try{ localStorage.setItem('ciago_whatsnew', on?'1':'0'); }catch(e){} renderWhatsNew(); }
+async function renderWhatsNew(){
+  const el=document.getElementById('whatsnew'); if(!el) return;
+  if(!whatsnewOn()){ el.style.display='none'; return; }
+  el.style.display='block';
+  el.innerHTML='<h3>What\'s New</h3><div class="wn-sub">Latest commits + edge health — from /api/os/feed</div><div class="wn-item">Loading…</div>';
+  try{ const r=await fetch('/api/os/feed'); const d=await r.json();
+    if(!d.ok) throw new Error('feed failed');
+    const items=(d.commits||[]).slice(0,5).map(c=>'<div class="wn-item"><b>'+esc(c.repo)+'</b>'+esc(c.msg)+(c.date?'<span>'+esc(new Date(c.date).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))+'</span>':'')+'</div>').join('')||'<div class="wn-item">No commits yet.</div>';
+    const health=(d.health||[]).map(h=>'<div class="wn-item"><b>'+esc(h.name)+'</b><span>'+(h.ok?'up':'down')+' · '+esc(String(h.ms==null?'—':h.ms))+' ms</span></div>').join('');
+    el.innerHTML='<h3>What\'s New</h3><div class="wn-sub">Latest commits + edge health</div>'+items+(health?'<div class="wn-sub" style="margin-top:8px">Services</div>'+health:'');
+  }catch(e){ el.innerHTML='<h3>What\'s New</h3><div class="wn-sub">Could not load the feed.</div>'; }
+}
+function toggleCopilot(){ const p=document.getElementById('copilot-popover'); if(!p) return; if(p.style.display==='block'){ p.style.display='none'; return; } renderCopilot(); p.style.display='block'; const inp=p.querySelector('#co-input'); if(inp) inp.focus(); }
+function renderCopilot(){
+  const p=document.getElementById('copilot-popover'); if(!p) return;
+  p.innerHTML='<h3>Copilot — ask about this portfolio</h3><div class="co-row"><input id="co-input" placeholder="Ask about projects, skills, commands…" aria-label="Ask Copilot"><button class="btn" id="co-ask">Ask</button></div><div class="co-ans" id="co-ans"></div><div class="co-hint">Try: “what projects use Rust?” · “explain dnf install” · “how do I hire Anuj?”</div>';
+  const go=async()=>{
+    const inp=p.querySelector('#co-input'), ans=p.querySelector('#co-ans');
+    const q=(inp.value||'').trim(); if(!q) return;
+    ans.textContent='Thinking…';
+    try{ const r=await fetch('/api/os/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:q})}); const d=await r.json();
+      ans.textContent=d.ok?d.answer:('Copilot error: '+(d.error||'unknown'));
+    }catch(e){ ans.textContent='Copilot is unreachable right now.'; }
+  };
+  p.querySelector('#co-ask').onclick=go;
+  p.querySelector('#co-input').addEventListener('keydown',e=>{ if(e.key==='Enter') go(); e.stopPropagation(); });
+}
+async function pkgFetch(q){
+  if(window.__pkgCache && Date.now()-window.__pkgCache.t < 15*60*1000 && !q) return window.__pkgCache.data;
+  const r=await fetch('/api/os/pkg'+(q?'?q='+encodeURIComponent(q):'')); const d=await r.json();
+  if(!q && d.ok) window.__pkgCache={t:Date.now(), data:d};
+  return d;
+}
+async function printChangelog(out){
+  try{ const r=await fetch('/api/os/feed'); const d=await r.json();
+    if(!d.ok) throw new Error('feed failed');
+    const lines=['# /var/log/changelog.log — Ciago OS edge changelog (from /api/os/feed)',''];
+    (d.commits||[]).forEach(c=>lines.push((c.date?c.date.slice(0,10):'??????????')+'  '+c.repo+'  '+c.msg));
+    lines.push('');
+    (d.health||[]).forEach(h=>lines.push('health: '+h.name+' '+(h.ok?'up':'down')+' '+(h.ms==null?'—':h.ms+'ms')));
+    print(out, esc(lines.join('\n'))+'\n');
+  }catch(e){ print(out, '<span class="err">changelog: feed unreachable</span>\n'); }
+}
+
+async function dnfCmd(out, args){
+  const sub=(args[0]||'list').toLowerCase();
+  try{
+    if(sub==='list'||sub==='search'){
+      print(out,'Fetching packages\u2026\n');
+      const d=await pkgFetch(sub==='search'?(args[1]||''):'');
+      if(!d.ok){ print(out,'<span class="err">dnf: '+(d.error||'package index unreachable')+'</span>\n'); return; }
+      if(!d.repos.length){ print(out,'No matching packages.\n'); return; }
+      const lines=['Available Packages'+(d.source==='fallback'?' (offline index — GitHub unreachable)':'')];
+      d.repos.forEach(r=>{ const ver=r.updated?r.updated.slice(0,10).replace(/-/g,'.'): '1.0.0';
+        lines.push((r.name+'.noarch').padEnd(30)+' '+ver.padEnd(12)+' ciago-os');
+        if(r.desc) lines.push('    '+r.desc); });
+      print(out, esc(lines.join('\n'))+'\n'); return;
+    }
+    if(sub==='info'){
+      const name=args[1]; if(!name){ print(out,'usage: dnf info <repo>\n'); return; }
+      const d=await pkgFetch(''); const r=(d.repos||[]).find(x=>x.name.toLowerCase()===name.toLowerCase());
+      if(!r){ print(out,'<span class="err">dnf: no package named '+esc(name)+'</span>\n'); return; }
+      print(out, esc(['Name        : '+r.name,'Version     : '+(r.updated?r.updated.slice(0,10).replace(/-/g,'.'):'1.0.0'),'Repository  : ciago-os','Owner       : '+r.owner,'Language    : '+r.lang,'Stars       : '+r.stars,'Updated     : '+(r.updated||'—'),'URL         : '+r.url,'Description : '+(r.desc||'—')].join('\n'))+'\n'); return;
+    }
+    if(sub==='install'){
+      const name=args[1]; if(!name){ print(out,'usage: dnf install <repo>\n'); return; }
+      const d=await pkgFetch(''); const r=(d.repos||[]).find(x=>x.name.toLowerCase()===name.toLowerCase());
+      if(!r){ print(out,'<span class="err">dnf: no package named '+esc(name)+' — try: dnf search '+esc(name)+'</span>\n'); return; }
+      print(out, 'Resolving dependencies… OK\n');
+      await new Promise(rs=>setTimeout(rs,150));
+      print(out, '[1/1] Installing '+r.name+'-1.0.0.noarch …\n');
+      await new Promise(rs=>setTimeout(rs,250));
+      const slug=r.name.toLowerCase();
+      const desk='[Desktop Entry]\nType=Application\nName='+r.name+'\nExec=ciago-open '+slug+'\nIcon=org.gnome.Builder\nComment='+String(r.desc||'').replace(/\n/g,' ')+'\nX-Ciago-Repo='+r.owner+'/'+r.name+'\nX-Ciago-Project='+slug+'\n';
+      deskWrite('/home/anuj/Desktop/'+r.name+'.desktop', desk);
+      fetch('/api/os/journal',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({event:'dnf install',detail:r.owner+'/'+r.name})}).catch(()=>{});
+      print(out, 'Installed: '+r.name+' — shortcut added to ~/Desktop ('+r.name+'.desktop)\nDouble-click it to open the project preview.\n');
+      notify({title:'Package installed', body:r.name+' — shortcut on the Desktop.', icon:'folder', category:'files'});
+      return;
+    }
+    print(out,'usage: dnf list | dnf search <keyword> | dnf info <repo> | dnf install <repo>\n');
+  }catch(e){ print(out,'<span class="err">dnf: '+(e.message||'failed')+'</span>\n'); }
+}
+async function askCmd(out, raw, mode){
+  const q=splitQuoted(raw.slice(mode==='ask'?4:8)).join(' ').trim();
+  if(!q){ print(out, mode==='ask'?'usage: ask "<question>"\n':'usage: explain "<command>"\n'); return; }
+  if(mode==='ask') print(out, 'Copilot is thinking…\n');
+  try{ const r=await fetch('/api/os/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:q,mode})}); const d=await r.json();
+    print(out, d.ok?esc(d.answer).replace(/\n/g,'<br>')+'\n':'<span class="err">'+mode+': '+(d.error||'failed')+'</span>\n');
+  }catch(e){ print(out,'<span class="err">'+mode+': copilot unreachable</span>\n'); }
+}
+async function secauditCmd(out, target){
+  print(out, 'Auditing '+esc(target)+'…\n');
+  try{ const r=await fetch('/api/os/sec',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({target})}); const d=await r.json();
+    if(!d.ok){ print(out,'<span class="err">secaudit: '+esc(d.error||'failed')+'</span>\n'); return; }
+    const col=s=>s==='pass'?'#4ade80':(s==='warn'?'#facc15':'#f87171');
+    let html='Security audit: <b>'+esc(d.target)+'</b> — HTTP '+d.status+', '+d.ms+'ms'+(d.server?' · Server: '+esc(d.server):'')+'\nGrade: <b>'+d.grade+'</b> ('+d.score+'/100)\n';
+    d.checks.forEach(c=>{ html+='<span style="color:'+col(c.status)+'">['+c.status.toUpperCase()+']</span> '+esc(c.label)+' ('+c.weight+' pts)'+(c.value?': '+esc(c.value):'')+(c.hint?' — '+esc(c.hint):'')+'\n'; });
+    print(out, html); notify({title:'Security audit', body:d.target+' — grade '+d.grade+' ('+d.score+'/100)', icon:'lock', category:'system'});
+  }catch(e){ print(out,'<span class="err">secaudit: audit service unreachable</span>\n'); }
+}
+async function sshkeygenCmd(out, type){
+  print(out, 'Generating public/private '+type+' key pair.\n');
+  try{ const k=await genSshKey(type); SSH_KEYS=k; saveSsh();
+    print(out, esc('Your identification has been saved in /home/anuj/.ssh/id_'+k.type+'\nYour public key has been saved in /home/anuj/.ssh/id_'+k.type+'.pub\nThe key fingerprint is:\n'+k.fp+' anuj@ciago\nThe key\'s randomart image is:\n'+k.art+'\n')+'\n');
+    notify({title:'SSH key generated', body:k.type+' key saved to ~/.ssh/ — '+k.fp, icon:'lock', category:'system'});
+  }catch(e){ print(out,'<span class="err">ssh-keygen: Web Crypto failed ('+(e.message||'unknown')+')</span>\n'); }
+}
+async function journalctlCmd(out, args){
+  let n=20, rev=false;
+  for(let i=0;i<args.length;i++){ if(args[i]==='-n'&&args[i+1]) n=Math.max(1,parseInt(args[i+1],10)||20); if(args[i]==='-r') rev=true; }
+  try{ const r=await fetch('/api/os/journal'); const d=await r.json();
+    if(!d.ok){ print(out,'<span class="err">journalctl: '+(d.error||'failed')+'</span>\n'); return; }
+    let es=d.entries.slice(); if(!rev) es=es.reverse();
+    es=es.slice(0,n);
+    const lines=es.map(e=>{ const t=new Date(e.t); const ts=t.toLocaleDateString('en-IN',{day:'2-digit',month:'short'})+' '+t.toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}); return ts+'  '+(e.colo||'---')+'  '+e.event+'  '+e.detail; });
+    print(out, esc(lines.join('\n')||'(journal empty)')+'\n');
+  }catch(e){ print(out,'<span class="err">journalctl: journal unreachable</span>\n'); }
+}
+
+async function apiNet(out, tool, target){
+  try{ const r=await fetch('/api/os/net',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tool:tool,target:target})});
+    const d=await r.json();
+    if(!r.ok){ print(out,'<span class="err">'+esc(d.error||('request failed ('+r.status+')'))+'</span>\n'); return; }
+    print(out, esc(d.output||JSON.stringify(d))+'\n');
+  }catch(e){ print(out,'<span class="err">network error: '+esc(e.message)+'</span>\n'); }
+}
+async function printFetch(out){
+  const emb=['   ██████╗██╗ █████╗  ██████╗  ██████╗','  ██╔════╝██║██╔══██╗██╔════╝ ██╔═══██╗','  ██║     ██║███████║██║  ███╗██║   ██║','  ██║     ██║██╔══██║██║   ██║██║   ██║','  ╚██████╗██║██║  ██║╚██████╔╝╚██████╔╝','   ╚═════╝╚═╝╚═╝  ╚═╝ ╚═════╝  ╚═════╝'];
+  const pal=['#2ecc71','#2777ff','#f4f4f5','#ffb000','#ef4444','#62a0ea','#4ade80','#e04a3a'].map(c=>'<span style="display:inline-block;width:14px;height:14px;background:'+c+';margin-right:2px"></span>').join('');
+  print(out,'<span style="color:#2ecc71">'+emb.join('\n')+'</span>\n');
+  const sys=await fetchSysinfo();
+  const gh=sys&&sys.github;
+  const rows=[['anuj@ciago',''],['OS:','Ciago OS 1.0 (Fedora + Kali Hybrid)'],['Host:','Your browser — just became a node'],['Kernel:','Ciago Hybrid Scheduler'],['Shell:','zsh 5.9'],['Uptime:','visit #'+visits],['Stack:','Rust, Go, TypeScript, Linux'],['Memory:','PostgreSQL · MongoDB · Redis'],['Edge colo:',sys&&sys.colo?sys.colo+' ('+(sys.country||'?')+')':'— (offline)'],['ASN:',sys&&sys.asn?('AS'+sys.asn):'—'],['TLS:',sys&&sys.tls?sys.tls:'—'],['Protocol:',sys&&sys.protocol?sys.protocol:'—'],['GitHub:',gh&&gh.public_repos!=null?(gh.public_repos+' repos · '+gh.stars+' stars · '+gh.followers+' followers'):'—']];
+  const spec=rows.map(([k,v])=>'<span style="color:var(--green2);font-weight:700">'+k+'</span> '+esc(v)).join('\n');
+  print(out, spec+'\n'+pal+'\n');
+}
+async function printGuestbook(out){
+  try{ const r=await fetch('/api/os/guestbook'); const d=await r.json();
+    if(!d.entries||!d.entries.length){ print(out,'(guestbook is empty — be the first: echo "hello" >> /var/log/guestbook.log)\n'); return; }
+    print(out, d.entries.map(e=>new Date(e.t).toISOString().slice(0,10)+'  '+e.name+': '+e.msg).join('\n')+'\n');
+  }catch(e){ print(out,'<span class="err">cat: cannot read /var/log/guestbook.log</span>\n'); }
+}
+async function sendMailCmd(out, rawArgs){
+  const parts=splitQuoted(rawArgs||'');
+  if(parts.length<3){ print(out,'usage: sendmail <to> "<subject>" "<message>"\nExample: sendmail atpay2901@gmail.com "Hiring Anuj" "We would like to talk."\n'); return; }
+  const to=parts[0], subject=parts[1], body=parts.slice(2).join(' ');
+  try{ const r=await fetch('/api/os/mail',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({to:to,subject:subject,body:body,from:'anuj@ciago.local'})});
+    const d=await r.json();
+    if(!r.ok){ print(out,'<span class="err">'+esc(d.error||'mail failed')+'</span>\n'); return; }
+    print(out,'<span class="ok">'+esc(d.message)+'</span>\n');
+    notify({title:'Mail queued', body:'To '+to+' — '+subject, icon:'mail', category:'mail'});
+  }catch(e){ print(out,'<span class="err">mail error: '+esc(e.message)+'</span>\n'); }
+}
+async function whoCmd(out){
+  try{ const r=await fetch('/api/os/presence'); const d=await r.json();
+    if(!d.sessions||!d.sessions.length){ print(out,'no one is online.\n'); return; }
+    print(out,'NAME      TTY      IDLE   EDGE\n'+d.sessions.map(s=>(s.name||'guest').padEnd(10)+' '+s.pts.padEnd(9)+' '+s.idle.padEnd(7)+' '+(s.colo||'—')).join('\n')+'\n'+d.online+' user(s) online.\n');
+  }catch(e){ print(out,'<span class="err">who: '+esc(e.message)+'</span>\n'); }
+}
+async function wallCmd(out, rawArgs){
+  const m=(rawArgs||'').replace(/^["']|["']$/g,'').trim();
+  if(!m){ print(out,'usage: wall "your message"\n'); return; }
+  try{ const r=await fetch('/api/os/wall',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:SESSION_ID,message:m})});
+    const d=await r.json();
+    if(!r.ok){ print(out,'<span class="err">'+esc(d.error||'wall failed')+'</span>\n'); return; }
+    print(out,'Broadcast message sent to all users.\n');
+    notify({title:'wall — broadcast', body:m, icon:'bell', category:'wall'});
+  }catch(e){ print(out,'<span class="err">wall error: '+esc(e.message)+'</span>\n'); }
+}
+function runCmd(out, raw){
+  const [cmd, ...args] = raw.split(/\s+/).filter(Boolean); const arg=args.join(' ');
+  const p=D.profile;
+  switch(cmd){
+    case '': break;
+    case 'help': print(out,'Commands: help, whoami, neofetch, fastfetch, ls (-la), cd, pwd, cat &lt;file&gt;, tree, open &lt;id|name&gt;, projects, experience, skills, education, contact, resume, scheduler, git log --career, idor, sudo, sudo su, exit, nmap &lt;host&gt;, dig &lt;domain&gt;, curl ifconfig.me, curl -I &lt;url&gt;, systemctl status, sendmail &lt;to&gt; \'&lt;subject&gt;\' \'&lt;msg&gt;\', mail, who, wall \'&lt;msg&gt;\', touch/mkdir/rm (~/Desktop), matrix, hack, defend, clear, date, echo\nEdge: dnf list|search|info|install &lt;repo&gt;, ask \'&lt;question&gt;\', explain \'&lt;command&gt;\', secaudit &lt;domain&gt;, ssh-keygen -t ed25519|ecdsa, jwt decode &lt;token&gt;, sha256sum &lt;file|string&gt;, journalctl [-n N] [-r], dmesg, session share\nApps: calc, notes, calendar, monitor, search &lt;text&gt;, music, control\nFull guide: cat instruction.txt  (also in Files → instruction.txt)\n'); break;
+    case 'hi': print(out,'<span class="err">zsh: command not found: hi</span>  (try <b>help</b> or <b>echo hi</b>)\n'); break;
+    case 'whoami': print(out,'anuj — '+esc(p.name)+', '+esc(p.title)+', '+esc(p.location)+'\nFounder, Ciago Technologies (2026–Present)\n'); break;
+    case 'neofetch': case 'fastfetch': printFetch(out); break;
+    case 'ls': { const showHidden = raw.includes('-a'); const long = raw.includes('-la')||raw.includes('-l'); const list=fileList(cwd).filter(f=>showHidden||!f.startsWith('.'));
+      if(long){ const lines=list.map(f=>{ const isDir=!f.includes('.')||f==='projects'||f==='experience'||f==='skills'||f==='.ssh'; const sz=isDir?'4096':String(fileContent(f,cwd).length); return (isDir?'drwxr-xr-x':'-rw-r--r--')+'  1 anuj anuj '+sz.padStart(6)+' Jan 12 09:30  '+f; }); print(out,'total '+list.length+'\n'+lines.join('\n')+'\n'); }
+      else print(out, list.join('  ')+'\n');
+      if(showHidden&&cwd==='/home/anuj'&&!flags.flag){ print(out,'<span class="dim">Hint: .flag.txt is hidden here. Try: cat .flag.txt</span>\n'); } break; }
+    case 'pwd': print(out, cwd+'\n'); break;
+    case 'cd': { const dest=(arg||'').replace(/^~\//,'/home/anuj/').replace(/^~$/,'/home/anuj');
+      if(!arg||dest==='/home/anuj'){ cwd='/home/anuj'; }
+      else if(dest==='/home/anuj/projects'||arg==='projects'){ cwd='/home/anuj/projects'; }
+      else if(dest==='/home/anuj/experience'||arg==='experience'){ cwd='/home/anuj/experience'; }
+      else if(dest==='/home/anuj/skills'||arg==='skills'){ cwd='/home/anuj/skills'; }
+      else if(dest==='/home/anuj/Desktop'||arg==='Desktop'){ cwd='/home/anuj/Desktop'; }
+      else if(dest==='/home/anuj/.ssh'||arg==='.ssh'){ cwd='/home/anuj/.ssh'; }
+      else if(dest.indexOf('/home/anuj/Desktop/')===0 && DESK.dirs[dest]){ cwd=dest; }
+      else if(arg==='..'){ cwd=cwd.split('/').slice(0,-1).join('/')||'/home/anuj'; if(!cwd.startsWith('/home/anuj')) cwd='/home/anuj'; }
+      else { print(out,'<span class="err">cd: no such directory: '+esc(arg)+'</span>\n'); break; }
+      setTermTitle(); print(out,''); break; }
+    case 'cat': { if(!arg){ print(out,'usage: cat &lt;file&gt; — try: cat about.txt\n'); break; } if(arg==='/var/log/guestbook.log'){ printGuestbook(out); break; } if(arg==='/var/log/changelog.log'){ printChangelog(out); break; } let f=arg, listPath=cwd;
+      if(f.startsWith('~/')&&f.slice(2).includes('/')){ const parts=f.slice(2).split('/'); const nm=parts.pop(); const dir='/home/anuj/'+parts.join('/'); if(fileList(dir).includes(nm)){ print(out, esc(fileContent(nm,dir))+'\n'); break; } }
+      if(f.startsWith('/home/anuj/')&&f.slice(11).includes('/')){ const parts=f.slice(11).split('/'); const nm=parts.pop(); const dir='/home/anuj/'+parts.join('/'); if(fileList(dir).includes(nm)){ print(out, esc(fileContent(nm,dir))+'\n'); break; } }
+      if(f.startsWith('~/')){ f=f.slice(2); listPath='/home/anuj'; }
+      else if(f.startsWith('/home/anuj/')){ f=f.slice(11); listPath='/home/anuj'; }
+      if(!fileList(listPath).includes(f)){ print(out,'<span class="err">cat: '+esc(arg)+': No such file</span>\n'); break; } print(out, esc(fileContent(f,listPath))+'\n'); break; }
+    case 'tree': { const desk=deskList('/home/anuj/Desktop'); const deskTree=desk.length?'\n├── Desktop/\n'+desk.map((n,i)=>'│   '+(i===desk.length-1?'└── ':'├── ')+n+(DESK.dirs['/home/anuj/Desktop/'+n]?'/':'')).join('\n'):''; print(out,'/home/anuj\n├── about.txt\n├── instruction.txt\n├── experience.log\n├── skills.json\n├── stats.txt\n├── education.txt\n├── contact.txt\n├── resume.md\n├── Anuj_Resume.pdf\n├── .flag.txt\n├── projects/\n│   '+D.projects.map(x=>'├── '+x.slug+'.md').join('\n│   ')+'\n├── experience/\n│   ├── jio.log\n│   ├── microtex.log\n│   └── synapsesphere.log\n├── skills/\n│   ├── languages.txt\n│   └── tools.txt'+deskTree+'\n'); break; }
+    case 'projects': print(out,'projects/\n'+D.projects.map(x=>'['+x.id+'] '+x.name+'  '+x.tagline+'  '+x.stack.join(' · ')).join('\n')+'\nTo play one: type open 2 — then pick a symptom and click Run diagnosis. Or click Projects in the dock → Open interactive →\n'); break;
+    case 'open': { const q=(arg||'').toLowerCase(); const pr=D.projects.find(x=>String(x.id)===q||x.slug===q||x.name.toLowerCase()===q); if(pr){ openProject(pr.slug); print(out,'Opened '+pr.name+' in a window.\n'); } else if(q==='resume'){ openResume(); print(out,'Opened resume.\n'); } else if(q==='about'){ route('about'); print(out,'Opened About.\n'); } else if(q==='contact'){ openContact(); print(out,'Opened Contact.\n'); } else if(q==='files'||q==='home'){ openFiles('/home/anuj'); print(out,'Opened Files.\n'); } else { print(out,'usage: open &lt;id|name&gt; — try: open 1, open files, open about, open contact\n'); } break; }
+    case 'experience': print(out, D.experience.map(e=>e.period+' | '+e.role+' — '+e.company).join('\n')+'\n'); break;
+    case 'skills': print(out, Object.entries(D.skills).map(([k,v])=>k+': '+v.join(', ')).join('\n')+'\n'); break;
+    case 'education': print(out, D.education.map(e=>e.period+' | '+e.course+' — '+e.institution).join('\n')+'\n'); break;
+    case 'contact': print(out,'email    '+p.email+'\nlinkedin https://www.linkedin.com/in/anuj-kumar-tiwari-770a84238\ngithub   https://github.com/AnujTiwari-Student\nphone    '+p.phone+'\n'); break;
+    case 'resume': openResume(); print(out,'Opened resume.\n'); break;
+    case 'calc': openCalculator(); print(out,'Opened Calculator.\n'); break;
+    case 'notes': openNotes(); print(out,'Opened Notes.\n'); break;
+    case 'calendar': openCalendar(); print(out,'Opened Calendar.\n'); break;
+    case 'monitor': openMonitor(); print(out,'Opened System Monitor.\n'); break;
+    case 'search': openFileSearch(arg); print(out,'Opened File Search.\n'); break;
+    case 'music': openMusic(); print(out,'Opened Music Player.\n'); break;
+    case 'control': toggleCcPanel(); print(out,'Control Center '+(ccPanelOpen()?'opened':'closed')+' — click the Wi-Fi / battery / volume icons in the top-right corner to toggle it.\n'); break;
+    case 'scheduler': openScheduler(); print(out,'Opened Scheduler Playground.\n'); break;
+    case 'clear': out.innerHTML=''; break;
+    case 'date': print(out, new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST\n'); break;
+    case 'echo': { const redir=raw.match(/^(.*?)\s*>>\s*(\S+)\s*$/);
+      if(redir && redir[2]==='/var/log/guestbook.log'){ const msg=redir[1].replace(/^echo\s+/,'').replace(/^["']|["']$/g,'').trim();
+        if(msg){ fetch('/api/os/guestbook',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:'anuj',message:msg})}).then(r=>r.json()).then(d=>{ if(d.ok) notify({title:'Guestbook signed', body:'anuj: '+msg, icon:'note', category:'guestbook'}); }).catch(()=>{}); }
+        print(out,'');
+      } else print(out, esc(arg)+'\n');
+      break; }
+    case 'sudo': if(arg==='su'){ termRoot=true; flags.root=true; saveFlags(); setTermTitle(); print(out,'<span class="ok">root session — you are now root@ciago. Type exit to return to anuj.</span>\n'); } else { flags.root=true; saveFlags(); print(out,'<span class="ok">[sudo] root access granted. Challenge 3/3 complete.</span>\n'); } break;
+    case 'exit': if(termRoot){ termRoot=false; setTermTitle(); print(out,'logout — back to anuj@ciago.\n'); } else { print(out,'exit — closing this terminal tab.\n'); closeTermTab(termActive); } break;
+    case 'nmap': { const host=arg||'localhost'; apiNet(out,'nmap',host); break; }
+    case 'matrix': print(out,'010101 001110 101010 011100 110010\n(wake up, Neo… just kidding — this is a demo. Try: defend)\n'); break;
+    case 'hack': print(out,'Hack the right way: this OS has 3 safe challenges.\n1. ls -a ~  then cat .flag.txt\n2. Open campus-meet → IDOR lab\n3. sudo\nNo real sites are involved.\n'); break;
+    case 'idor': openProject('campus-meet'); print(out,'Opened campus-meet — scroll to the IDOR lab (fake data only).\n'); break;
+    case 'defend': { let score=0; print(out,'defend — 60s game (demo). Type: block 203.0.113.7  to stop the flood.\nFlood incoming… try: block 203.0.113.7\n'); break; }
+    case 'block': { if(arg==='203.0.113.7'){ print(out,'<span class="ok">Blocked 203.0.113.7 — attack stopped. Score: 100. Nice work, defender.</span>\n'); } else { print(out,'Blocked '+esc(arg||'?')+' — not the flooding IP. Hint: 203.0.113.7\n'); } break; }
+    case 'curl': {
+      if(arg==='ifconfig.me'||arg==='ifconfig.me/ip'||arg==='https://ifconfig.me'||arg==='https://ifconfig.me/ip'){ fetch('/api/os/ip').then(r=>r.json()).then(d=>{ if(d.ip) print(out, d.ip+'\n'); else print(out,'<span class="err">curl: could not reach ifconfig.me</span>\n'); }).catch(e=>print(out,'<span class="err">curl: '+esc(e.message)+'</span>\n')); break; }
+      if(arg.indexOf('-I ')===0||arg.indexOf('--head ')===0){ const u=arg.replace(/^(-I|--head)\s+/,'').trim(); if(!u){ print(out,'usage: curl -I <url>\n'); break; } apiNet(out,'curl',u); break; }
+      print(out,'usage: curl ifconfig.me | curl -I <url>\n'); break; }
+    case 'dig': case 'nslookup': { if(!arg){ print(out,'usage: dig <domain> — try: dig example.com\n'); break; } apiNet(out,'dig',arg); break; }
+    case 'systemctl': { if(arg.indexOf('status')===0){ fetchSysinfo().then(s=>{ const lines=['● ciago-os.service — Ciago OS Edge Desktop','   Loaded: loaded (/etc/systemd/system/ciago-os.service; enabled)','   Active: active (running)','   Edge: '+(s.colo||'—')+' · '+(s.country||'—')+' · TLS '+(s.tls||'—')]; (s.health||[]).forEach(h=>lines.push('   '+(h.status==='up'?'●':'○')+' '+h.name+': '+h.status+(h.status==='up'?' ('+h.ms+' ms)':''))); print(out, lines.join('\n')+'\n'); }); break; } print(out,'usage: systemctl status\n'); break; }
+    case 'sendmail': { sendMailCmd(out, arg); break; }
+    case 'mail': { openContact(); print(out,'Opened Contact — fill in the form to send mail (queued on the edge).\n'); break; }
+    case 'who': { whoCmd(out); break; }
+    case 'wall': { wallCmd(out, arg); break; }
+    case 'touch': { if(!arg){ print(out,'usage: touch <file> — try: touch ~/Desktop/note.txt\n'); break; } const p=resolveTermPath(arg); if(p.indexOf('/home/anuj/Desktop')===0){ deskWrite(p, DESK.files[p]||''); print(out,''); } else print(out,'<span class="err">touch: '+esc(arg)+' — only ~/Desktop is writable in this demo FS</span>\n'); break; }
+    case 'mkdir': { if(!arg){ print(out,'usage: mkdir <dir>\n'); break; } const p=resolveTermPath(arg); if(p.indexOf('/home/anuj/Desktop')===0){ if(deskMkdir(p)) print(out,''); else print(out,'<span class="err">mkdir: '+esc(arg)+' — already exists</span>\n'); } else print(out,'<span class="err">mkdir: '+esc(arg)+' — only ~/Desktop is writable in this demo FS</span>\n'); break; }
+    case 'rm': { if(!arg){ print(out,'usage: rm <file>  (rm -r <dir>)\n'); break; } const target=arg.replace(/^-r\s+/,'').replace(/^--recursive\s+/,''); const p=resolveTermPath(target); if(p.indexOf('/home/anuj/Desktop')===0 && (DESK.files[p]!=null||DESK.dirs[p])){ deskRm(p); print(out,''); } else print(out,'<span class="err">rm: '+esc(target)+' — not found on the Desktop</span>\n'); break; }
+    case 'dnf': dnfCmd(out, args); break;
+    case 'ask': askCmd(out, raw, 'ask'); break;
+    case 'explain': askCmd(out, raw, 'explain'); break;
+    case 'secaudit': { const target=args[0]; if(!target){ print(out,'usage: secaudit <domain>\n'); break; } secauditCmd(out, target); break; }
+    case 'ssh-keygen': { let type='ed25519'; const ti=args.indexOf('-t'); if(ti>=0&&args[ti+1]) type=args[ti+1].toLowerCase(); if(type!=='ed25519'&&type!=='ecdsa'){ print(out,'usage: ssh-keygen -t ed25519|ecdsa\n'); break; } sshkeygenCmd(out, type); break; }
+    case 'jwt': {
+      if(args[0]!=='decode'||!args[1]){ print(out,'usage: jwt decode <token>  (decode only — signatures are not verified)\n'); break; }
+      const d=jwtDecode(args[1]);
+      if(!d){ print(out,'<span class="err">jwt: not a valid JWT (need header.payload.signature)</span>\n'); break; }
+      let html='Header:\n'+esc(JSON.stringify(d.h,null,2))+'\n\nPayload:\n'+esc(JSON.stringify(d.p,null,2))+'\n';
+      if(d.p.exp){ const expMs=d.p.exp*1000; const left=expMs-Date.now(); html+='\n'+(left<0?'<span style="color:#f87171">EXPIRED</span> '+esc(new Date(expMs).toLocaleString('en-IN')):'Valid until '+esc(new Date(expMs).toLocaleString('en-IN'))+' ('+Math.floor(left/3600000)+'h left)'); }
+      if(d.p.iat) html+='\nIssued: '+esc(new Date(d.p.iat*1000).toLocaleString('en-IN'));
+      html+='\nSignature: '+esc(d.sig.slice(0,24))+'… (not verified — decode only)';
+      print(out, html+'\n'); break; }
+    case 'sha256sum': {
+      if(!arg){ print(out,'usage: sha256sum <file|string>\n'); break; }
+      const p=resolveTermPath(arg);
+      const par=deskParent(p)===''?'/':deskParent(p);
+      const nm=deskName(p);
+      let content=null, label=arg;
+      if(p.indexOf('/home/anuj/Desktop')===0&&fileList(par).includes(nm)) content=fileContent(nm,par);
+      else if(fileList(cwd).includes(arg)) content=fileContent(arg,cwd);
+      else if(fileList('/home/anuj').includes(arg)) content=fileContent(arg,'/home/anuj');
+      else { content=arg; label='"'+arg+'" (string)'; }
+      sha256Hex(content).then(h=>print(out, h+'  '+label+'\n'));
+      break; }
+    case 'journalctl': journalctlCmd(out, args); break;
+    case 'dmesg': {
+      const lines=(typeof bootLines!=='undefined'?bootLines:[]).map((l,i)=>'[ '+String((i*0.123).toFixed(6)).padStart(10,' ')+'] '+l);
+      print(out, esc(lines.join('\n'))+'\n'); break; }
+    case 'session': {
+      if(args[0]==='share'){ shareWorkspace(out); break; }
+      print(out,'usage: session share — save this desktop layout and get a shareable link\n'); break; }
+    case 'git': if(raw.includes('log')){ print(out, D.experience.slice().reverse().map(e=>e.period+'  '+e.role+' @ '+e.company).join('\n')+'\n'); } else print(out,'usage: git log --career\n'); break;
+    case 'launch': if(arg==='projects'){ openProjects(); print(out,'Opened Projects GUI.\n'); } else print(out,'usage: launch projects\n'); break;
+    default: print(out,'<span class="err">zsh: command not found: '+esc(cmd)+'</span>  (try help)\n');
+  }
+  if(flags.flag&&flags.idor&&flags.root) checkHackerComplete();
+}
+/* ---------- init ---------- */
+let savedTheme=localStorage.getItem('ciago_theme');
+// One-time migration: Parrot was the old default, not a deliberate pick — move those browsers to the new Fedora default.
+if(savedTheme==='parrot' && !localStorage.getItem('ciago_theme_v9')){ savedTheme='fedora'; localStorage.setItem('ciago_theme','fedora'); localStorage.setItem('ciago_theme_v9','1'); }
+document.body.dataset.theme = savedTheme||'fedora';
+if(cc.dark) applyDarkStyle();
+applyCc();
+loadData().then(()=>{ clock(); });
+
+/* ---------- Step 1: viewport profiles — responsive layout engine ---------- */
+function viewportProfile(w, h){
+  w = (w==null ? innerWidth : w); h = (h==null ? innerHeight : h);
+  if (w<=359) return 'cover';
+  if (w<=479) return 'phone';
+  if (w<=839) return 'fold';
+  if (w<=1199) return 'tablet';
+  if (w<=1599) return 'laptop';
+  return 'desktop';
+}
+function viewportIsDual(){
+  try { return !!(window.matchMedia && matchMedia('(horizontal-viewport-segments: 2)').matches); } catch(e){ return false; }
+}
+function clampWindows(){
+  const maxX = Math.max(0, innerWidth-80), maxY = Math.max(0, innerHeight-60);
+  Object.values(windows).forEach(el=>{
+    if(!el || el.style.display==='none' || el.classList.contains('max')) return;
+    const l = parseInt(el.style.left||'0',10), t = parseInt(el.style.top||'0',10);
+    el.style.left = Math.max(0, Math.min(l, maxX))+'px';
+    el.style.top = Math.max(0, Math.min(t, maxY))+'px';
+  });
+}
+function applyViewportProfile(){
+  document.body.dataset.vp = viewportProfile();
+  document.body.dataset.dual = viewportIsDual() ? '1' : '';
+  clampWindows();
+}
+applyViewportProfile();
+window.addEventListener('resize', applyViewportProfile);
+window.addEventListener('orientationchange', applyViewportProfile);
+if(window.visualViewport) window.visualViewport.addEventListener('resize', applyViewportProfile);

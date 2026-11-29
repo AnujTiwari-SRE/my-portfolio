@@ -1,0 +1,7 @@
+name = "ciago-os"
+compatibility_date = "2026-11-28"
+main = "scripts/kv-worker.js"
+
+[[kv_namespaces]]
+binding = "ASSETS"
+id = "b8172a8d07914c228da364614aa666d2"

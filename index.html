@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ciago OS 1.0 — Anuj Kumar Tiwari</title>
+<meta name="description" content="Ciago OS 1.0 — the portfolio of Anuj Kumar Tiwari, Software Engineer. A working mini-OS: terminal, files, scheduler playground, playable projects and hacker mode.">
+  <link rel="icon" type="image/png" href="icons/ciago-os-logo.png">
+  <meta property="og:title" content="Ciago OS 1.0 — Anuj Kumar Tiwari">
+  <meta property="og:description" content="The portfolio of Anuj Kumar Tiwari as a working mini-OS: terminal, files, scheduler playground, playable projects and hacker mode.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://ciago-os.anuj-7af.workers.dev/">
+  <meta property="og:image" content="https://ciago-os.anuj-7af.workers.dev/icons/ciago-os-logo.png">
+<link rel="stylesheet" href="css/styles.css?v=27">
+</head>
+<body data-theme="fedora" class="scanlines">
+<video id="bg-video" autoplay loop muted playsinline preload="metadata" aria-hidden="true"></video>
+<canvas id="bg-canvas" aria-hidden="true"></canvas>
+<div id="night-overlay" aria-hidden="true"></div>
+
+<div id="power" role="dialog" aria-label="Power on">
+  <img class="power-logo-img" src="icons/ciago-os-logo.png" alt="Ciago OS logo"><div class="power-logo">CIAGO</div>
+  <div class="power-sub">CIAGO TECHNOLOGIES</div>
+  <div class="power-spin"></div>
+</div>
+
+<div id="grub" role="dialog" aria-label="Boot menu" style="display:none">
+  <div class="grub-box">
+    <div class="grub-title">Ciago OS</div>
+    <ul id="grub-list">
+      <li data-kernel="6.11.0-ciago" data-mode="normal" class="sel">Ciago OS 1.0</li>
+      <li data-kernel="6.11.0-ciago" data-mode="recovery">Ciago OS 1.0 (recovery mode)</li>
+      <li data-kernel="" data-mode="advanced">Advanced options for Ciago OS</li>
+    </ul>
+    <ul id="grub-sub" style="display:none">
+      <li data-kernel="6.11.0-ciago" data-mode="normal" class="sel">Ciago OS 1.0, with Linux 6.11.0-ciago</li>
+      <li data-kernel="6.10.0-ciago" data-mode="normal">Ciago OS 1.0, with Linux 6.10.0-ciago (fallback)</li>
+    </ul>
+    <div class="grub-foot">Use the &uarr; and &darr; keys to select which entry is highlighted.<br>Press Enter to boot the selected OS. The highlighted entry will boot automatically in <span id="grub-count">5</span>s.</div>
+  </div>
+</div>
+
+<div id="boot" role="dialog" aria-label="Boot screen">
+  <h1>Ciago OS 1.0 <span style="font-size:14px">(security edition)</span></h1>
+  <pre id="boot-log"></pre>
+  <button class="btn" id="boot-enter" style="display:none">Enter Ciago OS →</button>
+</div>
+
+<div id="lock" role="dialog" aria-label="Login screen" style="display:none">
+  <div id="login-clock">--:--</div>
+  <div id="login-date"></div>
+  <div id="login-user"><img src="icons/adwaita/avatar-anuj.jpg" alt="Anuj Tiwari"><span>Anuj Tiwari</span></div>
+  <p class="muted">Software Engineer &middot; Bangalore &middot; Founder, Ciago Technologies</p>
+  <button class="btn" id="lock-recruiter">Log In</button>
+  <button class="btn ghost" id="lock-hacker">Hacker Mode &mdash; terminal first</button>
+  <p id="lock-greet" class="muted" style="margin-top:14px"></p>
+  <p class="muted">No password needed.</p>
+</div>
+
+<div id="desktop">
+  <header id="topbar">
+    <div class="tb-left">
+      <button class="brand tb-pill" id="brand-btn" title="About Ciago OS"><span id="brand-ico"></span><span class="tb-label">Ciago OS</span></button>
+      <div class="menu"><button data-menu="apps" class="tb-pill">Applications</button><div class="dropdown" id="menu-apps"></div></div>
+      <div class="menu"><button data-menu="places" class="tb-pill">Places</button><div class="dropdown" id="menu-places"></div></div>
+      <div class="menu"><button data-menu="system" class="tb-pill">System</button><div class="dropdown" id="menu-system"></div></div>
+      <button class="tb-pill" id="search-btn" title="Ctrl+K">Search (Ctrl+K)</button>
+      <button class="tb-pill" id="copilot-btn" title="Ask Copilot — AI help about this portfolio"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="width:14px;height:14px;vertical-align:-2px"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9z"/></svg> Copilot</button>
+      <div class="mode-pill" id="mode-pill" role="group" aria-label="Session mode"><button data-mode="recruiter" class="on">Recruiter</button><button data-mode="hacker">Hacker</button></div>
+    </div>
+    <button id="clock" class="tb-pill tb-clock" title="Calendar, world clocks and notifications">—</button>
+    <div class="tb-right">
+      <button id="online-pill" class="tb-pill" title="People viewing Ciago OS right now" style="display:none"></button>
+      <div id="tray" class="tb-pill tb-tray" role="button" tabindex="0" title="Quick settings — click to open Control Center"><span id="tray-wifi" title="Wi-Fi"></span><span id="tray-batt" title="Battery"></span><button id="tray-vol" title="Sound on/off — click to toggle"></button><span id="tray-power" title="Power"></span></div>
+    </div>
+  </header>
+  <div id="cc-panel" role="dialog" aria-label="Quick settings" style="display:none"></div>
+  <div id="cal-popover" class="gnome-pop" role="dialog" aria-label="Calendar, world clocks and notifications" style="display:none"></div>
+  <div id="copilot-popover" class="gnome-pop" role="dialog" aria-label="Copilot" style="display:none"></div>
+  <div id="app-grid" role="dialog" aria-label="Activities — open windows and applications"></div>
+  <div id="main">
+    <div id="bg-emblem" aria-hidden="true">&gt;_</div>
+    <div id="desktop-icons" aria-label="Desktop icons"></div>
+    <div id="conky" style="display:none" aria-label="Live system status"></div>
+    <div id="whatsnew" style="display:none" aria-label="What is new"></div>
+    <div id="ctx-menu" role="menu" aria-label="Desktop menu"></div>
+  <div id="icon-menu" role="menu" aria-label="Icon menu"></div>
+    <div id="toasts" aria-live="polite"></div>
+    <div id="snap-preview" aria-hidden="true"></div>
+    <div id="hot-corner" aria-hidden="true"></div>
+    <nav id="dock" aria-label="Dock"></nav>
+    <div id="dock-tip" role="tooltip"></div>
+    <div id="windows"></div>
+  </div>
+  <footer id="taskbar"><button class="task-btn" id="task-desktop">▣ Desktop</button><span id="task-list" style="display:flex;gap:6px;flex-wrap:wrap"></span><span class="muted" id="task-date" style="margin-left:auto">—</span><span class="muted" id="task-status">ready</span></footer>
+</div>
+
+    <div id="lock-screen" role="dialog" aria-label="Lock screen">
+      <img id="lock-logo" src="icons/ciago-os-logo.png" alt="Ciago OS logo"><div id="lock-clock">--:--</div>
+      <div id="lock-date"></div>
+      <div id="lock-user"><img src="icons/adwaita/avatar-anuj.jpg" alt=""><span>Anuj Kumar Tiwari</span></div>
+      <button id="lock-unlock">Unlock</button>
+    </div>
+
+<div id="search-overlay"><div id="search-box"><input id="search-input" placeholder="Search projects, skills, files…  (Esc to close)" aria-label="Search"><div id="search-results"></div></div></div>
+
+<script src="js/app.js?v=27"></script>
+</body>
+</html>

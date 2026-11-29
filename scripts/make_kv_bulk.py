@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Build the KV bulk file for the GitHub Actions deploy of Ciago OS.
+
+Reads the site files and writes kv-bulk.json (repo root) in the format
+`wrangler kv bulk put` expects: a JSON array of {"key", "value",
+"base64": true/false}.
+
+Key layout (must match scripts/kv-worker.js exactly):
+  - KV key = URL path minus the leading slash. Files under public/ lose
+    the public/ prefix: public/assets/bg-assassin.jpg -> assets/bg-assassin.jpg,
+    public/icons/ciago-os-logo.png -> icons/ciago-os-logo.png.
+  - EXCEPTION: the resume PDF keeps its public/ prefix, because the worker
+    hardcodes readChunks("public/Anuj_Resume.pdf") for every .pdf request.
+  - Text files (html/css/json/md/txt/svg, licence files) go in as single
+    values. Binaries and js/app.js go in as base64 chunks of 60,000 chars
+    (key:0, key:1, ...) — the worker reassembles them. js/app.js needs its
+    stale single value deleted afterwards (the workflow does that), or the
+    single value would shadow the chunks.
+  - The three original .mp4s in public/assets/ (8-31MB each) are NOT
+    included: the site serves only the transcoded .webm files. They stay
+    local and in the user's media library, out of git and out of KV.
+
+Run: python3 scripts/make_kv_bulk.py
+"""
+import base64
+import json
+import pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CHUNK = 60_000
+OUT = ROOT / "kv-bulk.json"
+
+TEXT_EXTS = {".html", ".css", ".json", ".md", ".txt", ".svg"}
+CHUNK_EXTS = {".js", ".jpg", ".jpeg", ".png", ".ttf", ".woff2", ".webm", ".mp4", ".pdf"}
+
+
+def kv_key(rel):
+    """Repo-relative path -> KV key (see module docstring)."""
+    if rel == "public/Anuj_Resume.pdf":
+        return "public/Anuj_Resume.pdf"
+    if rel.startswith("public/"):
+        return rel[len("public/"):]
+    return rel
+
+
+def collect():
+    """Return the (relative path) deploy set, in a stable order."""
+    files = [
+        "index.html", "README.md", "css/styles.css", "js/app.js",
+        "public/Anuj_Resume.pdf",
+    ]
+    files += sorted("data/" + p.name for p in (ROOT / "data").glob("*.json"))
+    files += ["data/README.md"]
+    files += sorted("projects/" + p.name for p in (ROOT / "projects").glob("*.md"))
+    files += sorted("public/assets/" + p.name for p in (ROOT / "public/assets").glob("bg-*.jpg"))
+    files += ["public/assets/itachi.jpg"]
+    files += sorted("public/assets/" + p.name for p in (ROOT / "public/assets").glob("bg-video-*.webm"))
+    files += sorted("public/assets/" + p.name for p in (ROOT / "public/assets").glob("bg-video-*.jpg"))
+    files += sorted("public/fonts/" + p.name for p in (ROOT / "public/fonts").iterdir() if p.is_file())
+    icons = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "public/icons").rglob("*") if p.is_file())
+    files += icons
+    # De-duplicate while keeping order; drop anything that does not exist.
+    seen, out = set(), []
+    for f in files:
+        if f not in seen and (ROOT / f).is_file():
+            seen.add(f)
+            out.append(f)
+    return out
+
+
+def main():
+    entries = []
+    for rel in collect():
+        key = kv_key(rel)
+        path = ROOT / rel
+        ext = path.suffix.lower()
+        if ext in TEXT_EXTS or (not ext and rel.split("/")[-1].startswith("COPYING")):
+            entries.append({"key": key, "value": path.read_text(), "base64": False})
+        elif ext in CHUNK_EXTS:
+            b64 = base64.b64encode(path.read_bytes()).decode()
+            for i in range(0, len(b64), CHUNK):
+                entries.append({"key": "%s:%d" % (key, i // CHUNK),
+                                "value": b64[i:i + CHUNK], "base64": True})
+        else:
+            raise SystemExit(f"make_kv_bulk: no rule for {rel} (ext {ext!r}) — add one")
+    assert len(entries) < 10_000, f"{len(entries)} keys exceeds the KV bulk limit"
+    assert all(len(e["value"]) <= CHUNK or not e["base64"] for e in entries)
+    OUT.write_text(json.dumps(entries))
+    n_single = sum(1 for e in entries if not e["base64"])
+    n_chunk = len(entries) - n_single
+    print(f"kv-bulk.json: {len(entries)} entries "
+          f"({n_single} single values, {n_chunk} chunks), {OUT.stat().st_size} bytes")
+
+
+if __name__ == "__main__":
+    main()

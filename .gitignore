@@ -1,0 +1,23 @@
+# Original (untranscoded) video files: 8-31MB each, not served by the
+# site (only the .webm transcodes are) and not needed in git or KV.
+public/assets/bg-video-gojo-desktop.mp4
+public/assets/bg-video-data-breach.mp4
+public/assets/bg-video-data-breach-60fps.mp4
+
+# Build outputs and generated files
+dist/
+kv-bulk.json
+
+# Cloudflare skill docs and agent symlinks (dev tooling, not site code)
+.agents/
+agent/
+.claude/
+data/skills/
+skills-lock.json
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Wrangler local state
+.wrangler/
