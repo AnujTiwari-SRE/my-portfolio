@@ -65,7 +65,7 @@ function renderConky(sys, ping, online){
   const health=(sys&&sys.health)||[];
   const dots=health.length?health.map(h=>'<div class="svc"><span><span class="dot" style="background:'+(h.status==='up'?'#2ecc71':'#ef4444')+'"></span>'+esc(h.name)+'</span><b>'+(h.status==='up'?h.ms+' ms':'down')+'</b></div>').join(''):'<span class="muted">health check pending…</span>';
   el.innerHTML='<div class="ck-head"><span class="ck-dot"></span><span>CIAGO EDGE</span><span class="ck-live">LIVE</span></div>'
-    +'<div class="row"><span>Edge colo</span><b>'+esc(sys&&sys.colo?sys.colo:'—')+'</b></div>'
+    +'<div class="row"><span>Edge</span><b>'+esc(sys&&sys.colo?sys.colo:'—')+'</b></div>'
     +'<div class="row"><span>Country</span><b>'+esc(sys&&sys.country?sys.country:'—')+'</b></div>'
     +'<div class="row"><span>Ping</span><b>'+(ping==null?'…':ping+' ms')+'</b></div>'
     +'<div class="row"><span>Online now</span><b>'+(online==null?'…':online)+'</b></div>'
@@ -217,14 +217,15 @@ function updateTray(){
 addEventListener('online',updateTray); addEventListener('offline',updateTray);
 /* ---------- Background (user-changeable in Settings) ---------- */
 const BG_DEFAULTS={style:'assassin',emblem:'>_',rain:'medium',videoUrl:''};
-const BG_LABELS={assassin:'Cyber Assassin',hacker:'Faceless Hacker',anime:'Pink-Haired Hacker',skull:'Red Data Skull',mystic:'Mystic Hacker',itachi:'Itachi Wallpaper','video-rain':'Matrix Rain — video','video-neon':'Neon Grid — video','video-custom':'Custom Video URL','video-gojo':'Gojo — live wallpaper','video-breach':'Data Breach — live wallpaper'};
-const BG_ORDER=['assassin','hacker','anime','skull','mystic','itachi','video-rain','video-neon','video-gojo','video-breach'];
-const VIDEO_PRESETS={'video-rain':{src:'assets/bg-video-rain.webm',poster:'assets/bg-video-rain.jpg'},'video-neon':{src:'assets/bg-video-neon.webm',poster:'assets/bg-video-neon.jpg'},'video-gojo':{src:'assets/bg-video-gojo.webm',poster:'assets/bg-video-gojo.jpg'},'video-breach':{src:'assets/bg-video-breach.webm',poster:'assets/bg-video-breach.jpg'}};
+const BG_LABELS={assassin:'Cyber Assassin',hacker:'Faceless Hacker',anime:'Pink-Haired Hacker',skull:'Red Data Skull',mystic:'Mystic Hacker',itachi:'Itachi Wallpaper','video-custom':'Custom Video URL','video-gojo':'Gojo — live wallpaper','video-breach':'Data Breach — live wallpaper','video-breach60':'Data Breach 60fps — live wallpaper'};
+const BG_ORDER=['assassin','hacker','anime','skull','mystic','itachi','video-gojo','video-breach','video-breach60'];
+const VIDEO_PRESETS={'video-gojo':{src:'assets/bg-video-gojo.webm',poster:'assets/bg-video-gojo.jpg'},'video-breach':{src:'assets/bg-video-breach.webm',poster:'assets/bg-video-breach.jpg'},'video-breach60':{src:'assets/bg-video-breach60.webm',poster:'assets/bg-video-breach60.jpg'}};
 function isVideoBg(s){ return s==='video-custom' || !!VIDEO_PRESETS[s]; }
 function videoSrcFor(s){ return s==='video-custom' ? (bgSettings.videoUrl||'') : (VIDEO_PRESETS[s] ? VIDEO_PRESETS[s].src : ''); }
-function videoPosterFor(s){ return (VIDEO_PRESETS[s] ? VIDEO_PRESETS[s].poster : VIDEO_PRESETS['video-rain'].poster); }
+function videoPosterFor(s){ return (VIDEO_PRESETS[s] ? VIDEO_PRESETS[s].poster : VIDEO_PRESETS['video-gojo'].poster); }
 let bgSettings={...BG_DEFAULTS};
 try{ const saved=JSON.parse(localStorage.getItem('ciago_bg')||'null'); if(saved) bgSettings={...BG_DEFAULTS,...saved}; if(saved && saved.style && ![...BG_ORDER,'video-custom'].includes(saved.style) && !localStorage.getItem('ciago_bg_v23')){ bgSettings.style='assassin'; localStorage.setItem('ciago_bg_v23','1'); saveBgSettings(); } }catch(e){}
+try{ const s28=JSON.parse(localStorage.getItem('ciago_bg')||'null'); if(s28 && (s28.style==='video-rain'||s28.style==='video-neon') && !localStorage.getItem('ciago_bg_v28')){ bgSettings.style='video-gojo'; localStorage.setItem('ciago_bg_v28','1'); saveBgSettings(); } }catch(e){}
 function saveBgSettings(){ localStorage.setItem('ciago_bg', JSON.stringify(bgSettings)); }
 const BG_RAIN={low:{count:.5,speed:.6},medium:{count:1,speed:1},high:{count:1.8,speed:1.6}};
 let bgPts=[], bgDrops=[];
@@ -232,6 +233,9 @@ const BG_CHARS='01ABCDEF';
 function bgRainOn(){ return bgSettings.style==='matrix'; }
 function bgNodesOn(){ return bgSettings.style==='matrix'||bgSettings.style==='network'; }
 function bgRebuildDrops(){ const c=document.getElementById('bg-canvas'); const f=BG_RAIN[bgSettings.rain]||BG_RAIN.medium; const base=Math.min(56,Math.max(24,Math.floor(c.width/28))); const n=bgRainOn()?Math.round(base*f.count):0; bgDrops=Array.from({length:n},()=>({x:Math.random()*c.width,y:Math.random()*c.height,sp:(.35+Math.random()*.7)*f.speed,ch:BG_CHARS[Math.floor(Math.random()*BG_CHARS.length)]})); }
+function bgImageUrlFor(s){ return s==='itachi' ? 'assets/itachi.jpg' : (['assassin','hacker','anime','skull','mystic'].includes(s) ? 'assets/bg-'+s+'.jpg' : ''); }
+let wallpaperSeq=0;
+function setWallpaper(style){ const url=isVideoBg(style) ? videoPosterFor(style) : bgImageUrlFor(style); if(!url || style==='video-custom'){ bgSettings.style=style; saveBgSettings(); applyBackground(); return; } const my=++wallpaperSeq; const img=new Image(); let done=false; const go=()=>{ if(done||my!==wallpaperSeq) return; done=true; bgSettings.style=style; saveBgSettings(); applyBackground(); }; img.onload=go; img.onerror=go; img.src=url; setTimeout(go,1500); }
 function applyBackground(){
   document.body.dataset.bg=bgSettings.style;
   document.body.dataset.videobg=isVideoBg(bgSettings.style)?'1':'';
@@ -341,7 +345,7 @@ function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').s
   const tray=$('#tray'); if(tray) tray.addEventListener('click', e=>{ if(e.target.closest('#tray-vol')) return; toggleCcPanel(); });
   buildMenus(); buildDock(); renderDesktopIcons(); updateTaskbar();
   const cp=$('#copilot-btn'); if(cp) cp.onclick=e=>{ e.stopPropagation(); hideCcPanel(); hideCalPopover(); toggleCopilot(); };
-  document.querySelectorAll('#mode-pill button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode)); syncModePill();
+  syncModePill();
   if(whatsnewOn()) renderWhatsNew();
   refreshConky();
   fetchSysinfo(true).then(s=>{ if(s&&s.colo) notify({title:'Edge connected', body:'Served from ' + s.colo + (s.country?' · '+s.country:''), icon:'wifi', category:'edge'}); });
@@ -572,7 +576,7 @@ function openCtxMenu(x,y){
   m.querySelectorAll('button').forEach(b=>b.onclick=()=>{ hideCtxMenu(); ctxMenuAction(b.dataset.a); });
 }
 function hideCtxMenu(){ hideIconMenu(); const m=ctxMenuEl(); if(m) m.classList.remove('open'); }
-function cycleWallpaper(){ const i=BG_ORDER.indexOf(bgSettings.style); bgSettings.style=BG_ORDER[(i+1)%BG_ORDER.length]; saveBgSettings(); applyBackground(); toast('Wallpaper: '+(BG_LABELS[bgSettings.style]||bgSettings.style)); }
+function cycleWallpaper(){ const i=BG_ORDER.indexOf(bgSettings.style); const next=BG_ORDER[(i+1)%BG_ORDER.length]; setWallpaper(next); toast('Wallpaper: '+(BG_LABELS[next]||next)); }
 function ctxMenuAction(a){
   if(a==='terminal'){ openTerminal(); cwd='/home/anuj/Desktop'; setTermTitle(); }
   else if(a==='newfile'){ let n='Untitled.txt', i=2; while(DESK.files['/home/anuj/Desktop/'+n]||DESK.dirs['/home/anuj/Desktop/'+n]){ n='Untitled '+i+'.txt'; i++; } deskWrite('/home/anuj/Desktop/'+n, ''); selectDesktopIcon('/home/anuj/Desktop/'+n); toast('Created '+n+' on the Desktop.'); }
@@ -678,7 +682,7 @@ function buildDock(){
     +'<span class="dock-sep" aria-hidden="true"></span>'
     +'<button class="dock-item" data-apps="1" title="Show Applications"><span class="ico">'+icon('appGrid')+'</span></button>';
   const dock=$('#dock'), tip=$('#dock-tip');
-  dock.onmouseover=(e)=>{ const b=e.target.closest('.dock-item'); if(!b||!tip) return; const r=b.getBoundingClientRect(); tip.textContent=b.title; tip.style.left=(r.left+r.width/2)+'px'; tip.style.top=(r.top-8)+'px'; tip.classList.add('show'); };
+  dock.onmouseover=(e)=>{ const b=e.target.closest('.dock-item'); if(!b||!tip) return; const r=b.getBoundingClientRect(); tip.textContent=b.title; tip.style.top=(r.top-8)+'px'; tip.classList.add('show'); const hw=tip.offsetWidth/2; tip.style.left=Math.max(hw+8,Math.min(innerWidth-hw-8,r.left+r.width/2))+'px'; };
   dock.onmouseout=(e)=>{ if(tip && !e.relatedTarget?.closest?.('.dock-item')) tip.classList.remove('show'); };
   document.querySelectorAll('#dock [data-open]').forEach(b=>b.onclick=()=>{ b.classList.remove('launch'); void b.offsetWidth; b.classList.add('launch'); route(b.dataset.open); });
   if(dock && matchMedia('(pointer:fine)').matches){ let magRaf=0;
@@ -1000,7 +1004,7 @@ function openContact(){ const p=D.profile; const win=openWindow('contact','Conta
       const note=document.createElement('p'); note.innerHTML='<span class="ok">'+esc(d.message)+'</span> — queued on the edge mail daemon. Prefer your own mail app? <a href="mailto:'+esc(p.email)+'?subject='+encodeURIComponent('Ticket #1337 — Hiring Anuj — '+n)+'&body='+encodeURIComponent(m)+'">Open mail app instead</a>'; win.querySelector('.win-body').appendChild(note);
     }catch(e){ btn.textContent='Send ticket'; btn.disabled=false; toast('Mail failed: '+e.message+' — try the mail app link below.'); }
   }; }
-function openSettings(){ const win=openWindow('settings','Settings', '<h2>Settings</h2><label>'+icon('contrast')+' Theme</label><select id="set-theme"><option value="fedora">Fedora Dark (default)</option><option value="parrot">Parrot Green</option><option value="matrix">Matrix</option><option value="amber">Amber Terminal</option><option value="macos">macOS (optional)</option></select><h3>Background</h3><p class="muted">Change the desktop background. Saved in this browser, applied on your next visit.</p><label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="assassin">Cyber Assassin (default)</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-rain">Matrix Rain — video</option><option value="video-neon">Neon Grid — video</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-custom">Custom video URL…</option></select><label id="set-bg-url-row" style="display:none">Video URL <input id="set-bg-url" type="url" placeholder="https://…/loop.mp4 or .webm" style="width:100%"></label><label>'+icon('grid')+' <input type="checkbox" id="set-scan" checked style="width:auto"> Scanlines + glow</label><h3>Desktop</h3><p class="muted">Moved here from Quick Settings.</p><button class="btn" id="set-keyboard">'+icon('keyboard')+' On-screen Keyboard: Off</button> <button class="btn" id="set-widget">'+icon('gauge')+' Desktop Widget: On</button> <button class="btn" id="set-layout">'+icon('refresh')+' Reset Layout — minimize all windows</button><p class="muted">Theme, background and Hacker Mode progress are saved in this browser (localStorage).</p><button class="btn" id="set-reset">'+icon('refresh')+' Reset progress / theme</button>', 480, 520);
+function openSettings(){ const win=openWindow('settings','Settings', '<h2>Settings</h2><label>'+icon('contrast')+' Theme</label><select id="set-theme"><option value="fedora">Fedora Dark (default)</option><option value="parrot">Parrot Green</option><option value="matrix">Matrix</option><option value="amber">Amber Terminal</option><option value="macos">macOS (optional)</option></select><h3>Background</h3><p class="muted">Change the desktop background. Saved in this browser, applied on your next visit.</p><label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="assassin">Cyber Assassin (default)</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-breach60">Data Breach 60fps — live wallpaper</option><option value="video-custom">Custom video URL…</option></select><label id="set-bg-url-row" style="display:none">Video URL <input id="set-bg-url" type="url" placeholder="https://…/loop.mp4 or .webm" style="width:100%"></label><label>'+icon('grid')+' <input type="checkbox" id="set-scan" checked style="width:auto"> Scanlines + glow</label><h3>Desktop</h3><p class="muted">Moved here from Quick Settings.</p><button class="btn" id="set-keyboard">'+icon('keyboard')+' On-screen Keyboard: Off</button> <button class="btn" id="set-widget">'+icon('gauge')+' Desktop Widget: On</button> <button class="btn" id="set-layout">'+icon('refresh')+' Reset Layout — minimize all windows</button><p class="muted">Theme, background and Hacker Mode progress are saved in this browser (localStorage).</p><button class="btn" id="set-reset">'+icon('refresh')+' Reset progress / theme</button>', 480, 520);
   win.querySelector('#set-theme').value=document.body.dataset.theme||'fedora';
   win.querySelector('#set-theme').onchange=e=>{ document.body.dataset.theme=e.target.value; localStorage.setItem('ciago_theme', e.target.value); };
   const bgStyle=win.querySelector('#set-bg-style');
@@ -1009,7 +1013,7 @@ function openSettings(){ const win=openWindow('settings','Settings', '<h2>Settin
   const syncBgUrlRow=()=>{ if(bgUrlRow) bgUrlRow.style.display=bgStyle.value==='video-custom'?'block':'none'; };
   if(bgUrl){ bgUrl.value=bgSettings.videoUrl||''; bgUrl.onchange=()=>{ bgSettings.videoUrl=bgUrl.value.trim(); saveBgSettings(); if(bgStyle.value==='video-custom') applyBackground(); }; }
   syncBgUrlRow();
-  bgStyle.onchange=()=>{ bgSettings.style=bgStyle.value; saveBgSettings(); applyBackground(); syncBgUrlRow(); };
+  bgStyle.onchange=()=>{ setWallpaper(bgStyle.value); syncBgUrlRow(); };
   win.querySelector('#set-scan').onchange=e=>document.body.classList.toggle('scanlines', e.target.checked);
   const kbBtn=win.querySelector('#set-keyboard'), wgBtn=win.querySelector('#set-widget');
   const syncSetBtns=()=>{ kbBtn.innerHTML=icon('keyboard')+' On-screen Keyboard: '+(kbIsOpen()?'On':'Off'); wgBtn.innerHTML=icon('gauge')+' Desktop Widget: '+(conkyOn()?'On':'Off'); };

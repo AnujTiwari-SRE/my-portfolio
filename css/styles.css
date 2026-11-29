@@ -12,12 +12,12 @@ body[data-theme="fedora"] #bg-emblem{color:rgba(255,255,255,.045);text-shadow:0 
 html,body{height:100%;overflow:hidden}
 body{font-family:'Adwaita Sans',system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:radial-gradient(1200px 700px at 50% 20%,rgba(10,92,61,.85) 0%,rgba(3,48,31,.9) 45%,#01120a 100%),linear-gradient(rgba(0,255,156,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(0,255,156,.035) 1px,transparent 1px),#01120a;background-size:auto,44px 44px,44px 44px,auto;color:var(--text);font-size:14px;line-height:1.5}
 body[data-bg="minimal"]{background:var(--bg)}
-body[data-bg="itachi"]{background:url(/assets/itachi.jpg) center/cover no-repeat fixed}
-body[data-bg="assassin"]{background:url(/assets/bg-assassin.jpg) center/cover no-repeat fixed}
-body[data-bg="hacker"]{background:url(/assets/bg-hacker.jpg) center/cover no-repeat fixed}
-body[data-bg="anime"]{background:url(/assets/bg-anime.jpg) center/cover no-repeat fixed}
-body[data-bg="skull"]{background:url(/assets/bg-skull.jpg) center/cover no-repeat fixed}
-body[data-bg="mystic"]{background:url(/assets/bg-mystic.jpg) center/cover no-repeat fixed}
+body[data-bg="itachi"]{background:#0b0b0e url(/assets/itachi.jpg) center/cover no-repeat fixed}
+body[data-bg="assassin"]{background:#0b0b0e url(/assets/bg-assassin.jpg) center/cover no-repeat fixed}
+body[data-bg="hacker"]{background:#0b0b0e url(/assets/bg-hacker.jpg) center/cover no-repeat fixed}
+body[data-bg="anime"]{background:#0b0b0e url(/assets/bg-anime.jpg) center/cover no-repeat fixed}
+body[data-bg="skull"]{background:#0b0b0e url(/assets/bg-skull.jpg) center/cover no-repeat fixed}
+body[data-bg="mystic"]{background:#0b0b0e url(/assets/bg-mystic.jpg) center/cover no-repeat fixed}
 *{scrollbar-width:thin;scrollbar-color:var(--border) transparent}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track{background:transparent}
@@ -417,9 +417,6 @@ input[type=range]{padding:0;height:24px;accent-color:var(--green);cursor:pointer
 #brand-ico img{width:18px;height:18px;border-radius:6px;display:block}
 .power-logo-img{width:96px;height:96px;margin-bottom:16px}
 #lock-logo{width:64px;height:64px;margin-bottom:14px}
-.mode-pill{display:inline-flex;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:2px;gap:2px;align-items:center}
-.mode-pill button{background:transparent;border:0;color:var(--text);font:inherit;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;cursor:pointer;white-space:nowrap}
-.mode-pill button.on{background:var(--green);color:var(--btn-text)}
 
 /* ============ Step 1: viewport profiles (responsive layout engine) ============ */
 html,body{height:100vh;height:100dvh}
@@ -431,11 +428,11 @@ html,body{height:100vh;height:100dvh}
 .win-resize{position:absolute;right:0;bottom:0;width:20px;height:20px;cursor:nwse-resize;z-index:5;touch-action:none}
 #snap-preview.center{left:33.33%;width:33.33%}
 /* cover-screen foldables (280-359px): only logo, clock, tray; everything else via the App Grid launcher */
-body[data-vp="cover"] .menu,body[data-vp="cover"] #search-btn,body[data-vp="cover"] #copilot-btn,body[data-vp="cover"] #mode-pill{display:none}
+body[data-vp="cover"] .menu,body[data-vp="cover"] #search-btn,body[data-vp="cover"] #copilot-btn{display:none}
 body[data-vp="cover"] #brand-btn .tb-label{display:none}
-body[data-vp="phone"] #search-btn,body[data-vp="phone"] #copilot-btn,body[data-vp="phone"] #mode-pill{display:none}
-/* audit fix: on fold widths the bar overflows and clips the tray — hide Search + Mode here too (Search stays reachable via Ctrl+K / App Grid, Mode via the Quick Settings pill) */
-body[data-vp="fold"] #search-btn,body[data-vp="fold"] #mode-pill{display:none}
+body[data-vp="phone"] #search-btn,body[data-vp="phone"] #copilot-btn{display:none}
+/* audit fix: on fold widths the bar overflows and clips the tray — hide Search here too (reachable via Ctrl+K / App Grid) */
+body[data-vp="fold"] #search-btn{display:none}
 /* desktop icons become a grid on small profiles (2 cols cover, 3-4 cols phone) */
 body[data-vp="cover"] #desktop-icons,body[data-vp="phone"] #desktop-icons{position:fixed;left:0;right:0;top:50px;bottom:170px;display:grid;align-content:start;overflow-y:auto;pointer-events:auto;padding:10px 12px}
 body[data-vp="cover"] #desktop-icons{grid-template-columns:repeat(2,1fr);gap:10px}
@@ -507,7 +504,7 @@ body[data-theme="macos"] .win-btns button.max::after{content:'+'}
 
 /* ---- Step 3: video wallpapers + Guestbook alignment ---- */
 #bg-video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;display:none;z-index:0}
-body[data-bg="video-rain"],body[data-bg="video-neon"],body[data-bg="video-custom"]{background:#000}
+body[data-bg="video-gojo"],body[data-bg="video-breach"],body[data-bg="video-breach60"],body[data-bg="video-custom"]{background:#000}
 .gb-form{display:flex;gap:10px;margin-top:12px;align-items:center}
 .gb-form input,.gb-form button{height:40px;border-radius:8px}
 .gb-form #gb-name{width:130px;flex:none}

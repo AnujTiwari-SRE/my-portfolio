@@ -668,7 +668,7 @@ export default {
     };
     async function readChunks(base) {
       let b64 = "";
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 80; i++) {
         const c = await env.ASSETS.get(base + ":" + i);
         if (!c) break;
         b64 += c;
