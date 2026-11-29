@@ -1588,4 +1588,15 @@ describe('run 6 — tooltip clamp, top-bar mode pill gone, procedural videos gon
       assert.ok(probe === '1920,1080', f + ' is ' + probe + ', expected 1920,1080');
     }
   });
+  test('KV uploader retries a failed PUT instead of dying on the first error (run 7, 2026-11-29)', () => {
+    const up = read('scripts/kv_upload.py');
+    assert.ok(up.includes('MAX_ATTEMPTS = 3'), 'each PUT is tried up to 3 times');
+    assert.ok(up.includes('BACKOFF = (2, 5, 10)'), 'retries back off exponentially');
+    assert.ok(up.includes('PUT_TIMEOUT = 120'), 'a slow PUT gets 120s, not 60s');
+    assert.ok(up.includes('THROTTLE = 0.15'), 'PUTs are throttled to stay under the write rate limit');
+    assert.ok(up.includes('except (urllib.error.URLError, TimeoutError, OSError)'), 'network errors are retryable, not fatal');
+    assert.ok(up.includes('time.sleep(BACKOFF[attempt - 1])'), 'the retry actually waits before trying again');
+    assert.ok(up.includes('failed after ') && up.includes('MAX_ATTEMPTS'), 'the final failure message names the key and the attempt count');
+    assert.ok(up.includes('time.sleep(THROTTLE)'), 'the loop pauses between PUTs');
+  });
 });

@@ -17,6 +17,7 @@ Env: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -27,6 +28,17 @@ from make_kv_bulk import build_entries
 NS = "b8172a8d07914c228da364614aa666d2"
 API = "https://api.cloudflare.com/client/v4"
 
+# Run 7 (2026-11-29) failed at the upload step on the very first key:
+# nothing new landed in KV, and the Cloudflare token is still valid
+# (verified by a live API read afterwards). The failure was a transient
+# API/network error, and the old code gave up on the first failure.
+# So each PUT now retries, and the loop pauses briefly between PUTs to
+# stay well under Cloudflare's per-minute write rate limit.
+MAX_ATTEMPTS = 3
+BACKOFF = (2, 5, 10)  # seconds before retry 1, 2, 3
+PUT_TIMEOUT = 120
+THROTTLE = 0.15  # seconds between PUTs
+
 
 def put_value(token, account, key, value):
     url = (f"{API}/accounts/{account}/storage/kv/namespaces/{NS}/values/"
@@ -34,14 +46,25 @@ def put_value(token, account, key, value):
     req = urllib.request.Request(url, data=value.encode(), method="PUT")
     req.add_header("Authorization", f"Bearer {token}")
     req.add_header("Content-Type", "text/plain")
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            payload = json.loads(resp.read().decode())
-    except urllib.error.HTTPError as e:
-        return False, f"HTTP {e.code}: {e.read().decode(errors='replace')[:300]}"
-    if payload.get("success"):
-        return True, ""
-    return False, json.dumps(payload.get("errors", []))[:300]
+    last_err = ""
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=PUT_TIMEOUT) as resp:
+                payload = json.loads(resp.read().decode())
+        except urllib.error.HTTPError as e:
+            last_err = (f"HTTP {e.code}: "
+                        f"{e.read().decode(errors='replace')[:300]}")
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last_err = f"network error: {e}"
+        else:
+            if payload.get("success"):
+                return True, ""
+            last_err = json.dumps(payload.get("errors", []))[:300]
+        if attempt < MAX_ATTEMPTS:
+            print(f"  retry {attempt}/{MAX_ATTEMPTS - 1} for {key} "
+                  f"after {BACKOFF[attempt - 1]}s ({last_err})", flush=True)
+            time.sleep(BACKOFF[attempt - 1])
+    return False, last_err
 
 
 def main():
@@ -59,7 +82,10 @@ def main():
             continue
         ok, err = put_value(token, account, e["key"], e["value"])
         if not ok:
-            raise SystemExit(f"kv_upload: PUT {e['key']} failed: {err}")
+            raise SystemExit(f"kv_upload: PUT {e['key']} failed after "
+                             f"{MAX_ATTEMPTS} attempts: {err}")
+        if i < len(entries):
+            time.sleep(THROTTLE)
         if i % 25 == 0 or i == len(entries):
             print(f"  {i}/{len(entries)} uploaded")
     print(f"kv_upload: done, {len(entries)} keys"
