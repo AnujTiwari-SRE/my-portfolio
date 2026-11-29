@@ -76,7 +76,8 @@ def collect():
     return out
 
 
-def main():
+def build_entries():
+    """Return the full list of {"key", "value", "base64"} entries."""
     entries = []
     for rel in collect():
         key = kv_key(rel)
@@ -91,6 +92,11 @@ def main():
                                 "value": b64[i:i + CHUNK], "base64": True})
         else:
             raise SystemExit(f"make_kv_bulk: no rule for {rel} (ext {ext!r}) — add one")
+    return entries
+
+
+def main():
+    entries = build_entries()
     assert len(entries) < 10_000, f"{len(entries)} keys exceeds the KV bulk limit"
     assert all(len(e["value"]) <= CHUNK or not e["base64"] for e in entries)
     # Split into ~1MB files (greedy by value length). Remove stale

@@ -3,10 +3,12 @@ name: Deploy Ciago OS to Cloudflare Workers
 # One pipeline, one job: push to main and the site deploys itself.
 # It uploads every site file into the ciago-os-assets KV namespace
 # (text as single values, binaries + js/app.js as 60KB base64 chunks,
-# exactly the layout scripts/kv-worker.js reads), in several ~1MB
-# bulk files (a single 6MB upload only partially applied in run 2),
-# deletes the stale single js/app.js value that would shadow the
-# chunks, deploys the worker, then verifies the live site by hash
+# exactly the layout scripts/kv-worker.js reads) with one verified
+# PUT per key (scripts/kv_upload.py). `wrangler kv bulk put` failed
+# twice (runs 2 and 3): it reported success but the values never
+# landed. The per-key PUTs fail loudly instead of half-applying.
+# Then it deletes the stale single js/app.js value that would shadow
+# the chunks, deploys the worker, and verifies the live site by hash
 # (with retries, because KV writes take a while to reach every edge).
 # Secrets (repo Settings -> Secrets -> Actions):
 #   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (both already set).
@@ -44,15 +46,8 @@ jobs:
           node --check scripts/kv-worker.js
           node --test tests/test.js
 
-      - name: Build KV bulk file
-        run: python3 scripts/make_kv_bulk.py
-
       - name: Upload files to KV
-        run: |
-          for f in kv-bulk-*.json; do
-            echo "Uploading $f ($(wc -c < "$f") bytes)"
-            npx -y wrangler@4 kv bulk put --namespace-id b8172a8d07914c228da364614aa666d2 "$f"
-          done
+        run: python3 scripts/kv_upload.py
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
