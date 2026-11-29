@@ -1,6 +1,26 @@
 # Ciago OS — Upgrade TODO (phase by phase)
 
-> ## PIPELINE (user, 2026-11-29 09:45 IST): GitHub-free local review, Bitbucket push & Cloudflare preview
+> ## PIPELINE — SUPERSEDED 2026-11-29 21:36 IST (user decision)
+> The old rules below (no GitHub, no Cloudflare API calls until the end,
+> no git push before Thursday 2026-12-03) are SUPERSEDED. New method:
+> **ONE pipeline on GitHub (second account AnujTiwari-SRE) deploying to
+> Cloudflare only.** Repo `AnujTiwari-SRE/my-portfolio`, workflow
+> `.github/workflows/deploy.yml`: on push to main it runs tests, uploads
+> every site file to the ciago-os-assets KV namespace with one verified
+> PUT per key (`scripts/kv_upload.py`), deploys the worker with wrangler,
+> then verifies the live site by hash. No approval cards after setup.
+> Secrets `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` are set in
+> the repo. Mirrors (code only, no pipelines): Bitbucket
+> `anujtiwari-sre/ciago-os-portfolio` (pushed + verified 2026-11-29) and
+> GitLab `anujtiwari-sre/ciago-os-portfolio` (pushed + verified
+> 2026-11-29). **NEVER push to the old account `AnujTiwari-Student`.**
+> Pipeline runs: 1 failed (tests pointed at gitignored files), 2 failed
+> (verify — `wrangler kv bulk put` half-landed), 3 failed (verify —
+> split bulk wrote nothing), **4 SUCCEEDED (2026-11-29 ~22:36 IST)**.
+> Root cause of the bulk-put failures was never proven; the per-key
+> PUT method is what works. Do not go back to `wrangler kv bulk put`.
+>
+> ## OLD PIPELINE (2026-11-29 09:45 IST) — kept for history, superseded
 > - **No GitHub, ever, in this pipeline.** No `.github/` workflows created, no
 >   `github.com` remote, no `git push` to GitHub. GitHub push stays off until
 >   Thursday 2026-12-03 at the earliest (and only if the user says so).
@@ -142,7 +162,23 @@
 >       policy means the video re-downloads on each load.
 > - [x] Zero Cloudflare API calls, zero GitHub activity in Step 3. Version
 >       bumped to v27 in index.html.
-> - [ ] **STOP GATE: report delivered — user approves before Step 4.**
+> - [x] User videos (2026-11-29): Gojo 1080p (desktop) + Data Breach 4K
+>       (two variants) saved to `public/assets/`, transcoded to 754KB/747KB
+>       WebM (17 chunks each) and wired as presets `video-gojo` /
+>       `video-breach`; BG_ORDER is now 10 entries.
+> - [x] Notification scrollbar fix (user, 2026-11-29): `.notif-list`
+>       scrolls with `scrollbar-width:none` + hidden webkit scrollbar.
+> - [x] DND toggle removed from the notification panel (user, 2026-11-29):
+>       `#cal-dnd` + `.dnd-switch` CSS gone; Clear stays right-aligned.
+>       DND itself still works from Quick Settings.
+> - [x] **DEPLOYED + VERIFIED LIVE (2026-11-29 ~22:36–22:38 IST).**
+>       Pipeline run 4 succeeded; live hashes match local (js 8fda66d7,
+>       index deccdf7b, css 99977db8, Gojo webm a55ba00f 754,480 bytes,
+>       served as video/webm). Browser check (Env 2): ALL 3 PASS — Gojo
+>       video actually playing in the OS (frames differ), notification
+>       list scrolls with no visible scrollbar, DND toggle gone (only
+>       right-aligned Clear). Suite: 146 pass, 0 fail.
+> - [ ] **STOP GATE: user approves before Step 4.**
 >
 > ### Step 5 targets (user, 2026-11-29 10:38 IST — spec truncated, full text pending)
 > - Bitbucket: `https://bitbucket.org/anujtiwari-sre/ciago-os-portfolio` (remote
@@ -168,9 +204,12 @@
 >       user tests the preview.
 
 > Rule: a phase is DONE only when **all tests pass** (`node --check` + `node --test`),
-> the build is verified live (hash check), **and Anuj approves the changes**.
-> No `git push` at any point. GitHub push stays Thursday 2026-12-03 only.
-> Deploy target is Cloudflare Workers only, via `scripts/deploy.py`.
+> the build is verified live (hash check + browser check), **and Anuj approves the changes**.
+> Deploy is now automatic: push to GitHub main (`~/workspace/push_to_github.py`)
+> and the Actions pipeline deploys to Cloudflare (per-key KV PUTs +
+> wrangler worker deploy + hash verify). The old `scripts/deploy.py`
+> manual route is abandoned; do not use `wrangler kv bulk put` (failed
+> runs 2–3, root cause unproven).
 >
 > **Execution rules (user, 2026-11-29 09:18 IST — overrides the per-phase deploy habit):**
 > - **No Cloudflare API calls until the very end.** Finish 100% of file edits,

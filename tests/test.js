@@ -423,7 +423,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     for (const ic of ["icon('winMin')", "icon('winMax')", "icon('winClose')"]) {
       assert.ok(js.includes(ic), `window button must use the real Adwaita symbolic icon: ${ic}`);
     }
-    assert.ok(js.includes("if(e.target.tagName==='BUTTON')return;"), 'drag-to-move must ignore clicks on window buttons');
+    assert.ok(js.includes("if(e.target.closest('button'))return;"), 'drag-to-move must ignore clicks on window buttons (closest catches the SVG icon inside the button)');
     assert.ok(css.includes('@media (max-width:768px){.window{left:0!important;top:0!important;width:100%!important;height:100%!important'), 'screens under 768px maximise windows below the top bar');
   });
 
@@ -1421,7 +1421,7 @@ describe('Step 2 — macOS spring animations + optional macOS theme', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
     assert.ok(js.includes("el.classList.add('dragging')"), 'drag adds .dragging');
-    assert.ok(js.includes("el.style.transform='scale(1.012)';"), 'drag starts at scale 1.012');
+    assert.ok(js.includes("el.style.transform='scale(1.012) rotate('+tilt.toFixed(2)+'deg)';"), 'drag floats at scale 1.012 with velocity tilt (the float now begins when the drag starts, after 3px of movement — see the close-button test)');
     assert.ok(js.includes("const tilt=Math.max(-2,Math.min(2,vx*0.12));"), 'tilt follows drag velocity, capped at 2deg');
     assert.ok(js.includes("el.classList.remove('dragging'); el.style.transform='';"), 'drag state cleared on drop');
     assert.ok(css.includes('.window.dragging{box-shadow:0 28px 60px rgba(0,0,0,0.65);'), 'drag shadow is 0 28px 60px rgba(0,0,0,0.65)');
@@ -1458,14 +1458,14 @@ describe('Step 3 — video wallpapers + Guestbook alignment', () => {
     assert.ok(css.includes('#bg-video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none'), 'video is full-bleed, cover, pointer-events none');
     assert.ok(css.includes('body[data-bg="video-rain"],body[data-bg="video-neon"],body[data-bg="video-custom"]{background:#000}'), 'black body behind videos');
   });
-  test('video presets are local files, small enough for the 20-chunk KV limit', () => {
+  test('video presets are local files, small enough for the 40-chunk KV limit', () => {
     assert.ok(exists('public/assets/bg-video-rain.webm'), 'rain video exists');
     assert.ok(exists('public/assets/bg-video-neon.webm'), 'neon video exists');
     assert.ok(exists('public/assets/bg-video-rain.jpg'), 'rain poster exists');
     assert.ok(exists('public/assets/bg-video-neon.jpg'), 'neon poster exists');
     for (const f of ['public/assets/bg-video-rain.webm', 'public/assets/bg-video-neon.webm', 'public/assets/bg-video-gojo.webm', 'public/assets/bg-video-breach.webm']) {
       const bytes = fs.statSync(path.join(ROOT, f)).size;
-      assert.ok(bytes < 850000, f + ' is ' + bytes + ' bytes — under the ~900KB chunk budget');
+      assert.ok(bytes < 1800000, f + ' is ' + bytes + ' bytes — under the ~1.8MB (40-chunk) budget');
     }
     const gitignore = read('.gitignore');
     assert.ok(gitignore.includes('public/assets/bg-video-gojo-desktop.mp4'), 'Gojo original is deliberately gitignored (8MB, not served — only the .webm ships)');
@@ -1478,6 +1478,30 @@ describe('Step 3 — video wallpapers + Guestbook alignment', () => {
     assert.ok(js.includes("v.poster=videoPosterFor(bgSettings.style);"), 'poster fallback is set');
     assert.ok(js.includes("v.style.display='block';"), 'video shown in video mode');
     assert.ok(js.includes("} else { v.pause(); v.style.display='none'; }"), 'video hidden + paused in static mode');
+  });
+
+
+  test('window buttons close on one click (drag guard + 3px threshold)', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("if(e.target.closest('button'))return;"), 'drag guard catches the SVG icon inside a titlebar button');
+    assert.ok(!js.includes("if(e.target.tagName==='BUTTON')return;"), 'old tagName guard is gone (it missed clicks on the button icon)');
+    assert.ok(js.includes('dragArmed=true'), 'drag arms on mousedown');
+    assert.ok(js.includes('Math.hypot(e.clientX-sx,e.clientY-sy)>3'), 'drag only starts after 3px of movement, so a click cannot move the window');
+    assert.ok(js.includes('if(!dragArmed && !drag) return; dragArmed=false;'), 'mouseup always disarms');
+    const css = read('css/styles.css');
+    assert.ok(css.includes('.term-tab b{margin-left:6px;opacity:.7;padding:2px 6px;border-radius:4px}'), 'terminal tab close x has padding (a real click target)');
+  });
+  test('video wallpaper is cheaper to run (40 chunks, idle canvas, lighter blur)', () => {
+    const worker = read('scripts/kv-worker.js');
+    assert.ok(worker.includes('for (let i = 0; i < 40; i++)'), 'worker reassembles up to 40 chunks (~1.8MB) so 720p videos fit');
+    const js = read('js/app.js');
+    assert.ok(js.includes("document.body.dataset.videobg=isVideoBg(bgSettings.style)?'1':'';"), 'applyBackground marks video mode on <body>');
+    assert.ok(js.includes("if(!bgRainOn() && !bgNodesOn()){ requestAnimationFrame(draw); return; }"), 'canvas draw loop does no work when rain/nodes are off');
+    assert.ok(js.includes("if(cv && !bgRainOn() && !bgNodesOn()){ const cx=cv.getContext('2d'); if(cx) cx.clearRect(0,0,cv.width,cv.height); }"), 'canvas cleared once when switching to a style with no rain/nodes');
+    const css = read('css/styles.css');
+    assert.ok(css.includes('body[data-videobg="1"] #topbar{backdrop-filter:blur(6px)'), 'top bar blur lightened in video mode');
+    assert.ok(css.includes('body[data-videobg="1"] #dock{backdrop-filter:blur(8px)'), 'dock blur lightened in video mode');
+    assert.ok(css.includes('body[data-videobg="1"] #conky{backdrop-filter:blur(6px)'), 'Conky blur lightened in video mode');
   });
   test('video pauses when the tab hides or reduced motion is on', () => {
     const js = read('js/app.js');
