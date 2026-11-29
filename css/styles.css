@@ -328,12 +328,7 @@ input[type=range]{padding:0;height:24px;accent-color:var(--green);cursor:pointer
 .notif-x:hover{background:rgba(255,255,255,.12);color:#fff}
 .notif-title{font-weight:700;font-size:13px;margin-top:6px;color:#fff}
 .notif-body{font-size:12px;color:#c9c9cf;margin-top:2px;line-height:1.35}
-.notif-foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:8px}
-.dnd-switch{display:flex;align-items:center;gap:8px;background:transparent;border:none;color:#e8e8ec;font-size:12px;cursor:pointer;padding:4px 2px;font:inherit}
-.dnd-switch i{width:32px;height:18px;border-radius:10px;background:rgba(255,255,255,.18);position:relative;display:inline-block;transition:background .15s;flex:none}
-.dnd-switch i::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
-.dnd-switch i.on{background:#3584e4}
-.dnd-switch i.on::after{left:16px}
+.notif-foot{display:flex;align-items:center;justify-content:flex-end;margin-top:10px;gap:8px}
 .cal-clear{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:5px 12px;font-size:12px;cursor:pointer}
 .cal-right{flex:1;padding:14px 16px}
 .cal-right .cal-date{font-size:13px;color:#b9b9b9}

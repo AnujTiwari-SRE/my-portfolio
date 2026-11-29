@@ -391,7 +391,7 @@ function renderCalPopover(){
         return '<div class="notif-card"><div class="notif-head"><span class="notif-app-ico">'+icon(n.icon||'bell')+'</span><b>'+esc(app)+'</b><span class="notif-time">'+esc(timeAgo(n.t))+'</span><button class="notif-x" data-i="'+i+'" aria-label="Dismiss notification">\u00d7</button></div><div class="notif-title">'+esc(n.title)+'</div>'+(n.body?'<div class="notif-body">'+esc(n.body)+'</div>':'')+'</div>';
       }).join('')+'</div>'
     : '<div class="cal-empty">'+icon('bell')+'<h4>No Notifications</h4><p>Notifications from Ciago OS appear here.</p></div>')
-    + '<div class="notif-foot"><button id="cal-dnd" class="dnd-switch" role="switch" aria-checked="'+(dndOn()?'true':'false')+'"><span>Do Not Disturb</span><i class="'+(dndOn()?'on':'')+'"></i></button>'
+    + '<div class="notif-foot">'
     + (notifs.length?'<button class="cal-clear" id="cal-clear">Clear</button>':'') + '</div>';
   p.innerHTML='<div class="cal-pop"><div class="cal-left">'+left+'</div>'
     +'<div class="cal-right"><div class="cal-date">'+esc(weekday)+'</div><div class="cal-big">'+monthLong+' '+t.day+' '+t.year+'</div>'
@@ -408,8 +408,6 @@ function renderCalPopover(){
   const cl=p.querySelector('#cal-clear');
   if(cl) cl.onclick=()=>{ clearNotifs(); renderCalPopover(); };
   p.querySelectorAll('.notif-x').forEach(x=>x.onclick=()=>{ NOTIFS.splice(+x.dataset.i,1); saveNotifs(); renderCalPopover(); });
-  const dndBtn=p.querySelector('#cal-dnd');
-  if(dndBtn) dndBtn.onclick=()=>{ cc.dnd=!cc.dnd; saveCc(); renderCalPopover(); };
 }
 document.addEventListener('click', e=>{ const p=calPopoverEl(); if(p && p.style.display!=='none' && !p.contains(e.target) && !e.target.closest('#clock')) hideCalPopover(); const cp=document.getElementById('copilot-popover'); if(cp && cp.style.display==='block' && !cp.contains(e.target) && !e.target.closest('#copilot-btn')) cp.style.display='none'; });
 

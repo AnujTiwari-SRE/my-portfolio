@@ -6,7 +6,7 @@ public/assets/bg-video-data-breach-60fps.mp4
 
 # Build outputs and generated files
 dist/
-kv-bulk.json
+kv-bulk*.json
 
 # Cloudflare skill docs and agent symlinks (dev tooling, not site code)
 .agents/

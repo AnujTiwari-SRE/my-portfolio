@@ -770,7 +770,7 @@ describe('GNOME Shell top bar (v15)', () => {
     const css = read('css/styles.css');
     assert.ok(html.includes('id="cal-popover"'), 'calendar popover element must exist');
     assert.ok(css.includes('.gnome-pop{position:fixed;top:44px;left:50%;transform:translateX(-50%)'), 'popover is centred under the clock pill');
-    for (const needle of ['function renderCalPopover()', 'function toggleCalPopover()', 'function hideCalPopover()', 'function updateWorldClocks()', 'Bengaluru (IST)', "fmt('Asia/Kolkata')", "fmt('UTC')", "fmt('America/New_York')", 'No Notifications', 'Add World Clocks', 'Select Weather Location', 'Do Not Disturb', 'notif-card', 'notif-x', "id=\"cal-clear\">Clear<"]) {
+    for (const needle of ['function renderCalPopover()', 'function toggleCalPopover()', 'function hideCalPopover()', 'function updateWorldClocks()', 'Bengaluru (IST)', "fmt('Asia/Kolkata')", "fmt('UTC')", "fmt('America/New_York')", 'No Notifications', 'Add World Clocks', 'Select Weather Location', 'notif-card', 'notif-x', "id=\"cal-clear\">Clear<"]) {
       assert.ok(js.includes(needle), `calendar popover missing: ${needle}`);
     }
     assert.ok(js.includes("ck.onclick=e=>{ e.stopPropagation(); toggleCalPopover(); };"), 'clicking the clock pill toggles the popover');
@@ -999,11 +999,14 @@ describe('v19: draggable desktop icons, icon menu, Fedora notifications, centred
     assert.ok(!js.includes("about:'emblemSys'"), 'About no longer uses the gear emblem');
   });
 
-  test('notification panel is Fedora-realistic: cards, app name, time-ago, dismiss, DND, Clear', () => {
+  test('notification panel is Fedora-realistic: cards, app name, time-ago, dismiss, Clear (no DND toggle)', () => {
     const js = read('js/app.js');
-    for (const n of ['NOTIF_APP', 'function timeAgo(', 'notif-card', 'notif-time', 'Do Not Disturb', 'notif-x', "ciago_notifs_seeded", 'Software Updates Downloaded', 'File Operations']) assert.ok(js.includes(n), 'missing: ' + n);
+    for (const n of ['NOTIF_APP', 'function timeAgo(', 'notif-card', 'notif-time', 'notif-x', "ciago_notifs_seeded", 'Software Updates Downloaded', 'File Operations']) assert.ok(js.includes(n), 'missing: ' + n);
+    assert.ok(!js.includes('cal-dnd'), 'panel DND toggle removed (user, 2026-11-29)');
+    assert.ok(!js.includes('dnd-switch'), 'panel DND switch markup removed');
     const css = read('css/styles.css');
-    for (const n of ['.notif-card', '.notif-head', '.notif-title', '.notif-body', '.notif-foot', '.dnd-switch']) assert.ok(css.includes(n), 'missing css: ' + n);
+    assert.ok(!css.includes('.dnd-switch'), 'no .dnd-switch CSS left');
+    for (const n of ['.notif-card', '.notif-head', '.notif-title', '.notif-body', '.notif-foot']) assert.ok(css.includes(n), 'missing css: ' + n);
   });
 
   test('Copilot popover and Whats New card shells exist', () => {

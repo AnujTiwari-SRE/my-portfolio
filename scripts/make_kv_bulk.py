@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Build the KV bulk file for the GitHub Actions deploy of Ciago OS.
 
-Reads the site files and writes kv-bulk.json (repo root) in the format
+Reads the site files and writes kv-bulk-*.json (repo root) in the format
 `wrangler kv bulk put` expects: a JSON array of {"key", "value",
-"base64": true/false}.
+"base64": true/false}. The entries are split into several files of
+~1MB each instead of one 6MB file: run 2 of the pipeline (2026-11-29)
+uploaded a single 6.1MB kv-bulk.json and it only partially applied —
+the Gojo video chunks 0-4 landed, js/index/css did not, and the live
+site stayed on the old code. Smaller uploads are applied atomically
+and fail loudly instead of landing half-way.
 
 Key layout (must match scripts/kv-worker.js exactly):
   - KV key = URL path minus the leading slash. Files under public/ lose
@@ -28,7 +33,10 @@ import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CHUNK = 60_000
-OUT = ROOT / "kv-bulk.json"
+# Cap per bulk file (~1MB of values). The KV bulk endpoint applies a
+# whole file; a single 6MB file partially applied in run 2, so keep
+# each file small enough to land atomically.
+FILE_CAP = 900_000
 
 TEXT_EXTS = {".html", ".css", ".json", ".md", ".txt", ".svg"}
 CHUNK_EXTS = {".js", ".jpg", ".jpeg", ".png", ".ttf", ".woff2", ".webm", ".mp4", ".pdf"}
@@ -85,11 +93,31 @@ def main():
             raise SystemExit(f"make_kv_bulk: no rule for {rel} (ext {ext!r}) — add one")
     assert len(entries) < 10_000, f"{len(entries)} keys exceeds the KV bulk limit"
     assert all(len(e["value"]) <= CHUNK or not e["base64"] for e in entries)
-    OUT.write_text(json.dumps(entries))
+    # Split into ~1MB files (greedy by value length). Remove stale
+    # split files first so a smaller new set cannot leave old ones
+    # behind for the workflow's kv-bulk-*.json glob.
+    for old in ROOT.glob("kv-bulk-*.json"):
+        old.unlink()
+    files, cur, cur_size = [], [], 0
+    for e in entries:
+        if cur and cur_size + len(e["value"]) > FILE_CAP:
+            files.append(cur)
+            cur, cur_size = [], 0
+        cur.append(e)
+        cur_size += len(e["value"])
+    if cur:
+        files.append(cur)
+    written = []
+    for i, part in enumerate(files, 1):
+        out = ROOT / f"kv-bulk-{i:02d}.json"
+        out.write_text(json.dumps(part))
+        assert out.stat().st_size < 1_500_000, f"{out} too large: {out.stat().st_size}"
+        written.append(out)
     n_single = sum(1 for e in entries if not e["base64"])
     n_chunk = len(entries) - n_single
-    print(f"kv-bulk.json: {len(entries)} entries "
-          f"({n_single} single values, {n_chunk} chunks), {OUT.stat().st_size} bytes")
+    print(f"{len(entries)} entries ({n_single} single values, {n_chunk} chunks) "
+          f"in {len(written)} files: "
+          + ", ".join(f"{p.name} ({p.stat().st_size} bytes)" for p in written))
 
 
 if __name__ == "__main__":
