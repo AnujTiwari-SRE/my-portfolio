@@ -40,6 +40,9 @@ jobs:
           python3 -m json.tool data/system.json > /dev/null
           python3 -m json.tool data/company.json > /dev/null
 
+      - name: Install ffmpeg (the 1080p video test shells out to ffprobe)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
       - name: Check JS syntax and run tests
         run: |
           node --check js/app.js
