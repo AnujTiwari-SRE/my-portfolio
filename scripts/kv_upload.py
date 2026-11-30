@@ -90,13 +90,27 @@ def base_key(key):
     return key
 
 
+def chunk_index(key):
+    """'js/app.js:3' -> 3; a single value key -> -1 (sorts first)."""
+    head, sep, tail = key.rpartition(":")
+    if sep and tail.isdigit():
+        return int(tail)
+    return -1
+
+
 def group_entries(entries):
-    """entries -> {base key: [entries in chunk order]}."""
+    """entries -> {base key: [entries in chunk order]}.
+
+    Chunks are sorted NUMERICALLY by their index. Sorting the keys as
+    plain strings would put ':10' before ':2' and reassemble the file
+    in the wrong order (same length, wrong bytes) — that bug made the
+    diff flag every video as changed even when it matched live.
+    """
     groups = {}
     for e in entries:
         groups.setdefault(base_key(e["key"]), []).append(e)
     for g in groups.values():
-        g.sort(key=lambda e: e["key"])
+        g.sort(key=lambda e: chunk_index(e["key"]))
     return groups
 
 

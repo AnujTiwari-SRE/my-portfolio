@@ -1617,14 +1617,36 @@ describe('KV daily put limit — incremental upload (2026-11-30)', () => {
     assert.ok(up.includes('subprocess.run(') && up.includes('"curl"'), 'fetch_live shells out to curl');
     assert.ok(!up.includes('urllib.request.urlopen(req, timeout=FETCH_TIMEOUT)'), 'no urllib fetch for the live diff');
   });
-  test('the incremental diff is correct: only the run-6 files differ from the live site', () => {
+  test('chunked files reassemble byte-for-byte (chunk order is numeric, not lexicographic)', () => {
+    // Regression test (2026-11-30): sorting chunk keys as plain strings
+    // puts ':10' before ':2', so a >10-chunk file reassembled in the
+    // wrong order (same length, wrong bytes) and the diff flagged every
+    // video as changed even when it matched live.
     const { execSync } = require('child_process');
-    const out = execSync('python3 scripts/kv_upload.py --dry-run', { cwd: ROOT }).toString();
-    assert.ok(out.includes('9 files changed, 217 keys to upload'), 'dry run finds exactly the 9 run-6 files (3 videos + 3 posters + js/css/index)');
-    assert.ok(out.includes('would upload: assets/bg-video-gojo.webm (76 keys)'), 'the 1080p Gojo video is picked up');
-    assert.ok(out.includes('would upload: assets/bg-video-breach60.webm (48 keys)'), 'the new 60fps video is picked up');
-    assert.ok(out.includes('would upload: js/app.js (5 keys)'), 'the app JS is picked up');
-    assert.ok(!out.includes('would upload: data/projects.json'), 'an unchanged data file is skipped');
-    assert.ok(!out.includes('would upload: icons/adwaita/'), 'unchanged icons are skipped');
+    const out = execSync(
+      'python3 -c "import sys; sys.path.insert(0, \'scripts\'); ' +
+      'from kv_upload import build_entries, group_entries, local_bytes; ' +
+      'import pathlib; ' +
+      'g = group_entries(build_entries()); ' +
+      'ok = all(local_bytes(g[b]) == pathlib.Path(p).read_bytes() ' +
+      'for b, p in [(\'assets/bg-video-gojo.webm\', \'public/assets/bg-video-gojo.webm\'), ' +
+      '(\'assets/bg-video-breach.webm\', \'public/assets/bg-video-breach.webm\'), ' +
+      '(\'assets/bg-video-breach60.webm\', \'public/assets/bg-video-breach60.webm\'), ' +
+      '(\'js/app.js\', \'js/app.js\')]); ' +
+      'print(\'OK\' if ok else \'MISMATCH\')"',
+      { cwd: ROOT }).toString().trim();
+    assert.ok(out === 'OK', 'reassembled chunks must equal the real files, got: ' + out);
+  });
+});
+
+describe('scanlines off by default (user, 2026-11-30)', () => {
+  test('the scanlines overlay is off by default — it drew faint lines over the whole screen', () => {
+    const html = read('index.html');
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(!html.includes('class="scanlines"'), 'the body does not start with the scanlines class');
+    assert.ok(!js.includes('id="set-scan" checked'), 'the Settings scanlines checkbox starts unchecked');
+    assert.ok(css.includes('body.scanlines::after'), 'the overlay rule still exists for anyone who turns it on');
+    assert.ok(js.includes("document.body.classList.toggle('scanlines', e.target.checked)"), 'the Settings toggle still works');
   });
 });
