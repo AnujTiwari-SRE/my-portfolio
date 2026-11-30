@@ -1540,6 +1540,7 @@ describe('Step 3 — video wallpapers + Guestbook alignment', () => {
     assert.ok(!js.includes('display:flex;gap:8px;margin-top:12px'), 'old inline-flex form row is gone');
     assert.ok(css.includes('.gb-form{display:flex;gap:10px;margin-top:12px;align-items:center}'), 'form row: gap 10px, items-center');
     assert.ok(css.includes('.gb-form input,.gb-form button{height:40px;border-radius:8px}'), 'name/message/Sign share h-10 + rounded-lg');
+    assert.ok(css.includes('.gb-form .btn{margin-top:0}'), 'the Sign button drops the .btn 16px top margin so it sits level with the inputs');
     assert.ok(css.includes('@media (max-width:639px){.gb-form{flex-direction:column;align-items:stretch}.gb-form #gb-name{width:100%}}'), 'stacks full-width below 640px');
   });
   test('notification list scrolls with a hidden scrollbar (user, 2026-11-29)', () => {
@@ -1662,9 +1663,16 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
     assert.ok(m[0].includes('padding:0'), 'no padding inside the 26px circle');
     assert.ok(m[0].includes('display:flex') && m[0].includes('align-items:center') && m[0].includes('justify-content:center'), 'the number is flex-centred in the circle');
   });
-  test('2. mobile window title clears the 44px buttons (right:158px)', () => {
+  test('2. mobile + tablet window buttons are 32px and the title is left-aligned', () => {
     const css = read('css/styles.css');
-    assert.ok(css.includes('body[data-vp="cover"] .win-title-text,body[data-vp="phone"] .win-title-text{right:158px}'), 'title text stops 158px from the right edge on cover/phone');
+    assert.ok(css.includes('body[data-vp="cover"] .win-btns button,body[data-vp="phone"] .win-btns button,body[data-vp="fold"] .win-btns button,body[data-vp="tablet"] .win-btns button{width:32px;height:32px}'), 'the (- [] X) buttons are 32px on cover/phone/fold/tablet, down from 44px');
+    assert.ok(!css.includes('body[data-vp="cover"] .win-btns button,body[data-vp="phone"] .win-btns button{width:44px;height:44px}'), 'the old 44px window-button rule is gone (the 44px dock icons are unrelated and stay)');
+    assert.ok(css.includes('body[data-vp="cover"] .win-title-text,body[data-vp="phone"] .win-title-text,body[data-vp="fold"] .win-title-text,body[data-vp="tablet"] .win-title-text{left:12px;right:122px;justify-content:flex-start}'), 'the title starts at the left and truncates on the right instead of clipping on both sides');
+    assert.ok(css.includes('body[data-vp="cover"] .term-window .win-title-text,body[data-vp="phone"] .term-window .win-title-text,body[data-vp="fold"] .term-window .win-title-text,body[data-vp="tablet"] .term-window .win-title-text{left:150px}'), 'the terminal title still clears its 150px tab strip');
+  });
+  test('2b. the online-member count is hidden on mobile', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('body[data-vp="cover"] #online-pill,body[data-vp="phone"] #online-pill{display:none}'), 'the #online-pill (N online) is hidden on cover/phone so the top bar fits');
   });
   test('3. no desktop icons on the mobile home screen — dock only', () => {
     const css = read('css/styles.css');

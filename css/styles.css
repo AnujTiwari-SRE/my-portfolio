@@ -447,7 +447,7 @@ body[data-vp="cover"] #conky.collapsed .row,body[data-vp="cover"] #conky.collaps
 body[data-vp="cover"] .window{left:0!important;top:30px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 30px - 60px)!important;max-height:none;min-width:0;border-radius:16px 16px 0 0}
 body[data-vp="phone"] .window{left:0!important;top:32px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 32px - 66px)!important;max-height:none;min-width:0;border-radius:16px 16px 0 0}
 body[data-vp="cover"] .win-title,body[data-vp="phone"] .win-title{height:48px}
-body[data-vp="cover"] .win-btns button,body[data-vp="phone"] .win-btns button{width:44px;height:44px}
+body[data-vp="cover"] .win-btns button,body[data-vp="phone"] .win-btns button,body[data-vp="fold"] .win-btns button,body[data-vp="tablet"] .win-btns button{width:32px;height:32px}
 body[data-vp="cover"] .win-resize,body[data-vp="phone"] .win-resize,body[data-vp="fold"] .win-resize{display:none}
 /* small-profile dock: 34px icons, hidden-scrollbar horizontal touch scroll */
 body[data-vp="cover"] .dock-item{width:44px}
@@ -510,6 +510,7 @@ body[data-bg="video-gojo"],body[data-bg="video-breach"],body[data-bg="video-brea
 .gb-form #gb-name{width:130px;flex:none}
 .gb-form #gb-msg{flex:1;min-width:0}
 .gb-form #gb-sign{flex:none}
+.gb-form .btn{margin-top:0}
 @media (max-width:639px){.gb-form{flex-direction:column;align-items:stretch}.gb-form #gb-name{width:100%}}
 
 /* video wallpaper: lighten the always-on frosted chrome so the
@@ -522,10 +523,15 @@ body[data-videobg="1"] #conky{backdrop-filter:blur(6px);-webkit-backdrop-filter:
 body[data-videobg="1"][data-theme="macos"] #dock{backdrop-filter:blur(8px) saturate(1.4);-webkit-backdrop-filter:blur(8px) saturate(1.4)}
 
 /* ---- Mobile + iPad fixes (user, 2026-11-30) ---- */
-/* 2. window title must clear the 44px mobile buttons (~154px on the right) */
-body[data-vp="cover"] .win-title-text,body[data-vp="phone"] .win-title-text{right:158px}
+/* 2. window title is left-aligned on small profiles (it was centred, so on a
+   narrow phone it clipped on BOTH sides: "out - Anuj Kumar Tiw"). It now starts
+   at left:12px and truncates on the right, reserving 122px for the 32px buttons. */
+body[data-vp="cover"] .win-title-text,body[data-vp="phone"] .win-title-text,body[data-vp="fold"] .win-title-text,body[data-vp="tablet"] .win-title-text{left:12px;right:122px;justify-content:flex-start}
+body[data-vp="cover"] .term-window .win-title-text,body[data-vp="phone"] .term-window .win-title-text,body[data-vp="fold"] .term-window .win-title-text,body[data-vp="tablet"] .term-window .win-title-text{left:150px}
 /* 3. mobile home screen: no desktop icons, dock only */
 body[data-vp="cover"] #desktop-icons,body[data-vp="phone"] #desktop-icons{display:none}
+/* 1. hide the online-member count on mobile so the crowded top bar fits */
+body[data-vp="cover"] #online-pill,body[data-vp="phone"] #online-pill{display:none}
 /* 4+6. software keyboard open: hide the dock so the terminal input is visible */
 body.kb-open #dock{display:none}
 body.kb-open[data-vp="cover"] .window{height:calc(100dvh - 30px - 12px)!important}
