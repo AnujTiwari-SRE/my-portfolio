@@ -1421,14 +1421,17 @@ describe('Step 2 — macOS spring animations + optional macOS theme', () => {
     assert.ok(css.includes('.window.genie{transition:transform .45s cubic-bezier(0.22,1,0.36,1),opacity .45s;transform:translateY(38vh) scale(.06);opacity:0;transform-origin:50% 100%}'), 'genie shrinks to the dock');
     assert.ok(js.includes("el.style.animation='none'; void el.offsetWidth; el.style.animation='';"), 'restore replays the spring-in');
   });
-  test('drag floats the window (scale 1.012, deep shadow, velocity tilt)', () => {
+  test('drag is mac-like: level 1:1 translate3d, no tilt or scale, position committed on drop', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
     assert.ok(js.includes("el.classList.add('dragging')"), 'drag adds .dragging');
-    assert.ok(js.includes("el.style.transform='scale(1.012) rotate('+tilt.toFixed(2)+'deg)';"), 'drag floats at scale 1.012 with velocity tilt (the float now begins when the drag starts, after 3px of movement — see the close-button test)');
-    assert.ok(js.includes("const tilt=Math.max(-2,Math.min(2,vx*0.12));"), 'tilt follows drag velocity, capped at 2deg');
-    assert.ok(js.includes("el.classList.remove('dragging'); el.style.transform='';"), 'drag state cleared on drop');
+    assert.ok(!js.includes('scale(1.012)'), 'no scale-up while dragging (macOS windows stay the same size)');
+    assert.ok(!js.includes('tilt'), 'no velocity tilt (macOS windows stay level)');
+    assert.ok(js.includes("el.style.transform='translate3d('+dx+'px,'+dy+'px,0)'"), 'drag moves with a compositor translate3d, not left/top');
+    assert.ok(js.includes('requestAnimationFrame(()=>{ rafId=0;'), 'drag updates are coalesced into one rAF per frame');
+    assert.ok(js.includes("el.style.left=Math.max(0,ox+dx)+'px'; el.style.top=Math.max(0,oy+dy)+'px'; el.style.transform='';"), 'the dragged offset is committed to left/top on drop');
     assert.ok(css.includes('.window.dragging{box-shadow:0 28px 60px rgba(0,0,0,0.65);'), 'drag shadow is 0 28px 60px rgba(0,0,0,0.65)');
+    assert.ok(css.includes('will-change:transform'), 'the dragging window is promoted to its own compositor layer');
   });
   test('dock magnifies on hover (pointer:fine, rAF-throttled) and bounces on launch', () => {
     const js = read('js/app.js');
