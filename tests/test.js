@@ -1430,7 +1430,7 @@ describe('Step 2 — macOS spring animations + optional macOS theme', () => {
     assert.ok(js.includes("el.style.transform='translate3d('+dx+'px,'+dy+'px,0)'"), 'drag moves with a compositor translate3d, not left/top');
     assert.ok(js.includes('requestAnimationFrame(()=>{ rafId=0;'), 'drag updates are coalesced into one rAF per frame');
     assert.ok(js.includes("el.style.left=Math.max(0,ox+dx)+'px'; el.style.top=Math.max(0,oy+dy)+'px'; el.style.transform='';"), 'the dragged offset is committed to left/top on drop');
-    assert.ok(css.includes('.window.dragging{box-shadow:0 40px 100px rgba(0,0,0,.8);'), 'drag shadow is clearly deeper than rest (0 20px 50px / .65): 0 40px 100px / .8');
+    assert.ok(css.includes('.window.dragging{box-shadow:0 60px 130px rgba(0,0,0,.85);'), 'drag shadow is clearly deeper than rest (0 20px 50px / .65): 0 60px 130px / .85 — pixel-measured as applying but too subtle at 0 40px 100px / .8');
     assert.ok(css.includes('will-change:transform'), 'the dragging window is promoted to its own compositor layer');
   });
   test('dock magnifies on hover (pointer:fine, rAF-throttled) and bounces on launch', () => {
