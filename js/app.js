@@ -1407,6 +1407,7 @@ function openTerminal(){
       b.onclick=()=>{ const o=win.querySelector('#term-out'); if(!o) return; print(o,kaliPromptHTML(cwd,termRoot)+esc(c)+'\n'); runCmd(o,c); o.scrollTop=o.scrollHeight; }; chips.appendChild(b); });
     const line=win.querySelector('#term-line'); if(line) line.parentNode.insertBefore(chips, line);
   }
+  inp.addEventListener('focus',()=>{ const o=win.querySelector('#term-out'); if(o) o.scrollTop=o.scrollHeight; });
   inp.focus();
   inp.oninput=()=>renderTermHL();
   inp.onkeydown=e=>{
@@ -1832,6 +1833,11 @@ function clampWindows(){
 function applyViewportProfile(){
   document.body.dataset.vp = viewportProfile();
   document.body.dataset.dual = viewportIsDual() ? '1' : '';
+  // Software keyboard open (mobile/tablet): the visual viewport shrinks
+  // well below the layout viewport. Set kb-open so the dock hides and
+  // windows extend to just above the keys — the terminal input stays visible.
+  const vv = window.visualViewport;
+  document.body.classList.toggle('kb-open', !!vv && vv.height < window.innerHeight - 100);
   clampWindows();
 }
 applyViewportProfile();

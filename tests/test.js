@@ -753,7 +753,7 @@ describe('GNOME Shell top bar (v15)', () => {
     assert.ok(!html.includes('id="ws-pill"'), 'the leftmost workspace 1 pill is removed (v21)');
     assert.ok(js.includes('function toggleAppGrid()') && js.includes("appsBtn.onclick=()=>toggleAppGrid()"), 'App Grid stays reachable via the dock Show Apps button and Super key');
     assert.ok(html.includes('id="clock" class="tb-pill tb-clock"'), 'clock must be a pill');
-    assert.ok(css.includes('.tb-clock{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)'), 'clock pill must sit at the exact horizontal centre');
+    assert.ok(css.includes('.tb-clock{position:static;transform:none;justify-self:center'), 'clock pill is a real centred grid item (mobile fix 2026-11-30: absolute centring let the left pills run into it)');
     assert.ok(html.includes('id="tray" class="tb-pill tb-tray"'), 'tray icons must live in one rounded quick-settings pill');
     assert.ok(html.includes('id="tray-power"'), 'shutdown icon belongs in the unified pill');
     assert.ok(css.includes('.tb-pill{display:inline-flex') && css.includes('border-radius:999px'), 'top-bar items are GNOME pills (rounded-full)');
@@ -1144,7 +1144,7 @@ describe('v22: photo avatar, real boot every load, verification fixes (2026-11-2
   });
   test('narrow top bar hides pill labels so nothing overlaps the clock', () => {
     const css = read('css/styles.css');
-    assert.ok(css.includes('@media (max-width:1199px){ .tb-left .tb-label{display:none} }'), 'labels hide below 1200px (Step 2 fix)');
+    assert.ok(css.includes('@media (max-width:1399px){ .tb-left .tb-label{display:none} }'), 'labels hide below 1400px (mobile fix 2026-11-30: they ran into the clock)');
     assert.ok(css.includes('#topbar{height:36px;'), 'top bar is 36px tall');
   });
   test('notification column is wider than the calendar column and the popover is wider', () => {
@@ -1342,10 +1342,10 @@ describe('Step 1: viewport profiles — responsive layout engine (2026-11-29)', 
     assert.ok(css.includes('@media (min-width:400px){body[data-vp="phone"] #desktop-icons{grid-template-columns:repeat(4,1fr)}}'), 'phone: 4 columns from 400px');
     assert.ok(js.includes("if(['cover','phone'].includes(viewportProfile())) return;"), 'icon drag disabled in grid mode');
   });
-  test('CIAGO EDGE card is a collapsible bottom sheet on small profiles', () => {
+  test('CIAGO EDGE card is hidden on mobile (user, 2026-11-30) — collapse code remains', () => {
     const css = read('css/styles.css');
     const js = read('js/app.js');
-    assert.ok(css.includes('body[data-vp="cover"] #conky,body[data-vp="phone"] #conky{display:block;'), 'conky is shown (not hidden) on small profiles');
+    assert.ok(css.includes('body[data-vp="cover"] #conky,body[data-vp="phone"] #conky{display:none}'), 'conky is hidden on small profiles (user asked for it gone on mobile)');
     assert.ok(css.includes('body[data-vp="cover"] #conky.collapsed .row,'), 'collapsed conky hides its rows');
     assert.ok(js.includes("if(['cover','phone'].includes(viewportProfile())) el.classList.add('collapsed');"), 'conky starts collapsed on small profiles');
     assert.ok(js.includes("el.classList.toggle('collapsed')"), 'tapping the header toggles the card');
@@ -1395,9 +1395,9 @@ describe('Step 2 — macOS spring animations + optional macOS theme', () => {
     ];
     for (const [w, want] of cases) assert.equal(vp(w, 800, 1920, 1080), want, w + 'px -> ' + want);
   });
-  test('top-bar pill labels: visible on laptops >=1200px, hidden below 1200px', () => {
+  test('top-bar pill labels: visible on desktops >=1400px, hidden below 1400px', () => {
     const css = read('css/styles.css');
-    assert.ok(css.includes('@media (max-width:1199px){ .tb-left .tb-label{display:none} }'), 'labels hide below 1200px');
+    assert.ok(css.includes('@media (max-width:1399px){ .tb-left .tb-label{display:none} }'), 'labels hide below 1400px');
     assert.ok(!css.includes('1250px'), 'no stale 1250px breakpoint remains');
     assert.ok(!css.includes('.tb-left.tb-label'), 'no broken combined-class selector remains');
   });
@@ -1648,5 +1648,47 @@ describe('scanlines off by default (user, 2026-11-30)', () => {
     assert.ok(!js.includes('id="set-scan" checked'), 'the Settings scanlines checkbox starts unchecked');
     assert.ok(css.includes('body.scanlines::after'), 'the overlay rule still exists for anyone who turns it on');
     assert.ok(js.includes("document.body.classList.toggle('scanlines', e.target.checked)"), 'the Settings toggle still works');
+  });
+});
+
+describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
+  test('1. calendar today circle is centred — the inherited 5px padding is gone', () => {
+    const css = read('css/styles.css');
+    const m = css.match(/\.cal-right \.cal-grid \.today\{[^}]*\}/);
+    assert.ok(m, 'the popover today rule exists');
+    assert.ok(m[0].includes('padding:0'), 'no padding inside the 26px circle');
+    assert.ok(m[0].includes('display:flex') && m[0].includes('align-items:center') && m[0].includes('justify-content:center'), 'the number is flex-centred in the circle');
+  });
+  test('2. mobile window title clears the 44px buttons (right:158px)', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('body[data-vp="cover"] .win-title-text,body[data-vp="phone"] .win-title-text{right:158px}'), 'title text stops 158px from the right edge on cover/phone');
+  });
+  test('3. no desktop icons on the mobile home screen — dock only', () => {
+    const css = read('css/styles.css');
+    const gridAt = css.indexOf('body[data-vp="cover"] #desktop-icons,body[data-vp="phone"] #desktop-icons{position:fixed');
+    const hideAt = css.indexOf('body[data-vp="cover"] #desktop-icons,body[data-vp="phone"] #desktop-icons{display:none}');
+    assert.ok(gridAt > -1, 'the Step 1 icon-grid rule still exists');
+    assert.ok(hideAt > gridAt, 'the display:none hide rule comes AFTER the grid rule so it wins');
+  });
+  test('4+6. software keyboard: dock hides and windows extend above the keys', () => {
+    const css = read('css/styles.css');
+    const js = read('js/app.js');
+    assert.ok(js.includes("document.body.classList.toggle('kb-open', !!vv && vv.height < window.innerHeight - 100)"), 'applyViewportProfile detects the keyboard via visualViewport');
+    assert.ok(css.includes('body.kb-open #dock{display:none}'), 'the dock hides while the keyboard is open');
+    assert.ok(css.includes('body.kb-open[data-vp="phone"] .window{height:calc(100dvh - 32px - 12px)!important}'), 'phone sheets extend to 12px above the keyboard');
+    assert.ok(css.includes('body.kb-open[data-vp="fold"] .window,body.kb-open[data-vp="tablet"] .window{top:36px!important;left:0!important;width:100%!important;height:calc(100dvh - 36px - 12px)!important;max-width:100vw}'), 'iPad windows become a sheet above the keyboard');
+    assert.ok(js.includes("inp.addEventListener('focus',()=>{ const o=win.querySelector('#term-out'); if(o) o.scrollTop=o.scrollHeight; })"), 'the terminal scrolls its output to the bottom on input focus');
+  });
+  test('5. the CIAGO EDGE / Conky bar is gone on mobile', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('body[data-vp="cover"] #conky,body[data-vp="phone"] #conky{display:none}'), 'Conky is display:none on cover/phone');
+  });
+  test('7. top bar is a 3-column grid — the clock can no longer be overlapped', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)'), '#topbar is a 1fr/auto/1fr grid');
+    assert.ok(css.includes('.tb-clock{position:static;transform:none;justify-self:center'), 'the clock is a real centred grid item, not absolute');
+    assert.ok(css.includes('.tb-right{display:flex;align-items:center;justify-self:end}'), 'the right section is pinned to the end');
+    assert.ok(css.includes('@media (max-width:1399px){ .tb-left .tb-label{display:none} }'), 'left text labels hide up to 1399px so the left section fits its track');
+    assert.ok(!css.includes('max-width:1199px'), 'the old 1199px label breakpoint is gone');
   });
 });
