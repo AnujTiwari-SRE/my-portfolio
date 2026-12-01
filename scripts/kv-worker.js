@@ -276,50 +276,7 @@ async function handleMail(req, env) {
   return jres({ ok: true, id, queued: true, message: "250 2.0.0 Ok: queued as " + id });
 }
 
-/* ---------- /api/os/presence + /api/os/wall ---------- */
-/* Presence is deduplicated by client IP (SHA-256 hash, never stored raw),
-   so a refresh or an extra tab from the same IP does not change the count.
-   Writes to KV are throttled: a heartbeat only PUTs when the IP is new or
-   its stored timestamp is older than PRESENCE_WRITE_MS. Heartbeats run
-   every 2 min (see app.js) and entries expire after 4 min, so one IP
-   online costs ~1 write per 2 min instead of 1 per 30s per tab. */
-const PRESENCE_TTL_MS = 240000;   // 4 min — entries older than this are pruned
-const PRESENCE_WRITE_MS = 100000; // 100s — refresh a stored timestamp at most this often
-async function hashIp(ip) {
-  try {
-    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ip:" + ip));
-    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
-  } catch (e) {
-    let h = 0; for (let i = 0; i < ip.length; i++) { h = ((h << 5) - h + ip.charCodeAt(i)) | 0; }
-    return "fb" + (h >>> 0).toString(16);
-  }
-}
-async function handlePresence(req, env) {
-  if (req.method === "POST") {
-    let body = {};
-    try { body = await req.json(); } catch (e) {}
-    const id = cleanText(body.id || "", 64);
-    if (!id) return jres({ error: "no session id" }, 400);
-    const cf = req.cf || {};
-    const ipKey = await hashIp(clientIp(req));
-    const all = await kvJson(env, "os:presence:v1", {});
-    const now = Date.now();
-    Object.keys(all).forEach(k => { if (now - all[k].t > PRESENCE_TTL_MS) delete all[k]; });
-    const prev = all[ipKey];
-    if (!prev || (now - prev.t > PRESENCE_WRITE_MS)) {
-      all[ipKey] = { t: now, colo: cf.colo || null, name: cleanText(body.name || "", 40) || null };
-      await kvPut(env, "os:presence:v1", JSON.stringify(all));
-    }
-    return jres({ ok: true, online: Object.keys(all).length });
-  }
-  const all = await kvJson(env, "os:presence:v1", {});
-  const now = Date.now();
-  const sessions = Object.entries(all)
-    .filter(([, v]) => now - v.t <= PRESENCE_TTL_MS)
-    .sort((a, b) => a[1].t - b[1].t)
-    .map(([id, v], i) => ({ pts: "pts/" + i, id: id.slice(0, 8), colo: v.colo, idle: Math.max(0, Math.round((now - v.t) / 1000)) + "s", name: v.name }));
-  return jres({ online: sessions.length, sessions });
-}
+/* ---------- /api/os/wall ---------- */
 async function handleWall(req, env) {
   if (req.method === "GET") {
     const url = new URL(req.url);
@@ -648,7 +605,6 @@ async function handleApiOs(req, env, url, ctx) {
   if (p === "/api/os/guestbook") return handleGuestbook(req, env);
   if (p === "/api/os/net") return handleNet(req, env);
   if (p === "/api/os/mail") return handleMail(req, env);
-  if (p === "/api/os/presence") return handlePresence(req, env);
   if (p === "/api/os/wall") return handleWall(req, env);
   if (p === "/api/os/ip") return handleIp();
   if (p === "/api/os/pkg") return handlePkg(req, env, url);

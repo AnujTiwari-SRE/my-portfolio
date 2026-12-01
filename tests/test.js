@@ -882,7 +882,7 @@ describe('v16 fixes (browser verification 2026-11-28 20:55 IST)', () => {
 describe('v17: edge backend + Fedora-exact desktop (2026-11-28)', () => {
   test('Worker /api/os/* routes exist with KV + in-memory fallback and SSRF guard', () => {
     const w = read('scripts/kv-worker.js');
-    for (const needle of ['/api/os/sysinfo', '/api/os/guestbook', '/api/os/net', '/api/os/mail', '/api/os/presence', '/api/os/wall', '/api/os/ip', 'handleSysinfo', 'handleGuestbook', 'handleNet', 'handleMail', 'handlePresence', 'handleWall', 'isPrivateIp', 'blockedHostname', '169.254', 'rateLimited', 'cloudflare-dns.com/dns-query', '250 2.0.0 Ok: queued as', 'MEM.kv']) {
+    for (const needle of ['/api/os/sysinfo', '/api/os/guestbook', '/api/os/net', '/api/os/mail', '/api/os/wall', '/api/os/ip', 'handleSysinfo', 'handleGuestbook', 'handleNet', 'handleMail', 'handleWall', 'isPrivateIp', 'blockedHostname', '169.254', 'rateLimited', 'cloudflare-dns.com/dns-query', '250 2.0.0 Ok: queued as', 'MEM.kv']) {
       assert.ok(w.includes(needle), `worker missing: ${needle}`);
     }
     // static serving is untouched: the API branch runs before it
@@ -901,33 +901,16 @@ describe('v17: edge backend + Fedora-exact desktop (2026-11-28)', () => {
     assert.ok(js.includes("renderDesktopIcons(); updateTaskbar();") || js.includes('renderDesktopIcons()'), 'desktop icons render on entering the OS');
   });
 
-  test('GNOME notify store + toasts under the clock + Conky widget + presence', () => {
+  test('GNOME notify store + toasts under the clock + Conky widget', () => {
     const js = read('js/app.js');
     const html = read('index.html');
-    for (const needle of ['function notify(o)', 'function toast(m)', 'NOTIFS', 'ciago_notifs', 'function fetchSysinfo(', '/api/os/sysinfo', 'function presenceBeat(', '/api/os/presence', 'function wallPoll(', '/api/os/wall', 'function renderConky(', 'function conkyOn()', 'function setConky(', 'Edge connected', 'id="online-pill"']) {
-      assert.ok(js.includes(needle) || html.includes(needle), `notify/presence missing: ${needle}`);
+    for (const needle of ['function notify(o)', 'function toast(m)', 'NOTIFS', 'ciago_notifs', 'function fetchSysinfo(', '/api/os/sysinfo', 'function wallPoll(', '/api/os/wall', 'function renderConky(', 'function conkyOn()', 'function setConky(', 'Edge connected']) {
+      assert.ok(js.includes(needle) || html.includes(needle), `notify/conky missing: ${needle}`);
     }
     assert.ok(html.includes('id="toasts"'), 'toast container must exist');
     assert.ok(html.includes('id="conky"'), 'Conky widget must exist');
     assert.ok(js.includes('id="set-widget"'), 'Desktop Widget toggle lives in Settings now');
     assert.ok(!js.includes("pill('conky'"), 'no Desktop Widget pill left in Quick Settings');
-  });
-
-  test('Presence is deduplicated by IP hash and throttled — KV writes stay low', () => {
-    const worker = read('scripts/kv-worker.js');
-    const js = read('js/app.js');
-    // Dedupe key is a SHA-256 hash of the client IP, never the raw IP.
-    assert.ok(worker.includes('async function hashIp(ip)'), 'hashIp helper must exist');
-    assert.ok(worker.includes('crypto.subtle.digest("SHA-256"'), 'IP is hashed with SHA-256');
-    assert.ok(worker.includes('const ipKey = await hashIp(clientIp(req))'), 'presence key is the hashed client IP');
-    assert.ok(worker.includes('all[ipKey] = { t: now'), 'presence is stored per IP hash');
-    // Throttle: only PUT when the IP is new or its timestamp is stale.
-    assert.ok(worker.includes('const PRESENCE_TTL_MS = 240000'), 'presence entries expire after 4 min');
-    assert.ok(worker.includes('const PRESENCE_WRITE_MS = 100000'), 'stored timestamps refresh at most every 100s');
-    assert.ok(worker.includes('if (!prev || (now - prev.t > PRESENCE_WRITE_MS))'), 'heartbeat skips the KV write when nothing changed');
-    // Client heartbeat is 2 min, not 30s.
-    assert.ok(js.includes('setInterval(()=>{ refreshConky(); }, 120000)'), 'presence heartbeat runs every 2 min');
-    assert.ok(!js.includes('setInterval(()=>{ refreshConky(); }, 30000)'), 'the old 30s heartbeat is gone');
   });
 
   test('GDM lock screen, fast boot splash, snap zones, hot corner', () => {
@@ -941,9 +924,9 @@ describe('v17: edge backend + Fedora-exact desktop (2026-11-28)', () => {
     assert.ok(js.includes('function bootFromPower()'), 'power splash hands off to GRUB on every load');
   });
 
-  test('Terminal edge commands: dig/curl/nmap live, sendmail, who, wall, guestbook, Desktop fs', () => {
+  test('Terminal edge commands: dig/curl/nmap live, sendmail, wall, guestbook, Desktop fs', () => {
     const js = read('js/app.js');
-    for (const needle of ["case 'dig':", "case 'nslookup':", "case 'curl':", "case 'systemctl':", "case 'sendmail':", "case 'mail':", "case 'who':", "case 'wall':", "case 'touch':", "case 'mkdir':", "case 'rm':", "apiNet(out,'dig'", "apiNet(out,'curl'", "curl ifconfig.me", "/api/os/ip", "/api/os/mail", "sendMailCmd", "whoCmd", "wallCmd", "printGuestbook", "&gt;&gt; /var/log/guestbook.log", "deskWrite(p,", "deskMkdir(p)", "deskRm(p)", "resolveTermPath", "printFetch(out)"]) {
+    for (const needle of ["case 'dig':", "case 'nslookup':", "case 'curl':", "case 'systemctl':", "case 'sendmail':", "case 'mail':", "case 'wall':", "case 'touch':", "case 'mkdir':", "case 'rm':", "apiNet(out,'dig'", "apiNet(out,'curl'", "curl ifconfig.me", "/api/os/ip", "/api/os/mail", "sendMailCmd", "wallCmd", "printGuestbook", "&gt;&gt; /var/log/guestbook.log", "deskWrite(p,", "deskMkdir(p)", "deskRm(p)", "resolveTermPath", "printFetch(out)"]) {
       assert.ok(js.includes(needle), `terminal edge command missing: ${needle}`);
     }
     assert.ok(js.includes("case 'neofetch': case 'fastfetch': printFetch(out);"), 'fastfetch/neofetch must use the live edge printer');
@@ -1298,7 +1281,7 @@ describe('Step 0: logo integration + mode switcher + backend guardrails (2026-11
   });
   test('backend guardrail: all /api/os/* routes still exist in the worker', () => {
     const w = read('scripts/kv-worker.js');
-    for (const r of ['sysinfo','guestbook','net','mail','presence','wall','ip','pkg','ai','sec','journal','snapshot','feed']) {
+    for (const r of ['sysinfo','guestbook','net','mail','wall','ip','pkg','ai','sec','journal','snapshot','feed']) {
       assert.ok(w.includes('"/api/os/' + r + '"'), 'route /api/os/' + r + ' intact');
     }
   });
@@ -1693,10 +1676,6 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
     assert.ok(css.includes('body[data-vp="cover"] .notif-card,body[data-vp="phone"] .notif-card{padding:8px 10px}'), 'the cards are tighter on cover/phone');
     assert.ok(css.includes('body[data-vp="cover"] .notif-title,body[data-vp="phone"] .notif-title{margin-top:2px}'), 'the title sits right under the head row on cover/phone');
     assert.ok(css.includes('.notif-body{font-size:12px'), 'the desktop body rule is untouched');
-  });
-  test('2b. the online-member count is hidden on mobile', () => {
-    const css = read('css/styles.css');
-    assert.ok(css.includes('body[data-vp="cover"] #online-pill,body[data-vp="phone"] #online-pill{display:none}'), 'the #online-pill (N online) is hidden on cover/phone so the top bar fits');
   });
   test('3. no desktop icons on the mobile home screen — dock only', () => {
     const css = read('css/styles.css');

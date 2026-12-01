@@ -33,22 +33,13 @@ function notify(o){
 }
 function toast(m){ notify({title:m, body:'', icon:'bell', category:'system'}); }
 function clearNotifs(){ NOTIFS=[]; saveNotifs(); }
-/* ---------- Edge telemetry, presence, wall, Conky widget ---------- */
+/* ---------- Edge telemetry, wall, Conky widget ---------- */
 let SYSINFO=null, SYSINFO_T=0;
 const SESSION_ID=(function(){ let id=null; try{ id=sessionStorage.getItem('ciago_session'); }catch(e){} if(!id){ id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); try{ sessionStorage.setItem('ciago_session', id); }catch(e){} } return id; })();
 async function fetchSysinfo(force){
   if(SYSINFO && Date.now()-SYSINFO_T<60000 && !force) return SYSINFO;
   try{ const r=await fetch('/api/os/sysinfo'); if(!r.ok) throw 0; SYSINFO=await r.json(); SYSINFO_T=Date.now(); }catch(e){ SYSINFO=SYSINFO||{colo:null,country:null,health:[],github:{}}; }
   return SYSINFO;
-}
-async function presenceBeat(){
-  const t0=performance.now();
-  try{ await fetch('/api/os/presence',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:SESSION_ID})}); }catch(e){}
-  try{ const r=await fetch('/api/os/presence'); const d=await r.json();
-    const pill=document.getElementById('online-pill');
-    if(pill){ if(d.online>1){ pill.style.display=''; pill.innerHTML=icon('mail')+' '+d.online+' online'; } else { pill.style.display='none'; } }
-    return {online:d.online, ping:Math.round(performance.now()-t0)};
-  }catch(e){ return null; }
 }
 let WALL_LAST=Date.now();
 async function wallPoll(){
@@ -58,7 +49,7 @@ async function wallPoll(){
 }
 function conkyOn(){ try{ return localStorage.getItem('ciago_conky')!=='0'; }catch(e){ return true; } }
 function setConky(on){ localStorage.setItem('ciago_conky', on?'1':'0'); refreshConky(); }
-function renderConky(sys, ping, online){
+function renderConky(sys, ping){
   const el=document.getElementById('conky'); if(!el) return;
   if(!conkyOn()){ el.style.display='none'; return; }
   el.style.display='';
@@ -68,16 +59,15 @@ function renderConky(sys, ping, online){
     +'<div class="row"><span>Edge</span><b>'+esc(sys&&sys.colo?sys.colo:'—')+'</b></div>'
     +'<div class="row"><span>Country</span><b>'+esc(sys&&sys.country?sys.country:'—')+'</b></div>'
     +'<div class="row"><span>Ping</span><b>'+(ping==null?'…':ping+' ms')+'</b></div>'
-    +'<div class="row"><span>Online now</span><b>'+(online==null?'…':online)+'</b></div>'
     +'<div class="ck-div"></div><div class="ck-label">Services</div><div>'+dots+'</div>';
   if(!el.dataset.ckInit){ el.dataset.ckInit='1';
     if(['cover','phone'].includes(viewportProfile())) el.classList.add('collapsed');
     const hd=el.querySelector('.ck-head'); if(hd){ hd.style.cursor='pointer'; hd.title='Tap to expand / collapse'; hd.onclick=()=>{ if(['cover','phone'].includes(viewportProfile())) el.classList.toggle('collapsed'); }; } }
 }
 async function refreshConky(){
-  const sys=await fetchSysinfo();
-  const pr=await presenceBeat();
-  renderConky(sys, pr?pr.ping:null, pr?pr.online:null);
+  const t0=performance.now();
+  const sys=await fetchSysinfo(true);
+  renderConky(sys, Math.round(performance.now()-t0));
 }
 async function loadData(){
   const names = ['profile','projects','experience','education','skills','socials','opensource','system','company'];
@@ -349,7 +339,7 @@ function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').s
   if(whatsnewOn()) renderWhatsNew();
   refreshConky();
   fetchSysinfo(true).then(s=>{ if(s&&s.colo) notify({title:'Edge connected', body:'Served from ' + s.colo + (s.country?' · '+s.country:''), icon:'wifi', category:'edge'}); });
-  if(!window.__osLoops){ window.__osLoops=1; setInterval(()=>{ refreshConky(); }, 120000); /* presence heartbeat every 2 min — see kv-worker.js */ setInterval(()=>{ wallPoll(); }, 15000); }
+  if(!window.__osLoops){ window.__osLoops=1; setInterval(()=>{ refreshConky(); }, 120000); /* Conky/edge status refresh every 2 min */ setInterval(()=>{ wallPoll(); }, 15000); }
   if(bootMode==='recovery'){ setConky(false); toast('Recovery mode — minimal services (Conky off)'); }
   if(m==='hacker'){ openTerminal(); toast('Hacker Mode — terminal first. Try: ls -a ~'); }
   else { openWindow('about','About — Anuj Kumar Tiwari', aboutHTML(), 680, 480); toast('Recruiter Mode — resume is one click away: open README.txt or Files → Anuj_Resume.pdf'); }
@@ -1312,7 +1302,7 @@ function kbType(ch){
 }
 
 /* ---------- Terminal ---------- */
-const COMMANDS=['help','whoami','neofetch','fastfetch','ls','cd','pwd','cat','tree','open','projects','experience','skills','education','contact','resume','clear','date','echo','sudo','exit','nmap','dig','nslookup','curl','systemctl','sendmail','mail','who','wall','touch','mkdir','rm','matrix','hack','defend','scheduler','git','idor','ls -a','ls -la','calc','notes','calendar','monitor','search','music','control','dnf','ask','explain','secaudit','ssh-keygen','jwt','sha256sum','journalctl','dmesg','session'];
+const COMMANDS=['help','whoami','neofetch','fastfetch','ls','cd','pwd','cat','tree','open','projects','experience','skills','education','contact','resume','clear','date','echo','sudo','exit','nmap','dig','nslookup','curl','systemctl','sendmail','mail','wall','touch','mkdir','rm','matrix','hack','defend','scheduler','git','idor','ls -a','ls -la','calc','notes','calendar','monitor','search','music','control','dnf','ask','explain','secaudit','ssh-keygen','jwt','sha256sum','journalctl','dmesg','session'];
 /* ---------- Terminal: Kali Linux Zsh + QTerminal-style interface (Libadwaita frame) ---------- */
 let termRoot=false, termTheme=localStorage.getItem('ciago_term_theme')||'kali';
 let termTabs=[], termActive=0;
@@ -1668,12 +1658,6 @@ async function sendMailCmd(out, rawArgs){
     notify({title:'Mail queued', body:'To '+to+' — '+subject, icon:'mail', category:'mail'});
   }catch(e){ print(out,'<span class="err">mail error: '+esc(e.message)+'</span>\n'); }
 }
-async function whoCmd(out){
-  try{ const r=await fetch('/api/os/presence'); const d=await r.json();
-    if(!d.sessions||!d.sessions.length){ print(out,'no one is online.\n'); return; }
-    print(out,'NAME      TTY      IDLE   EDGE\n'+d.sessions.map(s=>(s.name||'guest').padEnd(10)+' '+s.pts.padEnd(9)+' '+s.idle.padEnd(7)+' '+(s.colo||'—')).join('\n')+'\n'+d.online+' user(s) online.\n');
-  }catch(e){ print(out,'<span class="err">who: '+esc(e.message)+'</span>\n'); }
-}
 async function wallCmd(out, rawArgs){
   const m=(rawArgs||'').replace(/^["']|["']$/g,'').trim();
   if(!m){ print(out,'usage: wall "your message"\n'); return; }
@@ -1755,7 +1739,6 @@ function runCmd(out, raw){
     case 'systemctl': { if(arg.indexOf('status')===0){ fetchSysinfo().then(s=>{ const lines=['● ciago-os.service — Ciago OS Edge Desktop','   Loaded: loaded (/etc/systemd/system/ciago-os.service; enabled)','   Active: active (running)','   Edge: '+(s.colo||'—')+' · '+(s.country||'—')+' · TLS '+(s.tls||'—')]; (s.health||[]).forEach(h=>lines.push('   '+(h.status==='up'?'●':'○')+' '+h.name+': '+h.status+(h.status==='up'?' ('+h.ms+' ms)':''))); print(out, lines.join('\n')+'\n'); }); break; } print(out,'usage: systemctl status\n'); break; }
     case 'sendmail': { sendMailCmd(out, arg); break; }
     case 'mail': { openContact(); print(out,'Opened Contact — fill in the form to send mail (queued on the edge).\n'); break; }
-    case 'who': { whoCmd(out); break; }
     case 'wall': { wallCmd(out, arg); break; }
     case 'touch': { if(!arg){ print(out,'usage: touch <file> — try: touch ~/Desktop/note.txt\n'); break; } const p=resolveTermPath(arg); if(p.indexOf('/home/anuj/Desktop')===0){ deskWrite(p, DESK.files[p]||''); print(out,''); } else print(out,'<span class="err">touch: '+esc(arg)+' — only ~/Desktop is writable in this demo FS</span>\n'); break; }
     case 'mkdir': { if(!arg){ print(out,'usage: mkdir <dir>\n'); break; } const p=resolveTermPath(arg); if(p.indexOf('/home/anuj/Desktop')===0){ if(deskMkdir(p)) print(out,''); else print(out,'<span class="err">mkdir: '+esc(arg)+' — already exists</span>\n'); } else print(out,'<span class="err">mkdir: '+esc(arg)+' — only ~/Desktop is writable in this demo FS</span>\n'); break; }

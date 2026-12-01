@@ -291,7 +291,6 @@ input[type=range]{padding:0;height:24px;accent-color:var(--green);cursor:pointer
 #snap-preview.left{left:0}
 #snap-preview.right{right:0}
 #hot-corner{position:fixed;left:0;top:0;width:12px;height:12px;z-index:70}
-#online-pill{font-variant-numeric:tabular-nums}
 #copilot-popover{width:380px;max-width:94vw;padding:14px}
 #copilot-popover h3{margin:0 0 8px;font-size:14px}
 #copilot-popover .co-row{display:flex;gap:8px}
@@ -530,8 +529,6 @@ body[data-vp="cover"] .win-title-text,body[data-vp="phone"] .win-title-text,body
 body[data-vp="cover"] .term-window .win-title-text,body[data-vp="phone"] .term-window .win-title-text,body[data-vp="fold"] .term-window .win-title-text,body[data-vp="tablet"] .term-window .win-title-text{left:150px}
 /* 3. mobile home screen: no desktop icons, dock only */
 body[data-vp="cover"] #desktop-icons,body[data-vp="phone"] #desktop-icons{display:none}
-/* 1. hide the online-member count on mobile so the crowded top bar fits */
-body[data-vp="cover"] #online-pill,body[data-vp="phone"] #online-pill{display:none}
 /* phone notification panel: metadata only (app + time + title), no body text — the full cards cover the screen */
 body[data-vp="cover"] .notif-body,body[data-vp="phone"] .notif-body{display:none}
 body[data-vp="cover"] .notif-card,body[data-vp="phone"] .notif-card{padding:8px 10px}
