@@ -1670,6 +1670,13 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
     assert.ok(css.includes('body[data-vp="cover"] .win-title-text,body[data-vp="phone"] .win-title-text,body[data-vp="fold"] .win-title-text,body[data-vp="tablet"] .win-title-text{left:12px;right:122px;justify-content:flex-start}'), 'the title starts at the left and truncates on the right instead of clipping on both sides');
     assert.ok(css.includes('body[data-vp="cover"] .term-window .win-title-text,body[data-vp="phone"] .term-window .win-title-text,body[data-vp="fold"] .term-window .win-title-text,body[data-vp="tablet"] .term-window .win-title-text{left:150px}'), 'the terminal title still clears its 150px tab strip');
   });
+  test('2c. phone notification panel shows metadata only — no body text', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('body[data-vp="cover"] .notif-body,body[data-vp="phone"] .notif-body{display:none}'), 'the notification body is hidden on cover/phone so the panel stays compact');
+    assert.ok(css.includes('body[data-vp="cover"] .notif-card,body[data-vp="phone"] .notif-card{padding:8px 10px}'), 'the cards are tighter on cover/phone');
+    assert.ok(css.includes('body[data-vp="cover"] .notif-title,body[data-vp="phone"] .notif-title{margin-top:2px}'), 'the title sits right under the head row on cover/phone');
+    assert.ok(css.includes('.notif-body{font-size:12px'), 'the desktop body rule is untouched');
+  });
   test('2b. the online-member count is hidden on mobile', () => {
     const css = read('css/styles.css');
     assert.ok(css.includes('body[data-vp="cover"] #online-pill,body[data-vp="phone"] #online-pill{display:none}'), 'the #online-pill (N online) is hidden on cover/phone so the top bar fits');

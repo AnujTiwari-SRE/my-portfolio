@@ -532,6 +532,10 @@ body[data-vp="cover"] .term-window .win-title-text,body[data-vp="phone"] .term-w
 body[data-vp="cover"] #desktop-icons,body[data-vp="phone"] #desktop-icons{display:none}
 /* 1. hide the online-member count on mobile so the crowded top bar fits */
 body[data-vp="cover"] #online-pill,body[data-vp="phone"] #online-pill{display:none}
+/* phone notification panel: metadata only (app + time + title), no body text — the full cards cover the screen */
+body[data-vp="cover"] .notif-body,body[data-vp="phone"] .notif-body{display:none}
+body[data-vp="cover"] .notif-card,body[data-vp="phone"] .notif-card{padding:8px 10px}
+body[data-vp="cover"] .notif-title,body[data-vp="phone"] .notif-title{margin-top:2px}
 /* 4+6. software keyboard open: hide the dock so the terminal input is visible */
 body.kb-open #dock{display:none}
 body.kb-open[data-vp="cover"] .window{height:calc(100dvh - 30px - 12px)!important}
