@@ -913,6 +913,23 @@ describe('v17: edge backend + Fedora-exact desktop (2026-11-28)', () => {
     assert.ok(!js.includes("pill('conky'"), 'no Desktop Widget pill left in Quick Settings');
   });
 
+  test('Presence is deduplicated by IP hash and throttled — KV writes stay low', () => {
+    const worker = read('scripts/kv-worker.js');
+    const js = read('js/app.js');
+    // Dedupe key is a SHA-256 hash of the client IP, never the raw IP.
+    assert.ok(worker.includes('async function hashIp(ip)'), 'hashIp helper must exist');
+    assert.ok(worker.includes('crypto.subtle.digest("SHA-256"'), 'IP is hashed with SHA-256');
+    assert.ok(worker.includes('const ipKey = await hashIp(clientIp(req))'), 'presence key is the hashed client IP');
+    assert.ok(worker.includes('all[ipKey] = { t: now'), 'presence is stored per IP hash');
+    // Throttle: only PUT when the IP is new or its timestamp is stale.
+    assert.ok(worker.includes('const PRESENCE_TTL_MS = 240000'), 'presence entries expire after 4 min');
+    assert.ok(worker.includes('const PRESENCE_WRITE_MS = 100000'), 'stored timestamps refresh at most every 100s');
+    assert.ok(worker.includes('if (!prev || (now - prev.t > PRESENCE_WRITE_MS))'), 'heartbeat skips the KV write when nothing changed');
+    // Client heartbeat is 2 min, not 30s.
+    assert.ok(js.includes('setInterval(()=>{ refreshConky(); }, 120000)'), 'presence heartbeat runs every 2 min');
+    assert.ok(!js.includes('setInterval(()=>{ refreshConky(); }, 30000)'), 'the old 30s heartbeat is gone');
+  });
+
   test('GDM lock screen, fast boot splash, snap zones, hot corner', () => {
     const js = read('js/app.js');
     const html = read('index.html');

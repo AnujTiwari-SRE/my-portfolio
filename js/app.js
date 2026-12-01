@@ -349,7 +349,7 @@ function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').s
   if(whatsnewOn()) renderWhatsNew();
   refreshConky();
   fetchSysinfo(true).then(s=>{ if(s&&s.colo) notify({title:'Edge connected', body:'Served from ' + s.colo + (s.country?' · '+s.country:''), icon:'wifi', category:'edge'}); });
-  if(!window.__osLoops){ window.__osLoops=1; setInterval(()=>{ refreshConky(); }, 30000); setInterval(()=>{ wallPoll(); }, 15000); }
+  if(!window.__osLoops){ window.__osLoops=1; setInterval(()=>{ refreshConky(); }, 120000); /* presence heartbeat every 2 min — see kv-worker.js */ setInterval(()=>{ wallPoll(); }, 15000); }
   if(bootMode==='recovery'){ setConky(false); toast('Recovery mode — minimal services (Conky off)'); }
   if(m==='hacker'){ openTerminal(); toast('Hacker Mode — terminal first. Try: ls -a ~'); }
   else { openWindow('about','About — Anuj Kumar Tiwari', aboutHTML(), 680, 480); toast('Recruiter Mode — resume is one click away: open README.txt or Files → Anuj_Resume.pdf'); }
