@@ -104,7 +104,7 @@ const HEALTH_TARGETS = [
 ];
 async function checkHealth(env) {
   const cached = await kvJson(env, "os:health:v1", null);
-  if (cached && Date.now() - cached.t < 10 * 60 * 1000) return cached;
+  if (cached && Date.now() - cached.t < 30 * 60 * 1000) return cached;
   const out = { t: Date.now(), services: [] };
   for (const s of HEALTH_TARGETS) {
     const t0 = Date.now();
@@ -132,7 +132,7 @@ async function checkHealth(env) {
 }
 async function githubStats(env) {
   const cached = await kvJson(env, "os:gh:v1", null);
-  if (cached && Date.now() - cached.t < 10 * 60 * 1000) return cached;
+  if (cached && Date.now() - cached.t < 30 * 60 * 1000) return cached;
   const out = { t: Date.now(), public_repos: null, followers: null, stars: null, top: [] };
   try {
     const u = await fetch("https://api.github.com/users/AnujTiwari-Student", { headers: { "user-agent": "ciago-os" }, signal: AbortSignal.timeout(4000) });

@@ -890,6 +890,16 @@ describe('v17: edge backend + Fedora-exact desktop (2026-11-28)', () => {
     assert.ok(w.includes('env.ASSETS.get(key)'), 'static KV serving unchanged');
   });
 
+  test('Health + GitHub stats caches are 30 min — KV writes stay low', () => {
+    const w = read('scripts/kv-worker.js');
+    // Both caches refresh at most once per 30 min while the site is open.
+    assert.ok(w.includes('async function checkHealth(env)'), 'checkHealth must exist');
+    assert.ok(w.includes('async function githubStats(env)'), 'githubStats must exist');
+    const n30 = (w.match(/Date\.now\(\) - cached\.t < 30 \* 60 \* 1000/g) || []).length;
+    assert.ok(n30 >= 2, 'health + GitHub caches must use a 30-min TTL (found ' + n30 + ')');
+    assert.ok(!w.includes('Date.now() - cached.t < 10 * 60 * 1000'), 'the old 10-min cache TTL is gone');
+  });
+
   test('Desktop icons + persistent store + context menu', () => {
     const js = read('js/app.js');
     const html = read('index.html');
