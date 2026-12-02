@@ -345,7 +345,7 @@ function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').s
   if(!window.__osLoops){ window.__osLoops=1; setInterval(()=>{ refreshConky(); }, 120000); /* Conky/edge status refresh every 2 min */ setInterval(()=>{ wallPoll(); }, 15000); }
   if(bootMode==='recovery'){ setConky(false); toast('Recovery mode — minimal services (Conky off)'); }
   if(m==='hacker'){ openTerminal(); toast('Hacker Mode — terminal first. Try: ls -a ~'); }
-  else { openWindow('about','About — Anuj Kumar Tiwari', aboutHTML(), 680, 480); toast('Recruiter Mode — resume is one click away: open README.txt or Files → Anuj_Resume.pdf'); }
+  else { openWindow('about','About — Anuj Kumar Tiwari', aboutHTML()); toast('Recruiter Mode — resume is one click away: open README.txt or Files → Anuj_Resume.pdf'); }
   maybeRestoreSnapshot();
 }
 function setMode(m){
@@ -706,7 +706,7 @@ function route(id){
   if(id==='scheduler') return openScheduler();
   if(id==='opensource') return openOpensource();
   if(id==='resume') return openResume();
-  if(id==='about') return openWindow('about','About — Anuj Kumar Tiwari', aboutHTML(), 680, 480);
+  if(id==='about') return openWindow('about','About — Anuj Kumar Tiwari', aboutHTML());
   if(id==='contact') return openContact();
   if(id==='settings') return openSettings();
   if(id==='calc') return openCalculator();
@@ -733,7 +733,7 @@ document.addEventListener('click', e=>{ const p=document.getElementById('cc-pane
 $('#search-input').addEventListener('input', e=>{
   const q=e.target.value.toLowerCase(); const res=[];
   if(q){ D.projects.forEach(p=>{ if((p.name+' '+p.tagline+' '+p.tags.join(' ')).toLowerCase().includes(q)) res.push(['Project: '+p.name, ()=>openProject(p.slug)]); });
-    Object.entries(D.skills).forEach(([k,v])=>{ v.forEach(s=>{ if(String(s).toLowerCase().includes(q)) res.push(['Skill: '+s+' ('+k+')', ()=>openWindow('about','About — Anuj Kumar Tiwari', aboutHTML(), 680, 480)]); }); });
+    Object.entries(D.skills).forEach(([k,v])=>{ v.forEach(s=>{ if(String(s).toLowerCase().includes(q)) res.push(['Skill: '+s+' ('+k+')', ()=>openWindow('about','About — Anuj Kumar Tiwari', aboutHTML())]); }); });
     ['about.txt','instruction.txt','experience.log','skills.json','education.txt','contact.txt','Anuj_Resume.pdf'].forEach(f=>{ if(f.includes(q)) res.push(['File: '+f, ()=>openFiles('/home/anuj')]); });
     [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Control Center','control'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>{ if(l.toLowerCase().includes(q)) res.push(['App: '+l, ()=>route(id)]); }); }
   $('#search-results').innerHTML = res.slice(0,12).map((r,i)=>'<button data-i="'+i+'">'+esc(r[0])+'</button>').join('') || (q?'<p class="muted">No results. Try “linux”, “ci”, “rust”, “go”.</p>':'');
@@ -1197,7 +1197,7 @@ function searchItems(){
   fileList('/home/anuj').forEach(f=>items.push({label:'File: '+f, hint:'in /home/anuj', run:()=>openFiles('/home/anuj')}));
   fileList('/home/anuj/projects').forEach(f=>items.push({label:'File: projects/'+f, hint:'project doc', run:()=>openFiles('/home/anuj/projects')}));
   D.projects.forEach(p=>items.push({label:'Project: '+p.name, hint:p.tagline, run:()=>openProject(p.slug)}));
-  Object.entries(D.skills).forEach(([k,v])=>v.forEach(s=>items.push({label:'Skill: '+s, hint:k, run:()=>openWindow('about','About — Anuj Kumar Tiwari', aboutHTML(), 680, 480)})));
+  Object.entries(D.skills).forEach(([k,v])=>v.forEach(s=>items.push({label:'Skill: '+s, hint:k, run:()=>openWindow('about','About — Anuj Kumar Tiwari', aboutHTML())})));
   COMMANDS.forEach(c=>items.push({label:'Command: '+c, hint:'type in Terminal', run:()=>openTerminal()}));
   [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Control Center','control'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>items.push({label:'App: '+l, hint:'open the app', run:()=>route(id)}));
   return items;

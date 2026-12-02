@@ -1861,6 +1861,11 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(js.includes("openWindow('files','File Manager — '+path, '')"), 'openFiles passes no fixed size, so openWindow falls back to its 80% default');
     assert.ok(!js.includes("openWindow('files','File Manager — '+path, '', 860, 520)"), 'the 860x520 pin that made Files open too small is gone');
   });
+  test('the About window opens at the 80% default again, not pinned to 680x480', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("openWindow('about','About — Anuj Kumar Tiwari', aboutHTML())"), 'About passes no fixed size, so openWindow falls back to its 80% default like Files');
+    assert.ok(!js.includes('aboutHTML(), 680, 480'), 'the 680x480 pin that made About open too small and clip its buttons is gone');
+  });
   test('sidebar labels stay on one line (Anuj_Resume.pdf no longer wraps)', () => {
     const css = read('css/styles.css');
     assert.ok(css.includes('.sidebar button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);padding:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'), 'a long sidebar label truncates with an ellipsis instead of wrapping onto two lines');

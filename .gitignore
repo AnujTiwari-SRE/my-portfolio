@@ -21,3 +21,6 @@ __pycache__/
 
 # Wrangler local state
 .wrangler/
+
+# AI-generated design mockups: approval aids only, never deployed
+design-previews/
