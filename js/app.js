@@ -1524,6 +1524,8 @@ function openTerminal(){
   inp.focus();
   inp.oninput=()=>renderTermHL();
   inp.onkeydown=e=>{
+    const bt=document.querySelector('.btop');
+    if(bt && !e.ctrlKey && !e.metaKey && ['q','Escape','ArrowUp','ArrowDown','p'].includes(e.key)){ e.preventDefault(); bt.focus(); bt.dispatchEvent(new KeyboardEvent('keydown',{key:e.key})); return; }
     if(e.key==='Enter'){ const cmd=inp.value.trim(); print(out,kaliPromptHTML(cwd,termRoot)+esc(cmd)+'\n'); if(cmd) termHist.push(cmd); histIdx=termHist.length; inp.value=''; renderTermHL(); runCmd(out,cmd); out.scrollTop=out.scrollHeight; }
     else if(e.key==='ArrowUp'){ e.preventDefault(); if(histIdx>0){ histIdx--; inp.value=termHist[histIdx]||''; renderTermHL(); } }
     else if(e.key==='ArrowDown'){ e.preventDefault(); histIdx=Math.min(termHist.length, histIdx+1); inp.value=termHist[histIdx]||''; renderTermHL(); }

@@ -1955,6 +1955,15 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(!js2.includes("classList.add('launch')"), 'no launch bounce on click');
     assert.ok(!css.includes('dockBounce'), 'no dockBounce animation left in the CSS');
   });
+  test('Phase 4 repair: btop keys work from the terminal input; clock popover label is calendar-only', () => {
+    const js = read('js/app.js');
+    const html = read('index.html');
+    assert.ok(js.includes("document.querySelector('.btop')"), 'the terminal input checks for an open btop panel');
+    assert.ok(js.includes("['q','Escape','ArrowUp','ArrowDown','p'].includes(e.key)"), 'btop keys are forwarded to the panel');
+    assert.ok(js.includes("bt.dispatchEvent(new KeyboardEvent('keydown'"), 'the forwarded key reaches the panel handler');
+    assert.ok(html.includes('aria-label="Calendar and world clocks"'), 'the clock popover no longer promises notifications');
+    assert.ok(!html.includes('aria-label="Calendar, world clocks and notifications"'), 'the stale popover label is gone');
+  });
   test('Phase 4 terminal logo: fastfetch shows CIAGO, not Tux (already true, pinned)', () => {
     const js = read('js/app.js');
     assert.ok(js.includes('██████╗██╗ █████╗'), 'fastfetch draws the CIAGO block-letter logo');
