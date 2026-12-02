@@ -1889,6 +1889,8 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
   test('Phase 3: desktop uses aero tiles, folders show the glossy blue folder', () => {
     const js = read('js/app.js');
     assert.ok(js.includes("const DESK_ICONS={'README.md':'doc','Projects':'folder'"), 'desktop icons are aero keys');
+    assert.ok(js.includes("'guestbook.log':'notes'"), 'guestbook.log uses the app id notes, not the glyph key note — aeroIcon falls back to the white doc tile + grid glyph for unknown ids');
+    assert.ok(!js.includes("'guestbook.log':'note'"), 'the singular note key must not be passed to aeroIcon');
     assert.ok(js.includes("spec==='folder'"), 'desktop folders take the folder branch');
     assert.ok(js.includes('aeroIcon(spec)'), 'desktop files render aero tiles');
   });

@@ -471,7 +471,7 @@ function renderTrash(win){
   const eb=body.querySelector('#trash-empty'); if(eb) eb.onclick=()=>{ emptyTrash(); renderTrash(win); };
 }
 function deskRm(p){ if(DESK.dirs[p]){ DESK.dirs[p].slice().forEach(c=>deskRm(p+'/'+c)); delete DESK.dirs[p]; } delete DESK.files[p]; const par=deskParent(p); if(DESK.dirs[par]){ const i=DESK.dirs[par].indexOf(deskName(p)); if(i>=0) DESK.dirs[par].splice(i,1); } saveDesk(); renderDesktopIcons(); return true; }
-const DESK_ICONS={'README.md':'doc','Projects':'folder','Resume.pdf':'doc','guestbook.log':'note','Trash':'trash'};
+const DESK_ICONS={'README.md':'doc','Projects':'folder','Resume.pdf':'doc','guestbook.log':'notes','Trash':'trash'};
 function renderDesktopIcons(){
   const el=document.getElementById('desktop-icons'); if(!el) return;
   const items=deskList('/home/anuj/Desktop');
