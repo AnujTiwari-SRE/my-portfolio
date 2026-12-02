@@ -396,7 +396,7 @@ input[type=range]{padding:0;height:24px;accent-color:var(--green);cursor:pointer
 @media (max-width:700px){
   #desktop-icons{top:46px}
   .dicon{width:80px}
-  .dicon img{width:40px;height:40px}.dicon .aero-ico{width:40px;height:40px}
+  .dicon img{width:40px;height:40px}.dicon .aero-ico{width:40px;height:40px}.dicon-sym .ic{width:47px;height:40px}
   #conky{display:none}
   #cal-popover{width:94vw}
   .cal-pop{flex-direction:column}
@@ -404,7 +404,7 @@ input[type=range]{padding:0;height:24px;accent-color:var(--green);cursor:pointer
   #app-grid .ag-grid{grid-template-columns:repeat(4,1fr)}
 }
 
-.dicon-sym .ic{width:48px;height:48px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.55))}
+.dicon-sym .ic{width:56px;height:48px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.55))}
 .dicon-label{display:block;font-size:12px;line-height:1.25;text-shadow:0 1px 3px rgba(0,0,0,.85);word-break:break-word;margin-top:4px}
 
 /* v20 — GRUB boot menu + GDM login */

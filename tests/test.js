@@ -1938,7 +1938,8 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
   test('icons are accurately aligned: folder fills its box, tiles flex-centred, glyphs same visual size', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
-    assert.ok(js.includes('viewBox="1 2 22 19"'), 'the glossy folder viewBox is cropped to the drawn shape, so it renders the same size as the tiles');
+    assert.ok(js.includes('viewBox="2 3 20 17"'), 'the glossy folder viewBox is tight to the drawn shape, so it fills its box');
+    assert.ok(css.includes('.dicon-sym .ic{width:56px;height:48px'), 'the desktop folder is 56 wide and 48 tall — same height as the 48px tiles, its natural folder ratio');
     assert.ok(css.includes('.dock-item .ico{display:flex;align-items:center;justify-content:center}'), 'taskbar icons are flex-centred, not on the text baseline');
     assert.ok(css.includes('#taskbar .dock-item{width:48px;padding:3px 0}'), 'taskbar buttons have symmetric padding');
     assert.ok(js.includes("aero-g24"), 'aeroIcon tags 24px glyphs');
