@@ -552,15 +552,15 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(css.includes('width:4px;height:4px;border-radius:50%'), 'running dots are 4px');
     assert.ok(css.includes('.dock-item.minimized .ico{opacity:.5}'), 'minimized apps are dimmed');
     assert.ok(css.includes('.dock-sep{width:1px;height:28px;background:rgba(255,255,255,.12)'), 'a vertical separator sits before Show Apps');
-    assert.ok(js.includes('const DOCK_ICONS='), 'dock must use the real Adwaita icon files');
-    assert.ok(js.includes("icons/adwaita/org.gnome.Nautilus.svg"), 'Files dock icon is the real Nautilus icon');
-    assert.ok(js.includes("icons/adwaita/org.gnome.Terminal.svg"), 'Terminal dock icon is the real GNOME Terminal icon');
-    assert.ok(js.includes("icons/adwaita/org.gnome.Builder.svg"), 'Projects dock icon is the real Builder icon');
-    assert.ok(js.includes("icons/adwaita/org.gnome.Calculator.svg"), 'Calculator dock icon is the real GNOME Calculator icon');
-    assert.ok(js.includes("icons/adwaita/org.gnome.TextEditor.svg"), 'Notes dock icon is the real Text Editor icon');
-    assert.ok(js.includes("icons/adwaita/org.gnome.Calendar.svg"), 'Calendar dock icon is the real GNOME Calendar icon');
-    assert.ok(js.includes("icons/adwaita/org.gnome.SystemMonitor.svg"), 'Monitor dock icon is the real System Monitor icon');
-    assert.ok(js.includes("icons/adwaita/org.gnome.Music.svg"), 'Music dock icon is the real GNOME Music icon');
+    assert.ok(js.includes('const DOCK_ICONS='), 'dock uses the aero icon map (Phase 3)');
+    assert.ok(js.includes("const DOCK_ICONS={home:'files',terminal:'terminal',projects:'projects'"), 'dock map holds aero keys, not image paths');
+    assert.ok(js.includes('aeroIcon(k)'), 'dock renders squircle glass aero tiles');
+    assert.ok(js.includes("projects:['#A78BFA','#6366F1']"), 'Projects tile is the purple-blue gradient');
+    assert.ok(js.includes("calc:['#FBBF24','#EA580C']"), 'Calculator tile is the orange gradient');
+    assert.ok(js.includes("notes:['#FDE047','#CA8A04']"), 'Notes tile is the yellow gradient');
+    assert.ok(js.includes("calendar:['#F87171','#DC2626']"), 'Calendar tile is the red gradient');
+    assert.ok(js.includes("monitor:['#2DD4BF','#0F766E']"), 'Monitor tile is the teal gradient');
+    assert.ok(js.includes("music:['#FB7185','#BE123C']"), 'Music tile is the rose gradient');
     assert.ok(js.includes('data-apps="1"'), 'Show Applications button exists at the end of the dock');
     assert.ok(js.includes("icon('appGrid')"), 'Show Applications uses the real view-app-grid-symbolic icon');
     assert.ok(js.includes('function toggleAppGrid()'), 'Show Applications toggles the App Grid overlay');
@@ -645,7 +645,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(!js.includes('data-app="'), 'no data-app wiring left (data-apps is the Show Applications button, not the old launcher row)');
   });
 
-  test('Fedora icons: real Adwaita-style SVG icons everywhere, no emoji left', () => {
+  test('Aero icons: squircle tiles for apps, Adwaita symbolics for chrome, no emoji left', () => {
     const js = read('js/app.js');
     const html = read('index.html');
     const css = read('css/styles.css');
@@ -657,10 +657,10 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     for (const needle of ["icon('home')", "icon('folder')", "icon('calculator')", "icon('note')", "icon('calendar')", "icon('chart')", "icon('music')", "icon('doc')", "icon('wifi')", "icon('bluetooth')", "icon('gauge')", "icon('moon')", "icon('contrast')", "icon('bellOff')", "icon('keyboard')", "icon('airplane')", "icon('camera')", "icon('gear')", "icon('lock')", "icon('power')", "icon('volume')", "icon('sun')", "icon('search')"]) {
       assert.ok(js.includes(needle), `icon missing: ${needle}`);
     }
-    // Terminal and Contact are real Adwaita app icons on the GNOME dash now (loaded as <img>, appIcon() is the error fallback)
-    assert.ok(js.includes("icons/adwaita/org.gnome.Terminal.svg"), 'Terminal dock icon must be the real GNOME Terminal icon');
+    // Terminal is an Aero squircle tile now; Contact keeps the real user photo
+    assert.ok(js.includes("terminal:['#43484D','#17191C']"), 'Terminal tile is the dark slate gradient');
     assert.ok(js.includes("icons/adwaita/avatar-anuj.jpg"), 'Contact dock icon must be the user photo');
-    assert.ok(js.includes("data-fallback="), 'dock images fall back to the drawn appIcon() if a file fails to load');
+    assert.ok(!js.includes('data-fallback='), 'no img fallback: taskbar icons are inline aero tiles now');
     // The real symbolic icons are inlined (currentColor) for tray/panel/window controls
     // (Step 0: the brand pill no longer uses icon('emblemSys') — it renders the real Ciago OS logo PNG)
     for (const ic of ["icon('battFull')", "icon('appGrid')"]) {
@@ -673,7 +673,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
       assert.ok(js.includes(needle), `Settings row icon missing: ${needle}`);
     }
     // Docs icon: README in the dock and in Files
-    assert.ok(js.includes("icons/adwaita/x-office-document.svg"), 'dock README.txt must use the real Adwaita document icon');
+    assert.ok(js.includes("'README.md':'doc'"), 'desktop README.md uses the aero doc tile');
     assert.ok(js.includes("icon('doc')+' Anuj_Resume.pdf"), 'Files sidebar resume must use the doc icon');
     // Tray icons are set from JS (updateTray) with the real Adwaita symbolic icons
     assert.ok(html.includes('id="tray-wifi"') && js.includes("icon('wifi')"), 'tray Wi-Fi must use the real network-wireless-signal-excellent icon');
@@ -951,7 +951,7 @@ describe('v17: edge backend + Fedora-exact desktop (2026-11-28)', () => {
     const js = read('js/app.js');
     assert.ok(!js.includes(" 'gear':'<svg class=\"ic\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path fill=\"#2e3436\""), 'Settings gear must not use the fixed dark #2e3436 fill');
     assert.ok(js.includes("'battGood'"), 'level-aware battery icons must exist');
-    assert.ok(js.includes("['Resume','resume','icons/adwaita/x-office-document.svg']"), 'Resume tile must use the real document icon');
+    assert.ok(js.includes("['Resume','resume','doc']"), 'Resume tile uses the aero doc tile (white tile, blue doc glyph)');
   });
 });
 
@@ -1009,7 +1009,9 @@ describe('v19: draggable desktop icons, icon menu, Fedora notifications, centred
 
   test('About and Scheduler no longer share the Settings gear icon', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes("const AG_ICONS={scheduler:'clock',opensource:'code',search:'search',resume:'doc',about:'info'};"), 'AG_ICONS uses clock/info');
+    assert.ok(js.includes("scheduler:'gauge'"), 'Scheduler has its own gauge tile, not the gear');
+    assert.ok(js.includes("about:'info'"), 'About has its own info tile, not the gear');
+    assert.ok(js.includes("settings:['#9CA3AF','#4B5563']"), 'Settings keeps its own grey gear tile');
     assert.ok(js.includes(" 'clock':'<svg"), 'clock icon defined');
     assert.ok(js.includes(" 'info':'<svg"), 'info icon defined');
     assert.ok(!js.includes("about:'emblemSys'"), 'About no longer uses the gear emblem');
@@ -1869,5 +1871,39 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
   test('sidebar labels stay on one line (Anuj_Resume.pdf no longer wraps)', () => {
     const css = read('css/styles.css');
     assert.ok(css.includes('.sidebar button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);padding:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'), 'a long sidebar label truncates with an ellipsis instead of wrapping onto two lines');
+  });
+  test('Phase 3: taskbar uses squircle glass aero tiles, no Adwaita app icons', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("const DOCK_ICONS={home:'files',terminal:'terminal'"), 'the taskbar map holds aero keys, not image paths');
+    assert.ok(js.includes("aeroIcon(k)"), 'the taskbar renders aero tiles');
+    assert.ok(!js.includes('icons/adwaita/org.gnome.'), 'no Adwaita app icon files in the JS');
+    assert.ok(!js.includes('x-office-document.svg'), 'no Adwaita document icon in the JS');
+    assert.ok(!js.includes('function appIcon('), 'the dead APP_ICONS/appIcon fallback is gone');
+  });
+  test('Phase 3: app grid uses squircle glass aero tiles', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("aeroIcon(key)"), 'app grid tiles render aero tiles');
+    assert.ok(!js.includes('AG_ICONS'), 'the AG_ICONS fallback map is gone');
+    assert.ok(js.includes("['Contact','contact','avatar']"), 'Contact keeps the real avatar photo, not a tile');
+  });
+  test('Phase 3: desktop uses aero tiles, folders show the glossy blue folder', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("const DESK_ICONS={'README.md':'doc','Projects':'folder'"), 'desktop icons are aero keys');
+    assert.ok(js.includes("spec==='folder'"), 'desktop folders take the folder branch');
+    assert.ok(js.includes('aeroIcon(spec)'), 'desktop files render aero tiles');
+  });
+  test('Phase 3: the folder glyph is glossy bright blue (#67C2F0)', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('fill="#67C2F0"'), 'the folder body is folder-blue');
+    assert.ok(js.includes('fill="#3E8FD0"'), 'the folder tab is the darker blue');
+    assert.ok(js.includes("'folderW'"), 'a white folder-outline glyph exists for blue tiles');
+  });
+  test('Phase 3: aero tile CSS (squircle, gradient, gloss, sizes)', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('.aero-ico{display:inline-flex'), 'the aero tile class exists');
+    assert.ok(css.includes('border-radius:12px;background:linear-gradient(155deg,var(--g1),var(--g2))'), 'tiles are squircles with a per-app gradient');
+    assert.ok(css.includes('.ag-tile .aero-ico{width:56px;height:56px'), 'app grid tiles are 56px');
+    assert.ok(css.includes('#taskbar .dock-item .ico .aero-ico{width:38px;height:38px'), 'taskbar tiles are 38px');
+    assert.ok(css.includes('.dicon .aero-ico{width:48px;height:48px'), 'desktop tiles are 48px');
   });
 });

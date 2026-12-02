@@ -126,7 +126,8 @@ document.addEventListener('keyup', e=>{ if(e.key==='Meta'&&__metaDownAt&&!__meta
 const ICONS={
  'home':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 .363281c-.5 0-1 .167969-1.40625.507813L2.128906 4.59375C1.414062 5.1875 1 6.070312 1 7v6c0 1.65625 1.34375 3 3 3h8c1.65625 0 3-1.34375 3-3V7c0-.929688-.414062-1.8125-1.128906-2.40625L9.40625.871094C9 .53125 8.5.363281 8 .363281m-.015625 1.996094c.050781-.003906.101563.011719.144531.046875l4.464844 3.722656C12.851562 6.34375 13 6.664062 13 7v6c0 .5625-.4375 1-1 1h-2V9c0-.554688-.445312-1-1-1H7c-.554688 0-1 .445312-1 1v5H4c-.5625 0-1-.4375-1-1V7c0-.335938.148438-.65625.40625-.871094L7.871094 2.40625c.035156-.027344.074218-.042969.113281-.046875m0 0"/></svg>',
  'terminal':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5 10 12l-3 2.5"/><path d="M12.5 14.5H17"/></svg>',
- 'folder':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M2.96875 1.003906c-1.644531 0-3 1.355469-3 3v8c0 1.644532 1.355469 3 3 3h10c1.644531 0 3-1.355468 3-3v-6c0-1.644531-1.355469-3-3-3H9.382812L7.675781 1.296875c-.1875-.1875-.441406-.292969-.707031-.292969zm0 2h3.585938l1 1H1.96875c0-.5625.4375-1 1-1m-1 2h11c.5625 0 1 .4375 1 1v6c0 .5625-.4375 1-1 1h-10c-.5625 0-1-.4375-1-1zm0 0"/></svg>',
+ 'folder':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#3E8FD0" d="M2 6.5V5a2 2 0 0 1 2-2h5.2l1.8 2.5h9a2 2 0 0 1 2 2v1H2z"/><path fill="#67C2F0" d="M2 8.5h20V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/><path fill="#fff" opacity=".32" d="M3.2 9.7h17.6v1.8H3.2z"/></svg>',
+ 'folderW':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.5l2 2.5H18a2.5 2.5 0 0 1 2.5 2.5v6A2.5 2.5 0 0 1 18 18.5H6A2.5 2.5 0 0 1 3.5 16Z"/></svg>',
  'calculator':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="3" width="13" height="18" rx="2"/><path d="M8.5 7.5h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01"/></svg>',
  'note':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19.5 6.2 15.8 15.5 6.5a2.1 2.1 0 0 1 3 3L9.2 18.8Z"/><path d="M13.5 8.5l3 3"/></svg>',
  'calendar':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>',
@@ -179,20 +180,17 @@ const ICONS={
  'appGrid':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3.992188 3c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m-8 4c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m-8 4c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m0 0"/></svg>',
 };
 function icon(n){ return ICONS[n]||''; }
-/* ---------- Dock app icons: full-colour GNOME-style app icons (the dock is the Fedora dash) ---------- */
-const APP_ICONS={
- 'home':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 .363281c-.5 0-1 .167969-1.40625.507813L2.128906 4.59375C1.414062 5.1875 1 6.070312 1 7v6c0 1.65625 1.34375 3 3 3h8c1.65625 0 3-1.34375 3-3V7c0-.929688-.414062-1.8125-1.128906-2.40625L9.40625.871094C9 .53125 8.5.363281 8 .363281m-.015625 1.996094c.050781-.003906.101563.011719.144531.046875l4.464844 3.722656C12.851562 6.34375 13 6.664062 13 7v6c0 .5625-.4375 1-1 1h-2V9c0-.554688-.445312-1-1-1H7c-.554688 0-1 .445312-1 1v5H4c-.5625 0-1-.4375-1-1V7c0-.335938.148438-.65625.40625-.871094L7.871094 2.40625c.035156-.027344.074218-.042969.113281-.046875m0 0"/></svg>',
- 'terminal':'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="8" fill="#2e3436"/><text x="11" y="31" font-family="monospace" font-size="16" font-weight="700" fill="#fff">&gt;_</text></svg>',
- 'folder':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M2.96875 1.003906c-1.644531 0-3 1.355469-3 3v8c0 1.644532 1.355469 3 3 3h10c1.644531 0 3-1.355468 3-3v-6c0-1.644531-1.355469-3-3-3H9.382812L7.675781 1.296875c-.1875-.1875-.441406-.292969-.707031-.292969zm0 2h3.585938l1 1H1.96875c0-.5625.4375-1 1-1m-1 2h11c.5625 0 1 .4375 1 1v6c0 .5625-.4375 1-1 1h-10c-.5625 0-1-.4375-1-1zm0 0"/></svg>',
- 'calculator':'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="4" width="36" height="40" rx="6" fill="#e8e8e8"/><rect x="10" y="8" width="28" height="9" rx="2" fill="#3a3a3a"/><g fill="#fff"><rect x="10" y="21" width="8" height="6" rx="1.5"/><rect x="20" y="21" width="8" height="6" rx="1.5"/><rect x="30" y="21" width="8" height="6" rx="1.5"/><rect x="10" y="29" width="8" height="6" rx="1.5"/><rect x="20" y="29" width="8" height="6" rx="1.5"/></g><rect x="30" y="29" width="8" height="6" rx="1.5" fill="#ff7a1a"/><rect x="10" y="37" width="28" height="3" rx="1.5" fill="#ff7a1a"/></svg>',
- 'note':'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="5" width="36" height="38" rx="4" fill="#f7d54d"/><rect x="11" y="12" width="26" height="2.5" rx="1.2" fill="#fff"/><rect x="11" y="19" width="26" height="2.5" rx="1.2" fill="#fff"/><rect x="11" y="26" width="18" height="2.5" rx="1.2" fill="#fff"/><g transform="rotate(45 34 34)"><rect x="31" y="28" width="6" height="12" rx="1.5" fill="#ff8c1a"/><path d="M31 40l3 4 3-4Z" fill="#3a3a3a"/></g></svg>',
- 'calendar':'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="5" width="34" height="38" rx="4" fill="#fff"/><path d="M7 15V9a4 4 0 0 1 4-4h26a4 4 0 0 1 4 4v6Z" fill="#e5322d"/><text x="24" y="34" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" fill="#2e2e2e">28</text><rect x="13" y="39" width="22" height="2" rx="1" fill="#d5d5d5"/></svg>',
- 'chart':'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="8" fill="#242424"/><polyline points="10,34 17,25 24,29 31,16 38,20" fill="none" stroke="#62a0ea" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="10,38 18,32 26,35 34,27 38,29" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
- 'music':'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="10" fill="#e04a3a"/><circle cx="19" cy="33" r="4.5" fill="#fff"/><path d="M23.5 33V12l12 3v14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="35" cy="29" r="4.5" fill="#fff"/></svg>',
- 'doc':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4.96875 1.003906c-1.644531 0-3 1.355469-3 3v9c0 1.644532 1.355469 3 3 3h6c1.644531 0 3-1.355468 3-3v-7.5c0-.265625-.105469-.519531-.292969-.707031l-3.5-3.5c-.1875-.1875-.441406-.292969-.707031-.292969zm0 2h4v1.5q0 1.5 1.5 1.5h1.5v7c0 .570313-.429688 1-1 1h-6c-.570312 0-1-.429687-1-1v-9c0-.570312.429688-1 1-1m0 0"/></svg>',
- 'mail':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1C6.34375 1 5 2.34375 5 4s1.34375 3 3 3 3-1.34375 3-3-1.34375-3-3-3M6.5 8C4.007812 8 2 10.007812 2 12.5v.5c0 1.109375.890625 2 2 2h8c1.109375 0 2-.890625 2-2v-.5C14 10.007812 11.992188 8 9.5 8zm0 0"/></svg>',
+/* ---------- Aero icons (Phase 3): squircle glass tiles + white glyph ---------- */
+const AERO_GRAD={
+ terminal:['#43484D','#17191C'], files:['#7CCBF5','#2E8FD0'], projects:['#A78BFA','#6366F1'],
+ scheduler:['#22D3EE','#0284C7'], opensource:['#4B5563','#111827'], calc:['#FBBF24','#EA580C'],
+ notes:['#FDE047','#CA8A04'], calendar:['#F87171','#DC2626'], monitor:['#2DD4BF','#0F766E'],
+ search:['#94A3B8','#475569'], music:['#FB7185','#BE123C'], resume:['#60A5FA','#1D4ED8'],
+ about:['#22D3EE','#2563EB'], settings:['#9CA3AF','#4B5563'], trash:['#9CA3AF','#4B5563'],
+ doc:['#FFFFFF','#CBD5E1']
 };
-function appIcon(n){ return APP_ICONS[n]||icon(n); }
+const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc'};
+function aeroIcon(id){ const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='doc'||id==='resume')?'#2563EB':'#fff'; return '<span class="aero-ico" style="--g1:'+g[0]+';--g2:'+g[1]+';color:'+ink+'">'+icon(AERO_GLYPH[id]||'grid')+'</span>'; }
 function updateTray(){
   const w=$('#tray-wifi'), bt=$('#tray-batt'), v=$('#tray-vol');
   const wifiOn=cc.wifi && !cc.airplane && navigator.onLine;
@@ -473,14 +471,14 @@ function renderTrash(win){
   const eb=body.querySelector('#trash-empty'); if(eb) eb.onclick=()=>{ emptyTrash(); renderTrash(win); };
 }
 function deskRm(p){ if(DESK.dirs[p]){ DESK.dirs[p].slice().forEach(c=>deskRm(p+'/'+c)); delete DESK.dirs[p]; } delete DESK.files[p]; const par=deskParent(p); if(DESK.dirs[par]){ const i=DESK.dirs[par].indexOf(deskName(p)); if(i>=0) DESK.dirs[par].splice(i,1); } saveDesk(); renderDesktopIcons(); return true; }
-const DESK_ICONS={'README.md':['icons/adwaita/x-office-document.svg','doc'],'Projects':['icons/adwaita/org.gnome.Nautilus.svg','folder'],'Resume.pdf':['icons/adwaita/x-office-document.svg','doc'],'guestbook.log':['icons/adwaita/org.gnome.TextEditor.svg','note'],'Trash':[null,'trash']};
+const DESK_ICONS={'README.md':'doc','Projects':'folder','Resume.pdf':'doc','guestbook.log':'note','Trash':'trash'};
 function renderDesktopIcons(){
   const el=document.getElementById('desktop-icons'); if(!el) return;
   const items=deskList('/home/anuj/Desktop');
   el.innerHTML=items.map((name,i)=>{
     const p='/home/anuj/Desktop/'+name; const isDir=!!DESK.dirs[p];
-    const spec=DESK_ICONS[name]||(isDir?['icons/adwaita/folder.svg','folder']:['icons/adwaita/x-office-document.svg','doc']);
-    const ico=spec[0]?'<img src="'+spec[0]+'" alt="" draggable="false">':'<span class="dicon-sym">'+icon(spec[1])+'</span>';
+    const spec=DESK_ICONS[name]||(isDir?'folder':'doc');
+    const ico=spec==='folder'?'<span class="dicon-sym">'+icon('folder')+'</span>':aeroIcon(spec);
     const pos0=(DESK.pos&&DESK.pos[p])||{x:14,y:8+i*104};
     const ch=el.getBoundingClientRect().height>200?el.getBoundingClientRect().height:innerHeight-170;
     const pos={x:Math.max(0,Math.min(innerWidth-110,pos0.x)), y:Math.max(0,Math.min(ch-110,pos0.y))};
@@ -659,10 +657,10 @@ function syncDockDots(){
   });
 }
 function updateTaskbar(){ const st=$('#task-status'); if(st) st.textContent = (flags.flag&&flags.idor&&flags.root)?'★ root unlocked — offer-letter.txt available':'ready · mode: '+mode; syncDockDots(); }
-const DOCK_ICONS={home:['icons/adwaita/org.gnome.Nautilus.svg','home'],terminal:['icons/adwaita/org.gnome.Terminal.svg','terminal'],projects:['icons/adwaita/org.gnome.Builder.svg','folder'],calc:['icons/adwaita/org.gnome.Calculator.svg','calculator'],notes:['icons/adwaita/org.gnome.TextEditor.svg','note'],calendar:['icons/adwaita/org.gnome.Calendar.svg','calendar'],monitor:['icons/adwaita/org.gnome.SystemMonitor.svg','chart'],music:['icons/adwaita/org.gnome.Music.svg','music'],readme:['icons/adwaita/x-office-document.svg','doc'],contact:['icons/adwaita/avatar-anuj.jpg','mail']};
+const DOCK_ICONS={home:'files',terminal:'terminal',projects:'projects',calc:'calc',notes:'notes',calendar:'calendar',monitor:'monitor',music:'music',readme:'doc',contact:'avatar'};
 function buildDock(){
   const items=[['Home','home'],['Terminal','terminal'],['Projects','projects'],['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['Monitor','monitor'],['Music','music'],['README.txt','readme'],['Contact','contact']];
-  $('#taskbar-apps').innerHTML = items.map(([l,id])=>{ const [src,fb]=DOCK_ICONS[id]; return '<button class="dock-item" data-open="'+id+'" title="'+l+'"><span class="ico"><img src="'+src+'" alt="'+l+'" data-fallback="'+fb+'" draggable="false"></span></button>'; }).join('')
+  $('#taskbar-apps').innerHTML = items.map(([l,id])=>{ const k=DOCK_ICONS[id]; const ico=k==='avatar'?'<img class="dock-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="'+l+'" draggable="false">':aeroIcon(k); return '<button class="dock-item" data-open="'+id+'" title="'+l+'"><span class="ico">'+ico+'</span></button>'; }).join('')
     +'<span class="dock-sep" aria-hidden="true"></span>'
     +'<button class="dock-item" data-apps="1" title="Show Applications"><span class="ico">'+icon('appGrid')+'</span></button>';
   const dock=$('#taskbar-apps'), tip=$('#dock-tip');
@@ -674,11 +672,9 @@ function buildDock(){
     dock.addEventListener('mouseleave',()=>{ dock.querySelectorAll('.dock-item .ico').forEach(i=>{ i.style.transform=''; }); });
   }
   const appsBtn=document.querySelector('#taskbar-apps [data-apps]'); if(appsBtn) appsBtn.onclick=()=>toggleAppGrid();
-  if(dock && !dock.dataset.errBound){ dock.dataset.errBound='1'; dock.addEventListener('error', e=>{ const t=e.target; if(t && t.tagName==='IMG' && t.dataset.fallback){ t.outerHTML=appIcon(t.dataset.fallback); } }, true); }
 }
 /* ---------- Activities overview / App Grid (Show Applications) ---------- */
-const AG_APPS=[['Terminal','terminal','icons/adwaita/org.gnome.Terminal.svg'],['Files','files','icons/adwaita/org.gnome.Nautilus.svg'],['Projects','projects','icons/adwaita/org.gnome.Builder.svg'],['Scheduler Playground','scheduler',null],['Open Source','opensource',null],['Calculator','calc','icons/adwaita/org.gnome.Calculator.svg'],['Notes','notes','icons/adwaita/org.gnome.TextEditor.svg'],['Calendar','calendar','icons/adwaita/org.gnome.Calendar.svg'],['System Monitor','monitor','icons/adwaita/org.gnome.SystemMonitor.svg'],['File Search','search',null],['Music Player','music','icons/adwaita/org.gnome.Music.svg'],['Resume','resume','icons/adwaita/x-office-document.svg'],['About','about',null],['Contact','contact','icons/adwaita/avatar-anuj.jpg'],['Settings','settings','icons/adwaita/org.gnome.Settings.svg']];
-const AG_ICONS={scheduler:'clock',opensource:'code',search:'search',resume:'doc',about:'info'};
+const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','doc'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings']];
 function appGridEl(){ return document.getElementById('app-grid'); }
 function appGridOpen(){ const g=appGridEl(); return !!g && g.classList.contains('open'); }
 function toggleAppGrid(){ const g=appGridEl(); if(!g) return; if(appGridOpen()){ hideAppGrid(); } else { renderAppGrid(); g.classList.add('open'); g.style.display='flex'; const dk=document.getElementById('taskbar'); if(dk) dk.classList.add('taskbar-on-top'); const inp=document.getElementById('ag-input'); if(inp){ inp.value=''; inp.focus(); } } }
@@ -687,7 +683,7 @@ function renderAppGrid(){
   const g=appGridEl(); if(!g) return;
   const winIds=Object.keys(windows).filter(id=>windows[id].style.display!=='none');
   const winTiles=winIds.map(id=>{ const t=windows[id].querySelector('.win-title-text').textContent; return '<button class="ag-tile" data-win="'+id+'"><span class="ag-win-ico">'+icon('grid')+'</span><span>'+esc(t)+'</span></button>'; }).join('');
-  const appTiles=AG_APPS.map(([l,id,src])=>{ const ico=src?'<img src="'+src+'" alt="">':'<span class="ag-sym">'+icon(AG_ICONS[id]||'grid')+'</span>'; return '<button class="ag-tile" data-open="'+id+'">'+ico+'<span>'+l+'</span></button>'; }).join('');
+  const appTiles=AG_APPS.map(([l,id,key])=>{ const ico=key==='avatar'?'<img class="ag-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(key); return '<button class="ag-tile" data-open="'+id+'">'+ico+'<span>'+l+'</span></button>'; }).join('');
   g.innerHTML='<div class="ag-search"><input id="ag-input" placeholder="Type to search" aria-label="Search applications"></div>'
     +(winTiles?'<h3 class="ag-h">Open Windows</h3><div class="ag-grid">'+winTiles+'</div>':'')
     +'<h3 class="ag-h">Applications</h3><div class="ag-grid" id="ag-apps">'+appTiles+'</div>';

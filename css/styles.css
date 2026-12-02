@@ -80,6 +80,14 @@ button{font:inherit;cursor:pointer}
 .dock-item .ico{display:block}
 .dock-item .ico svg{width:44px;height:44px}
 .dock-item .ico img{width:44px;height:44px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
+.aero-ico{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:linear-gradient(155deg,var(--g1),var(--g2));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -8px 14px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.45);flex:none}
+.aero-ico .ic{width:56%;height:56%}
+.dock-item .ico .aero-ico{width:44px;height:44px}
+#taskbar .dock-item .ico .aero-ico{width:38px;height:38px;border-radius:10px}
+.ag-tile .aero-ico{width:56px;height:56px;border-radius:14px}
+.dicon .aero-ico{width:48px;height:48px;border-radius:12px}
+.dock-avatar{width:38px;height:38px;border-radius:10px;object-fit:cover;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
+.ag-avatar{width:56px;height:56px;border-radius:14px;object-fit:cover;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
 .dock-item.minimized .ico{opacity:.5}
 .dock-item.active::after,.dock-item.running::after,.dock-item.minimized::after{content:'';position:absolute;left:50%;bottom:1px;transform:translateX(-50%);width:4px;height:4px;border-radius:50%}
 .dock-item.active::after{background:var(--green)}
@@ -215,7 +223,7 @@ td,th{border-bottom:1px solid var(--border);padding:7px 6px;text-align:left;vert
 .city{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;max-width:420px}
 .city i{height:22px;background:#0d3d26;border-radius:2px;display:block}
 .city i.b1{height:12px;background:var(--green);opacity:.45}.city i.b2{height:20px;background:var(--green);opacity:.7}.city i.b3{height:32px;background:var(--green)}.city i.hot{height:40px;background:#ff5f56}
-@media (max-width:700px){#main{flex-direction:column}#taskbar{height:54px;gap:6px;padding:0 8px}#task-search .task-search-txt{display:none}#task-copilot .task-search-txt{display:none}#taskbar-right #task-status{display:none}.dock-item{width:44px}.dock-item .ico svg,.dock-item .ico img{width:34px;height:34px}.window{left:0!important;top:0!important;width:100%!important;height:100%!important;min-width:0}#bg-emblem{font-size:48vw}.tb-pill{padding:3px 6px}#tray{gap:7px;padding:3px 8px}.tb-label{display:none}}
+@media (max-width:700px){#main{flex-direction:column}#taskbar{height:54px;gap:6px;padding:0 8px}#task-search .task-search-txt{display:none}#task-copilot .task-search-txt{display:none}#taskbar-right #task-status{display:none}.dock-item{width:44px}.dock-item .ico svg,.dock-item .ico img{width:34px;height:34px}.dock-item .ico .aero-ico,.dock-avatar{width:34px;height:34px;border-radius:9px}.window{left:0!important;top:0!important;width:100%!important;height:100%!important;min-width:0}#bg-emblem{font-size:48vw}.tb-pill{padding:3px 6px}#tray{gap:7px;padding:3px 8px}.tb-label{display:none}}
 /* --- new apps --- */
 .calc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .calc-grid button{background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:14px 0;font-size:16px;border-radius:6px;cursor:pointer}
@@ -382,7 +390,7 @@ input[type=range]{padding:0;height:24px;accent-color:var(--green);cursor:pointer
 @media (max-width:700px){
   #desktop-icons{top:46px}
   .dicon{width:80px}
-  .dicon img{width:40px;height:40px}
+  .dicon img{width:40px;height:40px}.dicon .aero-ico{width:40px;height:40px}
   #conky{display:none}
   #cal-popover{width:94vw}
   .cal-pop{flex-direction:column}
@@ -476,7 +484,7 @@ body[data-vp="cover"] .win-btns button,body[data-vp="phone"] .win-btns button,bo
 body[data-vp="cover"] .win-resize,body[data-vp="phone"] .win-resize,body[data-vp="fold"] .win-resize{display:none}
 /* small-profile dock: 34px icons, hidden-scrollbar horizontal touch scroll */
 body[data-vp="cover"] .dock-item{width:44px}
-body[data-vp="cover"] .dock-item .ico svg,body[data-vp="cover"] .dock-item .ico img{width:34px;height:34px}
+body[data-vp="cover"] .dock-item .ico svg,body[data-vp="cover"] .dock-item .ico img{width:34px;height:34px}body[data-vp="cover"] .dock-item .ico .aero-ico,body[data-vp="cover"] .dock-avatar{width:34px;height:34px;border-radius:9px}
 /* phone terminal: 12px mono, stacked fastfetch, tappable command chips */
 body[data-vp="cover"] #term-out,body[data-vp="phone"] #term-out,body[data-vp="cover"] #term-input,body[data-vp="phone"] #term-input,body[data-vp="cover"] #term-hl,body[data-vp="phone"] #term-hl{font-size:12px}
 body[data-vp="phone"] .term-tabs{overflow-x:auto;flex-wrap:nowrap}
@@ -492,7 +500,7 @@ body[data-vp="phone"] .sidebar{width:100%;border-right:0;border-bottom:1px solid
 body[data-dual="1"] .window{max-width:calc(50vw - 24px)}
 /* ultrawide / 4K: fluid chrome scaling, wallpaper and top bar stay full-bleed */
 body[data-vp="desktop"]{font-size:clamp(14px,.85vw,16px)}
-body[data-vp="desktop"] .dock-item .ico svg,body[data-vp="desktop"] .dock-item .ico img{width:clamp(44px,2.6vw,56px);height:clamp(44px,2.6vw,56px)}
+body[data-vp="desktop"] .dock-item .ico svg,body[data-vp="desktop"] .dock-item .ico img{width:clamp(44px,2.6vw,56px);height:clamp(44px,2.6vw,56px)}body[data-vp="desktop"] .dock-item .ico .aero-ico{width:clamp(44px,2.6vw,56px);height:clamp(44px,2.6vw,56px)}
 
 /* ---- Step 2: macOS spring animations (permanent) + optional macOS theme ---- */
 /* web-perf: every Step 2 animation moves transform/opacity only — no layout
