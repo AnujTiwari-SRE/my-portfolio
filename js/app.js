@@ -73,7 +73,8 @@ async function wallPoll(){
     (d.messages||[]).forEach(m=>{ if(m.from!==SESSION_ID) notify({title:'wall — broadcast', body:m.msg, icon:'bell', category:'wall'}); WALL_LAST=Math.max(WALL_LAST, m.t); });
   }catch(e){}
 }
-function conkyOn(){ try{ return localStorage.getItem('ciago_conky')!=='0'; }catch(e){ return true; } }
+let conkySessionOff=false;
+function conkyOn(){ try{ if(conkySessionOff) return false; const v=localStorage.getItem('ciago_conky'); if(v==='0' && !localStorage.getItem('ciago_conky_user')){ localStorage.setItem('ciago_conky','1'); return true; } return v!=='0'; }catch(e){ return true; } }
 function setConky(on){ localStorage.setItem('ciago_conky', on?'1':'0'); refreshConky(); }
 function renderConky(sys, ping){
   const el=document.getElementById('conky'); if(!el) return;
@@ -212,6 +213,7 @@ const ICONS={
  'info':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r="1.15" fill="currentColor" stroke="none"/></svg>',
  'moon':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/></svg>',
  'contrast':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/></svg>',
+ 'bell':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
  'bellOff':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5a6 6 0 0 1 11.5-2M18 9.5a6 6 0 0 1 .8 3l.7 2.5H18"/><path d="M10 19.5a2 2 0 0 0 4 0"/><path d="M4 4l16 16"/></svg>',
  'keyboard':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="2"/><path d="M6.5 10.5h.01M10 10.5h.01M13.5 10.5h.01M17 10.5h.01M7.5 14.5h9"/></svg>',
  'airplane':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12 21.5 3.5 14.5 20.5 11 13.5Z"/><path d="M11 13.5 21.5 3.5"/></svg>',
@@ -401,7 +403,7 @@ function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').s
   renderWidgets();
   fetchSysinfo(true).then(s=>{ if(s&&s.colo) notify({title:'Edge connected', body:'Served from ' + s.colo + (s.country?' · '+s.country:''), icon:'wifi', category:'edge'}); });
   if(!window.__osLoops){ window.__osLoops=1; setInterval(()=>{ refreshConky(); }, 120000); /* Conky/edge status refresh every 2 min */ setInterval(()=>{ wallPoll(); }, 15000); setInterval(()=>{ tickWidgets(); }, 2000); }
-  if(bootMode==='recovery'){ setConky(false); toast('Recovery mode — minimal services (Conky off)'); }
+  if(bootMode==='recovery'){ conkySessionOff=true; refreshConky(); toast('Recovery mode — minimal services (Conky off for this session)'); }
   if(m==='hacker'){ openTerminal(); toast('Hacker Mode — terminal first. Try: ls -a ~'); }
   else { openWindow('about','About — Anuj Kumar Tiwari', aboutHTML()); toast('Recruiter Mode — resume is one click away: open README.txt or Files → Anuj_Resume.pdf'); }
   maybeRestoreSnapshot();
@@ -1132,7 +1134,7 @@ function openSettings(){ const win=openWindow('settings','Settings', '<h2>Settin
   const ttSel=win.querySelector('#set-term-theme'); if(ttSel){ ttSel.value=termTheme; ttSel.onchange=()=>{ termTheme=ttSel.value; localStorage.setItem('ciago_term_theme',termTheme); applyTermTheme(); }; }
   const vol=win.querySelector('#set-volume'); if(vol){ vol.value=cc.volume; vol.oninput=()=>{ cc.volume=+vol.value; saveCc(); applyVolume(); }; }
   kbBtn.onclick=()=>{ if(kbIsOpen()){ const w=windows['keyboard']; if(w){ w.style.display='none'; updateTaskbar(); } } else { openKeyboard(); } syncSetBtns(); };
-  wgBtn.onclick=()=>{ setConky(!conkyOn()); syncSetBtns(); };
+  wgBtn.onclick=()=>{ try{ localStorage.setItem('ciago_conky_user','1'); }catch(e){} setConky(!conkyOn()); syncSetBtns(); };
   win.querySelector('#set-layout').onclick=()=>{ Object.values(windows).forEach(w=>w.style.display='none'); updateTaskbar(); toast('Window layout reset — all windows minimized.'); };
   win.querySelector('#set-reset').onclick=()=>{ localStorage.removeItem('ciago_flags'); localStorage.removeItem('ciago_theme'); localStorage.removeItem('ciago_bg'); localStorage.removeItem('ciago_cc'); flags={flag:false,idor:false,root:false}; bgSettings={...BG_DEFAULTS}; cc={...CC_DEFAULTS}; applyBackground(); applyCc(); toast('Progress reset.'); updateTaskbar(); }; }
 function checkHackerComplete(){ if(flags.flag&&flags.idor&&flags.root){ toast('★ Root unlocked — ~/secret/offer-letter.txt is now available in Files.'); updateTaskbar(); } }
@@ -1209,63 +1211,212 @@ function openNotes(){
 }
 /* --- Calendar (real current date, IST) --- */
 function istTodayParts(){ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()); const o={}; parts.forEach(p=>o[p.type]=p.value); return {y:+o.year,m:+o.month-1,d:+o.day}; }
+/* --- Calendar — macOS style (user, 2026-12-03 IST) --- */
 function openCalendar(){
   const win=openWindow('calendar','Calendar','');
   const b=win.querySelector('.win-body');
-  const today=istTodayParts(); let y=today.y, m=today.m;
-  const render=()=>{
-    const first=new Date(Date.UTC(y,m,1)).getUTCDay();
-    const days=new Date(Date.UTC(y,m+1,0)).getUTCDate();
-    const name=new Date(Date.UTC(y,m,1)).toLocaleDateString('en-IN',{month:'long',year:'numeric',timeZone:'UTC'});
-    let cells='';
-    ['Su','Mo','Tu','We','Th','Fr','Sa'].forEach(d=>cells+='<th>'+d+'</th>');
-    let row='<tr>'+cells+'</tr><tr>';
-    for(let i=0;i<first;i++) row+='<td></td>';
-    for(let d=1;d<=days;d++){ const isToday=(y===today.y&&m===today.m&&d===today.d); row+='<td><button class="cal-day'+(isToday?' today':'')+'" data-d="'+d+'">'+d+'</button></td>'; if((first+d)%7===0&&d!==days) row+='</tr><tr>'; }
-    row+='</tr>';
-    b.innerHTML='<h3>'+icon('calendar')+' Calendar</h3><p class="muted" id="cal-clock"></p><p><button class="btn small" id="cal-prev">← Prev</button> <b id="cal-title">'+name+'</b> <button class="btn small" id="cal-next">Next →</button> <button class="btn small ghost" id="cal-today">Today</button></p><table class="cal-table">'+row+'</table><p id="cal-sel">Today: '+new Date(Date.UTC(today.y,today.m,today.d)).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})+'</p>';
-    const tick=()=>{ const c=b.querySelector('#cal-clock'); if(c) c.textContent='Now (IST): '+new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata',weekday:'short',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}); };
-    tick(); const iv=setInterval(()=>{ if(!document.contains(b)){ clearInterval(iv); return; } tick(); },1000);
-    b.querySelector('#cal-prev').onclick=()=>{ m--; if(m<0){ m=11; y--; } render(); };
-    b.querySelector('#cal-next').onclick=()=>{ m++; if(m>11){ m=0; y++; } render(); };
-    b.querySelector('#cal-today').onclick=()=>{ y=today.y; m=today.m; render(); };
-    b.querySelectorAll('.cal-day').forEach(x=>x.onclick=()=>{ const d=+x.dataset.d; b.querySelector('#cal-sel').textContent='Selected: '+new Date(Date.UTC(y,m,d)).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}); });
+  const today=istTodayParts(); let y=today.y, m=today.m, sel={y:today.y,m:today.m,d:today.d}, view='month';
+  b.innerHTML='<div class="macal">'
+    +'<aside class="macal-side"><p class="macal-side-h">Calendars</p>'
+    +'<p class="macal-cal"><i style="--dot:#FF3B30"></i> Home</p>'
+    +'<p class="macal-cal"><i style="--dot:#0A84FF"></i> Work</p>'
+    +'<p class="macal-cal"><i style="--dot:#30D158"></i> Birthdays</p>'
+    +'<p class="macal-side-h">Today</p>'
+    +'<p class="macal-big">'+today.d+'</p>'
+    +'<p class="macal-todayline">'+new Date(Date.UTC(today.y,today.m,today.d)).toLocaleDateString('en-IN',{weekday:'long',month:'long',day:'numeric',year:'numeric',timeZone:'UTC'})+'</p>'
+    +'<p class="muted">No events scheduled — this calendar has no events stored.</p></aside>'
+    +'<div class="macal-main"><div class="macal-bar">'
+    +'<button class="btn small" id="mc-prev" aria-label="Previous month">‹</button>'
+    +'<button class="btn small" id="mc-next" aria-label="Next month">›</button>'
+    +'<b id="mc-title"></b>'
+    +'<button class="btn small ghost" id="mc-today">Today</button>'
+    +'<span class="macal-views"><button data-v="month" class="on">Month</button><button data-v="week">Week</button></span>'
+    +'</div><div id="mc-grid"></div><div class="macal-detail" id="mc-detail"></div></div></div>';
+  const renderDetail=()=>{
+    const dt=new Date(Date.UTC(sel.y,sel.m,sel.d));
+    const label=dt.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+    const isToday=(sel.y===today.y&&sel.m===today.m&&sel.d===today.d);
+    b.querySelector('#mc-detail').innerHTML='<b>'+label+(isToday?' · Today':'')+'</b><span class="muted">No events</span><span class="muted" id="mc-clock"></span>';
   };
-  render();
+  const render=()=>{
+    b.querySelector('#mc-title').textContent=new Date(Date.UTC(y,m,1)).toLocaleDateString('en-IN',{month:'long',year:'numeric',timeZone:'UTC'});
+    const grid=b.querySelector('#mc-grid');
+    let html='<div class="macal-weekhead">'+['SUN','MON','TUE','WED','THU','FRI','SAT'].map(d=>'<span>'+d+'</span>').join('')+'</div>';
+    if(view==='month'){
+      const first=new Date(Date.UTC(y,m,1)).getUTCDay();
+      const days=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+      const prevDays=new Date(Date.UTC(y,m,0)).getUTCDate();
+      html+='<div class="macal-month">';
+      for(let i=0;i<42;i++){
+        const dnum=i-first+1; let d, mm=m, yy=y, other=false;
+        if(dnum<1){ d=prevDays+dnum; mm=m-1; if(mm<0){ mm=11; yy--; } other=true; }
+        else if(dnum>days){ d=dnum-days; mm=m+1; if(mm>11){ mm=0; yy++; } other=true; }
+        else d=dnum;
+        const isToday=(yy===today.y&&mm===today.m&&d===today.d);
+        const isSel=(yy===sel.y&&mm===sel.m&&d===sel.d);
+        html+='<button class="macal-cell'+(other?' other':'')+(isSel?' sel':'')+'" data-y="'+yy+'" data-m="'+mm+'" data-d="'+d+'"><span class="macal-num'+(isToday?' today':'')+'">'+d+'</span></button>';
+      }
+      html+='</div>';
+    } else {
+      const selDate=new Date(Date.UTC(sel.y,sel.m,sel.d));
+      const start=new Date(selDate); start.setUTCDate(selDate.getUTCDate()-selDate.getUTCDay());
+      html+='<div class="macal-week">';
+      for(let i=0;i<7;i++){
+        const dt=new Date(start); dt.setUTCDate(start.getUTCDate()+i);
+        const yy=dt.getUTCFullYear(), mm=dt.getUTCMonth(), d=dt.getUTCDate();
+        const isToday=(yy===today.y&&mm===today.m&&d===today.d);
+        const isSel=(yy===sel.y&&mm===sel.m&&d===sel.d);
+        html+='<button class="macal-cell week'+(isSel?' sel':'')+'" data-y="'+yy+'" data-m="'+mm+'" data-d="'+d+'"><span class="macal-wday">'+['SUN','MON','TUE','WED','THU','FRI','SAT'][i]+'</span><span class="macal-num big'+(isToday?' today':'')+'">'+d+'</span></button>';
+      }
+      html+='</div>';
+    }
+    grid.innerHTML=html;
+    grid.querySelectorAll('.macal-cell').forEach(c=>c.onclick=()=>{
+      sel={y:+c.dataset.y, m:+c.dataset.m, d:+c.dataset.d};
+      y=sel.y; m=sel.m; render();
+    });
+    renderDetail();
+  };
+  const tickClock=()=>{ const c=b.querySelector('#mc-clock'); if(c) c.textContent='Now (IST): '+new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata',weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}); };
+  const shiftWeek=n=>{ const dt=new Date(Date.UTC(sel.y,sel.m,sel.d+n)); sel={y:dt.getUTCFullYear(),m:dt.getUTCMonth(),d:dt.getUTCDate()}; y=sel.y; m=sel.m; };
+  b.querySelector('#mc-prev').onclick=()=>{ if(view==='month'){ m--; if(m<0){ m=11; y--; } } else shiftWeek(-7); render(); };
+  b.querySelector('#mc-next').onclick=()=>{ if(view==='month'){ m++; if(m>11){ m=0; y++; } } else shiftWeek(7); render(); };
+  b.querySelector('#mc-today').onclick=()=>{ y=today.y; m=today.m; sel={y:today.y,m:today.m,d:today.d}; render(); };
+  b.querySelectorAll('.macal-views button').forEach(x=>x.onclick=()=>{ b.querySelectorAll('.macal-views button').forEach(z=>z.classList.toggle('on', z===x)); view=x.dataset.v; render(); });
+  render(); tickClock();
+  const iv=setInterval(()=>{ if(!document.contains(b)){ clearInterval(iv); return; } tickClock(); },1000);
 }
-/* --- System Monitor (demo values, labelled honestly) --- */
+/* --- System Monitor — Windows Task Manager style (user, 2026-12-03 IST) --- */
 function openMonitor(){
   const win=openWindow('monitor','System Monitor','');
   const b=win.querySelector('.win-body');
-  b.innerHTML='<h3>'+icon('chart')+' System Monitor</h3>'
-    +'<p class="muted">Live edge telemetry from /api/os/sysinfo. CPU/RAM are simulated in your browser (labelled); the edge card and service table are real.</p>'
-    +'<div id="mon-edge"><p class="muted">Loading edge telemetry…</p></div>'
-    +'<h3>Services</h3><div id="mon-health" class="sys-health"><p class="muted">Checking…</p></div>'
-    +'<p>CPU (simulated) <b id="mon-cpu-v"></b></p><div class="sys-bar"><i id="mon-cpu" style="width:0%"></i></div>'
-    +'<p>Memory (JS heap / simulated) <b id="mon-ram-v"></b></p><div class="sys-bar"><i id="mon-ram" style="width:0%"></i></div>'
-    +'<p>History (last 30s, CPU)</p><div class="spark" id="mon-spark"></div>'
-    +'<h3>Processes — open windows</h3><div id="mon-procs"></div>';
-  let cpu=32, hist=[];
+  b.innerHTML='<div class="tm">'
+    +'<nav class="tm-nav">'
+    +'<button class="tm-nav-btn on" data-tab="processes">'+icon('chart')+' Processes</button>'
+    +'<button class="tm-nav-btn" data-tab="performance">'+icon('gauge')+' Performance</button>'
+    +'<button class="tm-nav-btn" data-tab="services">'+icon('gear')+' Services</button>'
+    +'</nav>'
+    +'<div class="tm-main">'
+    +'<div class="tm-view" id="tm-processes">'
+    +'<div class="tm-toolbar"><input id="tm-q" placeholder="Search processes" aria-label="Search processes"><button class="btn tm-end" id="tm-end" disabled>End task</button></div>'
+    +'<table class="tm-table"><thead><tr><th data-sort="name">Name</th><th data-sort="cpu">CPU</th><th data-sort="mem">Memory</th><th>Status</th></tr></thead><tbody id="tm-rows"></tbody></table>'
+    +'<p class="muted tm-foot">Processes are your open windows. CPU and Memory are simulated in your browser (labelled). Click a row to select it, double-click to bring its window forward. End task closes the selected window — it cannot end the System Monitor itself.</p>'
+    +'</div>'
+    +'<div class="tm-view" id="tm-performance" hidden>'
+    +'<div class="tm-perf"><div class="tm-res">'
+    +'<button class="tm-res-btn on" data-res="cpu">CPU</button>'
+    +'<button class="tm-res-btn" data-res="mem">Memory</button>'
+    +'</div><div class="tm-graph">'
+    +'<div class="tm-graph-head"><b id="tm-res-name">CPU</b><span id="tm-res-val"></span></div>'
+    +'<div class="tm-canvas-wrap"><canvas id="tm-canvas"></canvas><div class="tm-tip" id="tm-tip" hidden></div></div>'
+    +'<div class="tm-stats" id="tm-stats"></div>'
+    +'</div></div>'
+    +'<div class="tm-edge" id="tm-edge"><p class="muted">Loading edge telemetry…</p></div>'
+    +'</div>'
+    +'<div class="tm-view" id="tm-services" hidden>'
+    +'<table class="tm-table"><thead><tr><th>Name</th><th>Status</th><th>Response</th></tr></thead><tbody id="tm-svc"></tbody></table>'
+    +'<p class="muted tm-foot">Live service health from /api/os/sysinfo — real checks, not simulated.</p>'
+    +'</div>'
+    +'</div></div>';
+  let cpu=32, ram=45, cpuHist=[], memHist=[], selId=null, sortKey='cpu', sortDir=-1, res='cpu', hoverIdx=-1;
+  const procVals={};
+  const bootAt=Date.now();
+  const syncEnd=()=>{ const e=b.querySelector('#tm-end'); e.disabled=!selId || selId==='monitor'; };
+  const renderProcs=()=>{
+    const q=(b.querySelector('#tm-q').value||'').toLowerCase();
+    let rows=Object.keys(windows).map(id=>{
+      const v=procVals[id]||(procVals[id]={cpu:5+Math.random()*40, mem:2+Math.random()*20});
+      return {id:id, name:windows[id].querySelector('.win-title-text').textContent, cpu:v.cpu, mem:v.mem};
+    });
+    if(q) rows=rows.filter(r=>r.name.toLowerCase().includes(q));
+    rows.sort((a,c)=>{ const k=sortKey==='name'?a.name.localeCompare(c.name):a[sortKey]-c[sortKey]; return k*sortDir; });
+    const rowsEl=b.querySelector('#tm-rows');
+    rowsEl.innerHTML=rows.map(r=>'<tr data-id="'+esc(r.id)+'" class="'+(selId===r.id?'sel':'')+'"><td>'+esc(r.name)+'</td><td>'+r.cpu.toFixed(1)+'%</td><td>'+r.mem.toFixed(1)+'%</td><td>Running</td></tr>').join('')||'<tr><td colspan="4" class="muted">No windows open.</td></tr>';
+    rowsEl.querySelectorAll('tr[data-id]').forEach(tr=>{
+      tr.onclick=()=>{ selId=tr.dataset.id; renderProcs(); };
+      tr.ondblclick=()=>{ focusWin(tr.dataset.id); };
+    });
+    syncEnd();
+  };
+  b.querySelector('#tm-end').onclick=()=>{ if(!selId||selId==='monitor') return; const id=selId; selId=null; delete procVals[id]; closeWin(id); renderProcs(); };
+  b.querySelector('#tm-q').oninput=renderProcs;
+  b.querySelectorAll('th[data-sort]').forEach(th=>th.onclick=()=>{ const k=th.dataset.sort; if(sortKey===k) sortDir*=-1; else { sortKey=k; sortDir=k==='name'?1:-1; } renderProcs(); });
+  b.querySelectorAll('.tm-nav-btn').forEach(x=>x.onclick=()=>{
+    b.querySelectorAll('.tm-nav-btn').forEach(y=>y.classList.toggle('on', y===x));
+    const tab=x.dataset.tab;
+    b.querySelector('#tm-processes').hidden=tab!=='processes';
+    b.querySelector('#tm-performance').hidden=tab!=='performance';
+    b.querySelector('#tm-services').hidden=tab!=='services';
+    if(tab==='performance') drawGraph();
+  });
+  b.querySelectorAll('.tm-res-btn').forEach(x=>x.onclick=()=>{
+    b.querySelectorAll('.tm-res-btn').forEach(y=>y.classList.toggle('on', y===x));
+    res=x.dataset.res; b.querySelector('#tm-res-name').textContent=res==='cpu'?'CPU':'Memory';
+    drawGraph();
+  });
+  const cv=b.querySelector('#tm-canvas');
+  const drawGraph=()=>{
+    if(!document.contains(b)) return;
+    const hist=res==='cpu'?cpuHist:memHist;
+    const dpr=window.devicePixelRatio||1;
+    const w=cv.clientWidth, h=cv.clientHeight;
+    if(!w||!h) return;
+    if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){ cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); }
+    const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+    ctx.strokeStyle='rgba(255,255,255,.08)'; ctx.lineWidth=1;
+    [0.25,0.5,0.75].forEach(f=>{ ctx.beginPath(); ctx.moveTo(0,h*f); ctx.lineTo(w,h*f); ctx.stroke(); });
+    ctx.fillStyle='rgba(255,255,255,.45)'; ctx.font='11px system-ui, sans-serif';
+    ctx.fillText('100%',4,12); ctx.fillText('50%',4,h*0.5+4); ctx.fillText('0%',4,h-4);
+    if(hist.length<2) return;
+    const step=w/59;
+    const pts=hist.map((v,i)=>[i*step, h-(v/100)*(h-8)-4]);
+    const grad=ctx.createLinearGradient(0,0,0,h);
+    grad.addColorStop(0,'rgba(96,205,255,.35)'); grad.addColorStop(1,'rgba(96,205,255,0)');
+    ctx.beginPath(); ctx.moveTo(pts[0][0],h); pts.forEach(p=>ctx.lineTo(p[0],p[1])); ctx.lineTo(pts[pts.length-1][0],h); ctx.closePath(); ctx.fillStyle=grad; ctx.fill();
+    ctx.beginPath(); pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.strokeStyle='#60CDFF'; ctx.lineWidth=2; ctx.stroke();
+    if(hoverIdx>=0 && hoverIdx<hist.length){
+      const x=hoverIdx*step, y=h-(hist[hoverIdx]/100)*(h-8)-4;
+      ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke();
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill();
+    }
+  };
+  cv.addEventListener('mousemove',e=>{
+    const r=cv.getBoundingClientRect(); const w=cv.clientWidth;
+    hoverIdx=Math.max(0,Math.min(59,Math.round((e.clientX-r.left)/w*59)));
+    const hist=res==='cpu'?cpuHist:memHist;
+    const tip=b.querySelector('#tm-tip');
+    if(hist[hoverIdx]!=null){ tip.hidden=false; tip.textContent=hist[hoverIdx]+'% · '+(59-hoverIdx)+'s ago'; tip.style.left=Math.min(w-90, Math.max(0, e.clientX-r.left-45))+'px'; tip.style.top='8px'; }
+    drawGraph();
+  });
+  cv.addEventListener('mouseleave',()=>{ hoverIdx=-1; b.querySelector('#tm-tip').hidden=true; drawGraph(); });
   const renderEdge=async()=>{
     const s=await fetchSysinfo();
-    const e=b.querySelector('#mon-edge'); if(!e) return;
-    e.innerHTML='<p>Edge colo <b>'+esc(s.colo||'—')+'</b> · Country <b>'+esc(s.country||'—')+'</b> · ASN <b>'+(s.asn?'AS'+s.asn:'—')+'</b></p><p>TLS <b>'+esc(s.tls||'—')+'</b> · Protocol <b>'+esc(s.protocol||'—')+'</b> · GitHub <b>'+(s.github&&s.github.public_repos!=null?s.github.public_repos+' repos · '+s.github.stars+' stars':'—')+'</b></p>';
-    const h=b.querySelector('#mon-health'); if(h) h.innerHTML=(s.health||[]).map(x=>'<span>'+esc(x.name)+'</span><span><span class="dot" style="background:'+(x.status==='up'?'#2ecc71':'#ef4444')+'"></span> '+x.status+'</span><span class="muted">'+(x.status==='up'?x.ms+' ms':'code '+x.code)+'</span>').join('')||'<p class="muted">No health data.</p>';
+    const e=b.querySelector('#tm-edge'); if(!e) return;
+    e.innerHTML='<p>Edge colo <b>'+esc(s.colo||'—')+'</b> · Country <b>'+esc(s.country||'—')+'</b> · ASN <b>'+(s.asn?'AS'+s.asn:'—')+'</b> · TLS <b>'+esc(s.tls||'—')+'</b> · Protocol <b>'+esc(s.protocol||'—')+'</b> · GitHub <b>'+(s.github&&s.github.public_repos!=null?s.github.public_repos+' repos · '+s.github.stars+' stars':'—')+'</b></p>';
+    const sv=b.querySelector('#tm-svc'); if(sv) sv.innerHTML=(s.health||[]).map(x=>'<tr><td>'+esc(x.name)+'</td><td><span class="dot" style="background:'+(x.status==='up'?'#2ecc71':'#ef4444')+'"></span> '+x.status+'</td><td class="muted">'+(x.status==='up'?x.ms+' ms':'code '+x.code)+'</td></tr>').join('')||'<tr><td colspan="3" class="muted">No health data.</td></tr>';
   };
-  renderEdge();
   const tick=()=>{
     if(!document.contains(b)) return;
     cpu=Math.max(5,Math.min(92,cpu+(Math.random()-0.5)*18));
-    let ram;
     if(performance.memory){ ram=Math.round(performance.memory.usedJSHeapSize/performance.memory.jsHeapSizeLimit*100); }
     else { ram=Math.max(20,Math.min(85,45+Math.round(Math.sin(Date.now()/9000)*15))); }
-    b.querySelector('#mon-cpu').style.width=cpu+'%'; b.querySelector('#mon-cpu-v').textContent=Math.round(cpu)+'%';
-    b.querySelector('#mon-ram').style.width=ram+'%'; b.querySelector('#mon-ram-v').textContent=ram+'%';
-    hist.push(Math.round(cpu)); if(hist.length>30) hist.shift();
-    b.querySelector('#mon-spark').innerHTML=hist.map(v=>'<i style="height:'+Math.max(4,v)+'%\" title="'+v+'%\"></i>').join('');
-    b.querySelector('#mon-procs').innerHTML=Object.keys(windows).map(id=>'<p>▸ '+esc(windows[id].querySelector('.win-title-text').textContent)+' <span class="muted">['+esc(id)+']</span></p>').join('')||'<p class="muted">No windows open.</p>';
+    cpuHist.push(Math.round(cpu)); if(cpuHist.length>60) cpuHist.shift();
+    memHist.push(Math.round(ram)); if(memHist.length>60) memHist.shift();
+    Object.keys(procVals).forEach(id=>{ if(!windows[id]){ delete procVals[id]; return; } const v=procVals[id]; v.cpu=Math.max(0.5,Math.min(60,v.cpu+(Math.random()-0.5)*6)); v.mem=Math.max(0.5,Math.min(45,v.mem+(Math.random()-0.5)*1.5)); });
+    renderProcs();
+    const valEl=b.querySelector('#tm-res-val');
+    if(valEl) valEl.textContent=(res==='cpu'?Math.round(cpu):Math.round(ram))+'%';
+    const st=b.querySelector('#tm-stats');
+    if(st){
+      const up=Math.floor((Date.now()-bootAt)/1000); const upStr=Math.floor(up/60)+'m '+String(up%60).padStart(2,'0')+'s';
+      st.innerHTML=res==='cpu'
+        ?'<span>Utilisation <b>'+Math.round(cpu)+'%</b> (simulated)</span><span>Processes <b>'+Object.keys(windows).length+'</b></span><span>Session uptime <b>'+upStr+'</b></span>'
+        :'<span>In use <b>'+Math.round(ram)+'%</b> (simulated)</span><span>JS heap <b>'+(performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576)+' MB':'—')+'</b></span><span>Session uptime <b>'+upStr+'</b></span>';
+    }
+    if(!b.querySelector('#tm-performance').hidden) drawGraph();
   };
-  tick(); const iv=setInterval(()=>{ if(!document.contains(b)){ clearInterval(iv); return; } tick(); },1000);
+  renderEdge(); renderProcs(); tick();
+  const iv=setInterval(()=>{ if(!document.contains(b)){ clearInterval(iv); return; } tick(); },1000);
   const iv2=setInterval(()=>{ if(!document.contains(b)){ clearInterval(iv2); return; } renderEdge(); },10000);
 }
 /* --- File Search (dedicated app, beyond Ctrl+K) --- */

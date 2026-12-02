@@ -262,16 +262,8 @@ td,th{border-bottom:1px solid var(--border);padding:7px 6px;text-align:left;vert
 .note-item:hover,.note-item.active{background:color-mix(in srgb,var(--green) 12%,transparent)}
 .notes-edit{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
 .notes-edit textarea{flex:1;resize:none}
-.cal-table{width:100%;border-collapse:collapse;text-align:center}
-.cal-table th{color:var(--green2);padding:6px}
-.cal-table td{padding:2px;border:0}
-.cal-day{width:100%;padding:8px 0;background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;cursor:pointer}
-.cal-day:hover{border-color:var(--green)}
-.cal-day.today{background:var(--green);color:#00150a;font-weight:700}
 .mon-bar{height:12px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;overflow:hidden;margin:4px 0 12px}
 .mon-bar i{display:block;height:100%;background:var(--green);transition:width .5s ease}
-.spark{display:flex;align-items:flex-end;gap:2px;height:60px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:6px;margin-bottom:12px}
-.spark i{flex:1;background:var(--green2);opacity:.7;border-radius:2px 2px 0 0;min-height:4px}
 .search-result{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);color:var(--text);padding:9px;cursor:pointer}
 .search-result:hover{background:color-mix(in srgb,var(--green) 12%,transparent)}
 /* --- Control Center: Fedora GNOME quick-settings dropdown (top-right) --- */
@@ -645,3 +637,76 @@ body.kb-open[data-vp="fold"] .window,body.kb-open[data-vp="tablet"] .window{top:
 .pv-actions{display:flex;gap:8px;flex-wrap:wrap}
 .pv-hint{color:var(--muted);font-size:12px;text-align:center;margin:0}
 body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-top:1px solid rgba(255,255,255,.08)}
+/* --- System Monitor, Windows Task Manager style (user, 2026-12-03 IST) --- */
+.tm{display:flex;height:100%;gap:0}
+.tm-nav{width:168px;flex:none;display:flex;flex-direction:column;gap:4px;padding:10px 8px;background:rgba(255,255,255,.04);border-right:1px solid var(--divider);border-radius:10px 0 0 10px}
+.tm-nav-btn{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;background:transparent;border:0;color:var(--text);cursor:pointer;font-size:14px;text-align:left}
+.tm-nav-btn:hover{background:rgba(255,255,255,.08)}
+.tm-nav-btn.on{background:rgba(255,255,255,.14)}
+.tm-main{flex:1;min-width:0;display:flex;flex-direction:column;padding:12px 14px;overflow:auto}
+.tm-toolbar{display:flex;gap:8px;margin-bottom:10px}
+.tm-toolbar input{flex:1}
+.tm-table{width:100%;border-collapse:collapse;font-size:14px}
+.tm-table th{text-align:left;color:var(--text-secondary);font-weight:600;padding:8px;border-bottom:1px solid var(--divider);cursor:pointer;white-space:nowrap;user-select:none}
+.tm-table th:hover{color:var(--text)}
+.tm-table td{padding:8px;border-bottom:1px solid rgba(255,255,255,.04)}
+.tm-table tbody tr{cursor:pointer}
+.tm-table tbody tr:hover{background:rgba(255,255,255,.05)}
+.tm-table tbody tr.sel{background:#383F49}
+.tm-foot{margin-top:10px}
+.tm-perf{display:flex;gap:12px;flex:1;min-height:0}
+.tm-res{display:flex;flex-direction:column;gap:4px;width:118px;flex:none}
+.tm-res-btn{padding:9px 10px;border-radius:8px;background:transparent;border:0;color:var(--text);cursor:pointer;text-align:left;font-size:14px}
+.tm-res-btn:hover{background:rgba(255,255,255,.08)}
+.tm-res-btn.on{background:rgba(255,255,255,.14)}
+.tm-graph{flex:1;min-width:0;display:flex;flex-direction:column}
+.tm-graph-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.tm-graph-head b{font-size:18px}
+.tm-graph-head span{font-size:22px;font-weight:700;color:#60CDFF}
+.tm-canvas-wrap{position:relative}
+#tm-canvas{width:100%;height:220px;background:rgba(0,0,0,.25);border:1px solid var(--divider);border-radius:8px;cursor:crosshair;display:block}
+.tm-tip{position:absolute;background:#1D1F26;border:1px solid var(--window-border);border-radius:6px;padding:3px 8px;font-size:12px;pointer-events:none;white-space:nowrap;z-index:2}
+.tm-stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--text-secondary)}
+.tm-stats b{color:var(--text)}
+.tm-edge{margin-top:12px;padding-top:10px;border-top:1px solid var(--divider);font-size:13px}
+@media (max-width:700px){
+  .tm-nav{width:112px}
+  .tm-nav-btn{font-size:12px;padding:8px 6px}
+  .tm-res{width:84px}
+  #tm-canvas{height:160px}
+}
+/* --- Calendar, macOS style (user, 2026-12-03 IST) --- */
+.macal{display:flex;height:100%;gap:0}
+.macal-side{width:200px;flex:none;padding:14px;background:rgba(255,255,255,.04);border-right:1px solid var(--divider);border-radius:10px 0 0 10px;overflow:auto}
+.macal-side-h{font-size:12px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.5px;margin:14px 0 8px}
+.macal-side-h:first-child{margin-top:0}
+.macal-cal{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px}
+.macal-cal i{width:10px;height:10px;border-radius:50%;background:var(--dot)}
+.macal-big{font-size:56px;font-weight:200;line-height:1;color:#FF3B30;margin:0}
+.macal-todayline{font-size:14px;font-weight:600;margin:6px 0}
+.macal-main{flex:1;min-width:0;display:flex;flex-direction:column;padding:12px 14px;overflow:auto}
+.macal-bar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.macal-bar b{font-size:20px;flex:1}
+.macal-views{display:flex;border:1px solid var(--divider);border-radius:8px;overflow:hidden}
+.macal-views button{background:transparent;border:0;color:var(--text);padding:6px 12px;cursor:pointer;font-size:13px}
+.macal-views button.on{background:rgba(255,255,255,.16)}
+.macal-weekhead{display:grid;grid-template-columns:repeat(7,1fr);font-size:11px;font-weight:700;color:var(--text-secondary);text-align:right;padding:0 6px 6px}
+.macal-month{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.macal-cell{position:relative;min-height:64px;background:rgba(255,255,255,.03);border:1px solid transparent;border-radius:8px;cursor:pointer;padding:6px;color:var(--text)}
+.macal-cell:hover{background:rgba(255,255,255,.08)}
+.macal-cell.other{opacity:.35}
+.macal-cell.sel{background:#383F49}
+.macal-num{position:absolute;top:6px;right:8px;font-size:14px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.macal-num.today{background:#FF3B30;color:#fff;font-weight:700}
+.macal-week{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.macal-cell.week{min-height:120px;display:flex;flex-direction:column;align-items:flex-end}
+.macal-wday{font-size:11px;color:var(--text-secondary);align-self:flex-start}
+.macal-num.big{position:static;width:40px;height:40px;font-size:22px;margin-top:8px}
+.macal-detail{display:flex;gap:16px;align-items:baseline;margin-top:12px;padding-top:10px;border-top:1px solid var(--divider);font-size:14px;flex-wrap:wrap}
+@media (max-width:700px){
+  .macal-side{display:none}
+  .macal-cell{min-height:44px}
+  .macal-cell.week{min-height:84px}
+}
+/* Desktop calendar widget: today is a mac-style red circle, like the Calendar app */
+.wg-cal .today{background:#FF3B30;color:#fff;border-radius:50%;font-weight:700}

@@ -334,14 +334,14 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Calendar: real IST date, today highlighted, prev/next, openCalendar', () => {
     const js = read('js/app.js');
-    for (const needle of ['function openCalendar()', "case 'calendar'", 'Asia/Kolkata', 'istTodayParts', 'cal-day', 'today']) {
+    for (const needle of ['function openCalendar()', "case 'calendar'", 'Asia/Kolkata', 'istTodayParts', 'macal-cell', 'today']) {
       assert.ok(js.includes(needle), `Calendar missing: ${needle}`);
     }
   });
 
   test('System Monitor: 1s updates, labelled demo (not real hardware telemetry), process list', () => {
     const js = read('js/app.js');
-    for (const needle of ['function openMonitor()', "case 'monitor'", 'performance.memory', 'are simulated in your browser', 'mon-edge', 'mon-health', '/api/os/sysinfo', 'mon-spark', 'setInterval']) {
+    for (const needle of ['function openMonitor()', "case 'monitor'", 'performance.memory', 'are simulated in your browser', 'tm-edge', 'tm-svc', '/api/os/sysinfo', 'tm-canvas', 'setInterval']) {
       assert.ok(js.includes(needle), `System Monitor missing: ${needle}`);
     }
   });
@@ -746,7 +746,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('new-app CSS exists (calculator grid, notes layout, calendar, monitor bars, sparkline)', () => {
     const css = read('css/styles.css');
-    for (const needle of ['.calc-grid', '.notes-layout', '.cal-day', '.mon-bar', '.spark', '.search-result']) {
+    for (const needle of ['.calc-grid', '.notes-layout', '.macal-cell', '.tm-table', '#tm-canvas', '.search-result']) {
       assert.ok(css.includes(needle), `css/styles.css is missing: ${needle}`);
     }
   });
@@ -1105,7 +1105,7 @@ describe('v20: Fedora-style boot — GRUB kernel menu, step-by-step log, GDM log
     assert.ok(!html.includes('type="password"'), 'no password input anywhere on the login screen');
     const js = read('js/app.js');
     assert.ok(js.includes("$('#lock-recruiter').onclick=()=>enterOS('recruiter');"), 'Log In still enters Recruiter mode');
-    assert.ok(js.includes("if(bootMode==='recovery'){ setConky(false);"), 'recovery mode is a real minimal-services boot');
+    assert.ok(js.includes("if(bootMode==='recovery'){ conkySessionOff=true; refreshConky();"), 'recovery mode is a real minimal-services boot (widgets off for that session only)');
   });
 
   test('boot plays every load, auto-advance and manual skip are preserved', () => {
@@ -2075,6 +2075,44 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(css.includes('.ag-user img{width:56px;height:56px;border-radius:50%'), 'user avatar is a round photo');
     assert.ok(css.includes('.ag-power{'), 'power row is styled');
     assert.ok(!js.includes("['Projects','projects']") || js.includes("AG_PINNED"), 'no stale dock assertion here');
+  });
+  test('System Monitor is Windows Task Manager style: tabs, canvas graph, sortable processes, End task (user, 2026-12-03 01:05 IST)', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes('tm-nav-btn') && js.includes("data-tab=\"processes\"") && js.includes("data-tab=\"performance\"") && js.includes("data-tab=\"services\""), 'left nav rail has Processes, Performance, Services tabs');
+    assert.ok(js.includes('<canvas id="tm-canvas">'), 'the history graph is a canvas line chart, not chunky bars');
+    assert.ok(js.includes("tm-tip"), 'hovering the graph shows a value tooltip');
+    assert.ok(js.includes('data-sort="name"') && js.includes('data-sort="cpu"') && js.includes('data-sort="mem"'), 'process columns sort by Name, CPU, Memory');
+    assert.ok(js.includes('id="tm-q"'), 'processes are searchable');
+    assert.ok(js.includes("closeWin(id)") && js.includes('id="tm-end"'), 'End task really closes the selected window');
+    assert.ok(js.includes("selId==='monitor'"), 'End task cannot end the System Monitor itself');
+    assert.ok(js.includes('cpuHist.length>60'), 'the graph keeps 60 seconds of history');
+    assert.ok(!js.includes('mon-spark'), 'the chunky bar history is gone');
+    assert.ok(!css.includes('.spark{'), 'the dead spark CSS is gone');
+    assert.ok(css.includes('.tm-table tbody tr.sel'), 'the selected process row is highlighted');
+  });
+  test('Calendar is macOS style: sidebar, red today, Month/Week views, no invented events (user, 2026-12-03 01:05 IST)', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes('macal-side') && js.includes('Calendars'), 'macOS-style sidebar lists Calendars');
+    assert.ok(js.includes("data-v=\"month\"") && js.includes("data-v=\"week\""), 'Month and Week views');
+    assert.ok(js.includes('macal-num') && js.includes("' today'"), 'today gets the red-circle treatment');
+    assert.ok(css.includes('.macal-num.today{background:#FF3B30'), 'today is a red circle with white text');
+    assert.ok(js.includes('No events'), 'no events are invented — the calendar honestly says none are stored');
+    assert.ok(js.includes("other?' other':'"), 'adjacent-month days show dimmed');
+    assert.ok(!js.includes('cal-table'), 'the old plain-table calendar is gone');
+    assert.ok(!css.includes('.cal-day{'), 'the dead old calendar CSS is gone');
+    assert.ok(css.includes('.wg-cal .today{background:#FF3B30'), 'the desktop calendar widget matches with a red today circle');
+  });
+  test('Bell + widgets repair: bell glyph exists; recovery cannot stick widgets off (user, 2026-12-03 01:08 IST)', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("'bell':'<svg"), 'ICONS has a bell glyph — icon(bell) no longer returns empty');
+    assert.ok(js.includes("bi.innerHTML=icon('bell')"), 'the tray bell is filled from the bell glyph');
+    assert.ok(js.includes('let conkySessionOff=false'), 'recovery hide is a session flag');
+    assert.ok(js.includes("if(v==='0' && !localStorage.getItem('ciago_conky_user'))"), 'a stored widgets-off with no deliberate user choice is cleared once');
+    assert.ok(js.includes("localStorage.setItem('ciago_conky_user','1')"), 'the Settings widget toggle records a deliberate choice');
+    assert.ok(js.includes("conkySessionOff=true; refreshConky()"), 'recovery mode hides widgets for this session only');
+    assert.ok(!js.includes("if(bootMode==='recovery'){ setConky(false)"), 'recovery mode no longer writes widgets-off to storage');
   });
   test('taskbar is Windows-like: logo is the launcher, no desktop duplicates (user, 2026-12-02 21:19 IST)', () => {
     const js = read('js/app.js');
