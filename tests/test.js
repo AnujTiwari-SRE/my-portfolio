@@ -1907,6 +1907,7 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(css.includes('.ag-tile .aero-ico{display:flex;margin:0 auto;width:56px;height:56px'), 'app grid tiles are 56px, flex-centred');
     assert.ok(css.includes('#taskbar .dock-item .ico .aero-ico{width:38px;height:38px'), 'taskbar tiles are 38px');
     assert.ok(css.includes('.dicon .aero-ico{display:flex;margin:0 auto;width:48px;height:48px'), 'desktop tiles are 48px, flex-centred');
+  });
   test('every app window opens at the 80% default (monitor, readme, notes, ...)', () => {
     const js = read('js/app.js');
     for (const call of ["openWindow('monitor','System Monitor','')", "openWindow('readme','README.txt', readmeHTML())", "openWindow('notes','Notes','')", "openWindow('calendar','Calendar','')", "openWindow('music','Music Player','')", "openWindow('scheduler','Scheduler Playground — Ciago CNCP', '')", "openWindow('projects','Projects — 8 + Open Source', '')", "openWindow('opensource','Open Source Contributions', '')", "openWindow('company','Ciago Technologies', '')", "openWindow('trash','Trash', '')", "openWindow('guestbook','guestbook.log — /var/log/guestbook.log','')", "openWindow('filesearch','File Search','')"]) {
@@ -1945,6 +1946,5 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(css.includes('.dicon-sym{display:flex;justify-content:center}'), 'desktop folder is flex-centred, no baseline gap');
     assert.ok(css.includes('.dicon .aero-ico{display:flex;margin:0 auto;'), 'desktop tiles are block-level flex, centred');
     assert.ok(css.includes('.ag-avatar{display:block;margin:0 auto;'), 'the app-grid photo is block-level, centred like the tiles');
-  });
   });
 });
