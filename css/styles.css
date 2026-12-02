@@ -94,7 +94,6 @@ button{font:inherit;cursor:pointer}
 .dock-item.active::after,.dock-item.running::after,.dock-item.minimized::after{content:'';position:absolute;left:50%;bottom:1px;transform:translateX(-50%);width:4px;height:4px;border-radius:50%}
 .dock-item.active::after{background:var(--green)}
 .dock-item.running::after,.dock-item.minimized::after{background:rgba(255,255,255,.85)}
-.dock-sep{width:1px;height:28px;background:rgba(255,255,255,.12);margin:0 4px;flex-shrink:0}
 #dock-tip{position:fixed;z-index:70;background:rgba(24,24,27,.95);border:1px solid rgba(255,255,255,.1);color:var(--text);padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600;pointer-events:none;opacity:0;transition:opacity .12s ease;transform:translate(-50%,-100%);white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.4)}
 #app-grid{position:fixed;inset:0;z-index:8000;background:rgba(10,10,10,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);display:none;flex-direction:column;align-items:center;padding:48px 20px 90px;overflow-y:auto}
 #app-grid.open{display:flex}

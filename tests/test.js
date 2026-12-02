@@ -551,9 +551,9 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(css.includes('.dock-item.active::after,.dock-item.running::after,.dock-item.minimized::after'), 'running/focused/minimized dots exist');
     assert.ok(css.includes('width:4px;height:4px;border-radius:50%'), 'running dots are 4px');
     assert.ok(css.includes('.dock-item.minimized .ico{opacity:.5}'), 'minimized apps are dimmed');
-    assert.ok(css.includes('.dock-sep{width:1px;height:28px;background:rgba(255,255,255,.12)'), 'a vertical separator sits before Show Apps');
+    assert.ok(!css.includes('.dock-sep'), 'no separator — it only divided the apps from Show Applications');
     assert.ok(js.includes('const DOCK_ICONS='), 'dock uses the aero icon map (Phase 3)');
-    assert.ok(js.includes("const DOCK_ICONS={home:'files',terminal:'terminal',projects:'projects'"), 'dock map holds aero keys, not image paths');
+    assert.ok(js.includes("const DOCK_ICONS={home:'files',terminal:'terminal',calc:'calc'"), 'dock map holds aero keys, not image paths — and no Projects/README (they live on the desktop)');
     assert.ok(js.includes('aeroIcon(k)'), 'dock renders squircle glass aero tiles');
     assert.ok(js.includes("projects:['#A78BFA','#6366F1']"), 'Projects tile is the purple-blue gradient');
     assert.ok(js.includes("calc:['#FBBF24','#EA580C']"), 'Calculator tile is the orange gradient');
@@ -561,9 +561,9 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes("calendar:['#F87171','#DC2626']"), 'Calendar tile is the red gradient');
     assert.ok(js.includes("monitor:['#2DD4BF','#0F766E']"), 'Monitor tile is the teal gradient');
     assert.ok(js.includes("music:['#FB7185','#BE123C']"), 'Music tile is the rose gradient');
-    assert.ok(js.includes('data-apps="1"'), 'Show Applications button exists at the end of the dock');
-    assert.ok(js.includes("icon('appGrid')"), 'Show Applications uses the real view-app-grid-symbolic icon');
-    assert.ok(js.includes('function toggleAppGrid()'), 'Show Applications toggles the App Grid overlay');
+    assert.ok(!js.includes('data-apps="1"'), 'no Show Applications button — the Ciago logo opens the grid');
+    assert.ok(js.includes("ts.onclick=()=>toggleAppGrid()"), 'the Ciago logo (task-start) opens the App Grid overlay');
+    assert.ok(js.includes('function toggleAppGrid()'), 'the App Grid overlay still exists');
     assert.ok(js.includes('function syncDockDots()'), 'dock dots sync focused/running/minimized state');
     assert.ok(js.includes("aria-label=\"'+l+'\""), 'dock items carry aria-labels (the custom tip shows them; the native title tooltip no longer doubles them)');
     assert.ok(css.includes('#taskbar{display:none'), 'the old bottom taskbar strip is gone — the dock + top-bar clock replace it');
@@ -642,7 +642,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes('getDisplayMedia'), 'screenshot button must really capture (getDisplayMedia)');
     assert.ok(!js.includes('Quick Settings</h2>'), 'no panel title — Fedora has none');
     assert.ok(!js.includes('Launch an app'), 'no app-launcher row — Fedora has none');
-    assert.ok(!js.includes('data-app="'), 'no data-app wiring left (data-apps is the Show Applications button, not the old launcher row)');
+    assert.ok(!js.includes('data-app="'), 'no data-app wiring left (the old launcher row is gone)');
   });
 
   test('Aero icons: squircle tiles for apps, Adwaita symbolics for chrome, no emoji left', () => {
@@ -663,7 +663,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(!js.includes('data-fallback='), 'no img fallback: taskbar icons are inline aero tiles now');
     // The real symbolic icons are inlined (currentColor) for tray/panel/window controls
     // (Step 0: the brand pill no longer uses icon('emblemSys') — it renders the real Ciago OS logo PNG)
-    for (const ic of ["icon('battFull')", "icon('appGrid')"]) {
+    for (const ic of ["icon('battFull')"]) {
       assert.ok(js.includes(ic), `real Adwaita symbolic icon must be wired: ${ic}`);
     }
     assert.ok(!js.includes("icon('winMin')") && !js.includes("icon('winMax')") && !js.includes("icon('winClose')"), 'window controls are Aero traffic-light circles now, not Adwaita icons (Phase 2)');
@@ -759,7 +759,7 @@ describe('GNOME Shell top bar (v15)', () => {
     assert.ok(!html.includes('id="topbar"'), 'no top bar in Aero — the bottom taskbar is the only system bar');
     assert.ok(!css.includes('#topbar{height:36px;'), 'no 36px top-bar rule left');
     assert.ok(!html.includes('id="ws-pill"'), 'no workspace pill');
-    assert.ok(js.includes('function toggleAppGrid()') && js.includes("appsBtn.onclick=()=>toggleAppGrid()"), 'App Grid stays reachable via the taskbar Show Apps button and Super key');
+    assert.ok(js.includes('function toggleAppGrid()') && js.includes("ts.onclick=()=>toggleAppGrid()"), 'App Grid stays reachable via the Ciago logo (task-start) and Super key');
     assert.ok(html.includes('id="clock" class="tb-pill tb-clock"'), 'clock must be a pill in the taskbar');
     assert.ok(html.includes('id="tray" class="tb-pill tb-tray"'), 'tray icons must live in one rounded quick-settings pill in the taskbar');
     assert.ok(html.includes('id="tray-power"'), 'shutdown icon belongs in the unified pill');
@@ -781,7 +781,7 @@ describe('GNOME Shell top bar (v15)', () => {
     assert.ok(js.includes("ck.onclick=e=>{ e.stopPropagation(); toggleCalPopover(); };"), 'clicking the clock pill toggles the popover');
   });
 
-  test('App Grid overlay: Show Applications + workspace pill open it, search filters it', () => {
+  test('App Grid overlay: the Ciago logo opens it, search filters it', () => {
     const js = read('js/app.js');
     const html = read('index.html');
     const css = read('css/styles.css');
@@ -792,7 +792,7 @@ describe('GNOME Shell top bar (v15)', () => {
       assert.ok(js.includes(needle), `app grid missing: ${needle}`);
     }
     assert.ok(!js.includes("ws.onclick"), 'no workspace-pill wiring left (App Grid opens from the dock and Super key)');
-    assert.ok(js.includes("appsBtn.onclick=()=>toggleAppGrid();"), 'Show Applications button opens the grid');
+    assert.ok(js.includes("ts.onclick=()=>toggleAppGrid();"), 'the Ciago logo opens the grid');
   });
 });
 
@@ -857,7 +857,7 @@ describe('v16 fixes (browser verification 2026-11-28 20:55 IST)', () => {
   test('App Grid actually opens: no inline display:none on #app-grid, toggle sets style.display', () => {
     const html = read('index.html');
     const js = read('js/app.js');
-    assert.ok(!html.includes('id="app-grid" role="dialog" aria-label="Activities — open windows and applications" style="display:none"'), 'inline style="display:none" on #app-grid beats the .open class in the stylesheet — that is why Show Applications did nothing in v15');
+    assert.ok(!html.includes('id="app-grid" role="dialog" aria-label="Activities — open windows and applications" style="display:none"'), 'inline style="display:none" on #app-grid beats the .open class in the stylesheet — that is why the launcher did nothing in v15');
     assert.ok(js.includes("g.style.display='flex'"), 'toggleAppGrid must set style.display explicitly so the class toggle cannot be overridden');
     assert.ok(js.includes("g.style.display='none'"), 'hideAppGrid must set style.display explicitly');
     assert.ok(js.includes("const g=appGridEl(); if(!g) return;"), 'toggleAppGrid must guard a missing grid element');
@@ -1930,7 +1930,6 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     const js = read('js/app.js');
     assert.ok(!js.includes("title=\"'+l+'\""), 'dock items carry no native title attribute');
     assert.ok(js.includes("tip.textContent=b.getAttribute('aria-label')"), 'the custom tip reads the aria-label');
-    assert.ok(js.includes('aria-label="Show Applications"'), 'the Show Applications button uses aria-label too');
   });
   test('icons are accurately aligned: folder fills its box, tiles flex-centred, glyphs same visual size', () => {
     const js = read('js/app.js');
@@ -1954,5 +1953,14 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(!js2.includes('magRaf'), 'the dock magnification (icons growing + lifting near the cursor) is gone');
     assert.ok(!js2.includes("classList.add('launch')"), 'no launch bounce on click');
     assert.ok(!css.includes('dockBounce'), 'no dockBounce animation left in the CSS');
+  });
+  test('taskbar is Windows-like: logo is the launcher, no desktop duplicates (user, 2026-12-02 21:19 IST)', () => {
+    const js = read('js/app.js');
+    assert.ok(!js.includes("['Projects','projects']"), 'Projects is not on the taskbar — it lives on the desktop');
+    assert.ok(!js.includes("['README.txt','readme']"), 'README.txt is not on the taskbar — it lives on the desktop');
+    assert.ok(!js.includes('data-apps="1"'), 'no Show Applications grid button on the taskbar');
+    assert.ok(js.includes("ts.onclick=()=>toggleAppGrid()"), 'the Ciago logo opens the app grid, like the Windows Start button');
+    assert.ok(js.includes("['Home','home']"), 'Home (Files) stays pinned');
+    assert.ok(js.includes("['Contact','contact']"), 'Contact stays pinned');
   });
 });
