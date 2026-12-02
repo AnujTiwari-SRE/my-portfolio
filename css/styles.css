@@ -108,7 +108,7 @@ button{font:inherit;cursor:pointer}
 .ic{width:1.2em;height:1.2em;vertical-align:-.2em}
 #bg-emblem{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);font-size:28vw;font-weight:900;line-height:1;color:rgba(0,255,156,.05);text-shadow:0 0 80px rgba(0,255,156,.10);letter-spacing:-.05em;pointer-events:none;z-index:1;user-select:none;font-family:'Adwaita Mono','JetBrains Mono',ui-monospace,Menlo,Consolas,monospace}
 #windows{flex:1;position:relative;overflow:hidden}
-.window{position:absolute;background:rgba(35,38,51,.88);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);border:1px solid rgba(255,255,255,.16);border-radius:10px;box-shadow:0 20px 50px rgba(0,0,0,.65);display:flex;flex-direction:column;min-width:320px;min-height:200px;max-width:calc(100vw - 16px);max-height:calc(100vh - 96px);overflow:hidden;transition:box-shadow .2s ease}
+.window{position:absolute;background:rgba(35,38,51,.78);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);border:1px solid rgba(255,255,255,.16);border-radius:10px;box-shadow:0 20px 50px rgba(0,0,0,.65);display:flex;flex-direction:column;min-width:320px;min-height:200px;max-width:calc(100vw - 16px);max-height:calc(100vh - 96px);overflow:hidden;transition:box-shadow .2s ease}
 .window:focus-within{box-shadow:0 20px 50px rgba(0,0,0,.65),0 0 24px color-mix(in srgb,var(--green) 12%,transparent)}
 .window.max{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0}
 .win-title{height:42px;background:rgba(38,45,55,.7);display:flex;align-items:stretch;gap:0;padding:0;cursor:grab;flex-shrink:0;user-select:none;border-bottom:1px solid rgba(255,255,255,.08);position:relative}
@@ -164,16 +164,17 @@ label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
 .task-btn.active{border-color:var(--green);color:var(--green2)}
 .term-window{background:transparent}
 .term-window .win-body{background:transparent;padding:0}
-.term-window .win-title-text{left:150px}
+.term-window .win-title-text{left:186px}
 #term{height:100%;display:flex;flex-direction:column}
-#term.term-kali{background:rgba(19,21,26,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-#term.term-adwaita{background:#18181b}
+#term.term-kali{background:rgba(19,21,26,.55);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#term.term-adwaita{background:rgba(24,24,27,.55)}
 #term-tabs{display:flex;gap:4px;padding:8px 10px 0;flex-wrap:wrap}
 .term-tab{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:var(--muted);border-radius:8px 8px 0 0;padding:5px 10px;font-size:12px;font-family:'Adwaita Mono','JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;cursor:pointer}
 .term-tab.on{background:rgba(255,255,255,.12);color:var(--text)}
 .term-tab b{margin-left:6px;opacity:.7;padding:2px 6px;border-radius:4px}
 .term-tab b:hover{opacity:1;color:#ff7a6e}
 .term-hdr-left{display:flex;align-items:center;gap:6px;margin-left:10px;flex-shrink:0}
+.term-hdr-left{position:absolute;left:76px;top:0;bottom:0;display:flex;align-items:center;gap:8px}
 .term-hdr-left #term-newtab{width:24px;height:24px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:var(--text);font-size:16px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
 .term-hdr-left #term-newtab:hover{background:rgba(255,255,255,.18)}
 #term-theme{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);color:var(--text);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}
@@ -190,7 +191,7 @@ label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
 #term-hl{position:absolute;inset:0;pointer-events:none;white-space:pre;overflow:hidden;font-family:'Adwaita Mono','JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.35;font-variant-ligatures:none;padding:4px 0;color:#f4f4f5}
 #term-input{position:relative;width:100%;background:transparent;border:0;outline:none;padding:4px 0;font-family:'Adwaita Mono','JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.35;font-variant-ligatures:none;color:transparent;caret-color:#2ecc71}
 .file-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
-.file-item{background:transparent;border:0;color:var(--text);padding:10px;border-radius:6px;text-align:center;transition:background .15s ease,transform .15s ease}
+.file-item{background:transparent;border:0;color:var(--text);padding:10px;border-radius:6px;text-align:center;transition:background .15s ease,transform .15s ease;overflow-wrap:break-word}
 .file-item:hover{background:color-mix(in srgb,var(--green) 12%,transparent);transform:translateY(-1px)}
 .file-item .ico{font-size:28px;display:block}
 .file-item .nm{font-size:11px;word-break:break-all}
@@ -551,7 +552,9 @@ body[data-videobg="1"] #conky{backdrop-filter:blur(6px);-webkit-backdrop-filter:
    narrow phone it clipped on BOTH sides: "out - Anuj Kumar Tiw"). It now starts
    at left:12px and truncates on the right, reserving 122px for the 32px buttons. */
 body[data-vp="cover"] .win-title-text,body[data-vp="phone"] .win-title-text,body[data-vp="fold"] .win-title-text,body[data-vp="tablet"] .win-title-text{left:12px;right:122px;justify-content:flex-start}
-body[data-vp="cover"] .term-window .win-title-text,body[data-vp="phone"] .term-window .win-title-text,body[data-vp="fold"] .term-window .win-title-text,body[data-vp="tablet"] .term-window .win-title-text{left:150px}
+body[data-vp="cover"] .term-window .win-title-text,body[data-vp="phone"] .term-window .win-title-text,body[data-vp="fold"] .term-window .win-title-text,body[data-vp="tablet"] .term-window .win-title-text{left:164px}
+body[data-vp="cover"] .term-hdr-left,body[data-vp="phone"] .term-hdr-left,body[data-vp="fold"] .term-hdr-left,body[data-vp="tablet"] .term-hdr-left{left:132px}
+body[data-vp="cover"] #term-theme,body[data-vp="phone"] #term-theme,body[data-vp="fold"] #term-theme,body[data-vp="tablet"] #term-theme{display:none}
 /* 3. mobile home screen: no desktop icons, dock only */
 body[data-vp="cover"] #desktop-icons,body[data-vp="phone"] #desktop-icons{display:none}
 /* phone notification panel: metadata only (app + time + title), no body text — the full cards cover the screen */

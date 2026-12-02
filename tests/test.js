@@ -408,7 +408,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
   test('Window buttons: Aero traffic lights on the left, glass window, centred title', () => {
     const css = read('css/styles.css');
     const js = read('js/app.js');
-    for (const needle of ['.win-title{height:42px;background:rgba(38,45,55,.7)', '.win-title-text{position:absolute', 'left:76px;right:12px', 'justify-content:center', '.win-btns{display:flex;gap:8px', 'position:absolute;left:12px;top:0;bottom:0', 'width:14px;height:14px', 'border-radius:50%', '.win-btns button.close{background:#FC665A', '.win-btns button.min{background:#F8C235', '.win-btns button.max{background:#34C542', '.window{position:absolute;background:rgba(35,38,51,.88)', 'backdrop-filter:blur(24px)', 'border:1px solid rgba(255,255,255,.16)', 'border-radius:10px', 'box-shadow:0 20px 50px rgba(0,0,0,.65)']) {
+    for (const needle of ['.win-title{height:42px;background:rgba(38,45,55,.7)', '.win-title-text{position:absolute', 'left:76px;right:12px', 'justify-content:center', '.win-btns{display:flex;gap:8px', 'position:absolute;left:12px;top:0;bottom:0', 'width:14px;height:14px', 'border-radius:50%', '.win-btns button.close{background:#FC665A', '.win-btns button.min{background:#F8C235', '.win-btns button.max{background:#34C542', '.window{position:absolute;background:rgba(35,38,51,.78)', 'backdrop-filter:blur(24px)', 'border:1px solid rgba(255,255,255,.16)', 'border-radius:10px', 'box-shadow:0 20px 50px rgba(0,0,0,.65)']) {
       assert.ok(css.includes(needle), `Aero window CSS missing: ${needle}`);
     }
     assert.ok(!css.includes('.win-title{height:40px;background:#2a2a2f'), 'old Fedora titlebar is gone');
@@ -684,7 +684,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Fedora shift complete: no hardcoded green surfaces or hover tints left', () => {
     const css = read('css/styles.css');
-    assert.ok(css.includes('.window{position:absolute;background:rgba(35,38,51,.88)'), 'window body must use the Aero glass surface #232633 at 88% with blur (Phase 2)');
+    assert.ok(css.includes('.window{position:absolute;background:rgba(35,38,51,.78)'), 'window body must use the Aero glass surface #232633 at 78% with blur (Phase 2 repair)');
     assert.ok(css.includes('border:1px solid rgba(255,255,255,.16);border-radius:10px'), 'Aero window border is a 1px light line with a 10px radius');
     assert.ok(!css.includes('background:#07120c'), 'no dark-green window background left');
     assert.ok(!css.includes('background:#0d2117'), 'no dark-green title-bar / button background left');
@@ -832,8 +832,8 @@ describe('Kali terminal (v15)', () => {
     for (const needle of ['function newTermTab()', 'function loadTermTab(', 'function closeTermTab(', 'function renderTermTabs()', 'function termSuggest()', 'function renderTermHL()', '#4ade80', '#f87171', '#38bdf8', '#facc15', '#6b7280', 'id="term-theme"', 'Kali Dark', 'Adwaita Dark', "termTheme=termTheme==='kali'?'adwaita':'kali'", "localStorage.setItem('ciago_term_theme'"]) {
       assert.ok(js.includes(needle) || css.includes(needle), `terminal feature missing: ${needle}`);
     }
-    assert.ok(css.includes('#term.term-kali{background:rgba(19,21,26,.92)'), 'Kali Dark surface is translucent with blur');
-    assert.ok(css.includes('#term.term-adwaita{background:#18181b'), 'Adwaita Dark surface is #18181b');
+    assert.ok(css.includes('#term.term-kali{background:rgba(19,21,26,.55);'), 'Kali Dark surface is translucent with blur (Phase 2 repair: 55%, not 92%)');
+    assert.ok(css.includes('#term.term-adwaita{background:rgba(24,24,27,.55)}'), 'Adwaita Dark surface is translucent too (Phase 2 repair)');
     assert.ok(css.includes('#term-hl{position:absolute'), 'highlight overlay sits behind the transparent input');
     assert.ok(css.includes('color:transparent;caret-color:#2ecc71'), 'input text is transparent with a green caret (overlay shows the colours)');
     assert.ok(js.includes("inp.value+=sug; renderTermHL();"), 'Tab / ArrowRight accept the ghost suggestion');
@@ -1686,7 +1686,7 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
     assert.ok(css.includes('body[data-vp="cover"] .win-btns button,body[data-vp="phone"] .win-btns button,body[data-vp="fold"] .win-btns button,body[data-vp="tablet"] .win-btns button{width:32px;height:32px}'), 'the (- [] X) buttons are 32px on cover/phone/fold/tablet, down from 44px');
     assert.ok(!css.includes('body[data-vp="cover"] .win-btns button,body[data-vp="phone"] .win-btns button{width:44px;height:44px}'), 'the old 44px window-button rule is gone (the 44px dock icons are unrelated and stay)');
     assert.ok(css.includes('body[data-vp="cover"] .win-title-text,body[data-vp="phone"] .win-title-text,body[data-vp="fold"] .win-title-text,body[data-vp="tablet"] .win-title-text{left:12px;right:122px;justify-content:flex-start}'), 'the title starts at the left and truncates on the right instead of clipping on both sides');
-    assert.ok(css.includes('body[data-vp="cover"] .term-window .win-title-text,body[data-vp="phone"] .term-window .win-title-text,body[data-vp="fold"] .term-window .win-title-text,body[data-vp="tablet"] .term-window .win-title-text{left:150px}'), 'the terminal title still clears its 150px tab strip');
+    assert.ok(css.includes('body[data-vp="cover"] .term-window .win-title-text,body[data-vp="phone"] .term-window .win-title-text,body[data-vp="fold"] .term-window .win-title-text,body[data-vp="tablet"] .term-window .win-title-text{left:164px}'), 'the terminal title still clears its tab strip (32px lights + new-tab button)');
   });
   test('2c. phone notification panel shows metadata only — no body text', () => {
     const css = read('css/styles.css');
@@ -1735,7 +1735,9 @@ describe('Aero Phase 2: toasts are transient, notify dedupes, toasts sit bottom-
   });
   test('notify() dedupes by title+body so a repeated event is stored once (fix 2)', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes("if(NOTIFS.some(x=>x.title===n.title && x.body===n.body)) return showToastEl(n);"), 'an identical notification is shown once and not re-saved');
+    assert.ok(js.includes("const nkey=n.category==='edge'?n.title:n.title+'|'+n.body;"), 'an "Edge connected" event dedupes by title (the colo varies, same event); others by title+body');
+    assert.ok(js.includes("if(NOTIFS.some(x=>(x.category==='edge'?x.title:x.title+'|'+x.body)===nkey)) return showToastEl(n);"), 'an identical notification is shown once and not re-saved');
+    assert.ok(js.includes('One-time dedupe of notifications stored before the fix'), 'a one-time cleanup dedupes the notifications already stored in the browser');
     assert.ok(js.includes('NOTIFS.unshift(n); NOTIFS=NOTIFS.slice(0,20); saveNotifs();'), 'a new notification is still saved');
   });
   test('toasts sit bottom-right, above the taskbar (fix 3)', () => {
@@ -1782,5 +1784,35 @@ describe('Aero Phase 2: Files side preview pane', () => {
     assert.ok(js.includes("renderPreview(win, f, path);"), 'clicking a file renders its preview');
     assert.ok(js.includes("classList.toggle('selected', x===b)"), 'the selected file is highlighted in the grid');
     assert.ok(!js.includes("body.querySelector('#file-view')"), 'the old inline #file-view under the grid is gone');
+  });
+});
+
+describe('Aero Phase 2 repair: browser verification 2026-12-02 ~17:04 IST', () => {
+  test('Files sets its title on .win-title-text, not the first span (traffic lights survive)', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("win.querySelector('.win-title-text').textContent = 'File Manager — '+path;"), 'renderFiles targets the centred title span');
+    assert.ok(!js.includes("win.querySelector('.win-title span').textContent = 'File Manager"), 'the old selector wiped the traffic-light buttons out of the title bar');
+    assert.ok(js.includes("windows[id].querySelector('.win-title-text').textContent"), 'System Monitor reads the window title from .win-title-text too');
+  });
+  test('Terminal header-left sits after the traffic lights, title clears it', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('.term-hdr-left{position:absolute;left:76px;top:0;bottom:0;display:flex;align-items:center;gap:8px}'), 'the new-tab + theme pill group is absolutely positioned after the lights (12+14+8+14+8+14=70px)');
+    assert.ok(css.includes('.term-window .win-title-text{left:186px}'), 'the terminal title starts right of the header-left group so the "Kali Dark" pill never overlaps the green light');
+  });
+  test('the Terminal inner layer is translucent so the glass shows through', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('#term.term-kali{background:rgba(19,21,26,.55);'), 'the Kali terminal layer is 55% opaque, not 92%');
+    assert.ok(css.includes('#term.term-adwaita{background:rgba(24,24,27,.55)}'), 'the Adwaita terminal layer is 55% opaque, not fully opaque');
+  });
+  test('the generic file icon is a document, not a folder', () => {
+    const js = read('js/app.js');
+    const doc = js.match(/'doc':'<svg[^>]*><path fill="currentColor" d="([^"]+)"/);
+    const file = js.match(/'file':'<svg[^>]*><path fill="currentColor" d="([^"]+)"/);
+    assert.ok(doc && file, 'doc and file icons must both be defined');
+    assert.ok(file[1] === doc[1], 'the file icon uses the document shape (folded corner), not the folder shape');
+  });
+  test('long file names wrap in the Files grid', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('.file-item{') && css.includes('overflow-wrap:break-word'), 'file names like Anuj_Resume.pdf wrap instead of overflowing the grid cell');
   });
 });
