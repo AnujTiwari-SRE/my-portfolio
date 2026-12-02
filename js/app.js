@@ -909,20 +909,23 @@ function renderPreview(win, name, path){
   const meta=fileMeta(name, path);
   const content=fileContent(name, path);
   const isDir=name==='projects';
+  const isProjMd=name.endsWith('.md') && D.projects.some(x=>x.slug+'.md'===name);
+  const isResume=name==='Anuj_Resume.pdf';
+  const openLabel=isProjMd?'Open Project':isResume?'View PDF':'Open in VS Code';
   const rows=[['Type',meta.type],['Size',meta.size],['Created',meta.created],['Modified',meta.modified],['Last Opened',meta.opened],['Git Status','<span class="pv-gitdot"></span> '+esc(meta.git)],['Permissions',meta.perms]];
   pane.innerHTML='<div class="pv-codebox"><pre>'+highlightCode(content, name)+'</pre></div>'
     +'<div class="pv-head"><span class="pv-ico">'+(isDir?icon('folder'):icon('file'))+'</span><div><b>'+esc(name)+'</b><span>'+esc(meta.type)+' — '+esc(meta.size)+'</span></div></div>'
     +'<h3>Information</h3><div class="pv-info">'+rows.map(([k,v])=>'<div class="pv-row"><span>'+k+'</span><span>'+v+'</span></div>').join('')+'</div>'
-    +'<h3>Quick Actions</h3><div class="pv-actions"><button class="btn small" data-act="vscode">Open in VS Code</button><button class="btn small" data-act="term">Run in Terminal</button><button class="btn small" data-act="share">Share</button><button class="btn small" data-act="more">More</button></div>'
+    +'<h3>Quick Actions</h3><div class="pv-actions"><button class="btn small" data-act="vscode">'+openLabel+'</button><button class="btn small" data-act="term">Run in Terminal</button><button class="btn small" data-act="share">Share</button><button class="btn small" data-act="more">More</button></div>'
     +'<p class="pv-hint">Press Space to Quick Look fullscreen</p>';
-  pane.querySelector('[data-act="vscode"]').onclick=()=>{ const blob=new Blob([content],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 5000); toast('Downloaded '+name+' — open it in VS Code.'); };
+  pane.querySelector('[data-act="vscode"]').onclick=()=>{ if(isProjMd){ const pr=D.projects.find(x=>x.slug+'.md'===name); if(pr){ openProject(pr.slug); return; } } if(isResume){ openResume(); return; } const blob=new Blob([content],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 5000); toast('Downloaded '+name+' — open it in VS Code.'); };
   pane.querySelector('[data-act="term"]').onclick=()=>{ openTerminal(); const out=document.querySelector('#term-out'); if(out){ print(out, '\n$ cat '+name+'\n'+esc(content)+'\n'); out.scrollTop=out.scrollHeight; } };
   pane.querySelector('[data-act="share"]').onclick=()=>{ if(navigator.clipboard) navigator.clipboard.writeText(content).then(()=>toast('Copied '+name+' to the clipboard.')); else toast('Clipboard unavailable in this browser.'); };
   pane.querySelector('[data-act="more"]').onclick=()=>{ const blob=new Blob([content],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 5000); toast('Downloaded '+name+'.'); };
 }
 function openFiles(path){
   path = path||'/home/anuj';
-  const win = openWindow('files','File Manager — '+path, '', 860, 520);
+  const win = openWindow('files','File Manager — '+path, '');
   renderFiles(win, path);
 }
 function renderFiles(win, path){
@@ -934,14 +937,18 @@ function renderFiles(win, path){
   body.querySelectorAll('[data-resume]').forEach(b=>b.onclick=()=>openResume());
   const up=body.querySelector('[data-up]'); if(up) up.onclick=()=>{ if(path!=='/home/anuj') renderFiles(win, '/home/anuj'); };
   const grid=body.querySelector('.file-grid'); if(grid) grid.addEventListener('click', e=>{ if(e.target===grid){ body.querySelectorAll('.file-item').forEach(x=>x.classList.remove('selected')); const pane=win.querySelector('#file-preview'); if(pane) pane.hidden=true; } });
-  body.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{
+  body.querySelectorAll('[data-f]').forEach(b=>{
     const f=b.dataset.f;
-    body.querySelectorAll('.file-item').forEach(x=>x.classList.toggle('selected', x===b));
-    if(f==='projects'){ renderFiles(win,'/home/anuj/projects'); return; }
-    if(f==='Anuj_Resume.pdf'){ openResume(); return; }
-    if(f==='guestbook.log'){ openGuestbook(); return; }
-    if(f.endsWith('.md')){ const pr=D.projects.find(x=>x.slug+'.md'===f); if(pr){ openProject(pr.slug); return; } }
-    renderPreview(win, f, path);
+    b.onclick=()=>{
+      body.querySelectorAll('.file-item').forEach(x=>x.classList.toggle('selected', x===b));
+      if(f==='projects'){ renderFiles(win,'/home/anuj/projects'); return; }
+      renderPreview(win, f, path);
+    };
+    b.ondblclick=()=>{
+      if(f==='Anuj_Resume.pdf'){ openResume(); return; }
+      if(f==='guestbook.log'){ openGuestbook(); return; }
+      if(f.endsWith('.md')){ const pr=D.projects.find(x=>x.slug+'.md'===f); if(pr){ openProject(pr.slug); return; } }
+    };
   });
 }
 /* ---------- Projects GUI ---------- */

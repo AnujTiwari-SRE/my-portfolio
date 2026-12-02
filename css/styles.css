@@ -110,7 +110,7 @@ button{font:inherit;cursor:pointer}
 #windows{flex:1;position:relative;overflow:hidden}
 .window{position:absolute;background:rgba(35,38,51,.78);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);border:1px solid rgba(255,255,255,.16);border-radius:10px;box-shadow:0 20px 50px rgba(0,0,0,.65);display:flex;flex-direction:column;min-width:320px;min-height:200px;max-width:calc(100vw - 16px);max-height:calc(100vh - 96px);overflow:hidden;transition:box-shadow .2s ease}
 .window:focus-within{box-shadow:0 20px 50px rgba(0,0,0,.65),0 0 24px color-mix(in srgb,var(--green) 12%,transparent)}
-.window.max{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0}
+.window.max{left:0!important;top:0!important;width:100%!important;height:calc(100vh - 60px)!important;max-width:100%!important;max-height:calc(100vh - 60px)!important;border-radius:0}
 .win-title{height:42px;background:rgba(38,45,55,.7);display:flex;align-items:stretch;gap:0;padding:0;cursor:grab;flex-shrink:0;user-select:none;border-bottom:1px solid rgba(255,255,255,.08);position:relative}
 .win-title-text{position:absolute;left:76px;right:12px;top:0;bottom:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;display:flex;align-items:center;justify-content:center}
 .win-btns{display:flex;gap:8px;align-items:center;flex-shrink:0;position:absolute;left:12px;top:0;bottom:0;margin-left:0;padding-right:0}
@@ -197,7 +197,7 @@ label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
 .file-item .nm{font-size:11px;word-break:break-all}
 .file-layout{display:flex;gap:0;height:100%}
 .sidebar{width:150px;border-right:1px solid var(--border);padding:10px;flex-shrink:0}
-.sidebar button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);padding:7px}
+.sidebar button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);padding:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sidebar button:hover{color:var(--green2)}
 .file-main{flex:1;padding:12px;overflow:auto}
 .crumbs{margin-bottom:10px;color:var(--muted)}

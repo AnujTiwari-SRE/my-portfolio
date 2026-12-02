@@ -1832,3 +1832,37 @@ describe('Files preview pane hides when no file is selected (user, 2026-12-02)',
     assert.ok(js.includes("x.classList.remove('selected')"), 'deselecting clears the file highlight too');
   });
 });
+
+describe('Preview pane shows for every file + window size fixes (user, 2026-12-02 19:07/19:09 IST)', () => {
+  test('single click on any file previews it; opening moves to double-click', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("b.ondblclick=()=>{"), 'opening a file (project / resume / guestbook) happens on double-click now');
+    assert.ok(js.includes("if(f==='Anuj_Resume.pdf'){ openResume(); return; }"), 'double-click on the resume opens the PDF viewer');
+    assert.ok(js.includes("if(f.endsWith('.md')){ const pr=D.projects.find(x=>x.slug+'.md'===f); if(pr){ openProject(pr.slug); return; } }"), 'double-click on a project .md opens the project');
+    // Single click must NOT return early for those files — it must reach renderPreview.
+    const handler = js.slice(js.indexOf("body.querySelectorAll('[data-f]').forEach(b=>{"), js.indexOf('b.ondblclick'));
+    assert.ok(handler.includes('renderPreview(win, f, path);'), 'single click always reaches renderPreview');
+    assert.ok(!handler.includes('openResume()'), 'single click no longer opens the resume');
+    assert.ok(!handler.includes('openProject('), 'single click no longer opens a project');
+  });
+  test('the preview pane first Quick Action opens the project / PDF for those files', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("const openLabel=isProjMd?'Open Project':isResume?'View PDF':'Open in VS Code';"), 'the first Quick Action is labelled Open Project / View PDF for those files');
+    assert.ok(js.includes("data-act=\"vscode\">'+openLabel+'"), 'the label is concatenated into the button, not printed literally');
+    assert.ok(js.includes("if(isProjMd){ const pr=D.projects.find(x=>x.slug+'.md'===name); if(pr){ openProject(pr.slug); return; } }"), 'the first Quick Action opens the project for a project .md');
+    assert.ok(js.includes("if(isResume){ openResume(); return; }"), 'the first Quick Action opens the PDF viewer for the resume');
+  });
+  test('a maximised window truly fills the screen above the taskbar', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('.window.max{left:0!important;top:0!important;width:100%!important;height:calc(100vh - 60px)!important;max-width:100%!important;max-height:calc(100vh - 60px)!important;border-radius:0}'), 'the maximised rule overrides the .window max-height (100vh-96px) and max-width (100vw-16px) caps that left a gap');
+  });
+  test('the Files window opens at the 80% default again, not pinned to 860x520', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("openWindow('files','File Manager — '+path, '')"), 'openFiles passes no fixed size, so openWindow falls back to its 80% default');
+    assert.ok(!js.includes("openWindow('files','File Manager — '+path, '', 860, 520)"), 'the 860x520 pin that made Files open too small is gone');
+  });
+  test('sidebar labels stay on one line (Anuj_Resume.pdf no longer wraps)', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('.sidebar button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);padding:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'), 'a long sidebar label truncates with an ellipsis instead of wrapping onto two lines');
+  });
+});
