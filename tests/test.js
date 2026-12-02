@@ -1453,15 +1453,12 @@ describe('Step 2 — macOS spring animations + optional macOS theme', () => {
     assert.ok(css.includes('.window.dragging{box-shadow:0 60px 130px rgba(0,0,0,.85);'), 'drag shadow is clearly deeper than rest (0 20px 50px / .65): 0 60px 130px / .85 — pixel-measured as applying but too subtle at 0 40px 100px / .8');
     assert.ok(css.includes('will-change:transform'), 'the dragging window is promoted to its own compositor layer');
   });
-  test('dock magnifies on hover (pointer:fine, rAF-throttled) and bounces on launch', () => {
+  test('dock does NOT magnify or bounce (user, 2026-12-02 21:14 IST — supersedes the old Step 2 magnification test)', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
-    assert.ok(js.includes("matchMedia('(pointer:fine)')"), 'magnification is mouse-only');
-    assert.ok(js.includes('requestAnimationFrame'), 'magnification is rAF-throttled (INP)');
-    assert.ok(js.includes("b.querySelector('.ico').style.transform='translateY(-'"), 'icons lift + scale by cursor distance');
-    assert.ok(js.includes("b.classList.add('launch')"), 'launch adds .launch');
-    assert.ok(css.includes('.dock-item.launch .ico{animation:dockBounce .5s cubic-bezier(0.22,1,0.36,1)}'), 'launch bounce uses the spring curve');
-    assert.ok(css.includes('@keyframes dockBounce{0%{transform:scale(1)}30%{transform:scale(1.28) translateY(-10px)}60%{transform:scale(.94)}100%{transform:scale(1)}}'), 'bounce keyframes are transform-only');
+    assert.ok(!js.includes('magRaf'), 'no dock magnification handler left');
+    assert.ok(!js.includes("classList.add('launch')"), 'no launch bounce on click');
+    assert.ok(!css.includes('dockBounce'), 'no dockBounce animation left in the CSS');
   });
   test('optional macOS theme: traffic lights, frosted titlebar, translucent dock, SF type', () => {
     const js = read('js/app.js');
@@ -1939,7 +1936,7 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     const js = read('js/app.js');
     const css = read('css/styles.css');
     assert.ok(js.includes('viewBox="2 3 20 17"'), 'the glossy folder viewBox is tight to the drawn shape, so it fills its box');
-    assert.ok(css.includes('.dicon-sym .ic{width:56px;height:48px'), 'the desktop folder is 56 wide and 48 tall — same height as the 48px tiles, its natural folder ratio');
+    assert.ok(css.includes('.dicon-sym .ic{width:52px;height:44px'), 'the desktop folder is 52 wide and 44 tall — a touch smaller than the 48px tiles, its natural folder ratio');
     assert.ok(css.includes('.dock-item .ico{display:flex;align-items:center;justify-content:center}'), 'taskbar icons are flex-centred, not on the text baseline');
     assert.ok(css.includes('#taskbar .dock-item{width:48px;padding:3px 0}'), 'taskbar buttons have symmetric padding');
     assert.ok(js.includes("aero-g24"), 'aeroIcon tags 24px glyphs');
@@ -1953,5 +1950,9 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(!css.includes('translateY(-4px) scale(1.1)'), 'the hover lift + scale is gone');
     assert.ok(css.includes('.dock-item:hover{background:rgba(255,255,255,.12)}'), 'hover is just a background highlight, like Windows');
     assert.ok(!css.includes('transition:transform .18s cubic-bezier(.34,1.56,.64,1)'), 'no springy transform transition on the dock items');
+    const js2 = read('js/app.js');
+    assert.ok(!js2.includes('magRaf'), 'the dock magnification (icons growing + lifting near the cursor) is gone');
+    assert.ok(!js2.includes("classList.add('launch')"), 'no launch bounce on click');
+    assert.ok(!css.includes('dockBounce'), 'no dockBounce animation left in the CSS');
   });
 });

@@ -666,11 +666,7 @@ function buildDock(){
   const dock=$('#taskbar-apps'), tip=$('#dock-tip');
   dock.onmouseover=(e)=>{ const b=e.target.closest('.dock-item'); if(!b||!tip) return; const r=b.getBoundingClientRect(); tip.textContent=b.getAttribute('aria-label')||''; tip.style.top=(r.top-8)+'px'; tip.classList.add('show'); const hw=tip.offsetWidth/2; tip.style.left=Math.max(hw+8,Math.min(innerWidth-hw-8,r.left+r.width/2))+'px'; };
   dock.onmouseout=(e)=>{ if(tip && !e.relatedTarget?.closest?.('.dock-item')) tip.classList.remove('show'); };
-  document.querySelectorAll('#taskbar-apps [data-open]').forEach(b=>b.onclick=()=>{ b.classList.remove('launch'); void b.offsetWidth; b.classList.add('launch'); route(b.dataset.open); });
-  if(dock && matchMedia('(pointer:fine)').matches){ let magRaf=0;
-    dock.addEventListener('mousemove',e=>{ if(magRaf) return; magRaf=requestAnimationFrame(()=>{ magRaf=0; dock.querySelectorAll('.dock-item').forEach(b=>{ const r=b.getBoundingClientRect(); const d=Math.abs(e.clientX-(r.left+r.width/2)); const f=Math.max(0,1-d/90); const s=1+0.32*f; b.querySelector('.ico').style.transform='translateY(-'+((s-1)*22).toFixed(1)+'px) scale('+s.toFixed(3)+')'; }); }); });
-    dock.addEventListener('mouseleave',()=>{ dock.querySelectorAll('.dock-item .ico').forEach(i=>{ i.style.transform=''; }); });
-  }
+  document.querySelectorAll('#taskbar-apps [data-open]').forEach(b=>b.onclick=()=>route(b.dataset.open));
   const appsBtn=document.querySelector('#taskbar-apps [data-apps]'); if(appsBtn) appsBtn.onclick=()=>toggleAppGrid();
 }
 /* ---------- Activities overview / App Grid (Show Applications) ---------- */
