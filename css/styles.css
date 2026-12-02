@@ -77,17 +77,19 @@ button{font:inherit;cursor:pointer}
 .dock-item{background:transparent;border:0;color:var(--text);width:56px;padding:4px 0 6px;border-radius:14px;text-align:center;transition:transform .18s cubic-bezier(.34,1.56,.64,1),background .15s ease;position:relative;flex-shrink:0}
 .dock-item:hover{background:rgba(255,255,255,.12);transform:translateY(-4px) scale(1.1)}
 .dock-item.active{background:rgba(255,255,255,.1)}
-.dock-item .ico{display:block}
+.dock-item .ico{display:flex;align-items:center;justify-content:center}
 .dock-item .ico svg{width:44px;height:44px}
 .dock-item .ico img{width:44px;height:44px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
 .aero-ico{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:linear-gradient(155deg,var(--g1),var(--g2));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -8px 14px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.45);flex:none}
 .aero-ico .ic{width:56%;height:56%}
+.aero-ico.aero-g24 .ic{width:72%;height:72%}
 .dock-item .ico .aero-ico{width:44px;height:44px}
 #taskbar .dock-item .ico .aero-ico{width:38px;height:38px;border-radius:10px}
-.ag-tile .aero-ico{width:56px;height:56px;border-radius:14px}
-.dicon .aero-ico{width:48px;height:48px;border-radius:12px}
+.ag-tile .aero-ico{display:flex;margin:0 auto;width:56px;height:56px;border-radius:14px}
+.dicon .aero-ico{display:flex;margin:0 auto;width:48px;height:48px;border-radius:12px}
+.dicon-sym{display:flex;justify-content:center}
 .dock-avatar{width:38px;height:38px;border-radius:10px;object-fit:cover;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
-.ag-avatar{width:56px;height:56px;border-radius:14px;object-fit:cover;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+.ag-avatar{display:block;margin:0 auto;width:56px;height:56px;border-radius:14px;object-fit:cover;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
 .dock-item.minimized .ico{opacity:.5}
 .dock-item.active::after,.dock-item.running::after,.dock-item.minimized::after{content:'';position:absolute;left:50%;bottom:1px;transform:translateX(-50%);width:4px;height:4px;border-radius:50%}
 .dock-item.active::after{background:var(--green)}
@@ -165,7 +167,7 @@ label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
 #taskbar-right{display:flex;align-items:center;gap:10px;margin-left:auto;flex-shrink:0}
 #taskbar-right #task-status{font-size:12px;white-space:nowrap}
 #taskbar.taskbar-on-top{z-index:8001}
-#taskbar .dock-item{width:48px;padding:2px 0 4px}
+#taskbar .dock-item{width:48px;padding:3px 0}
 #taskbar .dock-item .ico svg,#taskbar .dock-item .ico img{width:38px;height:38px}
 .task-btn{background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:4px;font-size:12px;transition:border-color .15s ease,color .15s ease}
 .task-btn:hover{border-color:var(--green);color:var(--green2)}
@@ -229,6 +231,10 @@ td,th{border-bottom:1px solid var(--border);padding:7px 6px;text-align:left;vert
 .calc-grid button{background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:14px 0;font-size:16px;border-radius:6px;cursor:pointer}
 .calc-grid button:hover{background:color-mix(in srgb,var(--green) 18%,transparent);border-color:var(--green)}
 .calc-grid button.calc-eq{background:var(--green);color:#00150a;font-weight:700}
+.calc-body{display:flex;flex-direction:column}
+.calc-body #calc-display{background:transparent;border:0;outline:none;color:var(--text);font-size:30px;text-align:right;padding:6px 2px;margin-bottom:12px}
+.calc-body .calc-grid{flex:1;grid-auto-rows:1fr;margin-top:0}
+.calc-body .calc-grid button{padding:0;font-size:18px;border-radius:8px}
 .notes-layout{display:flex;gap:12px;height:calc(100% - 70px)}
 .notes-list{width:180px;flex-shrink:0;overflow:auto;border-right:1px solid var(--border);padding-right:8px}
 .note-item{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);color:var(--text);padding:8px;cursor:pointer;border-radius:4px}

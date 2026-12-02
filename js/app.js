@@ -126,7 +126,7 @@ document.addEventListener('keyup', e=>{ if(e.key==='Meta'&&__metaDownAt&&!__meta
 const ICONS={
  'home':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 .363281c-.5 0-1 .167969-1.40625.507813L2.128906 4.59375C1.414062 5.1875 1 6.070312 1 7v6c0 1.65625 1.34375 3 3 3h8c1.65625 0 3-1.34375 3-3V7c0-.929688-.414062-1.8125-1.128906-2.40625L9.40625.871094C9 .53125 8.5.363281 8 .363281m-.015625 1.996094c.050781-.003906.101563.011719.144531.046875l4.464844 3.722656C12.851562 6.34375 13 6.664062 13 7v6c0 .5625-.4375 1-1 1h-2V9c0-.554688-.445312-1-1-1H7c-.554688 0-1 .445312-1 1v5H4c-.5625 0-1-.4375-1-1V7c0-.335938.148438-.65625.40625-.871094L7.871094 2.40625c.035156-.027344.074218-.042969.113281-.046875m0 0"/></svg>',
  'terminal':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5 10 12l-3 2.5"/><path d="M12.5 14.5H17"/></svg>',
- 'folder':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#3E8FD0" d="M2 6.5V5a2 2 0 0 1 2-2h5.2l1.8 2.5h9a2 2 0 0 1 2 2v1H2z"/><path fill="#67C2F0" d="M2 8.5h20V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/><path fill="#fff" opacity=".32" d="M3.2 9.7h17.6v1.8H3.2z"/></svg>',
+ 'folder':'<svg class="ic" viewBox="1 2 22 19" aria-hidden="true"><path fill="#3E8FD0" d="M2 6.5V5a2 2 0 0 1 2-2h5.2l1.8 2.5h9a2 2 0 0 1 2 2v1H2z"/><path fill="#67C2F0" d="M2 8.5h20V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/><path fill="#fff" opacity=".32" d="M3.2 9.7h17.6v1.8H3.2z"/></svg>',
  'folderW':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.5l2 2.5H18a2.5 2.5 0 0 1 2.5 2.5v6A2.5 2.5 0 0 1 18 18.5H6A2.5 2.5 0 0 1 3.5 16Z"/></svg>',
  'calculator':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="3" width="13" height="18" rx="2"/><path d="M8.5 7.5h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01"/></svg>',
  'note':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19.5 6.2 15.8 15.5 6.5a2.1 2.1 0 0 1 3 3L9.2 18.8Z"/><path d="M13.5 8.5l3 3"/></svg>',
@@ -190,7 +190,7 @@ const AERO_GRAD={
  doc:['#FFFFFF','#CBD5E1']
 };
 const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc'};
-function aeroIcon(id){ const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='doc'||id==='resume')?'#2563EB':'#fff'; return '<span class="aero-ico" style="--g1:'+g[0]+';--g2:'+g[1]+';color:'+ink+'">'+icon(AERO_GLYPH[id]||'grid')+'</span>'; }
+function aeroIcon(id){ const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='doc'||id==='resume')?'#2563EB':'#fff'; const gl=icon(AERO_GLYPH[id]||'grid'); const g24=gl.includes('viewBox="0 0 24 24"'); return '<span class="aero-ico'+(g24?' aero-g24':'')+'" style="--g1:'+g[0]+';--g2:'+g[1]+';color:'+ink+'">'+gl+'</span>'; }
 function updateTray(){
   const w=$('#tray-wifi'), bt=$('#tray-batt'), v=$('#tray-vol');
   const wifiOn=cc.wifi && !cc.airplane && navigator.onLine;
@@ -456,7 +456,7 @@ function deskRestore(path){
   return deskMoveEntry(path, dest);
 }
 function openTrash(){
-  const win=openWindow('trash','Trash', '', 640, 420);
+  const win=openWindow('trash','Trash', '');
   renderTrash(win);
 }
 function renderTrash(win){
@@ -586,7 +586,7 @@ document.addEventListener('click', e=>{ const m=ctxMenuEl(); if(m&&m.classList.c
 document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ hideIconMenu(); hideCtxMenu(); } });
 /* ---------- Guestbook window (live /api/os/guestbook) ---------- */
 async function openGuestbook(){
-  const win=openWindow('guestbook','guestbook.log — /var/log/guestbook.log','',620,460);
+  const win=openWindow('guestbook','guestbook.log — /var/log/guestbook.log','');
   const b=win.querySelector('.win-body');
   b.innerHTML='<h3>'+icon('note')+' Guestbook — visitors of Ciago OS</h3><p class="muted">Real entries stored on the edge. Sign it here, or in the terminal with <code>echo "hello" &gt;&gt; /var/log/guestbook.log</code>.</p><div id="gb-list"><p class="muted">Loading…</p></div><div class="gb-form"><input id="gb-name" placeholder="Your name" aria-label="Your name"><input id="gb-msg" placeholder="Say hello (max 160 chars)" aria-label="Message"><button class="btn" id="gb-sign">Sign</button></div>';
   const render=async()=>{
@@ -660,11 +660,11 @@ function updateTaskbar(){ const st=$('#task-status'); if(st) st.textContent = (f
 const DOCK_ICONS={home:'files',terminal:'terminal',projects:'projects',calc:'calc',notes:'notes',calendar:'calendar',monitor:'monitor',music:'music',readme:'doc',contact:'avatar'};
 function buildDock(){
   const items=[['Home','home'],['Terminal','terminal'],['Projects','projects'],['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['Monitor','monitor'],['Music','music'],['README.txt','readme'],['Contact','contact']];
-  $('#taskbar-apps').innerHTML = items.map(([l,id])=>{ const k=DOCK_ICONS[id]; const ico=k==='avatar'?'<img class="dock-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="'+l+'" draggable="false">':aeroIcon(k); return '<button class="dock-item" data-open="'+id+'" title="'+l+'"><span class="ico">'+ico+'</span></button>'; }).join('')
+  $('#taskbar-apps').innerHTML = items.map(([l,id])=>{ const k=DOCK_ICONS[id]; const ico=k==='avatar'?'<img class="dock-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="'+l+'" draggable="false">':aeroIcon(k); return '<button class="dock-item" data-open="'+id+'" aria-label="'+l+'"><span class="ico">'+ico+'</span></button>'; }).join('')
     +'<span class="dock-sep" aria-hidden="true"></span>'
-    +'<button class="dock-item" data-apps="1" title="Show Applications"><span class="ico">'+icon('appGrid')+'</span></button>';
+    +'<button class="dock-item" data-apps="1" aria-label="Show Applications"><span class="ico">'+icon('appGrid')+'</span></button>';
   const dock=$('#taskbar-apps'), tip=$('#dock-tip');
-  dock.onmouseover=(e)=>{ const b=e.target.closest('.dock-item'); if(!b||!tip) return; const r=b.getBoundingClientRect(); tip.textContent=b.title; tip.style.top=(r.top-8)+'px'; tip.classList.add('show'); const hw=tip.offsetWidth/2; tip.style.left=Math.max(hw+8,Math.min(innerWidth-hw-8,r.left+r.width/2))+'px'; };
+  dock.onmouseover=(e)=>{ const b=e.target.closest('.dock-item'); if(!b||!tip) return; const r=b.getBoundingClientRect(); tip.textContent=b.getAttribute('aria-label')||''; tip.style.top=(r.top-8)+'px'; tip.classList.add('show'); const hw=tip.offsetWidth/2; tip.style.left=Math.max(hw+8,Math.min(innerWidth-hw-8,r.left+r.width/2))+'px'; };
   dock.onmouseout=(e)=>{ if(tip && !e.relatedTarget?.closest?.('.dock-item')) tip.classList.remove('show'); };
   document.querySelectorAll('#taskbar-apps [data-open]').forEach(b=>b.onclick=()=>{ b.classList.remove('launch'); void b.offsetWidth; b.classList.add('launch'); route(b.dataset.open); });
   if(dock && matchMedia('(pointer:fine)').matches){ let magRaf=0;
@@ -712,7 +712,7 @@ function route(id){
   if(id==='search') return openFileSearch('');
   if(id==='music') return openMusic();
   if(id==='control') return toggleCcPanel();
-  if(id==='readme') return openWindow('readme','README.txt', readmeHTML(), 620, 440);
+  if(id==='readme') return openWindow('readme','README.txt', readmeHTML());
   if(id==='restart'){ location.reload(); return; }
   if(id==='shutdown'){ openWindow('shutdown','Shutdown', '<h2>Ciago OS is off.</h2><p>Your progress is saved on this device.</p><button class="btn" onclick="location.reload()">Power on again</button>', 420, 240); return; }
 }
@@ -949,7 +949,7 @@ function renderFiles(win, path){
 }
 /* ---------- Projects GUI ---------- */
 function openProjects(){
-  const win=openWindow('projects','Projects — 8 + Open Source', '', 760, 500);
+  const win=openWindow('projects','Projects — 8 + Open Source', '');
   const body=win.querySelector('.win-body');
   body.innerHTML='<p class="muted">How to play: 1) Click Open interactive → on a card. 2) Follow the steps inside that demo — pick, click, run. 3) In Terminal you can also type: open 2 (linux-perf-doctor) — then pick a symptom and click Run diagnosis. Private repos are labelled — no dead GitHub links.</p><p><button class="btn small" data-f="all">All</button> <button class="btn small ghost" data-f="ciago">Ciago</button> <button class="btn small ghost" data-f="systems">Systems / SRE</button> <button class="btn small ghost" data-f="web">Web</button> <button class="btn small ghost" data-f="opensource">Open Source</button></p><div class="grid" id="proj-grid"></div><div class="card"><h3>Open Source Contributions</h3><p>'+esc(D.opensource.summary||'')+' — '+ (D.opensource.merged||1) +' / '+ (D.opensource.goalMerged||100) +' merged.</p><button class="btn small" id="os-open">Open PR board →</button></div><div class="card"><h3>Ciago Technologies</h3><p>Founder, 2026–Present · <a href="https://ciagotech.com" target="_blank" rel="noopener">ciagotech.com</a></p><button class="btn small" id="co-open">Open company →</button></div>';
   const render=(f)=>{ body.querySelector('#proj-grid').innerHTML = D.projects.filter(p=>f==='all'||p.tags.includes(f)).map(p=>'<div class="card"><h3>'+esc(p.name)+'</h3><p>'+esc(p.tagline)+'</p><p><span class="badge '+(p.visibility==='private'?'private':'')+'">'+p.visibility+'</span>'+(p.status?'<span class="badge exp">'+esc(p.status)+'</span>':'')+'</p><p class="muted">'+esc(p.stack.join(' · '))+'</p><button class="btn small" data-open="'+p.slug+'">Open interactive →</button></div>').join('') || '<p class="muted">No projects for this filter.</p>';
@@ -961,7 +961,7 @@ function openProjects(){
 }
 function openProject(slug){
   const p=D.projects.find(x=>x.slug===slug); if(!p) return;
-  const win=openWindow('proj-'+slug, p.name, '', 700, 500);
+  const win=openWindow('proj-'+slug, p.name, '');
   const body=win.querySelector('.win-body');
   let links='';
   if(p.githubUrl) links+='<a class="btn" href="'+p.githubUrl+'" target="_blank" rel="noopener">GitHub ↗</a> ';
@@ -1007,7 +1007,7 @@ function schedCalc(localCores,totalCores,urgent){
   return {localUsed,cloud,hybrid,allCloud,saving:+(allCloud-hybrid).toFixed(2),pct: allCloud? Math.round((allCloud-hybrid)/allCloud*1000)/10:0, mode:urgent?'On-Demand':'Spot'};
 }
 function openScheduler(){
-  const win=openWindow('scheduler','Scheduler Playground — Ciago CNCP', '', 700, 500);
+  const win=openWindow('scheduler','Scheduler Playground — Ciago CNCP', '');
   const b=win.querySelector('.win-body');
   b.innerHTML='<h2>Hybrid Scheduler Playground</h2><p>Your browser just became a node. Fill cheap local compute first, split splittable jobs, burst only overflow to cloud.</p><p class="muted">Verified prototype: 16 local cores, 4 jobs totalling 44 cores → $4.40 hybrid vs $7.20 all-cloud, 38.9% saving. Other values use the same illustrative rates (local $0.035/core, cloud $0.16/core, Spot −30% when flexible).</p><label>Local cores: <b id="sc-lv">16</b></label><input type="range" id="sc-local" min="0" max="32" value="16"><label>Total job cores: <b id="sc-tv">44</b></label><input type="range" id="sc-total" min="1" max="100" value="44"><label>Deadline</label><select id="sc-urgent"><option value="flexible">Flexible — Spot</option><option value="urgent">Urgent — On-Demand</option></select><br><button class="btn" id="sc-run">Run scheduler</button><div id="sc-out" style="margin-top:12px"></div>';
   const run=()=>{ const l=+b.querySelector('#sc-local').value, t=+b.querySelector('#sc-total').value, urgent=b.querySelector('#sc-urgent').value==='urgent'; b.querySelector('#sc-lv').textContent=l; b.querySelector('#sc-tv').textContent=t; const r=schedCalc(l,t,urgent);
@@ -1016,18 +1016,18 @@ function openScheduler(){
 }
 /* ---------- Open Source / Company / Resume / Contact / Settings ---------- */
 function openOpensource(){
-  const o=D.opensource; const win=openWindow('opensource','Open Source Contributions', '', 720, 500);
+  const o=D.opensource; const win=openWindow('opensource','Open Source Contributions', '');
   const b=win.querySelector('.win-body');
   b.innerHTML='<h2>Open Source Contributions</h2><p>'+esc(o.summary||'')+'</p><p><b>'+o.merged+' / '+o.goalMerged+' merged PRs</b></p><div class="progress"><i style="width:'+((o.merged/o.goalMerged)*100)+'%"></i></div><p style="margin-top:10px"><button class="btn small" data-f="all">All (11)</button> <button class="btn small ghost" data-f="Merged">Merged</button> <button class="btn small ghost" data-f="Open">Open</button> <a class="btn small ghost" href="'+esc(o.allPrsUrl||'')+'" target="_blank" rel="noopener">All PRs on GitHub ↗</a></p><table id="os-table"><thead><tr><th>PR</th><th>Repo</th><th>What it fixes</th><th>Status</th></tr></thead><tbody></tbody></table>';
   const render=f=>{ b.querySelector('#os-table tbody').innerHTML=o.prs.filter(p=>f==='all'||p.status.startsWith(f)).map(p=>'<tr><td><a href="'+p.url+'" target="_blank" rel="noopener">#'+p.number+'</a></td><td>'+esc(p.repo)+'</td><td>'+esc(p.title)+'</td><td>'+esc(p.status)+'</td></tr>').join(''); };
   render('all'); b.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>render(x.dataset.f));
 }
 function openCompany(){
-  const c=D.company; const win=openWindow('company','Ciago Technologies', '', 680, 480);
+  const c=D.company; const win=openWindow('company','Ciago Technologies', '');
   win.querySelector('.win-body').innerHTML='<h2>'+esc(c.name)+'</h2><p>'+esc(c.role)+' · '+esc(c.period)+' · Founder: '+esc(c.founder)+'</p><p>'+esc(c.tagline)+'</p><p>Website: <a href="'+esc(c.website)+'" target="_blank" rel="noopener">'+esc(c.website)+'</a></p><h3>Products</h3>'+c.products.map(p=>'<div class="card"><h3>'+esc(p.name)+'</h3><p>'+esc(p.desc)+'</p><a href="'+p.url+'" target="_blank" rel="noopener">GitHub ↗</a></div>').join('')+'<p class="muted">GitHub orgs: Ciago-Technologies, ciago-labs.</p>';
 }
-function openResume(){ const win=openWindow('resume','Anuj_Resume.pdf', '<h2>Anuj Kumar Tiwari — Resume</h2><p>'+esc(D.profile.summary||'')+'</p><p>Experience: Jio (Mar–Jul 2026), Microtex (Sep 2025–Feb 2026), Synapsesphere (Sep 2024–Dec 2024). Full details in the PDF.</p><a class="btn" href="public/Anuj_Resume.pdf" target="_blank" rel="noopener">View / Download PDF ↗</a>', 620, 420); }
-function openContact(){ const p=D.profile; const win=openWindow('contact','Contact — Hire Me', '<h2>Contact</h2><p>Email: <a href="mailto:'+esc(p.email)+'">'+esc(p.email)+'</a><br>Alt: <a href="mailto:'+esc(p.emailAlt||'')+'">'+esc(p.emailAlt||'')+'</a><br>Phone: '+esc(p.phone)+'<br>GitHub: <a href="https://github.com/AnujTiwari-Student" target="_blank" rel="noopener">AnujTiwari-Student</a><br>LinkedIn: <a href="https://www.linkedin.com/in/anuj-kumar-tiwari-770a84238" target="_blank" rel="noopener">anuj-kumar-tiwari-770a84238</a><br>Location: '+esc(p.location)+'</p><h3>Hire Me — Ticket #1337</h3><label>Your name / company</label><input id="ct-name" placeholder="e.g. Priya — Acme"><label>Role / message</label><textarea id="ct-msg" rows="3" placeholder="We would like to hire Anuj for…"></textarea><button class="btn" id="ct-send">Send ticket</button><p class="muted">Sends via the Ciago edge mail daemon (queued, Postfix-style receipt) — nothing is sent silently, and your message is never stored beyond the queue.</p>', 600, 500);
+function openResume(){ const win=openWindow('resume','Anuj_Resume.pdf', '<h2>Anuj Kumar Tiwari — Resume</h2><p>'+esc(D.profile.summary||'')+'</p><p>Experience: Jio (Mar–Jul 2026), Microtex (Sep 2025–Feb 2026), Synapsesphere (Sep 2024–Dec 2024). Full details in the PDF.</p><a class="btn" href="public/Anuj_Resume.pdf" target="_blank" rel="noopener">View / Download PDF ↗</a>'); }
+function openContact(){ const p=D.profile; const win=openWindow('contact','Contact — Hire Me', '<h2>Contact</h2><p>Email: <a href="mailto:'+esc(p.email)+'">'+esc(p.email)+'</a><br>Alt: <a href="mailto:'+esc(p.emailAlt||'')+'">'+esc(p.emailAlt||'')+'</a><br>Phone: '+esc(p.phone)+'<br>GitHub: <a href="https://github.com/AnujTiwari-Student" target="_blank" rel="noopener">AnujTiwari-Student</a><br>LinkedIn: <a href="https://www.linkedin.com/in/anuj-kumar-tiwari-770a84238" target="_blank" rel="noopener">anuj-kumar-tiwari-770a84238</a><br>Location: '+esc(p.location)+'</p><h3>Hire Me — Ticket #1337</h3><label>Your name / company</label><input id="ct-name" placeholder="e.g. Priya — Acme"><label>Role / message</label><textarea id="ct-msg" rows="3" placeholder="We would like to hire Anuj for…"></textarea><button class="btn" id="ct-send">Send ticket</button><p class="muted">Sends via the Ciago edge mail daemon (queued, Postfix-style receipt) — nothing is sent silently, and your message is never stored beyond the queue.</p>');
   win.querySelector('#ct-send').onclick=async()=>{ const n=win.querySelector('#ct-name').value||'Hiring manager'; const m=win.querySelector('#ct-msg').value||'I would like to discuss hiring Anuj.'; const btn=win.querySelector('#ct-send'); btn.textContent='Sending…'; btn.disabled=true;
     try{ const r=await fetch('/api/os/mail',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({to:p.email,subject:'Ticket #1337 — Hiring Anuj — '+n,body:m,from:'guest@ciago.local'})});
       const d=await r.json();
@@ -1036,7 +1036,7 @@ function openContact(){ const p=D.profile; const win=openWindow('contact','Conta
       const note=document.createElement('p'); note.innerHTML='<span class="ok">'+esc(d.message)+'</span> — queued on the edge mail daemon. Prefer your own mail app? <a href="mailto:'+esc(p.email)+'?subject='+encodeURIComponent('Ticket #1337 — Hiring Anuj — '+n)+'&body='+encodeURIComponent(m)+'">Open mail app instead</a>'; win.querySelector('.win-body').appendChild(note);
     }catch(e){ btn.textContent='Send ticket'; btn.disabled=false; toast('Mail failed: '+e.message+' — try the mail app link below.'); }
   }; }
-function openSettings(){ const win=openWindow('settings','Settings', '<h2>Settings</h2><label>'+icon('contrast')+' Theme</label><select id="set-theme"><option value="aero">Aero Glass (default)</option><option value="fedora">Fedora Dark</option><option value="parrot">Parrot Green</option><option value="matrix">Matrix</option><option value="amber">Amber Terminal</option><option value="macos">macOS (optional)</option></select><h3>Background</h3><p class="muted">Change the desktop background. Saved in this browser, applied on your next visit.</p><label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="aurora">Aurora — glass waves (default)</option><option value="assassin">Cyber Assassin</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-aurora">Aurora — live wallpaper</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-breach60">Data Breach 60fps — live wallpaper</option><option value="video-custom">Custom video URL…</option></select><label id="set-bg-url-row" style="display:none">Video URL <input id="set-bg-url" type="url" placeholder="https://…/loop.mp4 or .webm" style="width:100%"></label><label>'+icon('grid')+' <input type="checkbox" id="set-scan" style="width:auto"> Scanlines + glow</label><h3>Desktop</h3><p class="muted">Moved here from Quick Settings.</p><button class="btn" id="set-keyboard">'+icon('keyboard')+' On-screen Keyboard: Off</button> <button class="btn" id="set-widget">'+icon('gauge')+' Desktop Widget: On</button> <button class="btn" id="set-layout">'+icon('refresh')+' Reset Layout — minimize all windows</button><p class="muted">Theme, background and Hacker Mode progress are saved in this browser (localStorage).</p><button class="btn" id="set-reset">'+icon('refresh')+' Reset progress / theme</button>', 480, 520);
+function openSettings(){ const win=openWindow('settings','Settings', '<h2>Settings</h2><label>'+icon('contrast')+' Theme</label><select id="set-theme"><option value="aero">Aero Glass (default)</option><option value="fedora">Fedora Dark</option><option value="parrot">Parrot Green</option><option value="matrix">Matrix</option><option value="amber">Amber Terminal</option><option value="macos">macOS (optional)</option></select><h3>Background</h3><p class="muted">Change the desktop background. Saved in this browser, applied on your next visit.</p><label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="aurora">Aurora — glass waves (default)</option><option value="assassin">Cyber Assassin</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-aurora">Aurora — live wallpaper</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-breach60">Data Breach 60fps — live wallpaper</option><option value="video-custom">Custom video URL…</option></select><label id="set-bg-url-row" style="display:none">Video URL <input id="set-bg-url" type="url" placeholder="https://…/loop.mp4 or .webm" style="width:100%"></label><label>'+icon('grid')+' <input type="checkbox" id="set-scan" style="width:auto"> Scanlines + glow</label><h3>Desktop</h3><p class="muted">Moved here from Quick Settings.</p><button class="btn" id="set-keyboard">'+icon('keyboard')+' On-screen Keyboard: Off</button> <button class="btn" id="set-widget">'+icon('gauge')+' Desktop Widget: On</button> <button class="btn" id="set-layout">'+icon('refresh')+' Reset Layout — minimize all windows</button><p class="muted">Theme, background and Hacker Mode progress are saved in this browser (localStorage).</p><button class="btn" id="set-reset">'+icon('refresh')+' Reset progress / theme</button>');
   win.querySelector('#set-theme').value=document.body.dataset.theme||'fedora';
   win.querySelector('#set-theme').onchange=e=>{ document.body.dataset.theme=e.target.value; localStorage.setItem('ciago_theme', e.target.value); };
   const bgStyle=win.querySelector('#set-bg-style');
@@ -1078,10 +1078,10 @@ function calcEval(expr){
   while(ops.length) apply();
   return nums.length===1?nums[0]:NaN;
 }
-function calcHTML(){ return '<h3>'+icon('calculator')+' Calculator</h3><p class="muted">Works offline in your browser. Keyboard: type digits/operators, Enter = , Backspace deletes, Esc clears.</p><input id="calc-display" value="0" aria-label="Calculator display" style="font-size:20px;text-align:right"><div class="calc-grid" id="calc-keys"><button data-k="C">C</button><button data-k="⌫">⌫</button><button data-k="%">%</button><button data-k="/">÷</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="*">×</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="-">−</button><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="+">+</button><button data-k="+/-">±</button><button data-k="0">0</button><button data-k=".">.</button><button data-k="=" class="calc-eq">=</button></div>'; }
+function calcHTML(){ return '<input id="calc-display" value="0" aria-label="Calculator display" title="Keyboard: type digits/operators, Enter = , Backspace deletes, Esc clears"><div class="calc-grid" id="calc-keys"><button data-k="C">C</button><button data-k="⌫">⌫</button><button data-k="%">%</button><button data-k="/">÷</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="*">×</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="-">−</button><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="+">+</button><button data-k="+/-">±</button><button data-k="0">0</button><button data-k=".">.</button><button data-k="=" class="calc-eq">=</button></div>'; }
 function openCalculator(){
-  const win=openWindow('calc','Calculator','',420,440);
-  const b=win.querySelector('.win-body'); b.innerHTML=calcHTML();
+  const win=openWindow('calc','Calculator','',340,540);
+  const b=win.querySelector('.win-body'); b.classList.add('calc-body'); b.innerHTML=calcHTML();
   const disp=b.querySelector('#calc-display'); let expr='', fresh=true;
   const show=()=>{ disp.value=expr||'0'; };
   const press=(k)=>{
@@ -1107,7 +1107,7 @@ const NOTES_KEY='ciago_notes';
 function loadNotes(){ try{ const n=JSON.parse(localStorage.getItem(NOTES_KEY)||'[]'); return Array.isArray(n)?n:[]; }catch(e){ return []; } }
 function saveNotes(n){ localStorage.setItem(NOTES_KEY, JSON.stringify(n)); }
 function openNotes(){
-  const win=openWindow('notes','Notes','',680,460);
+  const win=openWindow('notes','Notes','');
   const b=win.querySelector('.win-body');
   let notes=loadNotes(), sel=notes.length?notes[0].id:null;
   const render=()=>{
@@ -1129,7 +1129,7 @@ function openNotes(){
 /* --- Calendar (real current date, IST) --- */
 function istTodayParts(){ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()); const o={}; parts.forEach(p=>o[p.type]=p.value); return {y:+o.year,m:+o.month-1,d:+o.day}; }
 function openCalendar(){
-  const win=openWindow('calendar','Calendar','',520,480);
+  const win=openWindow('calendar','Calendar','');
   const b=win.querySelector('.win-body');
   const today=istTodayParts(); let y=today.y, m=today.m;
   const render=()=>{
@@ -1154,7 +1154,7 @@ function openCalendar(){
 }
 /* --- System Monitor (demo values, labelled honestly) --- */
 function openMonitor(){
-  const win=openWindow('monitor','System Monitor','',620,500);
+  const win=openWindow('monitor','System Monitor','');
   const b=win.querySelector('.win-body');
   b.innerHTML='<h3>'+icon('chart')+' System Monitor</h3>'
     +'<p class="muted">Live edge telemetry from /api/os/sysinfo. CPU/RAM are simulated in your browser (labelled); the edge card and service table are real.</p>'
@@ -1199,7 +1199,7 @@ function searchItems(){
   return items;
 }
 function openFileSearch(q){
-  const win=openWindow('filesearch','File Search','',600,480);
+  const win=openWindow('filesearch','File Search','');
   const b=win.querySelector('.win-body');
   b.innerHTML='<h3>'+icon('search')+' File Search</h3><p class="muted">Searches files, projects, skills, commands and apps — click a result to open it.</p><input id="fs-q" placeholder="Type to search…" aria-label="Search" value="'+esc(q||'')+'"><div id="fs-results" style="margin-top:10px"></div>';
   const render=()=>{
@@ -1243,7 +1243,7 @@ function musicStart(){
   musicCtx.resume(); musicSchedule(); return true;
 }
 function openMusic(){
-  const win=openWindow('music','Music Player','',560,460);
+  const win=openWindow('music','Music Player','');
   const b=win.querySelector('.win-body');
   b.innerHTML='<h3>'+icon('music')+' Music Player</h3><p class="muted">Demo synth tracks, generated in your browser with WebAudio — no real songs, no files.</p><div class="card"><h3 id="mu-name"></h3><div class="progress"><i id="mu-prog" style="width:0%"></i></div><p class="muted" id="mu-time">0:00 / 0:00</p><p><button class="btn" id="mu-prev">⏮ Prev</button> <button class="btn" id="mu-play">▶ Play</button> <button class="btn" id="mu-next">Next ⏭</button></p><label>Volume</label><input type="range" id="mu-vol" min="0" max="100" value="80"></div><h3>Tracks</h3><div id="mu-list"></div>';
   const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');

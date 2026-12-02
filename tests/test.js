@@ -565,13 +565,13 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes("icon('appGrid')"), 'Show Applications uses the real view-app-grid-symbolic icon');
     assert.ok(js.includes('function toggleAppGrid()'), 'Show Applications toggles the App Grid overlay');
     assert.ok(js.includes('function syncDockDots()'), 'dock dots sync focused/running/minimized state');
-    assert.ok(js.includes("title=\"'+l+'\""), 'dock items must have tooltips (icon-only, Fedora style)');
+    assert.ok(js.includes("aria-label=\"'+l+'\""), 'dock items carry aria-labels (the custom tip shows them; the native title tooltip no longer doubles them)');
     assert.ok(css.includes('#taskbar{display:none'), 'the old bottom taskbar strip is gone — the dock + top-bar clock replace it');
     assert.ok(js.includes("$('#clock')"), 'top-bar clock still shows the date');
     assert.ok(css.includes('#taskbar{height:54px;gap:6px;padding:0 8px}'), 'small screens keep the bottom taskbar with smaller icons');
   });
 
-  test('Dock has a custom hover tooltip (native title alone did not show in checks)', () => {
+  test('Dock has a custom hover tooltip (no native title — it doubled the tip)', () => {
     const html = read('index.html');
     const css = read('css/styles.css');
     const js = read('js/app.js');
@@ -581,7 +581,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes('dock.onmouseover='), 'dock mouseover must show the tooltip');
     assert.ok(js.includes("tip.classList.add('show')"), 'mouseover must add .show');
     assert.ok(js.includes("tip.classList.remove('show')"), 'mouseout must hide the tooltip');
-    assert.ok(js.includes('tip.textContent=b.title'), 'the tooltip must show the app name');
+    assert.ok(js.includes("tip.textContent=b.getAttribute('aria-label')"), 'the tooltip must show the app name from aria-label');
   });
 
   test('Aurora wallpaper is the default background; Itachi still served from KV as image chunks', () => {
@@ -654,7 +654,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(!pictograph.test(html), 'index.html must not contain emoji pictographs — icons are SVG now');
     assert.ok(js.includes('function icon('), 'icon() helper must exist');
     assert.ok(js.includes('viewBox="0 0 24 24"'), 'icons are 24×24 symbolic SVGs');
-    for (const needle of ["icon('home')", "icon('folder')", "icon('calculator')", "icon('note')", "icon('calendar')", "icon('chart')", "icon('music')", "icon('doc')", "icon('wifi')", "icon('bluetooth')", "icon('gauge')", "icon('moon')", "icon('contrast')", "icon('bellOff')", "icon('keyboard')", "icon('airplane')", "icon('camera')", "icon('gear')", "icon('lock')", "icon('power')", "icon('volume')", "icon('sun')", "icon('search')"]) {
+    for (const needle of ["icon('home')", "icon('folder')", "calc:'calculator'", "icon('note')", "icon('calendar')", "icon('chart')", "icon('music')", "icon('doc')", "icon('wifi')", "icon('bluetooth')", "icon('gauge')", "icon('moon')", "icon('contrast')", "icon('bellOff')", "icon('keyboard')", "icon('airplane')", "icon('camera')", "icon('gear')", "icon('lock')", "icon('power')", "icon('volume')", "icon('sun')", "icon('search')"]) {
       assert.ok(js.includes(needle), `icon missing: ${needle}`);
     }
     // Terminal is an Aero squircle tile now; Contact keeps the real user photo
@@ -1575,7 +1575,7 @@ describe('run 6 — tooltip clamp, top-bar mode pill gone, procedural videos gon
   test('dock tooltip is clamped inside the viewport (no overflow on hover)', () => {
     const js = read('js/app.js');
     assert.ok(js.includes("const hw=tip.offsetWidth/2; tip.style.left=Math.max(hw+8,Math.min(innerWidth-hw-8,r.left+r.width/2))+'px';"), 'tooltip left is clamped to [half-width+8, innerWidth-half-width-8]');
-    assert.ok(js.includes("tip.textContent=b.title; tip.style.top=(r.top-8)+'px'; tip.classList.add('show');"), 'tooltip text/top set before measuring its width');
+    assert.ok(js.includes("tip.textContent=b.getAttribute('aria-label')||''; tip.style.top=(r.top-8)+'px'; tip.classList.add('show');"), 'tooltip text/top set before measuring its width');
   });
   test('no white flash on the first wallpaper change: dark fallback + preload', () => {
     const css = read('css/styles.css');
@@ -1904,8 +1904,47 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     const css = read('css/styles.css');
     assert.ok(css.includes('.aero-ico{display:inline-flex'), 'the aero tile class exists');
     assert.ok(css.includes('border-radius:12px;background:linear-gradient(155deg,var(--g1),var(--g2))'), 'tiles are squircles with a per-app gradient');
-    assert.ok(css.includes('.ag-tile .aero-ico{width:56px;height:56px'), 'app grid tiles are 56px');
+    assert.ok(css.includes('.ag-tile .aero-ico{display:flex;margin:0 auto;width:56px;height:56px'), 'app grid tiles are 56px, flex-centred');
     assert.ok(css.includes('#taskbar .dock-item .ico .aero-ico{width:38px;height:38px'), 'taskbar tiles are 38px');
-    assert.ok(css.includes('.dicon .aero-ico{width:48px;height:48px'), 'desktop tiles are 48px');
+    assert.ok(css.includes('.dicon .aero-ico{display:flex;margin:0 auto;width:48px;height:48px'), 'desktop tiles are 48px, flex-centred');
+  test('every app window opens at the 80% default (monitor, readme, notes, ...)', () => {
+    const js = read('js/app.js');
+    for (const call of ["openWindow('monitor','System Monitor','')", "openWindow('readme','README.txt', readmeHTML())", "openWindow('notes','Notes','')", "openWindow('calendar','Calendar','')", "openWindow('music','Music Player','')", "openWindow('scheduler','Scheduler Playground — Ciago CNCP', '')", "openWindow('projects','Projects — 8 + Open Source', '')", "openWindow('opensource','Open Source Contributions', '')", "openWindow('company','Ciago Technologies', '')", "openWindow('trash','Trash', '')", "openWindow('guestbook','guestbook.log — /var/log/guestbook.log','')", "openWindow('filesearch','File Search','')"]) {
+      assert.ok(js.includes(call), 'window must open at the 80% default: ' + call);
+    }
+    for (const pin of ["openWindow('monitor','System Monitor','',620,500)", "openWindow('readme','README.txt', readmeHTML(), 620, 440)", "openWindow('notes','Notes','',680,460)", "openWindow('calendar','Calendar','',520,480)"]) {
+      assert.ok(!js.includes(pin), 'the fixed-size pin is gone: ' + pin);
+    }
+    assert.ok(js.includes("openWindow('terminal','Terminal'"), 'Terminal stays compact (720x460), as before');
+    assert.ok(js.includes("openWindow('shutdown','Shutdown'"), 'Shutdown stays a small dialog');
+  });
+  test('Calculator is Windows-like: compact window, display + grid, no cut-off row', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes("openWindow('calc','Calculator','',340,540)"), 'Calculator opens compact, Windows-style (340x540)');
+    assert.ok(!js.includes("Works offline in your browser"), 'the heading + description paragraph are gone — display + buttons only, like Windows Calculator');
+    assert.ok(js.includes("b.classList.add('calc-body')"), 'the calculator body gets the flex layout');
+    assert.ok(css.includes('.calc-body{display:flex;flex-direction:column}'), 'calculator body is a flex column');
+    assert.ok(css.includes('.calc-body .calc-grid{flex:1;grid-auto-rows:1fr'), 'the button grid stretches to fill the window, so the bottom row is never cut off');
+    assert.ok(css.includes('.calc-body #calc-display{'), 'the display is borderless and large, Windows-style');
+  });
+  test('dock tooltip shows once: aria-label + custom tip, no native title', () => {
+    const js = read('js/app.js');
+    assert.ok(!js.includes("title=\"'+l+'\""), 'dock items carry no native title attribute');
+    assert.ok(js.includes("tip.textContent=b.getAttribute('aria-label')"), 'the custom tip reads the aria-label');
+    assert.ok(js.includes('aria-label="Show Applications"'), 'the Show Applications button uses aria-label too');
+  });
+  test('icons are accurately aligned: folder fills its box, tiles flex-centred, glyphs same visual size', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes('viewBox="1 2 22 19"'), 'the glossy folder viewBox is cropped to the drawn shape, so it renders the same size as the tiles');
+    assert.ok(css.includes('.dock-item .ico{display:flex;align-items:center;justify-content:center}'), 'taskbar icons are flex-centred, not on the text baseline');
+    assert.ok(css.includes('#taskbar .dock-item{width:48px;padding:3px 0}'), 'taskbar buttons have symmetric padding');
+    assert.ok(js.includes("aero-g24"), 'aeroIcon tags 24px glyphs');
+    assert.ok(css.includes('.aero-ico.aero-g24 .ic{width:72%;height:72%}'), '24px stroke glyphs render larger so they match the 16px glyphs');
+    assert.ok(css.includes('.dicon-sym{display:flex;justify-content:center}'), 'desktop folder is flex-centred, no baseline gap');
+    assert.ok(css.includes('.dicon .aero-ico{display:flex;margin:0 auto;'), 'desktop tiles are block-level flex, centred');
+    assert.ok(css.includes('.ag-avatar{display:block;margin:0 auto;'), 'the app-grid photo is block-level, centred like the tiles');
+  });
   });
 });
