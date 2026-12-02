@@ -74,8 +74,8 @@ button{font:inherit;cursor:pointer}
 .cal-grid span.oth{opacity:.35}
 .wc-row{display:flex;justify-content:space-between;padding:6px 2px;border-top:1px solid rgba(255,255,255,.08);font-size:13px}
 #main{flex:1;display:flex;position:relative;overflow:hidden}
-.dock-item{background:transparent;border:0;color:var(--text);width:56px;padding:4px 0 6px;border-radius:14px;text-align:center;transition:transform .18s cubic-bezier(.34,1.56,.64,1),background .15s ease;position:relative;flex-shrink:0}
-.dock-item:hover{background:rgba(255,255,255,.12);transform:translateY(-4px) scale(1.1)}
+.dock-item{background:transparent;border:0;color:var(--text);width:56px;padding:4px 0 6px;border-radius:14px;text-align:center;transition:background .15s ease;position:relative;flex-shrink:0}
+.dock-item:hover{background:rgba(255,255,255,.12)}
 .dock-item.active{background:rgba(255,255,255,.1)}
 .dock-item .ico{display:flex;align-items:center;justify-content:center}
 .dock-item .ico svg{width:44px;height:44px}

@@ -1948,4 +1948,10 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(css.includes('.dicon .aero-ico{display:flex;margin:0 auto;'), 'desktop tiles are block-level flex, centred');
     assert.ok(css.includes('.ag-avatar{display:block;margin:0 auto;'), 'the app-grid photo is block-level, centred like the tiles');
   });
+  test('taskbar icons do not lift on hover (user, 2026-12-02 20:59 IST)', () => {
+    const css = read('css/styles.css');
+    assert.ok(!css.includes('translateY(-4px) scale(1.1)'), 'the hover lift + scale is gone');
+    assert.ok(css.includes('.dock-item:hover{background:rgba(255,255,255,.12)}'), 'hover is just a background highlight, like Windows');
+    assert.ok(!css.includes('transition:transform .18s cubic-bezier(.34,1.56,.64,1)'), 'no springy transform transition on the dock items');
+  });
 });
