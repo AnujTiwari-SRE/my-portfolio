@@ -470,7 +470,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Tray click toggles the panel; outside click and Esc close it', () => {
     const js = read('js/app.js');
-    for (const needle of ["tray.addEventListener('click'", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideCalPopover(); hideAppGrid(); }"]) {
+    for (const needle of ["tray.addEventListener('click'", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideCalPopover(); hideAppGrid(); hideNotifBar(); }"]) {
       assert.ok(js.includes(needle), `panel open/close wiring missing: ${needle}`);
     }
     // Volume button clicks must NOT toggle the panel
@@ -770,13 +770,13 @@ describe('GNOME Shell top bar (v15)', () => {
     assert.ok(!js.includes("icon('panDown')"), 'no menu carets left — the top-bar menus are gone');
   });
 
-  test('Clock pill opens a Calendar + World Clocks (IST) + Notifications popover', () => {
+  test('Clock pill opens a Calendar + World Clocks (IST) popover (notifications live in the side bar now, Phase 4)', () => {
     const js = read('js/app.js');
     const html = read('index.html');
     const css = read('css/styles.css');
     assert.ok(html.includes('id="cal-popover"'), 'calendar popover element must exist');
     assert.ok(css.includes('.gnome-pop{position:fixed;top:auto;bottom:68px;left:50%;transform:translateX(-50%)'), 'popover is centred above the taskbar');
-    for (const needle of ['function renderCalPopover()', 'function toggleCalPopover()', 'function hideCalPopover()', 'function updateWorldClocks()', 'Bengaluru (IST)', "fmt('Asia/Kolkata')", "fmt('UTC')", "fmt('America/New_York')", 'No Notifications', 'Add World Clocks', 'Select Weather Location', 'notif-card', 'notif-x', "id=\"cal-clear\">Clear<"]) {
+    for (const needle of ['function renderCalPopover()', 'function toggleCalPopover()', 'function hideCalPopover()', 'function updateWorldClocks()', 'Bengaluru (IST)', "fmt('Asia/Kolkata')", "fmt('UTC')", "fmt('America/New_York')", 'Add World Clocks', 'Select Weather Location']) {
       assert.ok(js.includes(needle), `calendar popover missing: ${needle}`);
     }
     assert.ok(js.includes("ck.onclick=e=>{ e.stopPropagation(); toggleCalPopover(); };"), 'clicking the clock pill toggles the popover');
@@ -1915,7 +1915,7 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
       assert.ok(!js.includes(pin), 'the fixed-size pin is gone: ' + pin);
     }
     assert.ok(js.includes("openWindow('terminal','Terminal'"), 'Terminal stays compact (720x460), as before');
-    assert.ok(js.includes("openWindow('shutdown','Shutdown'"), 'Shutdown stays a small dialog');
+    assert.ok(!js.includes("openWindow('shutdown'"), 'Shutdown is a full-screen splash now (Phase 4), not a small dialog');
   });
   test('Calculator is Windows-like: compact window, display + grid, no cut-off row', () => {
     const js = read('js/app.js');
@@ -1954,6 +1954,118 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(!js2.includes('magRaf'), 'the dock magnification (icons growing + lifting near the cursor) is gone');
     assert.ok(!js2.includes("classList.add('launch')"), 'no launch bounce on click');
     assert.ok(!css.includes('dockBounce'), 'no dockBounce animation left in the CSS');
+  });
+  test('Phase 4 terminal logo: fastfetch shows CIAGO, not Tux (already true, pinned)', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('██████╗██╗ █████╗'), 'fastfetch draws the CIAGO block-letter logo');
+    assert.ok(!js.includes('Tux') && !js.includes('penguin'), 'no Tux or penguin anywhere in the terminal');
+  });
+  test('Phase 4 Settings absorbs app-menu items + Aero power splash', () => {
+    const js = read('js/app.js');
+    const html = read('index.html');
+    const css = read('css/styles.css');
+    assert.ok(js.includes('<h3>Applications</h3>'), 'Settings has an Applications section');
+    assert.ok(js.includes('id="set-term-theme"'), 'Terminal theme lives in Settings now');
+    assert.ok(js.includes('id="set-volume"'), 'Music volume lives in Settings now');
+    assert.ok(js.includes("ttSel.value=termTheme"), 'the Settings theme picker follows the terminal theme');
+    assert.ok(js.includes("vol.oninput=()=>{ cc.volume=+vol.value"), 'the Settings volume slider drives the real volume');
+    assert.ok(html.includes('id="power-splash"'), 'a full-screen power splash element exists');
+    assert.ok(js.includes('function showPowerSplash()'), 'shut down shows the splash');
+    assert.ok(js.includes("if(id==='shutdown'){ showPowerSplash(); return; }"), 'the shutdown route opens the splash, not a small window');
+    assert.ok(js.includes('Powering Down'), 'the splash shows a Powering Down state first');
+    assert.ok(js.includes('Ciago OS is off.'), 'the splash ends on the off screen');
+    assert.ok(js.includes('icons/ciago-os-logo.png'), 'the splash uses the real Ciago logo');
+    assert.ok(!js.includes("openWindow('shutdown'"), 'no more small shutdown window');
+    assert.ok(css.includes('#power-splash{position:fixed;inset:0;'), 'the splash covers the whole screen');
+    assert.ok(css.includes('.pw-inner img{width:96px;height:96px'), 'the splash logo is large');
+  });
+  test('Phase 4 btop: a real interactive terminal monitor', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes("'btop'"), 'btop is a terminal command');
+    assert.ok(js.includes("case 'btop': openBtop(out);"), 'the terminal runs btop');
+    assert.ok(js.includes('async function openBtop(out)'), 'btop opens inside the terminal');
+    assert.ok(js.includes('fetchSysinfo()'), 'btop reads real edge telemetry');
+    assert.ok(js.includes("setInterval(()=>{ if(!document.contains(box))"), 'btop refreshes live and stops when closed');
+    assert.ok(js.includes("e.key==='q'"), 'q quits btop');
+    assert.ok(js.includes("e.key==='p'"), 'p pauses btop');
+    assert.ok(js.includes("CPU simulated in-browser"), 'btop labels its simulated CPU honestly');
+    assert.ok(js.includes("Object.keys(windows).map(id=>"), 'btop lists the real open windows as processes');
+    assert.ok(css.includes('.btop{'), 'btop has its own terminal styling');
+    assert.ok(css.includes('.btop-procs .sel{'), 'the selected process is highlighted');
+  });
+  test('Phase 4 Ctrl+K Spotlight: grouped results, arrow-key navigation, Enter to open', () => {
+    const js = read('js/app.js');
+    const html = read('index.html');
+    const css = read('css/styles.css');
+    assert.ok(js.includes('function spotlightGroups(q)'), 'results are grouped');
+    assert.ok(js.includes("groups.push(['Apps', apps])"), 'Apps group exists');
+    assert.ok(js.includes("groups.push(['Projects', projs])"), 'Projects group exists');
+    assert.ok(js.includes("groups.push(['Files', files])"), 'Files group exists');
+    assert.ok(js.includes("groups.push(['Commands', cmds])"), 'Commands group exists');
+    assert.ok(js.includes("['App: '+l, ()=>route(id)]"), 'Ctrl+K still indexes the new apps');
+    assert.ok(js.includes("e.key==='ArrowDown'"), 'down arrow moves the selection');
+    assert.ok(js.includes("e.key==='ArrowUp'"), 'up arrow moves the selection');
+    assert.ok(js.includes('function markSpotSel()'), 'the selection is highlighted');
+    assert.ok(js.includes('function openSpotlight()'), 'opening the palette clears the query');
+    assert.ok(html.includes('id="search-foot"'), 'the palette shows its keyboard hints');
+    assert.ok(css.includes('.spot-h{'), 'group headers are styled');
+    assert.ok(css.includes('#search-results button.sel{'), 'the selected row is highlighted');
+  });
+  test('Phase 4 glass widgets: monitor card + calendar + music on the desktop', () => {
+    const js = read('js/app.js');
+    const html = read('index.html');
+    const css = read('css/styles.css');
+    assert.ok(html.includes('id="widgets"'), 'a widgets column sits on the desktop');
+    assert.ok(html.includes('id="widget-cal"'), 'a calendar widget exists');
+    assert.ok(html.includes('id="widget-music"'), 'a music widget exists');
+    assert.ok(js.includes('function renderWidgetCal()'), 'the calendar widget renders the real date');
+    assert.ok(js.includes('function renderWidgetMusic()'), 'the music widget renders the real track');
+    assert.ok(js.includes('function tickWidgets()'), 'the monitor card ticks live every 2s');
+    assert.ok(js.includes("musicStart()"), 'the music widget plays through the real player');
+    assert.ok(js.includes("musicStop()"), 'the music widget pauses through the real player');
+    assert.ok(js.includes("cal.onclick=()=>route('calendar')"), 'clicking the calendar widget opens Calendar');
+    assert.ok(js.includes('CPU simulated in-browser, like the System Monitor'), 'the widget labels its simulated CPU honestly');
+    assert.ok(css.includes('#widgets{position:fixed;right:14px;top:50px'), 'the widgets column lives top-right');
+    assert.ok(css.includes('.widget{background:rgba(35,38,51,.78)'), 'widgets are Aero glass');
+    assert.ok(css.includes('#widgets{display:none}'), 'widgets hide on small profiles');
+  });
+  test('Phase 4 side notification bar: bell in the taskbar, calendar popover is calendar-only', () => {
+    const js = read('js/app.js');
+    const html = read('index.html');
+    const css = read('css/styles.css');
+    assert.ok(html.includes('id="notif-bar"'), 'a side notification bar element exists');
+    assert.ok(html.includes('id="tray-bell"'), 'a bell button sits in the taskbar');
+    assert.ok(js.includes('function renderNotifs()'), 'notifications render into the side bar');
+    assert.ok(js.includes('function toggleNotifBar()'), 'the bell toggles the side bar');
+    assert.ok(js.includes('function updateBellBadge()'), 'the bell shows an unread count badge');
+    assert.ok(js.includes("hideNotifBar()"), 'Escape closes the notification bar');
+    assert.ok(!js.includes("'<div class=\"cal-left\">'"), 'the calendar popover has no notifications column left');
+    assert.ok(!js.includes("id=\"cal-clear\""), 'no Clear button in the calendar popover any more');
+    assert.ok(html.includes('title="Calendar and world clocks"'), 'the clock button no longer promises notifications');
+    assert.ok(css.includes('#notif-bar{position:fixed;top:0;right:0;bottom:60px'), 'the bar slides in from the right, above the taskbar');
+    assert.ok(css.includes('.bell-badge{'), 'the bell badge is styled');
+  });
+  test('Phase 4 Start launcher: avatar, Pinned Apps, Recent Files & Projects, power row', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music']"), 'eight pinned apps');
+    assert.ok(js.includes("localStorage.getItem('ciago_recent')"), 'recent items persist in this browser');
+    assert.ok(js.includes("function pushRecent(kind, label, slug)"), 'opening a project or file records it as recent');
+    assert.ok(js.includes("pushRecent('project', p.name, slug)"), 'opening a project records it');
+    assert.ok(js.includes("pushRecent('file','Anuj_Resume.pdf','resume')"), 'opening the resume records it');
+    assert.ok(js.includes('class="ag-user"'), 'launcher shows the user header');
+    assert.ok(js.includes('icons/adwaita/avatar-anuj.jpg'), 'launcher header uses the real user photo');
+    assert.ok(js.includes('Pinned Apps'), 'launcher has a Pinned Apps section');
+    assert.ok(js.includes('Recent Files &amp; Projects'), 'launcher has a Recent Files & Projects section');
+    assert.ok(js.includes('data-pw="shutdown"'), 'power row has Shut down');
+    assert.ok(js.includes('data-pw="restart"'), 'power row has Restart');
+    assert.ok(js.includes('data-pw="lock"'), 'power row has Lock');
+    assert.ok(js.includes("pw==='shutdown'"), 'Shut down routes to the shutdown screen');
+    assert.ok(js.includes('location.reload()'), 'Restart reloads the OS');
+    assert.ok(css.includes('.ag-user img{width:56px;height:56px;border-radius:50%'), 'user avatar is a round photo');
+    assert.ok(css.includes('.ag-power{'), 'power row is styled');
+    assert.ok(!js.includes("['Projects','projects']") || js.includes("AG_PINNED"), 'no stale dock assertion here');
   });
   test('taskbar is Windows-like: logo is the launcher, no desktop duplicates (user, 2026-12-02 21:19 IST)', () => {
     const js = read('js/app.js');
