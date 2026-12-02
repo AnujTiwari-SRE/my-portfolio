@@ -655,7 +655,7 @@ function syncDockDots(){
     b.classList.toggle('minimized', min);
   });
 }
-function updateTaskbar(){ const st=$('#task-status'); if(st) st.textContent = (flags.flag&&flags.idor&&flags.root)?'★ root unlocked — offer-letter.txt available':'ready · mode: '+mode; syncDockDots(); }
+function updateTaskbar(){ syncDockDots(); }
 const DOCK_ICONS={home:'files',terminal:'terminal',calc:'calc',notes:'notes',calendar:'calendar',monitor:'monitor',music:'music',contact:'avatar'};
 function buildDock(){
   const items=[['Home','home'],['Terminal','terminal'],['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['Monitor','monitor'],['Music','music'],['Contact','contact']];

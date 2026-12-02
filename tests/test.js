@@ -719,7 +719,8 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(html.includes('id="clock"'), 'taskbar must have a #clock element');
     assert.ok(js.includes("$('#clock')"), 'clock() must fill #clock');
     assert.ok(js.includes('Asia/Kolkata'), 'clock must use IST');
-    assert.ok(html.includes('id="task-status"'), 'taskbar must have a #task-status element');
+    assert.ok(!html.includes('id="task-status"'), 'no status line in the taskbar (user, 2026-12-02 21:41 IST)');
+    assert.ok(!js.includes('root unlocked — offer-letter.txt available'), 'the root-unlocked line is gone from the taskbar');
   });
 
   test('all 7 apps are wired: dock, Applications menu, terminal commands, Ctrl+K search', () => {
