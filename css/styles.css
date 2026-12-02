@@ -7,6 +7,10 @@
 body[data-theme="matrix"]{--green:#00ff41;--green2:#00ff41;--bg:#000;--panel:#020a02;--panel2:#031503;--border:#0f3d18;--accent:#00ff41;--btn-text:#00150a}
 body[data-theme="amber"]{--green:#ffb000;--green2:#ffcf4d;--bg:#120a00;--panel:#1a1002;--panel2:#241a04;--border:#5a3d00;--accent:#ffb000;--text:#ffeec2;--dim:#d8b25e;--btn-text:#1a1002}
 body[data-theme="fedora"]{--bg:#242424;--panel:#2e2e2e;--panel2:#3a3a3a;--green:#3584e4;--green2:#62a0ea;--dim:#c0c0c0;--text:#eeeeec;--muted:#a5a5a5;--red:#ff5f56;--amber:#ffb000;--border:#454545;--accent:#3584e4;--btn-text:#fff}
+/* ---- Aero glass theme (default) — tokens from the user's reference images ---- */
+body[data-theme="aero"]{--bg:#0d1526;--panel:#232633;--panel2:#262d37;--green:#67c2f0;--green2:#22d3ee;--dim:#9aa0aa;--text:#ffffff;--muted:#9aa0aa;--red:#fc665a;--amber:#f8c235;--border:rgba(255,255,255,.16);--accent:#22d3ee;--btn-text:#0d1526;--aero-window:#232633;--aero-titlebar:#262d37;--aero-sidebar:#33333f;--aero-preview:#1d1f26;--aero-code:#2c333d;--aero-taskbar:#1a2430;--aero-folder:#67c2f0;--aero-selected:#383f49;--aero-pill:#3f4249;--aero-gradient:linear-gradient(90deg,#22d3ee,#8b5cf6);--aero-green:#34c542;--aero-amber:#f59e0b}
+body[data-theme="aero"]{background:#0d1526 url(/assets/bg-aurora.jpg) center/cover no-repeat fixed}
+body[data-theme="aero"] #bg-emblem{color:rgba(255,255,255,.04);text-shadow:0 0 80px rgba(255,255,255,.06)}
 body[data-theme="fedora"]{background:radial-gradient(1200px 700px at 50% 20%,rgba(80,80,80,.5) 0%,rgba(36,36,36,.9) 45%,#141414 100%),linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px),#141414}
 body[data-theme="fedora"] #bg-emblem{color:rgba(255,255,255,.045);text-shadow:0 0 80px rgba(255,255,255,.07)}
 html,body{height:100%;overflow:hidden}
@@ -18,6 +22,8 @@ body[data-bg="hacker"]{background:#0b0b0e url(/assets/bg-hacker.jpg) center/cove
 body[data-bg="anime"]{background:#0b0b0e url(/assets/bg-anime.jpg) center/cover no-repeat fixed}
 body[data-bg="skull"]{background:#0b0b0e url(/assets/bg-skull.jpg) center/cover no-repeat fixed}
 body[data-bg="mystic"]{background:#0b0b0e url(/assets/bg-mystic.jpg) center/cover no-repeat fixed}
+body[data-bg="aurora"]{background:#0d1526 url(/assets/bg-aurora.jpg) center/cover no-repeat fixed}
+body[data-bg="video-aurora"]{background:#0d1526 url(/assets/bg-aurora.jpg) center/cover no-repeat fixed}
 *{scrollbar-width:thin;scrollbar-color:var(--border) transparent}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track{background:transparent}
@@ -40,7 +46,6 @@ button{font:inherit;cursor:pointer}
 .btn.small{padding:6px 10px;font-size:12px;margin-top:0}
 #desktop{display:none;height:100vh;flex-direction:column;position:relative;z-index:2}
 #desktop.on{display:flex}
-#topbar{height:36px;background:rgba(10,10,10,.62);border-bottom:1px solid rgba(255,255,255,.09);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:4px;padding:0 8px;position:relative;z-index:50;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .tb-left{display:flex;align-items:center;gap:2px;min-width:0;flex:1}
 .tb-right{display:flex;align-items:center;justify-self:end}
 .tb-pill{display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;color:var(--text);padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer;font-family:inherit}
@@ -59,7 +64,7 @@ button{font:inherit;cursor:pointer}
 .dropdown.open{display:block}
 .dropdown button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);padding:8px 10px;border-radius:8px;font-size:13px}
 .dropdown button:hover{background:var(--green);color:var(--btn-text)}
-.gnome-pop{position:fixed;top:44px;left:50%;transform:translateX(-50%);width:min(360px,calc(100vw - 16px));background:#28282d;border:1px solid rgba(255,255,255,.09);border-radius:14px;box-shadow:0 25px 50px -12px rgba(0,0,0,.55);z-index:8500;padding:14px}
+.gnome-pop{position:fixed;top:auto;bottom:68px;left:50%;transform:translateX(-50%);width:min(360px,calc(100vw - 16px));background:#28282d;border:1px solid rgba(255,255,255,.09);border-radius:14px;box-shadow:0 25px 50px -12px rgba(0,0,0,.55);z-index:8500;padding:14px}
 .gnome-pop h3{font-size:13px;color:var(--text);margin:0 0 8px}
 .gnome-pop .muted{font-size:12px}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:12px;margin:6px 0 12px}
@@ -69,7 +74,6 @@ button{font:inherit;cursor:pointer}
 .cal-grid span.oth{opacity:.35}
 .wc-row{display:flex;justify-content:space-between;padding:6px 2px;border-top:1px solid rgba(255,255,255,.08);font-size:13px}
 #main{flex:1;display:flex;position:relative;overflow:hidden}
-#dock{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);width:auto;max-width:calc(100vw - 16px);padding:10px;display:flex;flex-direction:row;gap:6px;align-items:center;z-index:60;background:color-mix(in srgb,#222226 85%,transparent);border:1px solid rgba(255,255,255,.1);border-radius:20px;box-shadow:0 12px 32px rgba(0,0,0,.55);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);overflow-x:auto}
 .dock-item{background:transparent;border:0;color:var(--text);width:56px;padding:4px 0 6px;border-radius:14px;text-align:center;transition:transform .18s cubic-bezier(.34,1.56,.64,1),background .15s ease;position:relative;flex-shrink:0}
 .dock-item:hover{background:rgba(255,255,255,.12);transform:translateY(-4px) scale(1.1)}
 .dock-item.active{background:rgba(255,255,255,.1)}
@@ -132,7 +136,22 @@ button{font:inherit;cursor:pointer}
 input,select,textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);padding:8px;border-radius:4px;font:inherit;width:100%}
 select:disabled{opacity:.45;cursor:not-allowed}
 label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
-#taskbar{display:none;height:40px;background:var(--panel);border-top:1px solid var(--border);align-items:center;gap:8px;padding:0 10px;z-index:50}
+#taskbar{display:flex;height:60px;background:var(--aero-taskbar,#1a2430);background:color-mix(in srgb,var(--aero-taskbar,#1a2430) 88%,transparent);border-top:1px solid rgba(255,255,255,.12);align-items:center;gap:10px;padding:0 12px;z-index:60;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 -8px 32px rgba(0,0,0,.35)}
+#taskbar-apps{display:flex;gap:4px;align-items:center;justify-content:center;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+#taskbar-apps::-webkit-scrollbar{display:none}
+#task-start{background:transparent;border:0;padding:6px;border-radius:12px;cursor:pointer;flex-shrink:0}
+#task-start img{width:34px;height:34px;display:block;border-radius:10px}
+#task-start:hover{background:rgba(255,255,255,.1)}
+#task-search{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);border-radius:999px;color:var(--text-secondary,#9aa0aa);padding:8px 16px;font-size:13.5px;cursor:pointer;min-width:0;max-width:340px;flex-shrink:1}
+#task-search:hover{background:rgba(0,0,0,.5);border-color:rgba(255,255,255,.2)}
+#task-search .task-search-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#task-copilot{display:flex;align-items:center;gap:6px;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.3);border-radius:999px;color:#a5f3fc;padding:8px 14px;font-size:13.5px;cursor:pointer;flex-shrink:0}
+#task-copilot:hover{background:rgba(34,211,238,.2)}
+#taskbar-right{display:flex;align-items:center;gap:10px;margin-left:auto;flex-shrink:0}
+#taskbar-right #task-status{font-size:12px;white-space:nowrap}
+#taskbar.taskbar-on-top{z-index:8001}
+#taskbar .dock-item{width:48px;padding:2px 0 4px}
+#taskbar .dock-item .ico svg,#taskbar .dock-item .ico img{width:38px;height:38px}
 .task-btn{background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:4px;font-size:12px;transition:border-color .15s ease,color .15s ease}
 .task-btn:hover{border-color:var(--green);color:var(--green2)}
 .task-btn.active{border-color:var(--green);color:var(--green2)}
@@ -188,7 +207,7 @@ td,th{border-bottom:1px solid var(--border);padding:7px 6px;text-align:left;vert
 .city{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;max-width:420px}
 .city i{height:22px;background:#0d3d26;border-radius:2px;display:block}
 .city i.b1{height:12px;background:var(--green);opacity:.45}.city i.b2{height:20px;background:var(--green);opacity:.7}.city i.b3{height:32px;background:var(--green)}.city i.hot{height:40px;background:#ff5f56}
-@media (max-width:700px){#main{flex-direction:column}#dock{bottom:6px;padding:6px 8px;gap:6px}.dock-item{width:44px}.dock-item .ico svg,.dock-item .ico img{width:34px;height:34px}.window{left:0!important;top:0!important;width:100%!important;height:100%!important;min-width:0}#bg-emblem{font-size:48vw}#topbar{gap:2px;padding:0 4px}.tb-pill{padding:3px 6px}.menu>button{padding:3px 6px}#tray{gap:7px;padding:3px 8px}.menu[data-menu="places"],.menu[data-menu="system"]{display:none}.tb-label{display:none}}
+@media (max-width:700px){#main{flex-direction:column}#taskbar{height:54px;gap:6px;padding:0 8px}#task-search .task-search-txt{display:none}#task-copilot .task-search-txt{display:none}#taskbar-right #task-status{display:none}.dock-item{width:44px}.dock-item .ico svg,.dock-item .ico img{width:34px;height:34px}.window{left:0!important;top:0!important;width:100%!important;height:100%!important;min-width:0}#bg-emblem{font-size:48vw}.tb-pill{padding:3px 6px}#tray{gap:7px;padding:3px 8px}.tb-label{display:none}}
 /* --- new apps --- */
 .calc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .calc-grid button{background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:14px 0;font-size:16px;border-radius:6px;cursor:pointer}
@@ -213,7 +232,7 @@ td,th{border-bottom:1px solid var(--border);padding:7px 6px;text-align:left;vert
 .search-result{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);color:var(--text);padding:9px;cursor:pointer}
 .search-result:hover{background:color-mix(in srgb,var(--green) 12%,transparent)}
 /* --- Control Center: Fedora GNOME quick-settings dropdown (top-right) --- */
-#cc-panel{display:none;position:fixed;top:44px;right:8px;width:min(400px,calc(100vw - 16px));max-height:calc(100vh - 60px);overflow-y:auto;overflow-x:hidden;background:var(--panel);border:1px solid var(--border);border-radius:20px;box-shadow:0 18px 50px rgba(0,0,0,.7);padding:16px;z-index:8500;box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+#cc-panel{display:none;position:fixed;top:auto;bottom:68px;right:8px;width:min(400px,calc(100vw - 16px));max-height:calc(100vh - 60px);overflow-y:auto;overflow-x:hidden;background:var(--panel);border:1px solid var(--border);border-radius:20px;box-shadow:0 18px 50px rgba(0,0,0,.7);padding:16px;z-index:8500;box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 #cc-panel.open{display:block}
 .cc-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;flex-wrap:wrap;min-width:0}
 .cc-batt{background:var(--panel2);border:1px solid var(--border);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;white-space:nowrap}
@@ -287,7 +306,7 @@ input[type=range]{padding:0;height:24px;accent-color:var(--green);cursor:pointer
 #lock-user img{width:36px;height:36px;border-radius:50%}
 #lock-unlock{background:#3584e4;color:#fff;border:0;border-radius:999px;padding:11px 34px;font-size:15px;font-weight:600;cursor:pointer}
 #lock-unlock:hover{background:#4a90e8}
-#snap-preview{position:fixed;top:36px;bottom:0;width:50%;z-index:40;background:rgba(53,132,228,.22);border:2px solid rgba(53,132,228,.7);border-radius:12px;display:none;pointer-events:none}
+#snap-preview{position:fixed;top:0;bottom:0;width:50%;z-index:40;background:rgba(53,132,228,.22);border:2px solid rgba(53,132,228,.7);border-radius:12px;display:none;pointer-events:none}
 #snap-preview.left{left:0}
 #snap-preview.right{right:0}
 #hot-corner{position:fixed;left:0;top:0;width:12px;height:12px;z-index:70}
@@ -346,7 +365,7 @@ input[type=range]{padding:0;height:24px;accent-color:var(--green);cursor:pointer
 /* app grid: 8 columns like real GNOME; dock stays visible above the overlay */
 #app-grid .ag-grid{grid-template-columns:repeat(8,1fr)}
 #app-grid .ag-search input{max-width:600px}
-#dock.dock-on-top{z-index:8001}
+#taskbar.taskbar-on-top{z-index:8001}
 /* system monitor live bars */
 .sys-bar{height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;margin:4px 0 10px}
 .sys-bar i{display:block;height:100%;background:#3584e4;border-radius:4px;transition:width .6s ease}
@@ -420,9 +439,8 @@ input[type=range]{padding:0;height:24px;accent-color:var(--green);cursor:pointer
 /* ============ Step 1: viewport profiles (responsive layout engine) ============ */
 html,body{height:100vh;height:100dvh}
 #desktop{height:100vh;height:100dvh}
-#topbar{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
-#dock{bottom:max(10px,env(safe-area-inset-bottom))}
-#dock{scrollbar-width:none}
+#taskbar{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));padding-bottom:max(0px,env(safe-area-inset-bottom))}
+#taskbar-apps{scrollbar-width:none}
 #dock::-webkit-scrollbar{display:none}
 .win-resize{position:absolute;right:0;bottom:0;width:20px;height:20px;cursor:nwse-resize;z-index:5;touch-action:none}
 #snap-preview.center{left:33.33%;width:33.33%}
@@ -516,10 +534,10 @@ body[data-bg="video-gojo"],body[data-bg="video-breach"],body[data-bg="video-brea
    compositor is not re-blurring a moving video every frame
    (user, 2026-11-29: the video wallpaper lagged the OS). Photo
    backgrounds keep the full blur. */
-body[data-videobg="1"] #topbar{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-body[data-videobg="1"] #dock{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+body[data-videobg="1"] #taskbar{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+
 body[data-videobg="1"] #conky{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-body[data-videobg="1"][data-theme="macos"] #dock{backdrop-filter:blur(8px) saturate(1.4);-webkit-backdrop-filter:blur(8px) saturate(1.4)}
+
 
 /* ---- Mobile + iPad fixes (user, 2026-11-30) ---- */
 /* 2. window title is left-aligned on small profiles (it was centred, so on a
@@ -534,7 +552,7 @@ body[data-vp="cover"] .notif-body,body[data-vp="phone"] .notif-body{display:none
 body[data-vp="cover"] .notif-card,body[data-vp="phone"] .notif-card{padding:8px 10px}
 body[data-vp="cover"] .notif-title,body[data-vp="phone"] .notif-title{margin-top:2px}
 /* 4+6. software keyboard open: hide the dock so the terminal input is visible */
-body.kb-open #dock{display:none}
+body.kb-open #taskbar{display:none}
 body.kb-open[data-vp="cover"] .window{height:calc(100dvh - 30px - 12px)!important}
 body.kb-open[data-vp="phone"] .window{height:calc(100dvh - 32px - 12px)!important}
 body.kb-open[data-vp="fold"] .window,body.kb-open[data-vp="tablet"] .window{top:36px!important;left:0!important;width:100%!important;height:calc(100dvh - 36px - 12px)!important;max-width:100vw}

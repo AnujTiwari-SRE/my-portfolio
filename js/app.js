@@ -74,7 +74,7 @@ async function loadData(){
   for (const n of names){ try{ const r = await fetch('data/'+n+'.json'); if(!r.ok) throw new Error(r.status); D[n]=await r.json(); }catch(e){ console.warn('data load failed', n, e); } }
   if(!D.profile.name){ document.getElementById('boot-log').textContent = 'ERROR: could not load data/*.json. Run via a local http server, e.g. python3 -m http.server 8000'; }
 }
-function clock(){ try{ const now=new Date(); const c=$('#clock'); if(c){ const parts={}; new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Kolkata',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(now).forEach(x=>parts[x.type]=x.value); c.textContent=parts.month+' '+parts.day+'  '+parts.hour+':'+parts.minute; } const d=$('#task-date'); if(d) d.textContent=now.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',weekday:'short',day:'2-digit',month:'short',year:'numeric'}); updateWorldClocks(); }catch(e){ const c=$('#clock'); if(c) c.textContent = new Date().toLocaleString(); } }
+function clock(){ try{ const now=new Date(); const c=$('#clock'); if(c){ const parts={}; new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Kolkata',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(now).forEach(x=>parts[x.type]=x.value); c.textContent=parts.month+' '+parts.day+'  '+parts.hour+':'+parts.minute; } updateWorldClocks(); }catch(e){ const c=$('#clock'); if(c) c.textContent = new Date().toLocaleString(); } }
 function istParts(){ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date()); const o={}; parts.forEach(x=>o[x.type]=+x.value); return o; }
 function updateWorldClocks(){ const el=document.getElementById('wc-times'); if(!el) return; const fmt=(tz)=>new Date().toLocaleTimeString('en-IN',{timeZone:tz,hour:'2-digit',minute:'2-digit',hour12:false}); el.innerHTML='<div class="wc-row"><span>Bengaluru (IST)</span><b>'+fmt('Asia/Kolkata')+'</b></div><div class="wc-row"><span>UTC</span><b>'+fmt('UTC')+'</b></div><div class="wc-row"><span>New York</span><b>'+fmt('America/New_York')+'</b></div>'; }
 setInterval(clock, 10000);
@@ -96,7 +96,7 @@ function applyCc(){
   document.body.classList.toggle('nightlight', !!cc.night);
   applyVolume(); updateTray();
 }
-function accentRGB(){ const t=document.body.dataset.theme||'fedora'; return {fedora:'53,132,228',parrot:'0,230,138',matrix:'0,255,65',amber:'255,176,0'}[t]||'53,132,228'; }
+function accentRGB(){ const t=document.body.dataset.theme||'aero'; return {fedora:'53,132,228',aero:'34,211,238',parrot:'0,230,138',matrix:'0,255,65',amber:'255,176,0'}[t]||'34,211,238'; }
 function applyDarkStyle(){
   // Dark Style on = Matrix theme; off = back to Fedora (only when the toggle is flipped, never at load)
   if(cc.dark){ document.body.dataset.theme='matrix'; localStorage.setItem('ciago_theme','matrix'); }
@@ -206,9 +206,9 @@ function updateTray(){
 }
 addEventListener('online',updateTray); addEventListener('offline',updateTray);
 /* ---------- Background (user-changeable in Settings) ---------- */
-const BG_DEFAULTS={style:'assassin',emblem:'>_',rain:'medium',videoUrl:''};
-const BG_LABELS={assassin:'Cyber Assassin',hacker:'Faceless Hacker',anime:'Pink-Haired Hacker',skull:'Red Data Skull',mystic:'Mystic Hacker',itachi:'Itachi Wallpaper','video-custom':'Custom Video URL','video-gojo':'Gojo — live wallpaper','video-breach':'Data Breach — live wallpaper','video-breach60':'Data Breach 60fps — live wallpaper'};
-const BG_ORDER=['assassin','hacker','anime','skull','mystic','itachi','video-gojo','video-breach','video-breach60'];
+const BG_DEFAULTS={style:'aurora',emblem:'>_',rain:'medium',videoUrl:''};
+const BG_LABELS={aurora:'Aurora — glass waves',assassin:'Cyber Assassin',hacker:'Faceless Hacker',anime:'Pink-Haired Hacker',skull:'Red Data Skull',mystic:'Mystic Hacker',itachi:'Itachi Wallpaper','video-aurora':'Aurora — live wallpaper','video-custom':'Custom Video URL','video-gojo':'Gojo — live wallpaper','video-breach':'Data Breach — live wallpaper','video-breach60':'Data Breach 60fps — live wallpaper'};
+const BG_ORDER=['aurora','assassin','hacker','anime','skull','mystic','itachi','video-aurora','video-gojo','video-breach','video-breach60'];
 const VIDEO_PRESETS={'video-gojo':{src:'assets/bg-video-gojo.webm',poster:'assets/bg-video-gojo.jpg'},'video-breach':{src:'assets/bg-video-breach.webm',poster:'assets/bg-video-breach.jpg'},'video-breach60':{src:'assets/bg-video-breach60.webm',poster:'assets/bg-video-breach60.jpg'}};
 function isVideoBg(s){ return s==='video-custom' || !!VIDEO_PRESETS[s]; }
 function videoSrcFor(s){ return s==='video-custom' ? (bgSettings.videoUrl||'') : (VIDEO_PRESETS[s] ? VIDEO_PRESETS[s].src : ''); }
@@ -221,16 +221,17 @@ const BG_RAIN={low:{count:.5,speed:.6},medium:{count:1,speed:1},high:{count:1.8,
 let bgPts=[], bgDrops=[];
 const BG_CHARS='01ABCDEF';
 function bgRainOn(){ return bgSettings.style==='matrix'; }
+function bgAuroraOn(){ return bgSettings.style==='video-aurora'; }
 function bgNodesOn(){ return bgSettings.style==='matrix'||bgSettings.style==='network'; }
 function bgRebuildDrops(){ const c=document.getElementById('bg-canvas'); const f=BG_RAIN[bgSettings.rain]||BG_RAIN.medium; const base=Math.min(56,Math.max(24,Math.floor(c.width/28))); const n=bgRainOn()?Math.round(base*f.count):0; bgDrops=Array.from({length:n},()=>({x:Math.random()*c.width,y:Math.random()*c.height,sp:(.35+Math.random()*.7)*f.speed,ch:BG_CHARS[Math.floor(Math.random()*BG_CHARS.length)]})); }
-function bgImageUrlFor(s){ return s==='itachi' ? 'assets/itachi.jpg' : (['assassin','hacker','anime','skull','mystic'].includes(s) ? 'assets/bg-'+s+'.jpg' : ''); }
+function bgImageUrlFor(s){ return s==='itachi' ? 'assets/itachi.jpg' : (['aurora','assassin','hacker','anime','skull','mystic'].includes(s) ? 'assets/bg-'+s+'.jpg' : ''); }
 let wallpaperSeq=0;
-function setWallpaper(style){ const url=isVideoBg(style) ? videoPosterFor(style) : bgImageUrlFor(style); if(!url || style==='video-custom'){ bgSettings.style=style; saveBgSettings(); applyBackground(); return; } const my=++wallpaperSeq; const img=new Image(); let done=false; const go=()=>{ if(done||my!==wallpaperSeq) return; done=true; bgSettings.style=style; saveBgSettings(); applyBackground(); }; img.onload=go; img.onerror=go; img.src=url; setTimeout(go,1500); }
+function setWallpaper(style){ const url=(style==='video-aurora') ? 'assets/bg-aurora.jpg' : (isVideoBg(style) ? videoPosterFor(style) : bgImageUrlFor(style)); if(!url || style==='video-custom'){ bgSettings.style=style; saveBgSettings(); applyBackground(); return; } const my=++wallpaperSeq; const img=new Image(); let done=false; const go=()=>{ if(done||my!==wallpaperSeq) return; done=true; bgSettings.style=style; saveBgSettings(); applyBackground(); }; img.onload=go; img.onerror=go; img.src=url; setTimeout(go,1500); }
 function applyBackground(){
   document.body.dataset.bg=bgSettings.style;
   document.body.dataset.videobg=isVideoBg(bgSettings.style)?'1':'';
   const cv=document.getElementById('bg-canvas');
-  if(cv && !bgRainOn() && !bgNodesOn()){ const cx=cv.getContext('2d'); if(cx) cx.clearRect(0,0,cv.width,cv.height); }
+  if(cv && !bgRainOn() && !bgNodesOn() && !bgAuroraOn()){ const cx=cv.getContext('2d'); if(cx) cx.clearRect(0,0,cv.width,cv.height); }
   const em=document.getElementById('bg-emblem');
   if(em){ em.style.display='none'; }
   bgRebuildDrops();
@@ -254,7 +255,8 @@ try{ matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', m
 (function(){ const c=document.getElementById('bg-canvas'), x=c.getContext('2d');
   function resize(){ c.width=innerWidth; c.height=innerHeight; bgPts=Array.from({length:42},()=>({x:Math.random()*c.width,y:Math.random()*c.height,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3})); bgRebuildDrops(); }
   resize(); addEventListener('resize',resize);
-  (function draw(){ if(!bgRainOn() && !bgNodesOn()){ requestAnimationFrame(draw); return; } x.clearRect(0,0,c.width,c.height);
+  (function draw(){ if(!bgRainOn() && !bgNodesOn() && !bgAuroraOn()){ requestAnimationFrame(draw); return; } x.clearRect(0,0,c.width,c.height);
+    if(bgAuroraOn()){ const t=Date.now()/1000; const waves=[['rgba(91,111,174,0.55)',0.0009,0.9,0],['rgba(139,114,185,0.5)',0.0007,1.3,2.1],['rgba(135,80,99,0.45)',0.0011,0.7,4.2],['rgba(224,120,60,0.28)',0.0008,1.1,5.6]]; for(const [col,f,amp,ph] of waves){ x.beginPath(); x.moveTo(0,c.height); for(let px=0;px<=c.width;px+=8){ const y=c.height*(0.42+0.22*Math.sin(px*f*6+t*0.35+ph)*amp+0.08*Math.sin(px*f*13-t*0.22+ph)); x.lineTo(px,y); } x.lineTo(c.width,c.height); x.closePath(); x.fillStyle=col; x.fill(); } requestAnimationFrame(draw); return; }
     if(bgRainOn()){ x.font='14px "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace';
       for(const d of bgDrops){ x.fillStyle='rgba('+accentRGB()+',.10)'; x.fillText(d.ch,d.x,d.y); d.y+=d.sp; if(Math.random()<.02) d.ch=BG_CHARS[Math.floor(Math.random()*BG_CHARS.length)]; if(d.y>c.height+16){ d.y=-16; d.x=Math.random()*c.width; } } }
     if(bgNodesOn()){ x.strokeStyle='rgba('+accentRGB()+',.14)'; x.fillStyle='rgba('+accentRGB()+',.5)';
@@ -327,14 +329,13 @@ function showLock(){ $('#boot').style.display='none'; const l=$('#lock'); l.styl
   $('#lock-greet').textContent = visits>1 ? 'Welcome back — visit #'+visits+'. Your windows, theme and hacker progress were saved on this device.' : 'First visit on this device. Your theme and progress will be saved locally.';
 }
 function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').style.display='none'; $('#desktop').classList.add('on'); clock(); updateTray();
-  const bi=$('#brand-ico'); if(bi) bi.innerHTML='<img src="icons/ciago-os-logo.png" alt="Ciago OS logo">';
-  const sb=$('#search-btn'); if(sb) sb.innerHTML=icon('search')+'<span class="tb-label"> Search (Ctrl+K)</span>';
+  const ts=$('#task-start'); if(ts) ts.onclick=()=>toggleAppGrid();
+  const tsearch=$('#task-search'); if(tsearch) tsearch.onclick=()=>{ $('#search-overlay').classList.add('on'); $('#search-input').focus(); };
   const ck=$('#clock'); if(ck) ck.onclick=e=>{ e.stopPropagation(); toggleCalPopover(); };
-  const bb=$('#brand-btn'); if(bb) bb.onclick=()=>route('about');
   const tv=$('#tray-vol'); if(tv) tv.onclick=e=>{ e.stopPropagation(); setSound(!soundOn()); };
   const tray=$('#tray'); if(tray) tray.addEventListener('click', e=>{ if(e.target.closest('#tray-vol')) return; toggleCcPanel(); });
-  buildMenus(); buildDock(); renderDesktopIcons(); updateTaskbar();
-  const cp=$('#copilot-btn'); if(cp) cp.onclick=e=>{ e.stopPropagation(); hideCcPanel(); hideCalPopover(); toggleCopilot(); };
+  buildDock(); renderDesktopIcons(); updateTaskbar();
+  const cp=$('#task-copilot'); if(cp) cp.onclick=e=>{ e.stopPropagation(); hideCcPanel(); hideCalPopover(); toggleCopilot(); };
   syncModePill();
   if(whatsnewOn()) renderWhatsNew();
   refreshConky();
@@ -406,7 +407,7 @@ function renderCalPopover(){
   if(cl) cl.onclick=()=>{ clearNotifs(); renderCalPopover(); };
   p.querySelectorAll('.notif-x').forEach(x=>x.onclick=()=>{ NOTIFS.splice(+x.dataset.i,1); saveNotifs(); renderCalPopover(); });
 }
-document.addEventListener('click', e=>{ const p=calPopoverEl(); if(p && p.style.display!=='none' && !p.contains(e.target) && !e.target.closest('#clock')) hideCalPopover(); const cp=document.getElementById('copilot-popover'); if(cp && cp.style.display==='block' && !cp.contains(e.target) && !e.target.closest('#copilot-btn')) cp.style.display='none'; });
+document.addEventListener('click', e=>{ const p=calPopoverEl(); if(p && p.style.display!=='none' && !p.contains(e.target) && !e.target.closest('#clock')) hideCalPopover(); const cp=document.getElementById('copilot-popover'); if(cp && cp.style.display==='block' && !cp.contains(e.target) && !e.target.closest('#task-copilot')) cp.style.display='none'; });
 
 /* ---------- Persistent ~/Desktop store (synced with Files + Terminal) ---------- */
 const DESK_KEY='ciago_desktop';
@@ -644,7 +645,7 @@ function focusWin(id){ const el=windows[id]; if(!el)return; focusedWin=id; el.st
 function closeWin(id){ const el=windows[id]; if(!el) return; if(el.classList.contains('closing')) return; el.classList.add('closing'); setTimeout(()=>{ el.remove(); delete windows[id]; if(focusedWin===id) focusedWin=null; updateTaskbar(); },180); }
 function syncDockDots(){
   const DW={home:'files'};
-  document.querySelectorAll('#dock .dock-item[data-open]').forEach(b=>{
+  document.querySelectorAll('#taskbar-apps .dock-item[data-open]').forEach(b=>{
     const wid=DW[b.dataset.open]||b.dataset.open;
     const w=windows[wid];
     const vis=!!w && w.style.display!=='none';
@@ -654,32 +655,22 @@ function syncDockDots(){
     b.classList.toggle('minimized', min);
   });
 }
-function updateTaskbar(){ const t=$('#task-list'); t.innerHTML=''; Object.keys(windows).forEach(id=>{ const b=document.createElement('button'); b.className='task-btn'; b.dataset.win=id; b.textContent=windows[id].querySelector('.win-title span').textContent; b.onclick=()=>{ const el=windows[id]; const show=el.style.display==='none'; el.style.display = show ? 'flex':'none'; if(show){ el.classList.remove('genie'); el.style.animation='none'; void el.offsetWidth; el.style.animation=''; focusWin(id); } updateTaskbar(); }; t.appendChild(b); }); $('#task-status').textContent = (flags.flag&&flags.idor&&flags.root)?'★ root unlocked — offer-letter.txt available':'ready · mode: '+mode; syncDockDots(); }
-$('#task-desktop').onclick=()=>{ Object.values(windows).forEach(w=>w.style.display='none'); updateTaskbar(); };
-function buildMenus(){
-  $('#menu-apps').innerHTML = [['Terminal','terminal'],['Files','files'],['Projects','projects'],['Scheduler Playground','scheduler'],['Open Source','opensource'],['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Resume','resume'],['About','about'],['Contact','contact']].map(([l,id])=>'<button data-open="'+id+'">'+l+'</button>').join('');
-  $('#menu-places').innerHTML = [['Home','home'],['Projects folder','projects-folder'],['Documents','files']].map(([l,id])=>'<button data-open="'+id+'">'+l+'</button>').join('');
-  $('#menu-system').innerHTML = [['About Ciago OS','about'],['Settings','settings'],['Restart (replay boot)','restart'],['Shutdown','shutdown']].map(([l,id])=>'<button data-open="'+id+'">'+l+'</button>').join('');
-  document.querySelectorAll('.menu>button').forEach(b=>{ const labels={apps:'Applications',places:'Places',system:'System'}; b.innerHTML='<span class="tb-label">'+labels[b.dataset.menu]+'</span> '+icon('panDown'); });
-  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{ document.querySelectorAll('.dropdown').forEach(d=>d.classList.remove('open')); route(b.dataset.open); });
-  document.querySelectorAll('.menu>button').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const dd=document.getElementById('menu-'+b.dataset.menu); const was=dd.classList.contains('open'); document.querySelectorAll('.dropdown').forEach(d=>d.classList.remove('open')); if(!was) dd.classList.add('open'); });
-  document.addEventListener('click',()=>document.querySelectorAll('.dropdown').forEach(d=>d.classList.remove('open')));
-}
+function updateTaskbar(){ const st=$('#task-status'); if(st) st.textContent = (flags.flag&&flags.idor&&flags.root)?'★ root unlocked — offer-letter.txt available':'ready · mode: '+mode; syncDockDots(); }
 const DOCK_ICONS={home:['icons/adwaita/org.gnome.Nautilus.svg','home'],terminal:['icons/adwaita/org.gnome.Terminal.svg','terminal'],projects:['icons/adwaita/org.gnome.Builder.svg','folder'],calc:['icons/adwaita/org.gnome.Calculator.svg','calculator'],notes:['icons/adwaita/org.gnome.TextEditor.svg','note'],calendar:['icons/adwaita/org.gnome.Calendar.svg','calendar'],monitor:['icons/adwaita/org.gnome.SystemMonitor.svg','chart'],music:['icons/adwaita/org.gnome.Music.svg','music'],readme:['icons/adwaita/x-office-document.svg','doc'],contact:['icons/adwaita/avatar-anuj.jpg','mail']};
 function buildDock(){
   const items=[['Home','home'],['Terminal','terminal'],['Projects','projects'],['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['Monitor','monitor'],['Music','music'],['README.txt','readme'],['Contact','contact']];
-  $('#dock').innerHTML = items.map(([l,id])=>{ const [src,fb]=DOCK_ICONS[id]; return '<button class="dock-item" data-open="'+id+'" title="'+l+'"><span class="ico"><img src="'+src+'" alt="'+l+'" data-fallback="'+fb+'" draggable="false"></span></button>'; }).join('')
+  $('#taskbar-apps').innerHTML = items.map(([l,id])=>{ const [src,fb]=DOCK_ICONS[id]; return '<button class="dock-item" data-open="'+id+'" title="'+l+'"><span class="ico"><img src="'+src+'" alt="'+l+'" data-fallback="'+fb+'" draggable="false"></span></button>'; }).join('')
     +'<span class="dock-sep" aria-hidden="true"></span>'
     +'<button class="dock-item" data-apps="1" title="Show Applications"><span class="ico">'+icon('appGrid')+'</span></button>';
-  const dock=$('#dock'), tip=$('#dock-tip');
+  const dock=$('#taskbar-apps'), tip=$('#dock-tip');
   dock.onmouseover=(e)=>{ const b=e.target.closest('.dock-item'); if(!b||!tip) return; const r=b.getBoundingClientRect(); tip.textContent=b.title; tip.style.top=(r.top-8)+'px'; tip.classList.add('show'); const hw=tip.offsetWidth/2; tip.style.left=Math.max(hw+8,Math.min(innerWidth-hw-8,r.left+r.width/2))+'px'; };
   dock.onmouseout=(e)=>{ if(tip && !e.relatedTarget?.closest?.('.dock-item')) tip.classList.remove('show'); };
-  document.querySelectorAll('#dock [data-open]').forEach(b=>b.onclick=()=>{ b.classList.remove('launch'); void b.offsetWidth; b.classList.add('launch'); route(b.dataset.open); });
+  document.querySelectorAll('#taskbar-apps [data-open]').forEach(b=>b.onclick=()=>{ b.classList.remove('launch'); void b.offsetWidth; b.classList.add('launch'); route(b.dataset.open); });
   if(dock && matchMedia('(pointer:fine)').matches){ let magRaf=0;
     dock.addEventListener('mousemove',e=>{ if(magRaf) return; magRaf=requestAnimationFrame(()=>{ magRaf=0; dock.querySelectorAll('.dock-item').forEach(b=>{ const r=b.getBoundingClientRect(); const d=Math.abs(e.clientX-(r.left+r.width/2)); const f=Math.max(0,1-d/90); const s=1+0.32*f; b.querySelector('.ico').style.transform='translateY(-'+((s-1)*22).toFixed(1)+'px) scale('+s.toFixed(3)+')'; }); }); });
     dock.addEventListener('mouseleave',()=>{ dock.querySelectorAll('.dock-item .ico').forEach(i=>{ i.style.transform=''; }); });
   }
-  const appsBtn=document.querySelector('#dock [data-apps]'); if(appsBtn) appsBtn.onclick=()=>toggleAppGrid();
+  const appsBtn=document.querySelector('#taskbar-apps [data-apps]'); if(appsBtn) appsBtn.onclick=()=>toggleAppGrid();
   if(dock && !dock.dataset.errBound){ dock.dataset.errBound='1'; dock.addEventListener('error', e=>{ const t=e.target; if(t && t.tagName==='IMG' && t.dataset.fallback){ t.outerHTML=appIcon(t.dataset.fallback); } }, true); }
 }
 /* ---------- Activities overview / App Grid (Show Applications) ---------- */
@@ -687,8 +678,8 @@ const AG_APPS=[['Terminal','terminal','icons/adwaita/org.gnome.Terminal.svg'],['
 const AG_ICONS={scheduler:'clock',opensource:'code',search:'search',resume:'doc',about:'info'};
 function appGridEl(){ return document.getElementById('app-grid'); }
 function appGridOpen(){ const g=appGridEl(); return !!g && g.classList.contains('open'); }
-function toggleAppGrid(){ const g=appGridEl(); if(!g) return; if(appGridOpen()){ hideAppGrid(); } else { renderAppGrid(); g.classList.add('open'); g.style.display='flex'; const dk=document.getElementById('dock'); if(dk) dk.classList.add('dock-on-top'); const inp=document.getElementById('ag-input'); if(inp){ inp.value=''; inp.focus(); } } }
-function hideAppGrid(){ const g=appGridEl(); if(g){ g.classList.remove('open'); g.style.display='none'; } const dk=document.getElementById('dock'); if(dk) dk.classList.remove('dock-on-top'); }
+function toggleAppGrid(){ const g=appGridEl(); if(!g) return; if(appGridOpen()){ hideAppGrid(); } else { renderAppGrid(); g.classList.add('open'); g.style.display='flex'; const dk=document.getElementById('taskbar'); if(dk) dk.classList.add('taskbar-on-top'); const inp=document.getElementById('ag-input'); if(inp){ inp.value=''; inp.focus(); } } }
+function hideAppGrid(){ const g=appGridEl(); if(g){ g.classList.remove('open'); g.style.display='none'; } const dk=document.getElementById('taskbar'); if(dk) dk.classList.remove('taskbar-on-top'); }
 function renderAppGrid(){
   const g=appGridEl(); if(!g) return;
   const winIds=Object.keys(windows).filter(id=>windows[id].style.display!=='none');
@@ -726,7 +717,7 @@ function route(id){
   if(id==='restart'){ location.reload(); return; }
   if(id==='shutdown'){ openWindow('shutdown','Shutdown', '<h2>Ciago OS is off.</h2><p>Your progress is saved on this device.</p><button class="btn" onclick="location.reload()">Power on again</button>', 420, 240); return; }
 }
-$('#search-btn').onclick=()=>{ $('#search-overlay').classList.add('on'); $('#search-input').focus(); };
+$('#task-search').onclick=()=>{ $('#search-overlay').classList.add('on'); $('#search-input').focus(); };
 document.addEventListener('keydown', e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){ e.preventDefault(); $('#search-overlay').classList.add('on'); $('#search-input').focus(); }
   if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideCalPopover(); hideAppGrid(); }
@@ -994,7 +985,7 @@ function openContact(){ const p=D.profile; const win=openWindow('contact','Conta
       const note=document.createElement('p'); note.innerHTML='<span class="ok">'+esc(d.message)+'</span> — queued on the edge mail daemon. Prefer your own mail app? <a href="mailto:'+esc(p.email)+'?subject='+encodeURIComponent('Ticket #1337 — Hiring Anuj — '+n)+'&body='+encodeURIComponent(m)+'">Open mail app instead</a>'; win.querySelector('.win-body').appendChild(note);
     }catch(e){ btn.textContent='Send ticket'; btn.disabled=false; toast('Mail failed: '+e.message+' — try the mail app link below.'); }
   }; }
-function openSettings(){ const win=openWindow('settings','Settings', '<h2>Settings</h2><label>'+icon('contrast')+' Theme</label><select id="set-theme"><option value="fedora">Fedora Dark (default)</option><option value="parrot">Parrot Green</option><option value="matrix">Matrix</option><option value="amber">Amber Terminal</option><option value="macos">macOS (optional)</option></select><h3>Background</h3><p class="muted">Change the desktop background. Saved in this browser, applied on your next visit.</p><label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="assassin">Cyber Assassin (default)</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-breach60">Data Breach 60fps — live wallpaper</option><option value="video-custom">Custom video URL…</option></select><label id="set-bg-url-row" style="display:none">Video URL <input id="set-bg-url" type="url" placeholder="https://…/loop.mp4 or .webm" style="width:100%"></label><label>'+icon('grid')+' <input type="checkbox" id="set-scan" style="width:auto"> Scanlines + glow</label><h3>Desktop</h3><p class="muted">Moved here from Quick Settings.</p><button class="btn" id="set-keyboard">'+icon('keyboard')+' On-screen Keyboard: Off</button> <button class="btn" id="set-widget">'+icon('gauge')+' Desktop Widget: On</button> <button class="btn" id="set-layout">'+icon('refresh')+' Reset Layout — minimize all windows</button><p class="muted">Theme, background and Hacker Mode progress are saved in this browser (localStorage).</p><button class="btn" id="set-reset">'+icon('refresh')+' Reset progress / theme</button>', 480, 520);
+function openSettings(){ const win=openWindow('settings','Settings', '<h2>Settings</h2><label>'+icon('contrast')+' Theme</label><select id="set-theme"><option value="aero">Aero Glass (default)</option><option value="fedora">Fedora Dark</option><option value="parrot">Parrot Green</option><option value="matrix">Matrix</option><option value="amber">Amber Terminal</option><option value="macos">macOS (optional)</option></select><h3>Background</h3><p class="muted">Change the desktop background. Saved in this browser, applied on your next visit.</p><label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="aurora">Aurora — glass waves (default)</option><option value="assassin">Cyber Assassin</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-aurora">Aurora — live wallpaper</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-breach60">Data Breach 60fps — live wallpaper</option><option value="video-custom">Custom video URL…</option></select><label id="set-bg-url-row" style="display:none">Video URL <input id="set-bg-url" type="url" placeholder="https://…/loop.mp4 or .webm" style="width:100%"></label><label>'+icon('grid')+' <input type="checkbox" id="set-scan" style="width:auto"> Scanlines + glow</label><h3>Desktop</h3><p class="muted">Moved here from Quick Settings.</p><button class="btn" id="set-keyboard">'+icon('keyboard')+' On-screen Keyboard: Off</button> <button class="btn" id="set-widget">'+icon('gauge')+' Desktop Widget: On</button> <button class="btn" id="set-layout">'+icon('refresh')+' Reset Layout — minimize all windows</button><p class="muted">Theme, background and Hacker Mode progress are saved in this browser (localStorage).</p><button class="btn" id="set-reset">'+icon('refresh')+' Reset progress / theme</button>', 480, 520);
   win.querySelector('#set-theme').value=document.body.dataset.theme||'fedora';
   win.querySelector('#set-theme').onchange=e=>{ document.body.dataset.theme=e.target.value; localStorage.setItem('ciago_theme', e.target.value); };
   const bgStyle=win.querySelector('#set-bg-style');
@@ -1785,8 +1776,8 @@ function runCmd(out, raw){
 /* ---------- init ---------- */
 let savedTheme=localStorage.getItem('ciago_theme');
 // One-time migration: Parrot was the old default, not a deliberate pick — move those browsers to the new Fedora default.
-if(savedTheme==='parrot' && !localStorage.getItem('ciago_theme_v9')){ savedTheme='fedora'; localStorage.setItem('ciago_theme','fedora'); localStorage.setItem('ciago_theme_v9','1'); }
-document.body.dataset.theme = savedTheme||'fedora';
+if(savedTheme==='parrot' && !localStorage.getItem('ciago_theme_v9')){ savedTheme='aero'; localStorage.setItem('ciago_theme','aero'); localStorage.setItem('ciago_theme_v9','1'); }
+document.body.dataset.theme = savedTheme||'aero';
 if(cc.dark) applyDarkStyle();
 applyCc();
 loadData().then(()=>{ clock(); });

@@ -369,7 +369,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     }
   });
 
-  test('Control Center: Fedora GNOME quick settings DROPDOWN (top-right), not a window', () => {
+  test('Control Center: quick settings DROPDOWN (bottom-right, above the taskbar), not a window', () => {
     const js = read('js/app.js');
     const html = read('index.html');
     const css = read('css/styles.css');
@@ -396,14 +396,11 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     // Panel element exists in the HTML, top-right, fixed, hidden by default
     assert.ok(html.includes('id="cc-panel"'), 'index.html must have the #cc-panel element');
     assert.ok(html.includes('style="display:none"'), '#cc-panel must be hidden by default');
-    assert.ok(css.includes('#cc-panel{') && css.includes('position:fixed') && css.includes('top:44px') && css.includes('right:8px'), '#cc-panel must be a fixed top-right dropdown under the 36px top bar');
+    assert.ok(css.includes('#cc-panel{') && css.includes('position:fixed') && css.includes('bottom:68px') && css.includes('right:8px'), '#cc-panel must be a fixed bottom-right dropdown above the 60px taskbar');
     assert.ok(css.includes('#cc-panel.open{display:block}'), '#cc-panel.open must show it');
-    // Control Center must be in NEITHER menu — the tray is the only entry point
-    const apps = js.match(/\$\('#menu-apps'\)\.innerHTML = (.*?)\.map/);
-    const sys = js.match(/\$\('#menu-system'\)\.innerHTML = (.*?)\.map/);
-    assert.ok(apps && sys, 'menu lists not found');
-    assert.ok(!apps[1].includes("'Control Center'"), 'Control Center must NOT be in the Applications menu');
-    assert.ok(!sys[1].includes("'Control Center'"), 'Control Center must NOT be in the System menu');
+    // Control Center is in NO menu — there are no menus in Aero; the tray is the only entry point
+    assert.ok(!js.includes('function buildMenus()'), 'no top-bar menus in Aero');
+    assert.ok(js.includes("tray.addEventListener('click'"), 'the tray opens the Control Center panel');
     // ...but Ctrl+K search can still find it
     assert.ok(js.includes("['Control Center','control']"), 'Ctrl+K search must still find Control Center');
   });
@@ -522,29 +519,33 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes("term.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))"), 'keyboard Enter must run the terminal command');
   });
 
-  test('Settings lives under System menu only, not in Applications menu', () => {
+  test('Aero: no top-bar menus — Settings lives in the App Grid, reachable from Start', () => {
     const js = read('js/app.js');
-    const apps = js.match(/\$\('#menu-apps'\)\.innerHTML = (.*?)\.map/);
-    const sys = js.match(/\$\('#menu-system'\)\.innerHTML = (.*?)\.map/);
-    assert.ok(apps, 'Applications menu list not found');
-    assert.ok(sys, 'System menu list not found');
-    assert.ok(!apps[1].includes("'Settings'"), 'Settings must NOT appear in the Applications menu');
-    assert.ok(sys[1].includes("['Settings','settings']"), 'Settings must appear in the System menu');
-    assert.ok(!sys[1].includes("'Control Center'"), 'Control Center must NOT appear in the System menu either — the tray is its entry point');
+    const html = read('index.html');
+    assert.ok(!js.includes('function buildMenus()'), 'buildMenus must be gone — there is no top bar in Aero');
+    assert.ok(!html.includes('id="topbar"'), 'no #topbar element in Aero');
+    assert.ok(!html.includes('id="menu-apps"'), 'no Applications menu in Aero');
+    assert.ok(js.includes("['Settings','settings'"), 'Settings must still be an app (App Grid tile)');
+    assert.ok(html.includes('id="task-start"'), 'Start button opens the App Grid');
+    assert.ok(js.includes("ts.onclick=()=>toggleAppGrid()"), 'Start button toggles the App Grid');
   });
 
-  test('Dock is a GNOME Dash: real Adwaita icons 44px, 4px running dots, separator + Show Apps', () => {
+  test('Aero taskbar: full-width bottom glass bar, centred app icons, running dots, Start + Search + tray', () => {
     const css = read('css/styles.css');
     const js = read('js/app.js');
-    const dockRule = css.match(/#dock\{[^}]*\}/)[0];
-    assert.ok(/position:fixed/.test(dockRule), 'the dock must be fixed to the viewport, not a flex column on the left');
-    assert.ok(/left:50%/.test(dockRule) && /bottom:10px/.test(dockRule), 'the dock must be centred at the bottom (left:50%, bottom:10px)');
-    assert.ok(/border-radius:20px/.test(dockRule), 'the dock must be a rounded floating bar like the GNOME dash (20px)');
-    assert.ok(/backdrop-filter:blur\(20px\)/.test(dockRule), 'the dock must blur the wallpaper behind it (blur-xl)');
-    assert.ok(/#222226/.test(dockRule), 'the dock uses the GNOME dash surface #222226 at 85%');
-    assert.ok(/rgba\(255,255,255,.1\)/.test(dockRule), 'the dock border is white/10');
-    assert.ok(!/(?:^|[\{\s;])order\s*:/.test(dockRule), 'the dock rule must not set flex order — it is fixed, not a flex item (note: "border:1px" is not an order property)');
-    assert.ok(!/width:92px/.test(dockRule), 'the old 92px left column must be gone');
+    const html = read('index.html');
+    const barRule = css.match(/#taskbar\{[^}]*\}/)[0];
+    assert.ok(/display:flex/.test(barRule), 'the taskbar is a flex bar, not a hidden strip');
+    assert.ok(!/display:none/.test(barRule), 'the taskbar is visible in Aero (the old display:none strip is gone)');
+    assert.ok(/height:60px/.test(barRule), 'the taskbar is 60px tall');
+    assert.ok(/backdrop-filter:blur\(20px\)/.test(barRule), 'the taskbar blurs the wallpaper behind it (glass)');
+    assert.ok(html.includes('id="taskbar-apps"'), 'the taskbar has a centred app-icon row');
+    assert.ok(html.includes('id="task-start"'), 'Start button (Ciago logo) is on the left');
+    assert.ok(html.includes('id="task-search"'), 'search pill is on the left');
+    assert.ok(html.includes('id="task-copilot"'), 'Copilot button is on the left');
+    assert.ok(html.includes('id="tray"'), 'the tray lives in the taskbar');
+    assert.ok(html.includes('id="clock"'), 'the clock lives in the taskbar');
+    assert.ok(js.includes("$('#taskbar-apps')"), 'buildDock renders the app icons into #taskbar-apps');
     assert.ok(css.includes('.dock-item .ico img{width:44px;height:44px'), 'dock app icons are 44px tiles');
     assert.ok(css.includes('filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))'), 'dock icons have a subtle drop shadow');
     assert.ok(css.includes('.dock-item.active::after,.dock-item.running::after,.dock-item.minimized::after'), 'running/focused/minimized dots exist');
@@ -567,7 +568,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes("title=\"'+l+'\""), 'dock items must have tooltips (icon-only, Fedora style)');
     assert.ok(css.includes('#taskbar{display:none'), 'the old bottom taskbar strip is gone — the dock + top-bar clock replace it');
     assert.ok(js.includes("$('#clock')"), 'top-bar clock still shows the date');
-    assert.ok(css.includes('#dock{bottom:6px;padding:6px 8px;gap:6px}'), 'small screens keep the fixed bottom bar with smaller icons');
+    assert.ok(css.includes('#taskbar{height:54px;gap:6px;padding:0 8px}'), 'small screens keep the bottom taskbar with smaller icons');
   });
 
   test('Dock has a custom hover tooltip (native title alone did not show in checks)', () => {
@@ -583,13 +584,14 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes('tip.textContent=b.title'), 'the tooltip must show the app name');
   });
 
-  test('Cyber Assassin wallpaper is the default background; Itachi still served from KV as image chunks', () => {
+  test('Aurora wallpaper is the default background; Itachi still served from KV as image chunks', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
     const worker = read('scripts/kv-worker.js');
     assert.ok(fs.existsSync(path.join(ROOT, 'public/assets/itachi.jpg')), 'resized wallpaper must exist in the project');
-    assert.ok(js.includes("const BG_DEFAULTS={style:'assassin'"), 'Cyber Assassin must be the default background style');
-    assert.ok(js.includes('<option value="assassin">Cyber Assassin (default)</option>'), 'Settings must offer Cyber Assassin first');
+    assert.ok(js.includes("const BG_DEFAULTS={style:'aurora'"), 'Aurora must be the default background style');
+    assert.ok(js.includes('<option value="aurora">Aurora — glass waves (default)</option>'), 'Settings must offer Aurora first');
+    assert.ok(js.includes('<option value="assassin">Cyber Assassin</option>'), 'Settings must still offer Cyber Assassin');
     assert.ok(js.includes('<option value="itachi">Itachi Wallpaper</option>'), 'Settings must still offer Itachi');
     assert.ok(js.includes('ciago_bg_v23'), 'one-time migration (v23 flag) must move removed styles to the new default');
     assert.ok(css.includes('body[data-bg="itachi"]{background:#0b0b0e url(/assets/itachi.jpg)'), 'the wallpaper rule must point at the KV-served image (with a dark colour behind it so a load never flashes white)');
@@ -606,20 +608,23 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes("t.onclick=(e)=>{ e.stopPropagation();"), 'pill clicks must stopPropagation so the re-rendered pill does not trip the outside-click closer');
     assert.ok(js.includes("function ccPanelOpen()"), 'toggleCcPanel must use the ccPanelOpen helper as source of truth, not style.display alone');
     assert.ok(js.includes("!e.target.closest('.window')"), 'clicks inside an open window must NOT close the panel — tapping the Terminal to type `control` must not close it first, or the toggle re-opens it');
-    assert.ok(/#dock\{[^}]*position:fixed/.test(css), 'the dock is fixed to the bottom — no flex order involved any more');
+    assert.ok(/#taskbar\{[^}]*display:flex/.test(css), 'the taskbar is a visible flex bar at the bottom');
   });
 
-  test('Quick Settings is exactly the Fedora panel: same measurements, full labels, Fedora dark default', () => {
+  test('Quick Settings panel: same measurements, full labels, Aero glass default', () => {
     const css = read('css/styles.css');
     const js = read('js/app.js');
     const html = read('index.html');
     // Fedora dark is the default theme; green lives in Settings
-    assert.ok(html.includes('data-theme="fedora"'), 'index.html must default to the fedora theme');
-    assert.ok(js.includes("savedTheme||'fedora'"), 'JS default theme must be fedora');
-    assert.ok(js.includes('<option value="fedora">Fedora Dark (default)</option>'), 'Settings must list Fedora Dark first as the default');
+    assert.ok(html.includes('data-theme="aero"'), 'index.html must default to the aero theme');
+    assert.ok(js.includes("savedTheme||'aero'"), 'JS default theme must be aero');
+    assert.ok(js.includes('<option value="aero">Aero Glass (default)</option>'), 'Settings must list Aero Glass first as the default');
+    assert.ok(js.includes('<option value="fedora">Fedora Dark</option>'), 'Fedora Dark must still be available in Settings');
     assert.ok(js.includes('<option value="parrot">Parrot Green</option>'), 'Parrot Green must still be available in Settings');
     assert.ok(css.includes('body[data-theme="fedora"]{--bg:#242424'), 'fedora theme vars must exist (dark gray + blue accent)');
+    assert.ok(css.includes('body[data-theme="aero"]{--bg:#0d1526'), 'aero theme vars must exist (dark navy + cyan accent)');
     assert.ok(css.includes('--green:#3584e4'), 'fedora accent is Fedora blue #3584e4');
+    assert.ok(css.includes('--green:#67c2f0'), 'aero accent is folder blue #67c2f0');
     assert.ok(!js.includes('#00ff9c'), 'no hardcoded parrot green left in JS (terminal prompt must use var(--green2))');
     assert.ok(js.includes('function accentRGB()'), 'rain/node colours must follow the theme accent');
     // Panel measurements like the Fedora screenshot
@@ -658,7 +663,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes("data-fallback="), 'dock images fall back to the drawn appIcon() if a file fails to load');
     // The real symbolic icons are inlined (currentColor) for tray/panel/window controls
     // (Step 0: the brand pill no longer uses icon('emblemSys') — it renders the real Ciago OS logo PNG)
-    for (const ic of ["icon('panDown')", "icon('battFull')", "icon('winMin')", "icon('winMax')", "icon('winClose')", "icon('appGrid')"]) {
+    for (const ic of ["icon('battFull')", "icon('winMin')", "icon('winMax')", "icon('winClose')", "icon('appGrid')"]) {
       assert.ok(js.includes(ic), `real Adwaita symbolic icon must be wired: ${ic}`);
     }
     assert.ok(js.includes('viewBox="0 0 16 16"'), 'real Adwaita symbolic icons are 16×16 with currentColor fills');
@@ -706,12 +711,13 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes("if(!soundOn()){ toast('Sound is off"), 'musicStart must refuse to play when sound is off');
   });
 
-  test('Taskbar shows the date (IST) next to the status', () => {
+  test('Taskbar clock pill shows the date + time (IST) next to the status', () => {
     const html = read('index.html');
     const js = read('js/app.js');
-    assert.ok(html.includes('id="task-date"'), 'taskbar must have a #task-date element');
-    assert.ok(js.includes("$('#task-date')"), 'clock() must fill #task-date');
-    assert.ok(js.includes('toLocaleDateString'), 'task date must use toLocaleDateString');
+    assert.ok(html.includes('id="clock"'), 'taskbar must have a #clock element');
+    assert.ok(js.includes("$('#clock')"), 'clock() must fill #clock');
+    assert.ok(js.includes('Asia/Kolkata'), 'clock must use IST');
+    assert.ok(html.includes('id="task-status"'), 'taskbar must have a #task-status element');
   });
 
   test('all 7 apps are wired: dock, Applications menu, terminal commands, Ctrl+K search', () => {
@@ -744,24 +750,21 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 });
 
 describe('GNOME Shell top bar (v15)', () => {
-  test('Top bar is a 30px GNOME Shell panel: workspace pill, centred clock, unified quick-settings pill', () => {
+  test('Aero: no top bar — the taskbar carries search, clock and the tray', () => {
     const css = read('css/styles.css');
     const html = read('index.html');
     const js = read('js/app.js');
-    assert.ok(css.includes('#topbar{height:36px;'), 'top bar must be 36px like GNOME Shell (v21: a little taller)');
-    assert.ok(css.includes('backdrop-filter:blur(16px)'), 'top bar blurs the wallpaper like a GNOME panel');
-    assert.ok(!html.includes('id="ws-pill"'), 'the leftmost workspace 1 pill is removed (v21)');
-    assert.ok(js.includes('function toggleAppGrid()') && js.includes("appsBtn.onclick=()=>toggleAppGrid()"), 'App Grid stays reachable via the dock Show Apps button and Super key');
-    assert.ok(html.includes('id="clock" class="tb-pill tb-clock"'), 'clock must be a pill');
-    assert.ok(css.includes('.tb-clock{position:static;transform:none;justify-self:center'), 'clock pill is a real centred grid item (mobile fix 2026-11-30: absolute centring let the left pills run into it)');
-    assert.ok(html.includes('id="tray" class="tb-pill tb-tray"'), 'tray icons must live in one rounded quick-settings pill');
+    assert.ok(!html.includes('id="topbar"'), 'no top bar in Aero — the bottom taskbar is the only system bar');
+    assert.ok(!css.includes('#topbar{height:36px;'), 'no 36px top-bar rule left');
+    assert.ok(!html.includes('id="ws-pill"'), 'no workspace pill');
+    assert.ok(js.includes('function toggleAppGrid()') && js.includes("appsBtn.onclick=()=>toggleAppGrid()"), 'App Grid stays reachable via the taskbar Show Apps button and Super key');
+    assert.ok(html.includes('id="clock" class="tb-pill tb-clock"'), 'clock must be a pill in the taskbar');
+    assert.ok(html.includes('id="tray" class="tb-pill tb-tray"'), 'tray icons must live in one rounded quick-settings pill in the taskbar');
     assert.ok(html.includes('id="tray-power"'), 'shutdown icon belongs in the unified pill');
-    assert.ok(css.includes('.tb-pill{display:inline-flex') && css.includes('border-radius:999px'), 'top-bar items are GNOME pills (rounded-full)');
-    assert.ok(css.includes('.tb-pill:hover{background:rgba(255,255,255,.15)}'), 'pill hover is white/15 like GNOME');
-    assert.ok(js.includes("icon('panDown')"), 'menu carets use the real pan-down-symbolic icon');
-    assert.ok(js.includes('icons/ciago-os-logo.png'), 'brand uses the real Ciago OS logo PNG (Step 0)');
-    assert.ok(js.includes("icon('search')"), 'Search button uses the real system-search-symbolic icon');
-    assert.ok(css.includes('background:#28282d') && css.includes('border:1px solid rgba(255,255,255,.09)') && css.includes('border-radius:14px'), 'menus are Libadwaita popovers (14px radius, #28282d, white/09 border)');
+    assert.ok(html.includes('id="task-search"'), 'search pill lives in the taskbar');
+    assert.ok(html.includes('id="task-copilot"'), 'Copilot button lives in the taskbar');
+    assert.ok(js.includes('icons/ciago-os-logo.png'), 'Start button uses the real Ciago OS logo PNG');
+    assert.ok(!js.includes("icon('panDown')"), 'no menu carets left — the top-bar menus are gone');
   });
 
   test('Clock pill opens a Calendar + World Clocks (IST) + Notifications popover', () => {
@@ -769,7 +772,7 @@ describe('GNOME Shell top bar (v15)', () => {
     const html = read('index.html');
     const css = read('css/styles.css');
     assert.ok(html.includes('id="cal-popover"'), 'calendar popover element must exist');
-    assert.ok(css.includes('.gnome-pop{position:fixed;top:44px;left:50%;transform:translateX(-50%)'), 'popover is centred under the clock pill');
+    assert.ok(css.includes('.gnome-pop{position:fixed;top:auto;bottom:68px;left:50%;transform:translateX(-50%)'), 'popover is centred above the taskbar');
     for (const needle of ['function renderCalPopover()', 'function toggleCalPopover()', 'function hideCalPopover()', 'function updateWorldClocks()', 'Bengaluru (IST)', "fmt('Asia/Kolkata')", "fmt('UTC')", "fmt('America/New_York')", 'No Notifications', 'Add World Clocks', 'Select Weather Location', 'notif-card', 'notif-x', "id=\"cal-clear\">Clear<"]) {
       assert.ok(js.includes(needle), `calendar popover missing: ${needle}`);
     }
@@ -783,7 +786,7 @@ describe('GNOME Shell top bar (v15)', () => {
     assert.ok(html.includes('id="app-grid"'), 'app grid overlay element must exist');
     assert.ok(css.includes('#app-grid{position:fixed;inset:0;'), 'app grid is a full-screen overlay');
     assert.ok(css.includes('#app-grid.open{display:flex}'), 'app grid shows via .open');
-    for (const needle of ['function renderAppGrid()', 'function toggleAppGrid()', 'function hideAppGrid()', 'const AG_APPS=', 'Open Windows', 'Applications', 'id="ag-input"', 'Type to search', 'dock-on-top']) {
+    for (const needle of ['function renderAppGrid()', 'function toggleAppGrid()', 'function hideAppGrid()', 'const AG_APPS=', 'Open Windows', 'Applications', 'id="ag-input"', 'Type to search', 'taskbar-on-top']) {
       assert.ok(js.includes(needle), `app grid missing: ${needle}`);
     }
     assert.ok(!js.includes("ws.onclick"), 'no workspace-pill wiring left (App Grid opens from the dock and Super key)');
@@ -926,7 +929,7 @@ describe('v17: edge backend + Fedora-exact desktop (2026-11-28)', () => {
   test('GDM lock screen, fast boot splash, snap zones, hot corner', () => {
     const js = read('js/app.js');
     const html = read('index.html');
-    for (const needle of ['function showGdmLock(', 'function unlockGdm(', 'lock-screen', 'Reached target Ciago Edge Desktop', 'function lockOS()', 'snap-preview', "e.metaKey && (e.key.toLowerCase()==='l')", 'hot-corner', 'dock-on-top']) {
+    for (const needle of ['function showGdmLock(', 'function unlockGdm(', 'lock-screen', 'Reached target Ciago Edge Desktop', 'function lockOS()', 'snap-preview', "e.metaKey && (e.key.toLowerCase()==='l')", 'hot-corner', 'taskbar-on-top']) {
       assert.ok(js.includes(needle) || html.includes(needle), `lock/snap missing: ${needle}`);
     }
     assert.ok(html.includes('id="lock-screen"'), 'GDM lock screen element must exist');
@@ -1021,7 +1024,7 @@ describe('v19: draggable desktop icons, icon menu, Fedora notifications, centred
 
   test('Copilot popover and Whats New card shells exist', () => {
     const html = read('index.html');
-    assert.ok(html.includes('id="copilot-btn"'), 'Copilot top-bar button exists');
+    assert.ok(html.includes('id="task-copilot"'), 'Copilot taskbar button exists');
     assert.ok(html.includes('id="copilot-popover"'), 'Copilot popover exists');
     assert.ok(html.includes('id="whatsnew"'), 'Whats New card exists');
     const js = read('js/app.js');
@@ -1152,10 +1155,10 @@ describe('v22: photo avatar, real boot every load, verification fixes (2026-11-2
     assert.ok(worker.includes('Projects using '), 'worker lists only the matching projects');
     assert.ok(worker.includes('new RegExp("\\\\b" + t + "\\\\b")'), 'tech matching uses word boundaries (go vs goal)');
   });
-  test('narrow top bar hides pill labels so nothing overlaps the clock', () => {
+  test('narrow taskbar hides the search/copilot text labels so nothing overlaps the icons', () => {
     const css = read('css/styles.css');
-    assert.ok(css.includes('@media (max-width:1399px){ .tb-left .tb-label{display:none} }'), 'labels hide below 1400px (mobile fix 2026-11-30: they ran into the clock)');
-    assert.ok(css.includes('#topbar{height:36px;'), 'top bar is 36px tall');
+    assert.ok(css.includes('#task-search .task-search-txt{display:none}'), 'search text hides on narrow screens (mobile fix: it ran into the icons)');
+    assert.ok(css.includes('#task-copilot .task-search-txt{display:none}'), 'copilot text hides on narrow screens too');
   });
   test('notification column is wider than the calendar column and the popover is wider', () => {
     const css = read('css/styles.css');
@@ -1172,15 +1175,15 @@ describe('v22: photo avatar, real boot every load, verification fixes (2026-11-2
 });
 
 describe('v23: wallpapers, vertical centring, Copilot alignment, Conky polish, Trash (2026-11-28)', () => {
-  test('only the 6 photo backgrounds exist; Cyber Assassin is the default', () => {
+  test('only the 7 photo backgrounds exist; Aurora is the default', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes("const BG_DEFAULTS={style:'assassin'"), 'assassin is the default background');
-    assert.ok(js.includes("const BG_LABELS={assassin:'Cyber Assassin',hacker:'Faceless Hacker',anime:'Pink-Haired Hacker',skull:'Red Data Skull',mystic:'Mystic Hacker',itachi:'Itachi Wallpaper'"), 'the 6 photo backgrounds are labelled');
+    assert.ok(js.includes("const BG_DEFAULTS={style:'aurora'"), 'aurora is the default background');
+    assert.ok(js.includes("const BG_LABELS={aurora:'Aurora — glass waves',assassin:'Cyber Assassin',hacker:'Faceless Hacker',anime:'Pink-Haired Hacker',skull:'Red Data Skull',mystic:'Mystic Hacker',itachi:'Itachi Wallpaper'"), 'the 7 photo backgrounds are labelled');
     assert.ok(js.includes("'video-breach60':'Data Breach 60fps — live wallpaper'"), 'the user\'s third video is labelled too');
     assert.ok(!js.includes("'video-rain':'Matrix Rain — video'") && !js.includes("'video-neon':'Neon Grid — video'") && !js.includes('bg-video-rain') && !js.includes('bg-video-neon'), 'the procedural videos are gone from the labels and presets (the v28 migration names only the old style keys)');
     assert.ok(!js.includes("matrix:'Matrix Rain'"), 'Matrix Rain is gone from the options');
     assert.ok(!js.includes("network:'Network Only'"), 'Network Only is gone from the options');
-    assert.ok(js.includes("const BG_ORDER=['assassin','hacker','anime','skull','mystic','itachi','video-gojo','video-breach','video-breach60'];"), 'one shared wallpaper cycle order (6 photos + 3 user videos)');
+    assert.ok(js.includes("const BG_ORDER=['aurora','assassin','hacker','anime','skull','mystic','itachi','video-aurora','video-gojo','video-breach','video-breach60'];"), 'one shared wallpaper cycle order (7 photos + 4 live wallpapers)');
     assert.ok(js.includes("else if(k==='wallpaper'){ cycleWallpaper(); }"), 'the Quick Settings pill cycles via the shared order');
     assert.ok(js.includes('ciago_bg_v23'), 'a v23 migration moves removed styles to the default');
   });
@@ -1192,9 +1195,9 @@ describe('v23: wallpapers, vertical centring, Copilot alignment, Conky polish, T
     }
     assert.ok(css.includes('url(/assets/itachi.jpg)'), 'Itachi is still served');
   });
-  test('Settings offers only the 6 photos; Emblem and Rain controls are gone', () => {
+  test('Settings offers the 7 photos; Emblem and Rain controls are gone', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes('value="assassin">Cyber Assassin (default)'), 'Settings lists the assassin first');
+    assert.ok(js.includes('value="aurora">Aurora — glass waves (default)'), 'Settings lists the aurora first');
     assert.ok(js.includes('value="itachi">Itachi Wallpaper'), 'Settings still lists Itachi');
     assert.ok(!js.includes('set-bg-emblem'), 'no Emblem control left in Settings');
     assert.ok(!js.includes('set-bg-rain'), 'no Rain control left in Settings');
@@ -1248,12 +1251,12 @@ describe('Step 0: logo integration + mode switcher + backend guardrails (2026-11
     assert.ok(html.includes('property="og:image" content="https://ciago-os.anuj-7af.workers.dev/icons/ciago-os-logo.png"'), 'og:image points at the live logo URL');
     assert.ok(html.includes('property="og:title"'), 'og:title present');
   });
-  test('logo renders on boot splash, lock screen and top-left pill', () => {
+  test('logo renders on boot splash, lock screen and taskbar Start button', () => {
     const html = read('index.html');
     assert.ok(html.includes('<img class="power-logo-img" src="icons/ciago-os-logo.png"'), 'boot splash logo');
     assert.ok(html.includes('<img id="lock-logo" src="icons/ciago-os-logo.png"'), 'lock screen logo');
     const js = read('js/app.js');
-    assert.ok(js.includes("bi.innerHTML='<img src=\"icons/ciago-os-logo.png\" alt=\"Ciago OS logo\">';"), 'top-left brand pill uses the logo PNG');
+    assert.ok(html.includes('<img src="icons/ciago-os-logo.png" alt="Ciago OS">'), 'taskbar Start button uses the logo PNG');
     const css = read('css/styles.css');
     assert.ok(css.includes('#brand-ico img{width:18px;height:18px;border-radius:6px;display:block}'), 'brand pill logo is 18x18 rounded');
     assert.ok(css.includes('.power-logo-img{width:96px;height:96px'), 'boot splash logo sized');
@@ -1340,7 +1343,7 @@ describe('Step 1: viewport profiles — responsive layout engine (2026-11-29)', 
     assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:32px!important;'), 'phone sheet: top 32px');
     assert.ok(css.includes('height:calc(100dvh - 32px - 66px)!important'), 'phone sheet: bottom 66px');
     assert.ok(css.includes('env(safe-area-inset-left)') && css.includes('env(safe-area-inset-bottom)'), 'safe-area insets respected');
-    assert.ok(css.includes('#dock{scrollbar-width:none}'), 'dock scrollbar hidden on touch scroll');
+    assert.ok(css.includes('#taskbar-apps{scrollbar-width:none}'), 'taskbar app row scrollbar hidden on touch scroll');
   });
   test('cover top bar is minimal and desktop icons grid (2 cols cover, 3-4 phone)', () => {
     const css = read('css/styles.css');
@@ -1515,11 +1518,11 @@ describe('Step 3 — video wallpapers + Guestbook alignment', () => {
     assert.ok(worker.includes('for (let i = 0; i < 80; i++)'), 'worker reassembles up to 80 chunks (~3.6MB) so 1080p videos fit');
     const js = read('js/app.js');
     assert.ok(js.includes("document.body.dataset.videobg=isVideoBg(bgSettings.style)?'1':'';"), 'applyBackground marks video mode on <body>');
-    assert.ok(js.includes("if(!bgRainOn() && !bgNodesOn()){ requestAnimationFrame(draw); return; }"), 'canvas draw loop does no work when rain/nodes are off');
-    assert.ok(js.includes("if(cv && !bgRainOn() && !bgNodesOn()){ const cx=cv.getContext('2d'); if(cx) cx.clearRect(0,0,cv.width,cv.height); }"), 'canvas cleared once when switching to a style with no rain/nodes');
+    assert.ok(js.includes("if(!bgRainOn() && !bgNodesOn() && !bgAuroraOn()){ requestAnimationFrame(draw); return; }"), 'canvas draw loop does no work when rain/nodes/aurora are off');
+    assert.ok(js.includes("if(cv && !bgRainOn() && !bgNodesOn() && !bgAuroraOn()){ const cx=cv.getContext('2d'); if(cx) cx.clearRect(0,0,cv.width,cv.height); }"), 'canvas cleared once when switching to a style with no rain/nodes/aurora');
     const css = read('css/styles.css');
-    assert.ok(css.includes('body[data-videobg="1"] #topbar{backdrop-filter:blur(6px)'), 'top bar blur lightened in video mode');
-    assert.ok(css.includes('body[data-videobg="1"] #dock{backdrop-filter:blur(8px)'), 'dock blur lightened in video mode');
+    assert.ok(css.includes('body[data-videobg="1"] #taskbar{backdrop-filter:blur(8px)'), 'taskbar blur lightened in video mode');
+    assert.ok(js.includes('function bgAuroraOn()'), 'live aurora is a canvas animation (video generation is unavailable in this region)');
     assert.ok(css.includes('body[data-videobg="1"] #conky{backdrop-filter:blur(6px)'), 'Conky blur lightened in video mode');
   });
   test('video pauses when the tab hides or reduced motion is on', () => {
@@ -1535,7 +1538,7 @@ describe('Step 3 — video wallpapers + Guestbook alignment', () => {
   });
   test('wallpaper switcher offers videos everywhere (QS, context menu, Settings)', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes("const BG_ORDER=['assassin','hacker','anime','skull','mystic','itachi','video-gojo','video-breach','video-breach60'];"), 'single cycle order incl. videos');
+    assert.ok(js.includes("const BG_ORDER=['aurora','assassin','hacker','anime','skull','mystic','itachi','video-aurora','video-gojo','video-breach','video-breach60'];"), 'single cycle order incl. videos');
     assert.ok(js.includes("else if(k==='wallpaper'){ cycleWallpaper(); }"), 'Quick Settings cycles via the shared order');
     assert.ok(js.includes('<option value="video-breach60">Data Breach 60fps — live wallpaper</option>'), 'Settings offers the user\'s Data Breach 60fps video');
     assert.ok(!js.includes('<option value="video-rain">') && !js.includes('<option value="video-neon">'), 'Settings no longer offers the procedural videos');
@@ -1698,7 +1701,7 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
     const css = read('css/styles.css');
     const js = read('js/app.js');
     assert.ok(js.includes("document.body.classList.toggle('kb-open', !!vv && vv.height < window.innerHeight - 100)"), 'applyViewportProfile detects the keyboard via visualViewport');
-    assert.ok(css.includes('body.kb-open #dock{display:none}'), 'the dock hides while the keyboard is open');
+    assert.ok(css.includes('body.kb-open #taskbar{display:none}'), 'the taskbar hides while the keyboard is open');
     assert.ok(css.includes('body.kb-open[data-vp="phone"] .window{height:calc(100dvh - 32px - 12px)!important}'), 'phone sheets extend to 12px above the keyboard');
     assert.ok(css.includes('body.kb-open[data-vp="fold"] .window,body.kb-open[data-vp="tablet"] .window{top:36px!important;left:0!important;width:100%!important;height:calc(100dvh - 36px - 12px)!important;max-width:100vw}'), 'iPad windows become a sheet above the keyboard');
     assert.ok(js.includes("inp.addEventListener('focus',()=>{ const o=win.querySelector('#term-out'); if(o) o.scrollTop=o.scrollHeight; })"), 'the terminal scrolls its output to the bottom on input focus');
@@ -1707,12 +1710,13 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
     const css = read('css/styles.css');
     assert.ok(css.includes('body[data-vp="cover"] #conky,body[data-vp="phone"] #conky{display:none}'), 'Conky is display:none on cover/phone');
   });
-  test('7. top bar is a 3-column grid — the clock can no longer be overlapped', () => {
+  test('7. Aero taskbar is a flex bar — Start/search left, app icons centred, tray/clock right', () => {
     const css = read('css/styles.css');
-    assert.ok(css.includes('display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)'), '#topbar is a 1fr/auto/1fr grid');
-    assert.ok(css.includes('.tb-clock{position:static;transform:none;justify-self:center'), 'the clock is a real centred grid item, not absolute');
-    assert.ok(css.includes('.tb-right{display:flex;align-items:center;justify-self:end}'), 'the right section is pinned to the end');
-    assert.ok(css.includes('@media (max-width:1399px){ .tb-left .tb-label{display:none} }'), 'left text labels hide up to 1399px so the left section fits its track');
+    const html = read('index.html');
+    assert.ok(css.includes('#taskbar{display:flex;height:60px;'), 'the taskbar is a 60px flex bar');
+    assert.ok(css.includes('#taskbar-apps{display:flex;gap:4px;align-items:center;justify-content:center;flex:1;'), 'the app-icon row is centred and flexible');
+    assert.ok(css.includes('#taskbar-right{display:flex;align-items:center;gap:10px;margin-left:auto;'), 'the tray/clock section is pinned to the right');
+    assert.ok(html.includes('id="task-start"'), 'Start is the leftmost taskbar item');
     assert.ok(!css.includes('max-width:1199px'), 'the old 1199px label breakpoint is gone');
   });
 });
