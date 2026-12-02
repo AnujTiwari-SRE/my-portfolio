@@ -405,23 +405,23 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes("['Control Center','control']"), 'Ctrl+K search must still find Control Center');
   });
 
-  test('Window buttons: Libadwaita HeaderBar, 24px circular, real Adwaita symbolic icons, centred title', () => {
+  test('Window buttons: Aero traffic lights on the left, glass window, centred title', () => {
     const css = read('css/styles.css');
     const js = read('js/app.js');
-    for (const needle of ['.win-title{height:40px;background:#2a2a2f', '.win-title-text{position:absolute', 'justify-content:center', '.win-btns{display:flex;gap:6px', 'width:24px;height:24px', 'border-radius:50%', '.win-btns button.close:hover{background:#e81123', '.window{position:absolute;background:#1e1e22;border:1px solid #38383f;border-radius:14px', 'box-shadow:0 20px 50px rgba(0,0,0,.65)']) {
-      assert.ok(css.includes(needle), `Libadwaita window CSS missing: ${needle}`);
+    for (const needle of ['.win-title{height:42px;background:rgba(38,45,55,.7)', '.win-title-text{position:absolute', 'left:76px;right:12px', 'justify-content:center', '.win-btns{display:flex;gap:8px', 'position:absolute;left:12px;top:0;bottom:0', 'width:14px;height:14px', 'border-radius:50%', '.win-btns button.close{background:#FC665A', '.win-btns button.min{background:#F8C235', '.win-btns button.max{background:#34C542', '.window{position:absolute;background:rgba(35,38,51,.88)', 'backdrop-filter:blur(24px)', 'border:1px solid rgba(255,255,255,.16)', 'border-radius:10px', 'box-shadow:0 20px 50px rgba(0,0,0,.65)']) {
+      assert.ok(css.includes(needle), `Aero window CSS missing: ${needle}`);
     }
-    assert.ok(!css.includes('width:46px;height:40px'), 'old Windows 11 flush buttons must be gone');
-    assert.ok(!css.includes('.win-btns button.close{border-radius:0 9px 0 0'), 'old Windows close corner must be gone');
+    assert.ok(!css.includes('.win-title{height:40px;background:#2a2a2f'), 'old Fedora titlebar is gone');
+    assert.ok(!css.includes('.window{position:absolute;background:#1e1e22'), 'old opaque window background is gone');
+    assert.ok(!css.includes('.win-btns button.close:hover{background:#e81123'), 'old red-hover close button is gone');
     assert.ok(js.includes('class="win-title-text"'), 'window title span must carry .win-title-text');
     for (const b of ['data-a="min"', 'data-a="max"', 'data-a="close"']) {
       assert.ok(js.includes(b), `window button missing: ${b}`);
     }
-    for (const ic of ["icon('winMin')", "icon('winMax')", "icon('winClose')"]) {
-      assert.ok(js.includes(ic), `window button must use the real Adwaita symbolic icon: ${ic}`);
-    }
-    assert.ok(js.includes("if(e.target.closest('button'))return;"), 'drag-to-move must ignore clicks on window buttons (closest catches the SVG icon inside the button)');
-    assert.ok(css.includes('@media (max-width:768px){.window{left:0!important;top:0!important;width:100%!important;height:100%!important'), 'screens under 768px maximise windows below the top bar');
+    assert.ok(js.includes('data-a="close"') && js.indexOf('data-a="close"') < js.indexOf('data-a="min"'), 'traffic-light order is close, min, max (left to right)');
+    assert.ok(!js.includes("icon('winMin')") && !js.includes("icon('winMax')") && !js.includes("icon('winClose')"), 'traffic lights are plain coloured circles, not Adwaita SVG icons');
+    assert.ok(js.includes("if(e.target.closest('button'))return;"), 'drag-to-move must ignore clicks on window buttons');
+    assert.ok(css.includes('@media (max-width:768px){.window{left:0!important;top:0!important;width:100%!important;height:100%!important'), 'screens under 768px maximise windows');
   });
 
   test('Control Center volume slider drives Music Player gain + tray icon', () => {
@@ -663,9 +663,10 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes("data-fallback="), 'dock images fall back to the drawn appIcon() if a file fails to load');
     // The real symbolic icons are inlined (currentColor) for tray/panel/window controls
     // (Step 0: the brand pill no longer uses icon('emblemSys') — it renders the real Ciago OS logo PNG)
-    for (const ic of ["icon('battFull')", "icon('winMin')", "icon('winMax')", "icon('winClose')", "icon('appGrid')"]) {
+    for (const ic of ["icon('battFull')", "icon('appGrid')"]) {
       assert.ok(js.includes(ic), `real Adwaita symbolic icon must be wired: ${ic}`);
     }
+    assert.ok(!js.includes("icon('winMin')") && !js.includes("icon('winMax')") && !js.includes("icon('winClose')"), 'window controls are Aero traffic-light circles now, not Adwaita icons (Phase 2)');
     assert.ok(js.includes('viewBox="0 0 16 16"'), 'real Adwaita symbolic icons are 16×16 with currentColor fills');
     // Settings rows carry icons
     for (const needle of ["icon('contrast')+' Theme", "icon('image')+' Background style", "icon('grid')+'", "icon('refresh')+' Reset progress"]) {
@@ -683,7 +684,8 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Fedora shift complete: no hardcoded green surfaces or hover tints left', () => {
     const css = read('css/styles.css');
-    assert.ok(css.includes('.window{position:absolute;background:#1e1e22;border:1px solid #38383f;border-radius:14px'), 'window body must use the Libadwaita surface #1e1e22 with #38383f border and 14px radius');
+    assert.ok(css.includes('.window{position:absolute;background:rgba(35,38,51,.88)'), 'window body must use the Aero glass surface #232633 at 88% with blur (Phase 2)');
+    assert.ok(css.includes('border:1px solid rgba(255,255,255,.16);border-radius:10px'), 'Aero window border is a 1px light line with a 10px radius');
     assert.ok(!css.includes('background:#07120c'), 'no dark-green window background left');
     assert.ok(!css.includes('background:#0d2117'), 'no dark-green title-bar / button background left');
     assert.ok(!css.includes('background:rgba(2,12,7'), 'no dark-green taskbar background left');
@@ -983,12 +985,13 @@ describe('v18: GDM lock, Bluetooth default, boot auto-advance (2026-11-28)', () 
 });
 
 describe('v19: draggable desktop icons, icon menu, Fedora notifications, centred 75% windows (2026-11-28)', () => {
-  test('windows open centred at 75% of the viewport', () => {
+  test('windows honour the size they ask for (Aero Phase 2 fix 1)', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes("const smallWin=['calc','keyboard','shutdown'].includes(id);"), 'only calc/keyboard/shutdown stay small');
+    assert.ok(js.includes('const availH=innerHeight-60;'), 'available height is the viewport minus the 60px taskbar (no top bar)');
+    assert.ok(js.includes("let W=w?Math.max(320,Math.min(w,innerWidth-16)):Math.round(frameW*0.8)"), 'a window that asks for a width gets it, clamped to the viewport');
+    assert.ok(js.includes("H=h?Math.max(200,Math.min(h,availH-16)):Math.round(availH*0.8)"), 'a window that asks for a height gets it, clamped to the viewport');
+    assert.ok(!js.includes('Math.round((innerHeight-36)*0.8)'), 'the old 36px-top-bar height formula is gone');
     assert.ok(js.includes('const frameW=innerWidth>=1920?1440:innerWidth;'), 'ultrawide spawns inside a centred 1440px reference frame (Step 1)');
-    assert.ok(js.includes('Math.round(frameW*0.8)'), 'openWindow defaults to 80% of the frame');
-    assert.ok(js.includes('Math.round((innerHeight-36)*0.8)'), 'openWindow height is 80% under the 36px top bar');
     assert.ok(js.includes("el.style.left=Math.max(0,Math.round((((dual&&!smallWin)?innerWidth/2:innerWidth)-W)/2))+'px';"), 'window is centred horizontally (left segment on dual-screen foldables)');
     assert.ok(!js.includes("el.style.left=(40+ (winCount%5)*36)+'px';"), 'old cascade offset is gone');
   });
@@ -1014,7 +1017,9 @@ describe('v19: draggable desktop icons, icon menu, Fedora notifications, centred
 
   test('notification panel is Fedora-realistic: cards, app name, time-ago, dismiss, Clear (no DND toggle)', () => {
     const js = read('js/app.js');
-    for (const n of ['NOTIF_APP', 'function timeAgo(', 'notif-card', 'notif-time', 'notif-x', "ciago_notifs_seeded", 'Software Updates Downloaded', 'File Operations']) assert.ok(js.includes(n), 'missing: ' + n);
+    for (const n of ['NOTIF_APP', 'function timeAgo(', 'notif-card', 'notif-time', 'notif-x']) assert.ok(js.includes(n), 'missing: ' + n);
+    assert.ok(!js.includes("localStorage.setItem('ciago_notifs_seeded','1')"), 'no seeding flag is written: the notification list starts empty');
+    assert.ok(js.includes("localStorage.removeItem('ciago_notifs_seeded')"), 'a one-time cleanup removes the seeded demos from browsers that already got them');
     assert.ok(!js.includes('cal-dnd'), 'panel DND toggle removed (user, 2026-11-29)');
     assert.ok(!js.includes('dnd-switch'), 'panel DND switch markup removed');
     const css = read('css/styles.css');
@@ -1204,10 +1209,10 @@ describe('v23: wallpapers, vertical centring, Copilot alignment, Conky polish, T
   });
   test('windows are centred on the full viewport vertically', () => {
     const js = read('js/app.js');
-    // Windows are absolute inside #windows, which starts below the 36px top bar,
-    // so el.style.top is relative to #windows (rendered top = 36 + styledTop).
-    // The band is [0, innerHeight-36-91]: top bar above, ~91px dock zone below.
-    assert.ok(js.includes("el.style.top=Math.round(Math.max(0,(innerHeight-36-91-H)/2))+'px';"), 'window top centres in the #windows band between the top bar and the dock');
+    // Aero: no top bar. #windows spans the viewport minus the 60px taskbar,
+    // so el.style.top centres the window in [0, innerHeight-60].
+    assert.ok(js.includes("el.style.top=Math.round(Math.max(0,(availH-H)/2))+'px';"), 'window top centres in the band above the taskbar');
+    assert.ok(!js.includes('(innerHeight-36-91-H)/2'), 'the old top-bar + dock-zone formula is gone');
     assert.ok(!js.includes('(36+(innerHeight-90)-H)/2'), 'the v24 viewport-relative formula is gone: it rendered 36px too low');
     assert.ok(!js.includes("Math.max(0,(innerHeight-H)/2))+'px'"), 'full-viewport centring is gone: it left the window sitting on the dock');
   });
@@ -1338,10 +1343,10 @@ describe('Step 1: viewport profiles — responsive layout engine (2026-11-29)', 
   test('windows open as sheets on small profiles and never overflow horizontally', () => {
     const css = read('css/styles.css');
     assert.ok(css.includes('html,body{height:100vh;height:100dvh}'), '100dvh respected');
-    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:30px!important;'), 'cover sheet: top 30px');
-    assert.ok(css.includes('height:calc(100dvh - 30px - 60px)!important'), 'cover sheet: bottom 60px');
-    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:32px!important;'), 'phone sheet: top 32px');
-    assert.ok(css.includes('height:calc(100dvh - 32px - 66px)!important'), 'phone sheet: bottom 66px');
+    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:0!important;'), 'cover sheet: top 0 (no top bar)');
+    assert.ok(css.includes('height:calc(100dvh - 60px)!important'), 'cover sheet: bottom 60px (taskbar only)');
+    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:0!important;'), 'phone sheet: top 0 (no top bar)');
+    assert.ok(css.includes('height:calc(100dvh - 66px)!important'), 'phone sheet: bottom 66px');
     assert.ok(css.includes('env(safe-area-inset-left)') && css.includes('env(safe-area-inset-bottom)'), 'safe-area insets respected');
     assert.ok(css.includes('#taskbar-apps{scrollbar-width:none}'), 'taskbar app row scrollbar hidden on touch scroll');
   });
@@ -1702,8 +1707,8 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
     const js = read('js/app.js');
     assert.ok(js.includes("document.body.classList.toggle('kb-open', !!vv && vv.height < window.innerHeight - 100)"), 'applyViewportProfile detects the keyboard via visualViewport');
     assert.ok(css.includes('body.kb-open #taskbar{display:none}'), 'the taskbar hides while the keyboard is open');
-    assert.ok(css.includes('body.kb-open[data-vp="phone"] .window{height:calc(100dvh - 32px - 12px)!important}'), 'phone sheets extend to 12px above the keyboard');
-    assert.ok(css.includes('body.kb-open[data-vp="fold"] .window,body.kb-open[data-vp="tablet"] .window{top:36px!important;left:0!important;width:100%!important;height:calc(100dvh - 36px - 12px)!important;max-width:100vw}'), 'iPad windows become a sheet above the keyboard');
+    assert.ok(css.includes('body.kb-open[data-vp="phone"] .window{height:calc(100dvh - 12px)!important}'), 'phone sheets extend to 12px above the keyboard');
+    assert.ok(css.includes('body.kb-open[data-vp="fold"] .window,body.kb-open[data-vp="tablet"] .window{top:0!important;left:0!important;width:100%!important;height:calc(100dvh - 12px)!important;max-width:100vw}'), 'iPad windows become a sheet above the keyboard');
     assert.ok(js.includes("inp.addEventListener('focus',()=>{ const o=win.querySelector('#term-out'); if(o) o.scrollTop=o.scrollHeight; })"), 'the terminal scrolls its output to the bottom on input focus');
   });
   test('5. the CIAGO EDGE / Conky bar is gone on mobile', () => {
@@ -1718,5 +1723,64 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
     assert.ok(css.includes('#taskbar-right{display:flex;align-items:center;gap:10px;margin-left:auto;'), 'the tray/clock section is pinned to the right');
     assert.ok(html.includes('id="task-start"'), 'Start is the leftmost taskbar item');
     assert.ok(!css.includes('max-width:1199px'), 'the old 1199px label breakpoint is gone');
+  });
+});
+
+describe('Aero Phase 2: toasts are transient, notify dedupes, toasts sit bottom-right', () => {
+  test('toast() never saves to the notification list (fix 2)', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('function showToastEl(n){'), 'the toast element is built by its own function');
+    assert.ok(js.includes("function toast(m){ showToastEl({title:m, body:'', icon:'bell', category:'system'}); }"), 'toast() shows a floating toast and nothing else');
+    assert.ok(!js.includes("function toast(m){ notify({title:m"), 'toast() no longer routes through notify()');
+  });
+  test('notify() dedupes by title+body so a repeated event is stored once (fix 2)', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("if(NOTIFS.some(x=>x.title===n.title && x.body===n.body)) return showToastEl(n);"), 'an identical notification is shown once and not re-saved');
+    assert.ok(js.includes('NOTIFS.unshift(n); NOTIFS=NOTIFS.slice(0,20); saveNotifs();'), 'a new notification is still saved');
+  });
+  test('toasts sit bottom-right, above the taskbar (fix 3)', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('#toasts{position:fixed;bottom:68px;right:12px;left:auto;transform:none;'), 'the toast stack is bottom-right, above the 60px taskbar');
+    assert.ok(!css.includes('#toasts{position:fixed;top:44px;left:50%;transform:translateX(-50%)'), 'the old top-centre toast stack is gone');
+  });
+  test('small-profile sheets no longer reserve space for the old top bar', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:0!important;'), 'cover sheets start at the top');
+    assert.ok(css.includes('height:calc(100dvh - 60px)!important'), 'cover sheets end above the taskbar');
+    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:0!important;'), 'phone sheets start at the top');
+    assert.ok(!css.includes('top:30px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 30px - 60px)'), 'the old 30px top-bar offset on cover is gone');
+    assert.ok(!css.includes('top:32px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 32px - 66px)'), 'the old 32px top-bar offset on phone is gone');
+  });
+});
+
+describe('Aero Phase 2: Files side preview pane', () => {
+  test('Files has a 35% preview pane with code preview, Information, Quick Actions', () => {
+    const js = read('js/app.js'); const css = read('css/styles.css');
+    assert.ok(js.includes('id="file-preview"'), 'renderFiles adds the preview pane column');
+    assert.ok(js.includes('function renderPreview(win, name, path){'), 'a preview renderer fills the pane');
+    assert.ok(js.includes('function fileMeta(name, path){'), 'file metadata is computed from the real content');
+    assert.ok(js.includes('function highlightCode(code, name){'), 'code preview is syntax-highlighted');
+    assert.ok(js.includes('function fileTypeLabel(name){'), 'file type is labelled from the extension');
+    assert.ok(css.includes('.file-preview{width:35%;'), 'the pane is 35% of the Files window');
+    assert.ok(css.includes('.file-preview{width:35%;min-width:260px;flex-shrink:0;background:#1D1F26;'), 'the pane uses the reference #1D1F26 background');
+    assert.ok(css.includes('.pv-codebox{background:#2C333D;'), 'the code panel uses the reference #2C333D background');
+    for (const f of ['Type','Size','Created','Modified','Last Opened','Git Status','Permissions']) assert.ok(js.includes("'"+f+"'"), 'Information row missing: ' + f);
+    for (const a of ['Open in VS Code','Run in Terminal','Share','More']) assert.ok(js.includes(a), 'Quick Action missing: ' + a);
+    assert.ok(js.includes('Press Space to Quick Look fullscreen'), 'the Quick Look hint is present');
+    assert.ok(css.includes('.syn-pre{color:#ED90C7}.syn-str{color:#E5965D}.syn-kw{color:#62ACDD}.syn-fn{color:#E0DE71}.syn-const{color:#72C2DD}'), 'the syntax palette matches the reference');
+  });
+  test('preview metadata is real, not placeholder data', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("const bytes=new Blob([content]).size;"), 'Size comes from the actual file content');
+    assert.ok(js.includes("created:'Nov 29, 2026'"), 'Created is the real date the portfolio data was first committed');
+    assert.ok(js.includes("git:'main'"), 'Git Status names the real deploy branch');
+    assert.ok(!js.includes('Alex Mercer') && !js.includes('Lead Developer Aero'), 'no fictional placeholder identity in the preview pane');
+    assert.ok(js.includes("fileContent(name, path)"), 'the preview shows the real file content');
+  });
+  test('selecting a file fills the preview pane; the old inline view is gone', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("renderPreview(win, f, path);"), 'clicking a file renders its preview');
+    assert.ok(js.includes("classList.toggle('selected', x===b)"), 'the selected file is highlighted in the grid');
+    assert.ok(!js.includes("body.querySelector('#file-view')"), 'the old inline #file-view under the grid is gone');
   });
 });

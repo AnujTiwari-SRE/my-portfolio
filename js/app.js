@@ -14,16 +14,17 @@ let NOTIFS=[];
 try{ NOTIFS=JSON.parse(localStorage.getItem('ciago_notifs')||'[]'); }catch(e){ NOTIFS=[]; }
 const NOTIF_APP={system:'Ciago OS',edge:'Ciago OS',mail:'Mail',guestbook:'Guestbook',wall:'Messages',files:'Files',software:'Software',music:'Music',terminal:'Terminal',scheduler:'Scheduler'};
 function timeAgo(t){ const s=Math.max(0,Math.floor((Date.now()-t)/1000)); if(s<60) return 'Just now'; const m=Math.floor(s/60); if(m<60) return m+(m===1?' minute ago':' minutes ago'); const h=Math.floor(m/60); if(h<24) return h+(h===1?' hour ago':' hours ago'); return Math.floor(h/24)+'d ago'; }
-if(!localStorage.getItem('ciago_notifs_seeded')&&NOTIFS.length===0){
-  NOTIFS=[
-    {t:Date.now(), title:'File Operations', body:'All file operations have been completed', icon:'folder', category:'files'},
-    {t:Date.now()-5*60*1000, title:'Software Updates Downloaded', body:'Software updates have been downloaded and are ready to install', icon:'refresh', category:'software'},
-  ]; saveNotifs(); localStorage.setItem('ciago_notifs_seeded','1');
-}
+// No seeded demo notifications: the notification list holds only real events.
+// One-time cleanup for browsers that already got the two seeded demos.
+(function(){ const DEMO=new Set(['File Operations|All file operations have been completed','Software Updates Downloaded|Software updates have been downloaded and are ready to install']); const before=NOTIFS.length; NOTIFS=NOTIFS.filter(n=>!DEMO.has(n.title+'|'+n.body)); if(NOTIFS.length!==before) saveNotifs(); try{ localStorage.removeItem('ciago_notifs_seeded'); }catch(e){} })();
 function saveNotifs(){ try{ localStorage.setItem('ciago_notifs', JSON.stringify(NOTIFS.slice(0,20))); }catch(e){} }
 function notify(o){
   const n={t:Date.now(), title:o.title||'', body:o.body||'', icon:o.icon||'bell', category:o.category||'system'};
+  if(NOTIFS.some(x=>x.title===n.title && x.body===n.body)) return showToastEl(n);
   NOTIFS.unshift(n); NOTIFS=NOTIFS.slice(0,20); saveNotifs();
+  showToastEl(n);
+}
+function showToastEl(n){
   if(dndOn()) return;
   const box=document.getElementById('toasts'); if(!box) return;
   const t=document.createElement('div'); t.className='toast';
@@ -31,7 +32,7 @@ function notify(o){
   box.appendChild(t); setTimeout(()=>{ if(t.parentNode) t.remove(); }, 5000);
   t.onclick=()=>t.remove();
 }
-function toast(m){ notify({title:m, body:'', icon:'bell', category:'system'}); }
+function toast(m){ showToastEl({title:m, body:'', icon:'bell', category:'system'}); }
 function clearNotifs(){ NOTIFS=[]; saveNotifs(); }
 /* ---------- Edge telemetry, wall, Conky widget ---------- */
 let SYSINFO=null, SYSINFO_T=0;
@@ -170,9 +171,6 @@ const ICONS={
  'shield':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.5 7 10 4-1.5 7-5.5 7-10V6Z"/><path d="m9 11.5 2 2 4-4.5"/></svg>',
  'panDown':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="m3.292969 7.707031 4 4c.390625.390625 1.023437.390625 1.414062 0l4-4c.390625-.390625.390625-1.023437 0-1.414062s-1.023437-.390625-1.414062 0L8 9.585938 4.707031 6.292969c-.390625-.390625-1.023437-.390625-1.414062 0s-.390625 1.023437 0 1.414062m0 0"/></svg>',
  'battFull':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 0C6 0 6 1 6 1v1H5s-.707-.016-1.45.355C2.814 2.727 2 3.668 2 5v8s-.016.707.355 1.445C2.727 15.187 3.668 16 5 16h6s.707.016 1.45-.355C13.187 15.273 14 14.332 14 13V5c0-1.332-.813-2.273-1.55-2.645C11.706 1.985 11 2 11 2h-1V1c0-1-1-1-1-1Zm4 4c.555 0 1 .445 1 1v8c0 .555-.445 1-1 1H5c-.555 0-1-.445-1-1V5c0-.555.445-1 1-1Z" fill="currentColor" fill-opacity=".35"/><path d="M9 4.992V5a.992.992 0 0 0-.707.285l-3 3A1 1 0 0 0 5 8.992v1L7.63 10l-1.462 1.445a.998.998 0 0 0-.16.555H6v1h1v-.004c.266 0 .52-.101.707-.289l3-3a.996.996 0 0 0 .29-.707H11V8H8.37l1.462-1.453c.11-.164.168-.36.168-.555v-1z" fill="currentColor"/></svg>',
- 'winClose':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 4h1.03125c.253906.011719.511719.128906.6875.3125L8 6.59375l2.3125-2.28125c.265625-.230469.445312-.304688.6875-.3125h1v1c0 .285156-.035156.550781-.25.75L9.46875 8.03125l2.25 2.25c.1875.1875.28125.453125.28125.71875v1h-1c-.265625 0-.53125-.09375-.71875-.28125L8 9.4375l-2.28125 2.28125C5.53125 11.90625 5.265625 12 5 12H4v-1c0-.265625.09375-.53125.28125-.71875l2.28125-2.25L4.28125 5.75C4.070312 5.554688 3.976562 5.28125 4 5zm0 0"/></svg>',
- 'winMax':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3.988281 3.992188v8.011718H12V3.992188zm2 2H10v4.011718H5.988281zm0 0"/></svg>',
- 'winMin':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10.0078h8v1.98828h-8z" fill="currentColor"/></svg>',
  'emblemSys':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c-.550781 0-1 .449219-1 1v.238281c0 .464844-.378906.902344-.820312 1.046875-.023438.007813-.042969.011719-.0625.019532-.445313.148437-1.007813.015624-1.28125-.359376L4.695312 1.75c-.15625-.214844-.390624-.359375-.652343-.398438-.261719-.042968-.53125.019532-.742188.175782-.449219.324218-.550781.949218-.222656 1.398437L3.21875 3.125c.277344.375.226562.953125-.050781 1.328125-.011719.015625-.023438.035156-.035157.050781-.273437.378906-.804687.601563-1.25.457032l-.230468-.074219C1.128906 4.714844.5625 5.003906.394531 5.527344c-.171875.527344.113281 1.089844.640625 1.261718l.222656.074219c.445313.144531.738282.636719.75 1.101563v.070312c.015626.464844-.304687.960938-.746093 1.105469l-.226563.070313c-.527344.171874-.8125.738281-.640625 1.261718.167969.523438.734375.8125 1.257813.640625l.230468-.074219c.445313-.144531.976563.078126 1.25.457032.011719.015625.027344.035156.039063.050781.277344.375.324219.953125.050781 1.328125l-.144531.203125c-.324219.445313-.226563 1.070313.222656 1.394531.445313.324219 1.070313.226563 1.394531-.21875l.144532-.199218c.273437-.378907.835937-.507813 1.277344-.359376.019531.007813.042968.011719.0625.019532C6.625 13.855469 7 14.292969 7 14.761719V15c0 .550781.449219 1 1 1s1-.449219 1-1v-.238281c0-.46875.378906-.90625.820312-1.046875.023438-.007813.042969-.015625.066407-.023438.441406-.144531 1.003906-.015625 1.277343.363282l.144532.199218c.324218.445313.949218.542969 1.394531.21875.445313-.324218.546875-.949218.222656-1.394531l-.148437-.203125c-.273438-.375-.226563-.953125.050781-1.328125.015625-.015625.027344-.035156.039063-.050781.273437-.378906.804687-.601563 1.25-.457032l.234374.078126c.523438.167968 1.085938-.121094 1.257813-.644532s-.117187-1.089844-.640625-1.257812l-.230469-.074219c-.445312-.144531-.734375-.640625-.746093-1.105469v-.070312c-.015626-.464844.300781-.957032.746093-1.101563l.230469-.074219c.523438-.171874.8125-.734374.640625-1.261718-.171875-.523438-.734375-.8125-1.257813-.640625l-.230468.074219c-.445313.144531-.980469-.078126-1.253906-.457032-.011719-.015625-.023438-.035156-.035157-.050781-.277343-.375-.324219-.953125-.050781-1.328125l.144531-.199219c.324219-.445312.226563-1.074219-.222656-1.398437-.214844-.15625-.480469-.21875-.742187-.179688-.265626.042969-.5.1875-.652344.402344l-.144532.195312c-.273437.378907-.835937.507813-1.28125.363282-.019531-.007813-.039062-.015625-.0625-.023438C9.378906 2.144531 9 1.707031 9 1.238281V1c0-.550781-.449219-1-1-1m0 4c.871094 0 1.675781.273438 2.332031.742188.003907.007812.011719.015624.019531.023437.011719.003906.019532.007813.03125.015625.660157.484375 1.160157 1.171875 1.421876 1.976562v.007813s.003906.003906.003906.007813c.292968.851562.15625 1.65625 0 2.457031 0 0-.003906.003906-.003906.007812v.003907c-.261719.800781-.757813 1.488281-1.414063 1.976562-.015625.003906-.027344.011719-.039063.019531-.007812.003907-.015624.011719-.019531.019531C9.675781 11.726562 8.871094 12 8 12c-.855469 0-1.644531-.265625-2.289062-.714844-.019532-.015625-.042969-.035156-.0625-.046875-.011719-.007812-.023438-.015625-.035157-.019531-.652343-.484375-1.148437-1.160156-1.40625-1.945312-.003906-.015626-.007812-.023438-.011719-.035157-.003906-.007812-.007812-.015625-.011718-.019531-.285156-.847656-.148438-1.644531 0-2.4375.003906-.007812.007812-.011719.011718-.019531.003907-.011719.007813-.023438.011719-.039063.261719-.785156.757813-1.460937 1.414063-1.945312.007812-.003906.019531-.007813.027344-.015625.019531-.011719.042968-.03125.058593-.046875C6.355469 4.265625 7.144531 4 8 4m0 0"/></svg>',
  'appGrid':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3.992188 3c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m-8 4c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m-8 4c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m4 0c-.554688 0-1 .445312-1 1s.445312 1 1 1c.554687 0 1-.445312 1-1s-.445313-1-1-1m0 0"/></svg>',
 };
@@ -615,11 +613,12 @@ function openWindow(id,title,html,w,h){
   const smallWin=['calc','keyboard','shutdown'].includes(id);
   const frameW=innerWidth>=1920?1440:innerWidth;
   const dual=viewportIsDual();
-  let W=smallWin?(w||Math.round(frameW*0.8)):Math.round(frameW*0.8), H=smallWin?(h||Math.round((innerHeight-36)*0.8)):Math.round((innerHeight-36)*0.8);
+  const availH=innerHeight-60; /* Aero: no top bar, only the 60px taskbar below */
+  let W=w?Math.max(320,Math.min(w,innerWidth-16)):Math.round(frameW*0.8), H=h?Math.max(200,Math.min(h,availH-16)):Math.round(availH*0.8);
   if(dual && !smallWin) W=Math.min(W, Math.round(innerWidth/2)-24);
   el.style.width=W+'px'; el.style.height=H+'px';
-  el.style.left=Math.max(0,Math.round((((dual&&!smallWin)?innerWidth/2:innerWidth)-W)/2))+'px'; el.style.top=Math.round(Math.max(0,(innerHeight-36-91-H)/2))+'px'; winCount++;
-  el.innerHTML='<div class="win-title"><span class="win-title-text">'+esc(title)+'</span><span class="win-btns"><button data-a="min" title="Minimize" class="min" aria-label="Minimize">'+icon('winMin')+'</button> <button data-a="max" title="Maximize" class="max" aria-label="Maximize">'+icon('winMax')+'</button> <button data-a="close" title="Close" class="close" aria-label="Close">'+icon('winClose')+'</button></span></div><div class="win-body">'+html+'</div><div class="win-resize" title="Drag to resize"></div>';
+  el.style.left=Math.max(0,Math.round((((dual&&!smallWin)?innerWidth/2:innerWidth)-W)/2))+'px'; el.style.top=Math.round(Math.max(0,(availH-H)/2))+'px'; winCount++;
+  el.innerHTML='<div class="win-title"><span class="win-btns"><button data-a="close" title="Close" class="close" aria-label="Close"></button><button data-a="min" title="Minimize" class="min" aria-label="Minimize"></button><button data-a="max" title="Maximize" class="max" aria-label="Maximize"></button></span><span class="win-title-text">'+esc(title)+'</span></div><div class="win-body">'+html+'</div><div class="win-resize" title="Drag to resize"></div>';
   $('#windows').appendChild(el); windows[id]=el; focusWin(id);
   el.querySelector('[data-a="close"]').onclick=()=>closeWin(id);
   el.querySelector('[data-a="min"]').onclick=()=>{ if(el.classList.contains('genie')) return; el.classList.add('genie'); setTimeout(()=>{ el.style.display='none'; el.classList.remove('genie'); updateTaskbar(); },450); };
@@ -874,26 +873,69 @@ function fileContent(name, path){
   if(name.endsWith('.md')){ const pr=D.projects.find(x=>x.slug+'.md'===name); if(pr) return '# '+pr.name+'\n\n'+pr.tagline+'\n\n'+pr.description+'\n\nStack: '+pr.stack.join(', ')+'\nVisibility: '+pr.visibility+(pr.githubUrl?'\nGitHub: '+pr.githubUrl:'')+(pr.liveUrl?'\nLive: '+pr.liveUrl:''); }
   return '(empty file)';
 }
+/* ---------- Files preview pane (Aero) ---------- */
+function fileTypeLabel(name){
+  if(name==='projects') return 'Folder';
+  const ext=(name.split('.').pop()||'').toLowerCase();
+  return {cpp:'C++ Source File',h:'C++ Header',c:'C Source File',py:'Python Source File',js:'JavaScript Source File',json:'JSON Document',md:'Markdown Document',txt:'Text Document',log:'Log File',pdf:'PDF Document',html:'HTML Document',css:'CSS Stylesheet',sh:'Shell Script'}[ext]||'Document';
+}
+function fileMeta(name, path){
+  const content=fileContent(name, path);
+  const bytes=new Blob([content]).size;
+  const size=bytes<1024?bytes+' B':(bytes/1024).toFixed(1)+' KB ('+bytes.toLocaleString('en-IN')+' bytes)';
+  const now=new Date();
+  const time=now.toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:true});
+  return {type:fileTypeLabel(name), size, created:'Nov 29, 2026', modified:'Today, '+time, opened:'Today, '+time, git:'main', perms:'-rw-r--r--'};
+}
+function highlightCode(code, name){
+  const ext=(name.split('.').pop()||'').toLowerCase();
+  const lines=esc(code).split('\n');
+  const hi=lines.map((ln,i)=>{
+    let h=ln;
+    if(ext==='json'){ h=h.replace(/(&quot;[^&]*?&quot;)(\s*:)?/g,(m,q,c)=>c?'<span class="syn-kw">'+q+'</span>'+c:'<span class="syn-str">'+q+'</span>'); h=h.replace(/\b(true|false|null)\b/g,'<span class="syn-const">$1</span>'); h=h.replace(/\b(-?\d+(\.\d+)?)\b/g,'<span class="syn-const">$1</span>'); }
+    else if(ext==='md'){ h=h.replace(/^(#{1,6}\s.*)$/,'<span class="syn-fn">$1</span>'); h=h.replace(/\*\*([^*]+)\*\*/g,'<span class="syn-fn">$1</span>'); }
+    else { h=h.replace(/\/\/.*$/,'<span class="syn-pre">$&</span>'); h=h.replace(/(&quot;[^&]*?&quot;|'[^']*?')/g,'<span class="syn-str">$1</span>'); h=h.replace(/\b(int|return|if|else|for|while|const|let|var|function|class|import|from|export|def|print|include)\b/g,'<span class="syn-kw">$1</span>'); h=h.replace(/\b(true|false|null)\b/g,'<span class="syn-const">$1</span>'); }
+    return '<span class="pv-ln">'+(i+1)+'</span><span class="pv-code">'+h+'</span>';
+  }).join('\n');
+  return hi;
+}
+function renderPreview(win, name, path){
+  const pane=win.querySelector('#file-preview'); if(!pane) return;
+  const meta=fileMeta(name, path);
+  const content=fileContent(name, path);
+  const isDir=name==='projects';
+  const rows=[['Type',meta.type],['Size',meta.size],['Created',meta.created],['Modified',meta.modified],['Last Opened',meta.opened],['Git Status','<span class="pv-gitdot"></span> '+esc(meta.git)],['Permissions',meta.perms]];
+  pane.innerHTML='<div class="pv-codebox"><pre>'+highlightCode(content, name)+'</pre></div>'
+    +'<div class="pv-head"><span class="pv-ico">'+(isDir?icon('folder'):icon('file'))+'</span><div><b>'+esc(name)+'</b><span>'+esc(meta.type)+' — '+esc(meta.size)+'</span></div></div>'
+    +'<h3>Information</h3><div class="pv-info">'+rows.map(([k,v])=>'<div class="pv-row"><span>'+k+'</span><span>'+v+'</span></div>').join('')+'</div>'
+    +'<h3>Quick Actions</h3><div class="pv-actions"><button class="btn small" data-act="vscode">Open in VS Code</button><button class="btn small" data-act="term">Run in Terminal</button><button class="btn small" data-act="share">Share</button><button class="btn small" data-act="more">More</button></div>'
+    +'<p class="pv-hint">Press Space to Quick Look fullscreen</p>';
+  pane.querySelector('[data-act="vscode"]').onclick=()=>{ const blob=new Blob([content],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 5000); toast('Downloaded '+name+' — open it in VS Code.'); };
+  pane.querySelector('[data-act="term"]').onclick=()=>{ openTerminal(); const out=document.querySelector('#term-out'); if(out){ print(out, '\n$ cat '+name+'\n'+esc(content)+'\n'); out.scrollTop=out.scrollHeight; } };
+  pane.querySelector('[data-act="share"]').onclick=()=>{ if(navigator.clipboard) navigator.clipboard.writeText(content).then(()=>toast('Copied '+name+' to the clipboard.')); else toast('Clipboard unavailable in this browser.'); };
+  pane.querySelector('[data-act="more"]').onclick=()=>{ const blob=new Blob([content],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 5000); toast('Downloaded '+name+'.'); };
+}
 function openFiles(path){
   path = path||'/home/anuj';
-  const win = openWindow('files','File Manager — '+path, '', 720, 460);
+  const win = openWindow('files','File Manager — '+path, '', 860, 520);
   renderFiles(win, path);
 }
 function renderFiles(win, path){
   const items = fileList(path);
   const body = win.querySelector('.win-body');
-  body.innerHTML = '<div class="file-layout"><div class="sidebar"><button data-p="/home/anuj">'+icon('home')+' Home</button><button data-p="/home/anuj/projects">'+icon('folder')+' projects</button><button data-resume="1">'+icon('doc')+' Anuj_Resume.pdf</button></div><div class="file-main"><div class="crumbs">'+esc(path)+' &nbsp; <button class="btn small ghost" data-up="1">↑ Up</button></div><div class="file-grid">'+ items.map(f=>{ const isDir = f==='projects'; const isHidden=f.startsWith('.'); return '<button class="file-item" data-f="'+esc(f)+'"><span class="ico">'+(isDir?icon('folder'):(f.endsWith('.pdf')?icon('doc'):icon('file')))+'</span><span class="nm">'+esc(f)+(isHidden?' (hidden)':'')+'</span></button>'; }).join('') +'</div><div id="file-view" style="margin-top:12px"></div></div></div>';
+  body.innerHTML = '<div class="file-layout"><div class="sidebar"><button data-p="/home/anuj">'+icon('home')+' Home</button><button data-p="/home/anuj/projects">'+icon('folder')+' projects</button><button data-resume="1">'+icon('doc')+' Anuj_Resume.pdf</button></div><div class="file-main"><div class="crumbs">'+esc(path)+' &nbsp; <button class="btn small ghost" data-up="1">↑ Up</button></div><div class="file-grid">'+ items.map(f=>{ const isDir = f==='projects'; const isHidden=f.startsWith('.'); return '<button class="file-item" data-f="'+esc(f)+'"><span class="ico">'+(isDir?icon('folder'):(f.endsWith('.pdf')?icon('doc'):icon('file')))+'</span><span class="nm">'+esc(f)+(isHidden?' (hidden)':'')+'</span></button>'; }).join('') +'</div></div><aside id="file-preview" class="file-preview"><p class="pv-empty">Select a file to preview it here.</p></aside></div>';
   win.querySelector('.win-title span').textContent = 'File Manager — '+path;
   body.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>renderFiles(win, b.dataset.p));
   body.querySelectorAll('[data-resume]').forEach(b=>b.onclick=()=>openResume());
   const up=body.querySelector('[data-up]'); if(up) up.onclick=()=>{ if(path!=='/home/anuj') renderFiles(win, '/home/anuj'); };
   body.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{
-    const f=b.dataset.f; const view=body.querySelector('#file-view');
+    const f=b.dataset.f;
+    body.querySelectorAll('.file-item').forEach(x=>x.classList.toggle('selected', x===b));
     if(f==='projects'){ renderFiles(win,'/home/anuj/projects'); return; }
-    if(f==='Anuj_Resume.pdf'){ view.innerHTML='<h3>Anuj_Resume.pdf</h3><p>Resume (PDF, in public/Anuj_Resume.pdf).</p><a class="btn" href="public/Anuj_Resume.pdf" target="_blank" rel="noopener">View / Download PDF</a>'; return; }
+    if(f==='Anuj_Resume.pdf'){ openResume(); return; }
     if(f==='guestbook.log'){ openGuestbook(); return; }
     if(f.endsWith('.md')){ const pr=D.projects.find(x=>x.slug+'.md'===f); if(pr){ openProject(pr.slug); return; } }
-    view.innerHTML='<h3>'+esc(f)+'</h3><pre style="white-space:pre-wrap;line-height:1.5">'+esc(fileContent(f,path))+'</pre>';
+    renderPreview(win, f, path);
   });
 }
 /* ---------- Projects GUI ---------- */
