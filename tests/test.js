@@ -1816,3 +1816,19 @@ describe('Aero Phase 2 repair: browser verification 2026-12-02 ~17:04 IST', () =
     assert.ok(css.includes('.file-item{') && css.includes('overflow-wrap:break-word'), 'file names like Anuj_Resume.pdf wrap instead of overflowing the grid cell');
   });
 });
+
+describe('Files preview pane hides when no file is selected (user, 2026-12-02)', () => {
+  test('the pane starts hidden and only appears once a file is chosen', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes('<aside id="file-preview" class="file-preview" hidden>'), 'the preview pane is hidden when the Files window opens (nothing selected yet)');
+    assert.ok(js.includes('pane.hidden=false;'), 'renderPreview reveals the pane when a file is selected');
+    assert.ok(css.includes('.file-preview[hidden]{display:none}'), 'the [hidden] rule beats the pane display:flex, so it actually disappears');
+  });
+  test('clicking empty space in the grid deselects and hides the pane again', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("if(e.target===grid)"), 'a click on the empty grid background (not on a file) is the deselect gesture');
+    assert.ok(js.includes("pane.hidden=true;"), 'deselecting hides the pane');
+    assert.ok(js.includes("x.classList.remove('selected')"), 'deselecting clears the file highlight too');
+  });
+});

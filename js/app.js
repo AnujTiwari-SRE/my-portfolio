@@ -905,6 +905,7 @@ function highlightCode(code, name){
 }
 function renderPreview(win, name, path){
   const pane=win.querySelector('#file-preview'); if(!pane) return;
+  pane.hidden=false;
   const meta=fileMeta(name, path);
   const content=fileContent(name, path);
   const isDir=name==='projects';
@@ -927,11 +928,12 @@ function openFiles(path){
 function renderFiles(win, path){
   const items = fileList(path);
   const body = win.querySelector('.win-body');
-  body.innerHTML = '<div class="file-layout"><div class="sidebar"><button data-p="/home/anuj">'+icon('home')+' Home</button><button data-p="/home/anuj/projects">'+icon('folder')+' projects</button><button data-resume="1">'+icon('doc')+' Anuj_Resume.pdf</button></div><div class="file-main"><div class="crumbs">'+esc(path)+' &nbsp; <button class="btn small ghost" data-up="1">↑ Up</button></div><div class="file-grid">'+ items.map(f=>{ const isDir = f==='projects'; const isHidden=f.startsWith('.'); return '<button class="file-item" data-f="'+esc(f)+'"><span class="ico">'+(isDir?icon('folder'):(f.endsWith('.pdf')?icon('doc'):icon('file')))+'</span><span class="nm">'+esc(f)+(isHidden?' (hidden)':'')+'</span></button>'; }).join('') +'</div></div><aside id="file-preview" class="file-preview"><p class="pv-empty">Select a file to preview it here.</p></aside></div>';
+  body.innerHTML = '<div class="file-layout"><div class="sidebar"><button data-p="/home/anuj">'+icon('home')+' Home</button><button data-p="/home/anuj/projects">'+icon('folder')+' projects</button><button data-resume="1">'+icon('doc')+' Anuj_Resume.pdf</button></div><div class="file-main"><div class="crumbs">'+esc(path)+' &nbsp; <button class="btn small ghost" data-up="1">↑ Up</button></div><div class="file-grid">'+ items.map(f=>{ const isDir = f==='projects'; const isHidden=f.startsWith('.'); return '<button class="file-item" data-f="'+esc(f)+'"><span class="ico">'+(isDir?icon('folder'):(f.endsWith('.pdf')?icon('doc'):icon('file')))+'</span><span class="nm">'+esc(f)+(isHidden?' (hidden)':'')+'</span></button>'; }).join('') +'</div></div><aside id="file-preview" class="file-preview" hidden><p class="pv-empty">Select a file to preview it here.</p></aside></div>';
   win.querySelector('.win-title-text').textContent = 'File Manager — '+path;
   body.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>renderFiles(win, b.dataset.p));
   body.querySelectorAll('[data-resume]').forEach(b=>b.onclick=()=>openResume());
   const up=body.querySelector('[data-up]'); if(up) up.onclick=()=>{ if(path!=='/home/anuj') renderFiles(win, '/home/anuj'); };
+  const grid=body.querySelector('.file-grid'); if(grid) grid.addEventListener('click', e=>{ if(e.target===grid){ body.querySelectorAll('.file-item').forEach(x=>x.classList.remove('selected')); const pane=win.querySelector('#file-preview'); if(pane) pane.hidden=true; } });
   body.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{
     const f=b.dataset.f;
     body.querySelectorAll('.file-item').forEach(x=>x.classList.toggle('selected', x===b));

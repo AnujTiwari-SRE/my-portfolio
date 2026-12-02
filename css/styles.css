@@ -569,6 +569,7 @@ body.kb-open[data-vp="fold"] .window,body.kb-open[data-vp="tablet"] .window{top:
 
 /* ---------- Files preview pane (Aero Phase 2) ---------- */
 .file-preview{width:35%;min-width:260px;flex-shrink:0;background:#1D1F26;border-left:1px solid rgba(255,255,255,.08);padding:12px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.file-preview[hidden]{display:none}
 .file-item.selected{background:#383F49}
 .pv-empty{color:var(--muted);text-align:center;padding:32px 8px;line-height:1.5}
 .pv-codebox{background:#2C333D;border-radius:12px;padding:10px 12px;max-height:220px;overflow:auto;flex-shrink:0}
