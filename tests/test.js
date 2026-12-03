@@ -404,7 +404,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(css.includes('#action-center.open{display:block}'), '#action-center.open must show it');
     // Control Center is in NO menu — there are no menus in Aero; the tray is the only entry point
     assert.ok(!js.includes('function buildMenus()'), 'no top-bar menus in Aero');
-    assert.ok(js.includes("tray.onclick=e=>{ if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }"), 'the tray opens the Action Center panel');
+    assert.ok(js.includes("tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }"), 'the tray opens the Action Center panel');
     // ...but Ctrl+K search can still find it
     assert.ok(js.includes("['Action Center','control']"), 'Ctrl+K search must still find the Action Center');
   });
@@ -474,7 +474,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Tray click toggles the panel; outside click and Esc close it', () => {
     const js = read('js/app.js');
-    for (const needle of ["tray.onclick=e=>{ if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); }"]) {
+    for (const needle of ["tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); }"]) {
       assert.ok(js.includes(needle), `panel open/close wiring missing: ${needle}`);
     }
     // Volume button clicks must NOT toggle the panel
@@ -2305,7 +2305,8 @@ describe('Repair round 5 (user screenshots, 2026-12-03)', () => {
   test('Tray click handler never stacks (Repair 5 browser check)', () => {
     const js = read('js/app.js');
     assert.ok(!js.includes("tray.addEventListener('click'"), 'updateTray must assign tray.onclick, not addEventListener — it runs on boot and every sound/volume change, and stacked listeners toggled the panel open-then-closed');
-    assert.ok(js.includes("tray.onclick=e=>{ if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }"), 'one assigned handler: volume icon mutes, everything else toggles the panel');
+    assert.ok(js.includes("tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }"), 'one assigned handler: it stops propagation like the bell, volume icon mutes, everything else toggles the panel');
+    assert.ok(js.includes("!e.target.closest('#tray-bell') && !e.target.closest('#tray')) hideNotifBar()"), 'the outside-click closer exempts the tray too, or the tray click would open the panel and the closer would shut it again');
     assert.ok(!js.includes('Control Center — control'), 'no stale Control Center label left in the user-visible copy');
     assert.ok(!js.includes('turn it on in Control Center'), 'the sound-off toast names the Action Center');
   });
