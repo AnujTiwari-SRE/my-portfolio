@@ -2323,12 +2323,28 @@ async function wallCmd(out, rawArgs){
     notify({title:'wall — broadcast', body:m, icon:'bell', category:'wall'});
   }catch(e){ print(out,'<span class="err">wall error: '+esc(e.message)+'</span>\n'); }
 }
+function splitCommands(raw){ /* Repair 7b: split on && and ; outside quotes, so `cd /etc && cat hostname` works */
+  const parts=[]; let cur='', q=null;
+  for(let i=0;i<raw.length;i++){ const ch=raw[i];
+    if(q){ cur+=ch; if(ch===q) q=null; }
+    else if(ch==="'"||ch==='"'){ q=ch; cur+=ch; }
+    else if(ch==='&'&&raw[i+1]==='&'){ parts.push(cur); cur=''; i++; }
+    else if(ch===';'){ parts.push(cur); cur=''; }
+    else cur+=ch; }
+  if(cur.trim()||!parts.length) parts.push(cur);
+  return parts.map(p=>p.trim()).filter(Boolean);
+}
 function runCmd(out, raw){
+  const parts=splitCommands(raw);
+  if(parts.length>1){ parts.forEach(p=>runCmdOne(out,p)); return; }
+  runCmdOne(out, raw);
+}
+function runCmdOne(out, raw){
   const [cmd, ...args] = raw.split(/\s+/).filter(Boolean); const arg=args.join(' ');
   const p=D.profile;
   switch(cmd){
     case '': break;
-    case 'help': print(out,'Commands: help, whoami, neofetch, fastfetch, ls (-la), cd, pwd, cat &lt;file&gt;, tree, open &lt;id|name&gt;, projects, experience, skills, education, contact, resume, scheduler, git log --career, idor, sudo, sudo su, exit, nmap &lt;host&gt;, dig &lt;domain&gt;, curl ifconfig.me, curl -I &lt;url&gt;, systemctl status, sendmail &lt;to&gt; \'&lt;subject&gt;\' \'&lt;msg&gt;\', mail, who, wall \'&lt;msg&gt;\', touch/mkdir/rm (~/Desktop), matrix, hack, defend, btop, clear, date, echo\nEdge: dnf list|search|info|install &lt;repo&gt;, ask \'&lt;question&gt;\', explain \'&lt;command&gt;\', secaudit &lt;domain&gt;, ssh-keygen -t ed25519|ecdsa, jwt decode &lt;token&gt;, sha256sum &lt;file|string&gt;, journalctl [-n N] [-r], dmesg, session share\nApps: calc, notes, calendar, monitor, search &lt;text&gt;, music, control\nFull guide: cat instruction.txt  (also in Files → instruction.txt)\n'); break;
+    case 'help': print(out,'Commands: help, whoami, neofetch, fastfetch, ls (-la), cd, pwd, cat &lt;file&gt;, tree, open &lt;id|name&gt;, projects, experience, skills, education, contact, resume, scheduler, git log --career, idor, sudo, sudo su, exit, nmap &lt;host&gt;, dig &lt;domain&gt;, curl ifconfig.me, curl -I &lt;url&gt;, systemctl status, sendmail &lt;to&gt; \'&lt;subject&gt;\' \'&lt;msg&gt;\', mail, who, wall \'&lt;msg&gt;\', touch/mkdir/rm (~/Desktop), matrix, hack, defend, btop, clear, date, echo\nEdge: dnf list|search|info|install &lt;repo&gt;, ask \'&lt;question&gt;\', explain \'&lt;command&gt;\', secaudit &lt;domain&gt;, ssh-keygen -t ed25519|ecdsa, jwt decode &lt;token&gt;, sha256sum &lt;file|string&gt;, journalctl [-n N] [-r], dmesg, session share\nApps: calc, notes, calendar, monitor, search &lt;text&gt;, music, control\nChain commands with && or ; — they run in order (try: cd /etc && cat hostname)\nFull guide: cat instruction.txt  (also in Files → instruction.txt)\n'); break;
     case 'hi': print(out,'<span class="err">zsh: command not found: hi</span>  (try <b>help</b> or <b>echo hi</b>)\n'); break;
     case 'whoami': print(out,'anuj — '+esc(p.name)+', '+esc(p.title)+', '+esc(p.location)+'\nFounder, Ciago Technologies (2026–Present)\n'); break;
     case 'neofetch': case 'fastfetch': printFetch(out); break;

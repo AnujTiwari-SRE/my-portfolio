@@ -2345,7 +2345,7 @@ describe('Repair round 6 (user, 2026-12-03 20:10 IST): Windows tray, no widgets,
   test('hidden left RocketDock: sliver, slide-out, magnification, desktop items, desktop icons hidden', () => {
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
     assert.ok(html.includes('id="side-dock"'), 'the dock container exists');
-    assert.ok(css.includes('#side-dock{position:fixed;left:0;top:50%;transform:translate(calc(-100% + 9px),-50%)'), 'the dock hides at the left edge showing a visible 9px tab (Repair 7)');
+    assert.ok(css.includes('#side-dock{position:fixed;left:0;top:50%;transform:translate(calc(-100% + 12px),-50%)'), 'the dock hides at the left edge showing a visible 12px tab (Repair 7b)');
     assert.ok(css.includes('#side-dock.open{transform:translate(0,-50%)}'), 'hover slides the dock out');
     assert.ok(js.includes('function renderSideDock()'), 'the dock renders from the desktop items');
     assert.ok(js.includes('renderSideDock();'), 'desktop changes re-render the dock');
@@ -2381,9 +2381,9 @@ describe('Repair round 6 (user, 2026-12-03 20:10 IST): Windows tray, no widgets,
 
 describe('Repair round 7 (user, 2026-12-03 20:54 IST): dock polish, Start menu, Files alignment, tray split, /etc + /var, image caching', () => {
   test('dock: visible handle, capped magnification, roomier items', () => {
-    const css = read('css/styles.css'); const js = read('js/app.js');
-    assert.ok(css.includes('translate(calc(-100% + 9px),-50%)'), 'the collapsed dock shows a 9px sliver, not a barely-visible 5px line');
-    assert.ok(css.includes('#side-dock::before'), 'a bright gradient chevron tab marks the hidden dock');
+    const css = read('css/styles.css'); const js = read('js/app.js'); const html = read('index.html');
+    assert.ok(css.includes('translate(calc(-100% + 12px),-50%)'), 'the collapsed dock shows a 12px sliver (Repair 7b)');
+    assert.ok(html.includes('id="side-dock-handle"') && css.includes('#side-dock-handle{'), 'a real handle element (not a pseudo-element) marks the hidden dock — the ::before tab never showed (Repair 7b)');
     assert.ok(css.includes('#side-dock::after'), 'an invisible hover catcher makes the thin edge easy to hit');
     assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'magnification is capped at 1.28x so a hovered icon cannot cover its neighbours');
     assert.ok(css.includes('#side-dock-items{display:flex;flex-direction:column;gap:10px'), 'dock items have room between them');
@@ -2431,5 +2431,25 @@ describe('Repair round 7 (user, 2026-12-03 20:54 IST): dock polish, Start menu, 
     assert.ok(worker.includes('".jpg"') && worker.includes('".png"'), 'images join videos in the immutable set');
     assert.ok(html.includes('rel="preload" as="image" href="icons/ciago-os-logo.png"'), 'the logo is preloaded');
     assert.ok(html.includes('rel="preload" as="image" href="assets/bg-aurora.jpg"'), 'the default wallpaper is preloaded');
+  });
+});
+
+describe('Repair round 7b (user, 2026-12-03 21:21 IST): visible dock handle, terminal command chaining', () => {
+  test('dock handle is a real element above the glass panel', () => {
+    const html = read('index.html'); const css = read('css/styles.css');
+    assert.ok(html.includes('id="side-dock-handle"'), 'the handle element exists in the markup');
+    assert.ok(css.includes('#side-dock-handle{position:absolute;right:0;top:50%'), 'the handle sits at the dock right edge, vertically centred');
+    assert.ok(css.includes('background:linear-gradient(180deg,#3584e4,#7c5cff)'), 'the handle is a bright blue-purple gradient, not dark glass');
+    assert.ok(css.includes('z-index:2'), 'the handle paints above the panel');
+    assert.ok(!css.includes('#side-dock::before'), 'the invisible ::before tab is gone');
+  });
+  test('terminal chains commands with && and ; (quote-aware)', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('function splitCommands(raw)'), 'a quote-aware splitter exists');
+    assert.ok(js.includes("ch==='&'&&raw[i+1]==='&'"), '&& splits outside quotes');
+    assert.ok(js.includes("ch===';'"), '; splits outside quotes');
+    assert.ok(js.includes('function runCmdOne(out, raw)'), 'the single-command runner keeps its old name');
+    assert.ok(js.includes('parts.forEach(p=>runCmdOne(out,p))'), 'chained parts run in order');
+    assert.ok(js.includes('Chain commands with && or ;'), 'help documents chaining');
   });
 });
