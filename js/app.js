@@ -132,19 +132,32 @@ function renderGpuCard(){
   const el=document.getElementById('wg-gpu'); if(!el) return;
   el.innerHTML='<div class="wg-head"><span>'+icon('gauge')+' GPU</span></div><div class="wg-big"><b>'+esc(gpuInfo||'Checking…')+'</b></div><p class="wg-note">Utilisation not measurable in-browser</p>';
 }
+function webglRenderer(){
+  try{
+    const c=document.createElement('canvas');
+    const gl=c.getContext('webgl')||c.getContext('experimental-webgl');
+    if(!gl) return 'No GPU info available';
+    const ext=gl.getExtension('WEBGL_debug_renderer_info');
+    const r=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
+    let s=(r||'GPU').toString();
+    if(s.indexOf('SwiftShader')!==-1) return 'SwiftShader (software rendering)';
+    if(s.indexOf('ANGLE (')===0) s=s.slice(7).replace(/\)$/,'');
+    return (s.length>80?s.slice(0,80)+'\u2026':s)||'GPU';
+  }catch(e){ return 'No GPU info available'; }
+}
 function loadGpuInfo(){
   if(gpuLoading) return; gpuLoading=true;
   const done=(txt)=>{ gpuInfo=txt; renderGpuCard(); };
   try{
-    if(!navigator.gpu){ done('WebGPU unavailable'); return; }
+    if(!navigator.gpu){ done(webglRenderer()); return; }
     navigator.gpu.requestAdapter().then(async ad=>{
-      if(!ad){ done('No adapter'); return; }
+      if(!ad){ done(webglRenderer()); return; }
       let info=null;
       try{ info=ad.requestAdapterInfo?await ad.requestAdapterInfo():ad.info; }catch(e){}
       const v=info&&info.vendor?info.vendor+' ':''; const d=info&&info.device?info.device:(info&&info.architecture?info.architecture:'GPU');
       done((v+d).trim()||'GPU');
-    }).catch(()=>done('WebGPU unavailable'));
-  }catch(e){ done('WebGPU unavailable'); }
+    }).catch(()=>done(webglRenderer()));
+  }catch(e){ done(webglRenderer()); }
 }
 function tickWidgets(){
   const col=document.getElementById('widgets'); if(!col || col.style.display==='none') return;

@@ -2215,6 +2215,9 @@ describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Setti
     assert.ok(css.includes('.wg-big{font-size:20px'), 'widget cards show a big value');
     assert.ok(js.includes('function renderGpuCard()'), 'the GPU card renders from the real WebGPU adapter');
     assert.ok(js.includes('navigator.gpu'), 'the GPU card reads navigator.gpu, never an invented percentage');
+    assert.ok(js.includes('function webglRenderer()'), 'when WebGPU gives no adapter, the card falls back to the real WebGL renderer string');
+    assert.ok(js.includes('WEBGL_debug_renderer_info'), 'the fallback reads the unmasked WebGL renderer');
+    assert.ok(!js.includes("'No adapter'"), 'the card never says No adapter — the WebGL fallback names the renderer');
     assert.ok(js.includes('Utilisation not measurable in-browser'), 'the GPU card is honest about what the browser cannot measure');
     assert.ok(js.includes('wg-spark-grad'), 'the Network sparkline is an area chart, like the reference graph card');
     assert.ok(css.includes('.wg-spark{width:100%;height:54px;'), 'the Network sparkline is tall enough to read as a graph');
@@ -2226,7 +2229,9 @@ describe('Repair round 3 (user, 2026-12-03 15:00 IST): Launchpad, monitor fill, 
     const js = read('js/app.js'); const css = read('css/styles.css');
     assert.ok(css.includes('repeating-linear-gradient(to bottom, transparent 0, transparent 36px, rgba(255,255,255,.035) 36px'), 'the empty table area reads as a table via faint row lines');
     assert.ok(css.includes('.tm-canvas-wrap{position:relative;flex:1;min-height:0}'), 'the Performance chart wrap fills the view');
-    assert.ok(css.includes('#tm-canvas{width:100%;height:100%;display:block}'), 'the canvas fills its wrap');
+    assert.ok(css.includes('#tm-canvas{width:100%;height:100%;background:rgba(0,0,0,.25);'), 'the canvas fills its wrap with the old 220px rule merged in');
+    assert.ok(!css.includes('#tm-canvas{width:100%;height:220px'), 'no fixed 220px canvas height left to override the fill');
+    assert.ok(!css.includes('#tm-canvas{height:160px}'), 'no fixed 160px canvas height left under 700px');
     assert.ok(js.includes("if(rows.length<3) rowsHtml+='<tr class=\"tm-hint\""), 'a hint row explains the short table when few windows are open');
     assert.ok(css.includes('.tm-view:not([hidden]){flex:1;display:flex;flex-direction:column;min-height:0}'), 'only the active monitor view shows and fills');
   });
