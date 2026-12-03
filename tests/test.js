@@ -539,14 +539,14 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     const js = read('js/app.js');
     const html = read('index.html');
     const barRule = css.match(/#taskbar\{[^}]*\}/)[0];
-    assert.ok(/display:flex/.test(barRule), 'the taskbar is a flex bar, not a hidden strip');
+    assert.ok(/display:grid/.test(barRule), 'the taskbar is a grid bar, not a hidden strip');
     assert.ok(!/display:none/.test(barRule), 'the taskbar is visible in Aero (the old display:none strip is gone)');
     assert.ok(/height:60px/.test(barRule), 'the taskbar is 60px tall');
     assert.ok(/backdrop-filter:blur\(20px\)/.test(barRule), 'the taskbar blurs the wallpaper behind it (glass)');
     assert.ok(html.includes('id="taskbar-apps"'), 'the taskbar has a centred app-icon row');
     assert.ok(html.includes('id="task-start"'), 'Start button (Ciago logo) is on the left');
     assert.ok(html.includes('id="task-search"'), 'search pill is on the left');
-    assert.ok(html.includes('id="task-copilot"'), 'Copilot button is on the left');
+    assert.ok(!html.includes('id="task-copilot"'), 'no Copilot pill button in the taskbar any more (Repair 10: Copilot is a dock app)');
     assert.ok(html.includes('id="tray"'), 'the tray lives in the taskbar');
     assert.ok(html.includes('id="clock"'), 'the clock lives in the taskbar');
     assert.ok(js.includes("$('#taskbar-apps')"), 'buildDock renders the app icons into #taskbar-apps');
@@ -612,7 +612,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes("t.onclick=(e)=>{ e.stopPropagation();"), 'pill clicks must stopPropagation so the re-rendered pill does not trip the outside-click closer');
     assert.ok(js.includes("function ccPanelOpen()"), 'toggleCcPanel must use the ccPanelOpen helper as source of truth, not style.display alone');
     assert.ok(js.includes("!e.target.closest('.window')"), 'clicks inside an open window must NOT close the panel — tapping the Terminal to type `control` must not close it first, or the toggle re-opens it');
-    assert.ok(/#taskbar\{[^}]*display:flex/.test(css), 'the taskbar is a visible flex bar at the bottom');
+    assert.ok(/#taskbar\{[^}]*display:grid/.test(css), 'the taskbar is a visible grid bar at the bottom');
   });
 
   test('Quick Settings panel: same measurements, full labels, Aero glass default', () => {
@@ -772,7 +772,7 @@ describe('GNOME Shell top bar (v15)', () => {
     assert.ok(html.indexOf('id="tray"') < html.indexOf('id="tray-bell"') && html.indexOf('id="tray-bell"') < html.indexOf('id="clock"'), 'the bell is grouped inside the tray pill, before the clock (user, 2026-12-03)');
     assert.ok(html.includes('id="clock-time"') && html.includes('id="clock-date"'), 'the clock shows time over date, like Windows');
     assert.ok(html.includes('id="task-search"'), 'search pill lives in the taskbar');
-    assert.ok(html.includes('id="task-copilot"'), 'Copilot button lives in the taskbar');
+    assert.ok(js.includes("['Copilot','copilot']"), 'Copilot lives in the taskbar dock as a normal app icon');
     assert.ok(js.includes('icons/ciago-os-logo.png'), 'Start button uses the real Ciago OS logo PNG');
     assert.ok(!js.includes("icon('panDown')"), 'no menu carets left — the top-bar menus are gone');
   });
@@ -1044,7 +1044,7 @@ describe('v19: draggable desktop icons, icon menu, Fedora notifications, centred
 
   test('Copilot popover and Whats New card shells exist', () => {
     const html = read('index.html');
-    assert.ok(html.includes('id="task-copilot"'), 'Copilot taskbar button exists');
+    assert.ok(!html.includes('id="task-copilot"'), 'no Copilot taskbar button — it is a dock app now');
     assert.ok(html.includes('id="copilot-popover"'), 'Copilot popover exists');
     assert.ok(html.includes('id="whatsnew"'), 'Whats New card exists');
     const js = read('js/app.js');
@@ -1179,7 +1179,7 @@ describe('v22: photo avatar, real boot every load, verification fixes (2026-11-2
   test('narrow taskbar hides the search/copilot text labels so nothing overlaps the icons', () => {
     const css = read('css/styles.css');
     assert.ok(css.includes('#task-search .task-search-txt{display:none}'), 'search text hides on narrow screens (mobile fix: it ran into the icons)');
-    assert.ok(css.includes('#task-copilot .task-search-txt{display:none}'), 'copilot text hides on narrow screens too');
+    assert.ok(!css.includes('#task-copilot'), 'no Copilot button styles left');
   });
   test('notification column is wider than the calendar column and the popover is wider', () => {
     const css = read('css/styles.css');
@@ -1739,9 +1739,9 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
   test('7. Aero taskbar is a flex bar — Start/search left, app icons centred, tray/clock right', () => {
     const css = read('css/styles.css');
     const html = read('index.html');
-    assert.ok(css.includes('#taskbar{display:flex;height:60px;'), 'the taskbar is a 60px flex bar');
-    assert.ok(css.includes('#taskbar-apps{display:flex;gap:4px;align-items:center;justify-content:center;flex:1;'), 'the app-icon row is centred and flexible');
-    assert.ok(css.includes('#taskbar-right{display:flex;align-items:center;gap:10px;margin-left:auto;'), 'the tray/clock section is pinned to the right');
+    assert.ok(css.includes('#taskbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);height:60px;'), 'the taskbar is a 60px grid bar with a truly centered app column');
+    assert.ok(css.includes('#taskbar-apps{display:flex;gap:4px;align-items:center;justify-content:center;justify-self:center;'), 'the app-icon row is centred in its column');
+    assert.ok(css.includes('#taskbar-right{display:flex;align-items:center;gap:10px;justify-self:end;'), 'the tray/clock section is pinned to the right');
     assert.ok(html.includes('id="task-start"'), 'Start is the leftmost taskbar item');
     assert.ok(!css.includes('max-width:1199px'), 'the old 1199px label breakpoint is gone');
   });
@@ -2083,7 +2083,7 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
   test('Phase 4 Start launcher: avatar, Pinned Apps, Recent Files & Projects, power row', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
-    assert.ok(js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music']"), 'eight pinned apps');
+    assert.ok(js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music','copilot']"), 'nine pinned apps (Copilot joined)');
     assert.ok(js.includes("localStorage.getItem('ciago_recent')"), 'recent items persist in this browser');
     assert.ok(js.includes("function pushRecent(kind, label, slug)"), 'opening a project or file records it as recent');
     assert.ok(js.includes("pushRecent('project', p.name, slug)"), 'opening a project records it');
@@ -2475,12 +2475,12 @@ describe('Repair round 8 (user, 2026-12-03 21:53 IST): GNOME/Fedora window anima
     assert.ok(!js.includes('function wobbleState()') && !js.includes('function wobbleLoop') && !js.includes('const k=200, c=28'), 'the Repair 8 whole-window spring is gone');
     assert.ok(js.includes('function wobbleTeardown(el, commit)'), 'a mid-settle drag tears the tiles down and commits first, so it never jumps');
   });
-  test('maximize / unmaximize is a FLIP spring with a slight wobble', () => {
+  test('maximize / unmaximize is a FLIP, compositor-only, no rotation (Repair 10)', () => {
     const js = read('js/app.js');
     assert.ok(js.includes('function toggleMaxSpring(id)'), 'a spring maximize helper exists');
     assert.ok(js.includes("el.querySelector('[data-a=\"max\"]').onclick=()=>toggleMaxSpring(id)"), 'the maximize button uses it');
-    assert.ok(js.includes("rotate(-0.5deg)") && js.includes("rotate(0.3deg)"), 'the maximize overshoots with a slight wobble');
-    assert.ok(js.includes("easing:'cubic-bezier(0.34,1.35,0.64,1)'"), 'the spring ease overshoots a touch');
+    assert.ok(!js.includes("rotate(-0.5deg)") && !js.includes("rotate(0.3deg)"), 'no rotation in maximize (it forced a full re-raster every frame)');
+    assert.ok(js.includes("easing:'cubic-bezier(0.22,1,0.36,1)'"), 'a non-overshooting ease, 300ms');
   });
   test('open / close are quick scale + fade through the animation API, interruptible', () => {
     const js = read('js/app.js');
@@ -2560,6 +2560,40 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
     assert.ok(css.includes('.genie-strip{position:absolute;overflow:hidden;will-change:transform;transform-origin:top left;contain:paint}'), 'strips are contained so the browser skips work outside the clip');
     assert.ok(css.includes('.wob-tile{position:absolute;overflow:hidden;will-change:transform;transform-origin:top left;contain:paint}'), 'tiles are contained the same way');
     assert.ok(js.includes('const GENIE_ROWS = 11'), 'fewer genie strips (10 instead of 15)');
+  });
+  test('no tearing: genie strips and wobble tiles overlap by 2px', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("s.style.height = (stripH + 2) + 'px'"), 'each genie strip is 2px taller than its slice (1px overhang each side)');
+    assert.ok(js.includes("s.style.top = (r.top + i * stripH - 1) + 'px'"), 'each strip starts 1px above its slice');
+    assert.ok(js.includes("clip.style.marginTop = (-i * stripH + 1) + 'px'"), 'the strip clip is shifted back so the content stays aligned');
+    assert.ok(js.includes("t.style.width = (tw + 2) + 'px'"), 'each wobble tile is 2px wider than its cell');
+    assert.ok(js.includes("t.style.height = (th + 2) + 'px'"), 'each wobble tile is 2px taller than its cell');
+    assert.ok(js.includes("clip.style.marginLeft = (-gx * tw + 1) + 'px'"), 'the tile clip is shifted back horizontally');
+  });
+  test('maximize is compositor-only: no rotation, promoted layer, 300ms, no overshoot', () => {
+    const js = read('js/app.js');
+    const fn = js.slice(js.indexOf('function toggleMaxSpring'));
+    assert.ok(!fn.includes('rotate('), 'no rotation in the maximize keyframes (a rotated layer is re-rasterized every frame)');
+    assert.ok(fn.includes("el.style.willChange='transform'"), 'the window is promoted to its own layer before the animation');
+    assert.ok(fn.includes("el.style.willChange=''"), 'will-change is cleared when the animation ends');
+    assert.ok(fn.includes('duration:300'), '300ms, not 380ms');
+    assert.ok(fn.includes("easing:'cubic-bezier(0.22,1,0.36,1)'"), 'no overshoot ease (the 1.35 overshoot forced rasterizing larger than the final size)');
+  });
+  test('taskbar: Copilot is a dock app, icons truly centered in a 3-column grid', () => {
+    const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
+    assert.ok(!html.includes('id="task-copilot"'), 'the Copilot pill button is gone from the HTML');
+    assert.ok(html.includes('id="taskbar-left"'), 'the left cluster (logo, search, overview) is wrapped so the grid can center the apps');
+    assert.ok(css.includes('grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr)'), 'the taskbar is a 3-column grid, so the center column sits on the real center');
+    assert.ok(css.includes('#taskbar-apps{display:flex;gap:4px;align-items:center;justify-content:center;justify-self:center'), 'the app row is centered in its column');
+    assert.ok(css.includes('#taskbar-right{display:flex;align-items:center;gap:10px;justify-self:end'), 'the tray + clock sit at the right edge');
+    assert.ok(!css.includes('#task-copilot{'), 'no Copilot button styles left');
+    assert.ok(js.includes("copilot:'copilot'"), 'the dock icon map has Copilot');
+    assert.ok(js.includes("['Copilot','copilot']"), 'Copilot is in the taskbar dock');
+    assert.ok(js.includes("['Copilot','copilot','copilot']"), 'Copilot is in the app list (app grid + Ctrl+K)');
+    assert.ok(js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music','copilot']"), 'Copilot is pinned in Start');
+    assert.ok(js.includes("if(id==='copilot'){ hideCcPanel(); return toggleCopilot(); }"), 'route(copilot) opens the Copilot popover');
+    assert.ok(js.includes("!e.target.closest('[data-open=\"copilot\"]')"), 'clicking the dock Copilot icon does not instantly close the popover it just opened');
+    assert.ok(!js.includes("$('#task-copilot')"), 'no wiring to the removed button remains');
   });
   test('dock refinement: gradient border, double chevron, breathing glow, 18px tab', () => {
     const html = read('index.html'); const css = read('css/styles.css');

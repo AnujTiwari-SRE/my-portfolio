@@ -82,10 +82,11 @@
     <div id="ov-labels"></div>
   </div>
   <footer id="taskbar">
-    <button id="task-start" title="Start — applications"><img src="icons/ciago-os-logo.png" alt="Ciago OS"></button>
-    <button id="task-search" title="Search (Ctrl+K)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="width:15px;height:15px;flex-shrink:0"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg><span class="task-search-txt">Search apps, files, commands…</span></button>
-    <button id="task-overview" class="task-ov-btn" title="Overview — switch windows"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></button>
-    <button id="task-copilot" title="Copilot — AI help about this portfolio"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="width:14px;height:14px;flex-shrink:0"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9z"/></svg><span class="task-search-txt">Copilot</span></button>
+    <span id="taskbar-left">
+      <button id="task-start" title="Start — applications"><img src="icons/ciago-os-logo.png" alt="Ciago OS"></button>
+      <button id="task-search" title="Search (Ctrl+K)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="width:15px;height:15px;flex-shrink:0"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg><span class="task-search-txt">Search apps, files, commands…</span></button>
+      <button id="task-overview" class="task-ov-btn" title="Overview — switch windows"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></button>
+    </span>
     <span id="taskbar-apps" aria-label="Applications"></span>
     <span id="taskbar-right">
       <div id="tray" class="tb-pill tb-tray" role="button" tabindex="0" title="Action Center — click to open"><span id="tray-wifi" title="Wi-Fi"></span><span id="tray-batt" title="Battery"></span><button id="tray-vol" title="Sound on/off — click to toggle"></button><button id="tray-bell" class="tb-bell" title="Notifications — click to open"><span id="tray-bell-ico"></span><span id="tray-bell-badge" class="bell-badge" style="display:none">0</span></button></div>

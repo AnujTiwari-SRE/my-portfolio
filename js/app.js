@@ -441,7 +441,6 @@ function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').s
   const bell=$('#tray-bell'); if(bell){ const bi=$('#tray-bell-ico'); if(bi) bi.innerHTML=icon('bell'); bell.onclick=e=>{ e.stopPropagation(); toggleNotifBar(); }; }
   updateBellBadge();
   buildDock(); renderDesktopIcons(); updateTaskbar();
-  const cp=$('#task-copilot'); if(cp) cp.onclick=e=>{ e.stopPropagation(); hideCcPanel(); toggleCopilot(); };
   syncModePill();
   if(whatsnewOn()) renderWhatsNew();
   renderWidgets();
@@ -472,7 +471,7 @@ let __hotTimer=null;
 const __hot=document.getElementById('hot-corner');
 if(__hot){ __hot.addEventListener('mouseenter',()=>{ __hotTimer=setTimeout(()=>{ const desk=document.getElementById('desktop'); if(desk&&desk.classList.contains('on')) toggleAppGrid(); },350); }); __hot.addEventListener('mouseleave',()=>{ if(__hotTimer){ clearTimeout(__hotTimer); __hotTimer=null; } }); }
 document.addEventListener('keydown', e=>{ if($('#lock').style.display!=='none' && e.key==='Enter') enterOS('recruiter'); });
-document.addEventListener('click', e=>{ const cp=document.getElementById('copilot-popover'); if(cp && cp.style.display==='flex' && !cp.contains(e.target) && !e.target.closest('#task-copilot')) cp.style.display='none'; });
+document.addEventListener('click', e=>{ const cp=document.getElementById('copilot-popover'); if(cp && cp.style.display==='flex' && !cp.contains(e.target) && !e.target.closest('[data-open="copilot"]')) cp.style.display='none'; });
 
 /* ---------- Persistent ~/Desktop store (synced with Files + Terminal) ---------- */
 const DESK_KEY='ciago_desktop';
@@ -797,14 +796,14 @@ function genieBuildStrips(el){
     const s = document.createElement('div');
     s.className = 'genie-strip';
     s.style.width = r.width + 'px';
-    s.style.height = stripH + 'px';
+    s.style.height = (stripH + 2) + 'px'; /* Repair 10: 1px overhang each side — adjacent strips overlap instead of gapping (tearing) */
     s.style.left = r.left + 'px';
-    s.style.top = (r.top + i * stripH) + 'px';
+    s.style.top = (r.top + i * stripH - 1) + 'px';
     const clip = document.createElement('div');
     clip.className = 'genie-clip';
     clip.style.width = r.width + 'px';
     clip.style.height = r.height + 'px';
-    clip.style.marginTop = (-i * stripH) + 'px';
+    clip.style.marginTop = (-i * stripH + 1) + 'px';
     clip.appendChild(tpl);
     s.appendChild(clip);
     layer.appendChild(s);
@@ -926,16 +925,16 @@ function wobbleBuildTiles(el){
     tpl.style.zIndex = 'auto';
     const t = document.createElement('div');
     t.className = 'wob-tile';
-    t.style.width = tw + 'px';
-    t.style.height = th + 'px';
-    t.style.left = (r.left + gx * tw) + 'px';
-    t.style.top = (r.top + gy * th) + 'px';
+    t.style.width = (tw + 2) + 'px'; /* Repair 10: 1px overhang each side, same tearing fix as the genie strips */
+    t.style.height = (th + 2) + 'px';
+    t.style.left = (r.left + gx * tw - 1) + 'px';
+    t.style.top = (r.top + gy * th - 1) + 'px';
     const clip = document.createElement('div');
     clip.className = 'wob-clip';
     clip.style.width = r.width + 'px';
     clip.style.height = r.height + 'px';
-    clip.style.marginLeft = (-gx * tw) + 'px';
-    clip.style.marginTop = (-gy * th) + 'px';
+    clip.style.marginLeft = (-gx * tw + 1) + 'px';
+    clip.style.marginTop = (-gy * th + 1) + 'px';
     clip.appendChild(tpl);
     t.appendChild(clip);
     layer.appendChild(t);
@@ -1007,7 +1006,9 @@ function wobbleStartDrag(el, sx, sy, ox, oy){
   wobbleRenderTiles(built, model);
   el._wob.raf = requestAnimationFrame(() => wobbleFrame(el));
 }
-/* Maximize / unmaximize: FLIP with a spring ease + a slight wobble. */
+/* Maximize / unmaximize: FLIP. Repair 10: no rotation (a rotated layer
+   is re-rasterized every frame — the maximize lag on the phone), the
+   window is promoted to its own layer once, 300ms, no overshoot. */
 function toggleMaxSpring(id){
   const el=windows[id]; if(!el) return;
   if(el._maxAnim){ el._maxAnim.cancel(); el._maxAnim=null; }
@@ -1018,11 +1019,12 @@ function toggleMaxSpring(id){
   const r1=el.getBoundingClientRect();
   const dx=r0.left-r1.left, dy=r0.top-r1.top, sx=r0.width/r1.width, sy=r0.height/r1.height;
   el.style.transformOrigin='top left';
-  const from='translate('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px) scale('+sx.toFixed(3)+','+sy.toFixed(3)+') rotate(-0.5deg)';
-  const mid='translate('+(dx*0.55).toFixed(1)+'px,'+(dy*0.55).toFixed(1)+'px) scale('+((sx+(1-sx)*0.45)).toFixed(3)+','+((sy+(1-sy)*0.45)).toFixed(3)+') rotate(0.3deg)';
-  const anim=el.animate([{transform:from,offset:0},{transform:mid,offset:0.45},{transform:'none',offset:1}],{duration:380,easing:'cubic-bezier(0.34,1.35,0.64,1)',fill:'backwards'});
+  el.style.willChange='transform';
+  const from='translate('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px) scale('+sx.toFixed(3)+','+sy.toFixed(3)+')';
+  const mid='translate('+(dx*0.55).toFixed(1)+'px,'+(dy*0.55).toFixed(1)+'px) scale('+((sx+(1-sx)*0.45)).toFixed(3)+','+((sy+(1-sy)*0.45)).toFixed(3)+')';
+  const anim=el.animate([{transform:from,offset:0},{transform:mid,offset:0.45},{transform:'none',offset:1}],{duration:300,easing:'cubic-bezier(0.22,1,0.36,1)',fill:'backwards'});
   el._maxAnim=anim;
-  const done=()=>{ el.style.transform=''; el.style.transformOrigin=''; el._maxAnim=null; };
+  const done=()=>{ el.style.transform=''; el.style.transformOrigin=''; el.style.willChange=''; el._maxAnim=null; };
   anim.onfinish=done; anim.oncancel=done;
 }
 /* Open / close: quick scale + fade (WAAPI, so a re-open mid-close reverses instead of recreating). */
@@ -1199,9 +1201,9 @@ function updateTaskbar(){ syncDockDots(); }
 function showPowerSplash(){ const s=document.getElementById('power-splash'); if(!s) return; hideAppGrid(); hideCcPanel(); hideNotifBar();
   s.innerHTML='<div class="pw-inner"><img src="icons/ciago-os-logo.png" alt="Ciago OS"><h2>Powering Down…</h2><p class="muted">Saving your session…</p></div>'; s.style.display='flex';
   setTimeout(()=>{ if(s.style.display==='none') return; s.innerHTML='<div class="pw-inner"><img src="icons/ciago-os-logo.png" alt="Ciago OS"><h2>Ciago OS is off.</h2><p>Your progress is saved on this device.</p><button class="btn" onclick="location.reload()">Power on again</button> <button class="btn ghost" id="pw-back">Back to desktop</button></div>'; const b=s.querySelector('#pw-back'); if(b) b.onclick=()=>{ s.style.display='none'; }; }, 1400); }
-const DOCK_ICONS={home:'files',terminal:'terminal',calc:'calc',notes:'notes',calendar:'calendar',monitor:'monitor',music:'music',contact:'avatar'};
+const DOCK_ICONS={home:'files',terminal:'terminal',calc:'calc',notes:'notes',calendar:'calendar',monitor:'monitor',music:'music',contact:'avatar',copilot:'copilot'};
 function buildDock(){
-  const items=[['Home','home'],['Terminal','terminal'],['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['Monitor','monitor'],['Music','music'],['Contact','contact']];
+  const items=[['Home','home'],['Terminal','terminal'],['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['Monitor','monitor'],['Music','music'],['Contact','contact'],['Copilot','copilot']];
   $('#taskbar-apps').innerHTML = items.map(([l,id])=>{ const k=DOCK_ICONS[id]; const ico=k==='avatar'?'<img class="dock-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="'+l+'" draggable="false">':aeroIcon(k); return '<button class="dock-item" data-open="'+id+'" aria-label="'+l+'"><span class="ico">'+ico+'</span></button>'; }).join('');
   const dock=$('#taskbar-apps'), tip=$('#dock-tip');
   dock.onmouseover=(e)=>{ const b=e.target.closest('.dock-item'); if(!b||!tip) return; const r=b.getBoundingClientRect(); tip.textContent=b.getAttribute('aria-label')||''; tip.style.top=(r.top-8)+'px'; tip.classList.add('show'); const hw=tip.offsetWidth/2; tip.style.left=Math.max(hw+8,Math.min(innerWidth-hw-8,r.left+r.width/2))+'px'; };
@@ -1209,8 +1211,8 @@ function buildDock(){
   document.querySelectorAll('#taskbar-apps [data-open]').forEach(b=>b.onclick=()=>route(b.dataset.open));
 }
 /* ---------- Activities overview / App Grid ---------- */
-const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','doc'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings']];
-const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music'];
+const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','doc'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings'],['Copilot','copilot','copilot']];
+const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music','copilot'];
 let RECENT=[];
 try{ RECENT=JSON.parse(localStorage.getItem('ciago_recent')||'[]'); }catch(e){ RECENT=[]; }
 function pushRecent(kind, label, slug){ RECENT=RECENT.filter(r=>!(r.kind===kind&&r.label===label)); RECENT.unshift({kind:kind,label:label,slug:slug}); RECENT=RECENT.slice(0,6); try{ localStorage.setItem('ciago_recent', JSON.stringify(RECENT)); }catch(e){} }
@@ -1266,6 +1268,7 @@ function route(id){
   if(id==='monitor') return openMonitor();
   if(id==='search') return openFileSearch('');
   if(id==='music') return openMusic();
+  if(id==='copilot'){ hideCcPanel(); return toggleCopilot(); }
   if(id==='control') return toggleCcPanel();
   if(id==='readme') return openWindow('readme','README.txt', readmeHTML());
   if(id==='overview') return toggleOverview();
@@ -2081,7 +2084,7 @@ function searchItems(){
   D.projects.forEach(p=>items.push({label:'Project: '+p.name, hint:p.tagline, run:()=>openProject(p.slug)}));
   Object.entries(D.skills).forEach(([k,v])=>v.forEach(s=>items.push({label:'Skill: '+s, hint:k, run:()=>openWindow('about','About — Anuj Kumar Tiwari', aboutHTML())})));
   COMMANDS.forEach(c=>items.push({label:'Command: '+c, hint:'type in Terminal', run:()=>openTerminal()}));
-  [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Action Center','control'],['Overview','overview'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>items.push({label:'App: '+l, hint:'open the app', run:()=>route(id)}));
+  [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Copilot','copilot'],['Action Center','control'],['Overview','overview'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>items.push({label:'App: '+l, hint:'open the app', run:()=>route(id)}));
   return items;
 }
 function openFileSearch(q){
