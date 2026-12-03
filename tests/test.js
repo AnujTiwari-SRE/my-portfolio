@@ -375,7 +375,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     const html = read('index.html');
     const css = read('css/styles.css');
     // Panel implementation, not a window
-    for (const needle of ['function toggleCcPanel()', 'function hideCcPanel()', 'function renderCcPanel()', "case 'control'", 'qs-tile', 'qs-grid', 'qs-music', 'qs-foot', 'qs-more-btn', 'cc-vol', 'cc-bright', 'cc-batt', 'cc-gear', 'cc-lock', 'cc-power', 'cc-shot', 'data-cc="', "tile('wifi'", "tile('bt'", "tile('power'", "tile('dark'", "row('night'", "row('dnd'", "row('airplane'", "row('wallpaper'", 'ciago_cc', 'CC_DEFAULTS', 'function saveCc()', 'function applyCc()', 'function lockOS()', 'function applyDarkStyle()', 'soundOn()', 'saveBgSettings()', 'applyBackground()', 'function openKeyboard()', 'function kbIsOpen()', 'function kbType(', 'getDisplayMedia']) {
+    for (const needle of ['function toggleCcPanel()', 'function hideCcPanel()', 'function renderCcPanel()', "case 'control'", 'qs-tile', 'qs-grid', 'qs-music', 'qs-foot', 'cc-vol', 'cc-bright', 'cc-batt', 'cc-gear', 'cc-lock', 'cc-power', 'cc-shot', 'data-cc="', "tile('wifi'", "tile('bt'", "tile('power'", "tile('dark'", "tile('night'", "tile('dnd'", "tile('airplane'", "tile('wallpaper'", "tile('mode'", "tile('whatsnew'", "tile('share'", 'ciago_cc', 'CC_DEFAULTS', 'function saveCc()', 'function applyCc()', 'function lockOS()', 'function applyDarkStyle()', 'soundOn()', 'saveBgSettings()', 'applyBackground()', 'function openKeyboard()', 'function kbIsOpen()', 'function kbType(', 'getDisplayMedia']) {
       assert.ok(js.includes(needle), `Control Center panel missing: ${needle}`);
     }
     // It must NOT be a window: no openWindow('control'), no old openControlCenter.
@@ -449,7 +449,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Wi-Fi / Bluetooth / Airplane Mode toggles exist and sync the tray', () => {
     const js = read('js/app.js');
-    for (const needle of ["tile('wifi'", "tile('bt'", "row('airplane'", 'data-cc="', "cc.wifiPrev=cc.wifi", 'cc.wifi=false; cc.bt=false', 'cc.wifi=cc.wifiPrev', 'wifiOn=cc.wifi && !cc.airplane && navigator.onLine', "Anuj's S24", "cc.bt?'On':'Off'", "Turn off Airplane Mode first."]) {
+    for (const needle of ["tile('wifi'", "tile('bt'", "tile('airplane'", 'data-cc="', "cc.wifiPrev=cc.wifi", 'cc.wifi=false; cc.bt=false', 'cc.wifi=cc.wifiPrev', 'wifiOn=cc.wifi && !cc.airplane && navigator.onLine', "Anuj's S24", "cc.bt?'On':'Off'", "Turn off Airplane Mode first."]) {
       assert.ok(js.includes(needle), `Wi-Fi/Bluetooth/Airplane wiring missing: ${needle}`);
     }
   });
@@ -1046,7 +1046,7 @@ describe('v19: draggable desktop icons, icon menu, Fedora notifications, centred
     assert.ok(html.includes('id="copilot-popover"'), 'Copilot popover exists');
     assert.ok(html.includes('id="whatsnew"'), 'Whats New card exists');
     const js = read('js/app.js');
-    for (const n of ['function toggleCopilot(', 'function renderCopilot(', 'function copilotAnswer(', 'const CO_CMD_DOCS=', 'function renderWhatsNew(', 'function whatsnewOn(', "row('whatsnew'", "row('share'"]) assert.ok(js.includes(n), 'missing: ' + n);
+    for (const n of ['function toggleCopilot(', 'function renderCopilot(', 'function copilotAnswer(', 'const CO_CMD_DOCS=', 'function renderWhatsNew(', 'function whatsnewOn(', "tile('whatsnew'", "tile('share'"]) assert.ok(js.includes(n), 'missing: ' + n);
     assert.ok(!js.includes("fetch('/api/os/ai'"), 'Copilot and ask/explain never call the AI endpoint — answers come only from the local portfolio data');
   });
 });
@@ -1305,7 +1305,7 @@ describe('Step 0: logo integration + mode switcher + backend guardrails (2026-11
     assert.ok(!js.includes("document.querySelectorAll('#mode-pill button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));"), 'top-bar pill wiring is gone');
     assert.ok(js.includes("runCmd(out,'fastfetch')"), 'Hacker mode pre-runs fastfetch in the terminal');
     assert.ok(js.includes("route('readme')"), 'Recruiter mode opens the README');
-    assert.ok(js.includes("row('mode',icon('shield'),'Mode',mode==='hacker'?'Hacker':'Recruiter',mode==='hacker')"), 'Quick Settings still offers the Mode toggle (in More toggles)');
+    assert.ok(js.includes("tile('mode',icon('shield'),'Mode',mode==='hacker'?'Hacker':'Recruiter',mode==='hacker')"), 'Quick Settings still offers the Mode toggle (in the tiles grid)');
   });
   test('README has quick actions for Resume PDF and Projects', () => {
     const js = read('js/app.js');
@@ -1315,7 +1315,7 @@ describe('Step 0: logo integration + mode switcher + backend guardrails (2026-11
   });
   test('Quick Settings has a Mode toggle that switches the mode', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes("row('mode',icon('shield'),'Mode',mode==='hacker'?'Hacker':'Recruiter',mode==='hacker')"), 'Mode toggle in Quick Settings');
+    assert.ok(js.includes("tile('mode',icon('shield'),'Mode',mode==='hacker'?'Hacker':'Recruiter',mode==='hacker')"), 'Mode toggle in Quick Settings');
     assert.ok(js.includes("else if(k==='mode'){ hideCcPanel(); setMode(mode==='hacker'?'recruiter':'hacker'); }"), 'Mode pill toggles the session mode');
   });
   test('backend guardrail: all /api/os/* routes still exist in the worker', () => {
@@ -2185,13 +2185,13 @@ describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Setti
     assert.ok(css.includes('.tm-foot{margin-top:auto;'), 'the monitor note pins to the bottom');
     assert.ok(css.includes('.tm-status{display:flex;'), 'monitor has a bottom status bar');
   });
-  test('Quick Settings is a Windows 11 flyout: sliders, 2x2 tiles, music, footer', () => {
+  test('Quick Settings is a Windows 11 flyout: 3-column tiles, sliders, music, footer', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
-    for (const needle of ['qs-grid', 'qs-tile', 'qs-music', 'qs-foot', 'qs-more-btn', 'qs-mu-play', 'More toggles', "tile('wifi'", "tile('dark'", "tile('power'", 'qs-mu-prev', 'qs-mu-next']) {
+    for (const needle of ['qs-grid', 'qs-tile', 'qs-music', 'qs-foot', 'qs-mu-play', "tile('wifi'", "tile('dark'", "tile('power'", "tile('airplane'", "tile('night'", 'qs-mu-prev', 'qs-mu-next']) {
       assert.ok(js.includes(needle), `Quick Settings flyout missing: ${needle}`);
     }
-    assert.ok(css.includes('.qs-grid{display:grid;grid-template-columns:1fr 1fr;'), 'quick settings tiles are a 2x2 grid');
+    assert.ok(css.includes('.qs-grid{display:grid;grid-template-columns:repeat(3,1fr);'), 'quick settings tiles are a Windows 3-column grid');
     assert.ok(css.includes('.qs-tile.on{background:var(--green)'), 'an on tile uses the accent fill');
     assert.ok(!js.includes('cc-pill'), 'the old GNOME-style pill markup is gone');
   });
@@ -2256,7 +2256,7 @@ describe('Repair round 3 (user, 2026-12-03 15:00 IST): Launchpad, monitor fill, 
   });
   test('This PC: User Folders in an auto-fill grid; single click selects + previews, double-click opens', () => {
     const js = read('js/app.js'); const css = read('css/styles.css');
-    assert.ok(css.includes('.fe-userfolders{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));'), 'User Folders pack from the left and fit the window width (user, 2026-12-03 — the fixed 3-column grid centred them)');
+    assert.ok(css.includes('.fe-userfolders{display:grid;grid-template-columns:repeat(auto-fill,120px);justify-content:start;'), 'User Folders pack from the left in fixed 120px tiles (user, 2026-12-03)');
     assert.ok(js.includes('function previewFolder(win, label, path){'), 'a folder preview fills the pane with Information + Quick Actions');
     assert.ok(js.includes("b.ondblclick=()=>renderFiles(win, b.dataset.navP);"), 'double-click on a This PC folder navigates');
     assert.ok(js.includes("b.ondblclick=()=>openResume();"), 'double-click on the This PC resume opens it');
@@ -2289,7 +2289,8 @@ describe('Repair round 5 (user screenshots, 2026-12-03)', () => {
   });
   test('This PC folders pack from the left and fit the window width', () => {
     const css = read('css/styles.css');
-    assert.ok(css.includes('.fe-userfolders{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}'), 'no fixed 3-column grid — auto-fill fits the folders to the window');
+    assert.ok(css.includes('.fe-userfolders{display:grid;grid-template-columns:repeat(auto-fill,120px);justify-content:start;gap:10px}'), 'fixed 120px tiles packed from the left — no wide centred cells');
+    assert.ok(css.includes('.fe-sec + .fe-sec{margin-top:16px}'), 'a little margin sits above the User Folders section');
     assert.ok(!css.includes('.fe-userfolders{display:grid;grid-template-columns:repeat(3,1fr)'), 'no 3-column override left on the User Folders grid');
   });
   test('Copilot answers only from the portfolio data', () => {
@@ -2306,6 +2307,10 @@ describe('Repair round 5 (user screenshots, 2026-12-03)', () => {
     const css = read('css/styles.css');
     assert.ok(js.includes("getElementById('action-center')"), 'both getters point at the one panel');
     assert.ok(css.includes('.ac-sec-h{'), 'each section has a Windows-style heading');
+    assert.ok(css.includes('.qs-grid{display:grid;grid-template-columns:repeat(3,1fr);'), 'quick settings is a Windows 3-column tile grid');
+    assert.ok(css.includes('.qs-grid .qs-tile{flex-direction:column;align-items:flex-start;'), 'tiles are vertical like Windows (icon on top, label below)');
+    assert.ok(!js.includes('More toggles'), 'nothing hides behind More toggles any more — all 11 toggles are visible tiles');
+    assert.ok(js.indexOf("tile('wifi'") < js.indexOf("id=\"cc-bright\""), 'tiles come before the sliders, like Windows');
     assert.ok(js.includes('function updateBellBadge()'), 'the bell badge still counts unread notifications');
   });
 });

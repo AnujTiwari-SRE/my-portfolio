@@ -1634,26 +1634,24 @@ function hideCcPanel(){ const p=ccPanelEl(); if(p){ p.style.display='none'; p.cl
 function renderCcPanel(){
   const b=ccPanelEl(); if(!b) return;
   const tile=(id,ico,label,sub,on)=>'<button class="qs-tile'+(on?' on':'')+'" data-cc="'+id+'"><span class="qs-tile-ico">'+ico+'</span><span class="qs-tile-txt"><b>'+label+'</b><i>'+esc(sub)+'</i></span></button>';
-  const row=(id,ico,label,sub,on)=>'<button class="qs-more-row'+(on?' on':'')+'" data-cc="'+id+'"><span class="qs-tile-ico">'+ico+'</span><span class="qs-tile-txt"><b>'+label+'</b><i>'+esc(sub)+'</i></span><span class="qs-state">'+(on?'On':'Off')+'</span></button>';
   const tr=MUSIC_TRACKS[musicTrack];
-  b.innerHTML='<div class="ac-sec">'+notifsHTML()+'</div><div class="ac-sec"><div class="ac-sec-h">Quick settings</div><div class="cc-slider-row"><span>'+icon('volume')+'</span><input type="range" id="cc-vol" min="0" max="100" value="'+cc.volume+'" aria-label="Volume"><span>'+icon('volume')+'</span></div>'
-    +'<div class="cc-slider-row"><span>'+icon('sun')+'</span><input type="range" id="cc-bright" min="40" max="100" value="'+cc.brightness+'" aria-label="Display brightness"><span>'+icon('sun')+'</span></div>'
+  b.innerHTML='<div class="ac-sec">'+notifsHTML()+'</div><div class="ac-sec"><div class="ac-sec-h">Quick settings</div>'
     +'<div class="qs-grid">'
     +tile('wifi',icon('wifi'),'Wi-Fi',cc.airplane?'Off \u2014 Airplane Mode':(cc.wifi?"Anuj's S24":'Off'),cc.wifi&&!cc.airplane)
     +tile('bt',icon('bluetooth'),'Bluetooth',cc.bt?'On':'Off',cc.bt)
+    +tile('airplane',icon('airplane'),'Airplane Mode',cc.airplane?'On':'Off',cc.airplane)
+    +tile('night',icon('moon'),'Night Light',cc.night?'On':'Off',cc.night)
+    +tile('dnd',icon('bellOff'),'Do Not Disturb',cc.dnd?'On':'Off',cc.dnd)
     +tile('dark',icon('contrast'),'Dark Mode',cc.dark?'On':'Off',cc.dark)
     +tile('power',icon('gauge'),'Performance',cc.power,cc.power==='Performance')
+    +tile('wallpaper',icon('image'),'Wallpaper',BG_LABELS[bgSettings.style]||bgSettings.style,false)
+    +tile('whatsnew',icon('note'),'What\'s New',whatsnewOn()?'On':'Off',whatsnewOn())
+    +tile('share',icon('code'),'Share Workspace','Copy link',false)
+    +tile('mode',icon('shield'),'Mode',mode==='hacker'?'Hacker':'Recruiter',mode==='hacker')
     +'</div>'
+    +'<div class="cc-slider-row"><span>'+icon('sun')+'</span><input type="range" id="cc-bright" min="40" max="100" value="'+cc.brightness+'" aria-label="Display brightness"><span>'+icon('sun')+'</span></div>'
+    +'<div class="cc-slider-row"><span>'+icon('volume')+'</span><input type="range" id="cc-vol" min="0" max="100" value="'+cc.volume+'" aria-label="Volume"><span>'+icon('volume')+'</span></div>'
     +'<div class="qs-music"><span class="qs-mu-ico">'+icon('music')+'</span><span class="qs-mu-txt"><b>'+esc(tr.name)+'</b><i>'+tr.wave+' \u00b7 '+tr.bpm+' BPM</i></span><span class="qs-mu-btns"><button id="qs-mu-prev" aria-label="Previous track">\u23ee</button><button id="qs-mu-play" aria-label="Play or pause">'+(musicPlaying()?'\u23f8':'\u25b6')+'</button><button id="qs-mu-next" aria-label="Next track">\u23ed</button></span></div>'
-    +'<div class="qs-more"><button class="qs-more-btn" id="qs-more-btn" aria-expanded="false">More toggles \u203a</button><div id="qs-more" hidden>'
-    +row('night',icon('moon'),'Night Light',cc.night?'On':'Off',cc.night)
-    +row('dnd',icon('bellOff'),'Do Not Disturb',cc.dnd?'On':'Off',cc.dnd)
-    +row('airplane',icon('airplane'),'Airplane Mode',cc.airplane?'On':'Off',cc.airplane)
-    +row('wallpaper',icon('image'),'Wallpaper',BG_LABELS[bgSettings.style]||bgSettings.style,false)
-    +row('whatsnew',icon('note'),'What\'s New',whatsnewOn()?'On':'Off',whatsnewOn())
-    +row('share',icon('code'),'Share Workspace','Copy link',false)
-    +row('mode',icon('shield'),'Mode',mode==='hacker'?'Hacker':'Recruiter',mode==='hacker')
-    +'</div></div>'
     +'<div class="qs-foot"><span class="cc-batt" id="cc-batt">'+(battText||icon('plug'))+'</span>'
     +'<span class="cc-top-btns"><button class="cc-round" id="cc-shot" title="Take screenshot">'+icon('camera')+'</button><button class="cc-round" id="cc-gear" title="Open Settings">'+icon('gear')+'</button>'
     +'<button class="cc-round" id="cc-lock" title="Lock screen">'+icon('lock')+'</button>'
@@ -1669,8 +1667,6 @@ function renderCcPanel(){
   vol.oninput=()=>{ cc.volume=+vol.value; saveCc(); applyVolume(); updateTray(); };
   const br=b.querySelector('#cc-bright');
   br.oninput=()=>{ cc.brightness=+br.value; saveCc(); applyCc(); };
-  const moreBtn=b.querySelector('#qs-more-btn');
-  if(moreBtn) moreBtn.onclick=()=>{ const m=b.querySelector('#qs-more'); const open=m.hidden; m.hidden=!open; moreBtn.setAttribute('aria-expanded', String(open)); moreBtn.textContent=open?'\u2039 Fewer toggles':'More toggles \u203a'; };
   const muPlay=b.querySelector('#qs-mu-play');
   if(muPlay) muPlay.onclick=()=>{ if(musicPlaying()){ musicStop(); } else { musicStart(); } renderCcPanel(); renderWidgetMusic(); };
   const muPrev=b.querySelector('#qs-mu-prev');

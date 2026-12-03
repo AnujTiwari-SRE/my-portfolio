@@ -791,7 +791,10 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 .ql-code pre{margin:0;font-size:12.5px;line-height:1.5;white-space:pre-wrap}
 
 /* Quick Settings — Windows 11 flyout (last image) */
-.qs-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 12px}
+.qs-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 12px}
+.qs-grid .qs-tile{flex-direction:column;align-items:flex-start;gap:6px;padding:12px}
+.qs-grid .qs-tile-txt{flex:none;width:100%}
+.qs-grid .qs-tile-txt b{font-size:12px}
 .qs-tile{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:12px;color:var(--text);cursor:pointer;text-align:left;min-width:0}
 .qs-tile:hover{border-color:var(--green)}
 .qs-tile:focus-visible{outline:2px solid var(--green);outline-offset:1px}
@@ -866,4 +869,5 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 .ag-right>.ag-h:first-child{margin-top:0}
 .ag-recent-apps{display:flex;flex-direction:column;gap:2px}
 /* This PC — User Folders in a 3-column grid like the reference */
-.fe-userfolders{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.fe-userfolders{display:grid;grid-template-columns:repeat(auto-fill,120px);justify-content:start;gap:10px}
+.fe-sec + .fe-sec{margin-top:16px}
