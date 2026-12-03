@@ -55,7 +55,7 @@ function notifsHTML(){
   return '<div class="notif-bar-head"><h3>Notifications</h3>'+(notifs.length?'<button class="cal-clear" id="notif-clear">Clear all</button>':'')+'</div>'+list;
 }
 function renderNotifs(){ renderCcPanel(); } /* merged Action Center: notifications render as the top section of the one panel */
-document.addEventListener('click', e=>{ const b=notifBarEl(); if(b && b.style.display!=='none' && !b.contains(e.target) && !e.target.closest('#tray-bell') && !e.target.closest('#tray')) hideNotifBar(); });
+document.addEventListener('click', e=>{ const b=notifBarEl(); if(b && b.style.display!=='none' && e.target.isConnected && !b.contains(e.target) && !e.target.closest('#tray-bell') && !e.target.closest('#tray')) hideNotifBar(); }); /* Repair 11c: a detached target was removed by its own handler, so it was inside — do not close */
 /* ---------- Edge telemetry, wall, Conky widget ---------- */
 let SYSINFO=null, SYSINFO_T=0;
 const SESSION_ID=(function(){ let id=null; try{ id=sessionStorage.getItem('ciago_session'); }catch(e){} if(!id){ id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); try{ sessionStorage.setItem('ciago_session', id); }catch(e){} } return id; })();
@@ -876,7 +876,7 @@ function wobbleStartDrag(el, sx, sy, ox, oy){
   /* A full-screen window (the phone) has no room to tilt — tilting the
      whole screen looks broken. It drags flat, just a translate. */
   const flat = r.width >= innerWidth - 4 && r.height >= innerHeight - 100;
-  el._wob = {dragging: true, origin: {x: ox, y: oy}, lastX: sx, lastY: sy, last: performance.now(), vx: 0, vy: 0, rot: 0, totalDx: 0, totalDy: 0, raf: 0, onSettle: null, flat: flat};
+  el._wob = {dragging: true, origin: {x: ox, y: oy}, lastX: sx, lastY: sy, last: performance.now(), lastFrame: performance.now(), vx: 0, vy: 0, rot: 0, totalDx: 0, totalDy: 0, raf: 0, onSettle: null, flat: flat};
   el.style.willChange = 'transform';
   /* Pivot around the grab point, like holding a sheet of rubber. */
   el.style.transformOrigin = ((sx - r.left) / r.width * 100).toFixed(1) + '% ' + ((sy - r.top) / r.height * 100).toFixed(1) + '%';
@@ -884,12 +884,20 @@ function wobbleStartDrag(el, sx, sy, ox, oy){
 }
 function wobbleFrame(el){
   const w = el._wob; if (!w) return;
-  /* Velocity decays when the pointer stops, so the tilt eases back. */
-  w.vx *= 0.82; w.vy *= 0.82;
+  /* Repair 11c: TIME-based decay and lerp. Decaying by 0.82 per frame
+     meant the settle took much longer in wall-clock time when frames
+     were slow (throttled rAF) — the window stayed tilted for seconds.
+     Scaling by the real ms between frames settles it in ~0.3s at any
+     frame rate. */
+  const now = performance.now();
+  const dt = Math.min(100, Math.max(1, now - (w.lastFrame || now)));
+  w.lastFrame = now;
+  const decay = Math.pow(0.82, dt / 16.7);
+  w.vx *= decay; w.vy *= decay;
   /* Repair 11b: no skew — a shear reads as broken, not wobbly. Only a
      gentle rotation, smoothed toward its target. */
   const targetRot = w.flat ? 0 : clampN(w.vx * 2.5, -WOB_MAX_ROT, WOB_MAX_ROT);
-  w.rot += (targetRot - w.rot) * 0.2;
+  w.rot += (targetRot - w.rot) * (1 - Math.pow(0.8, dt / 16.7));
   el.style.transform = 'translate3d(' + w.totalDx.toFixed(1) + 'px,' + w.totalDy.toFixed(1) + 'px,0)' + (Math.abs(w.rot) < 0.01 ? '' : ' rotate(' + w.rot.toFixed(2) + 'deg)');
   if (!w.dragging){
     if (Math.abs(w.rot) < 0.05 && Math.abs(w.vx) < 0.01 && Math.abs(w.vy) < 0.01){
@@ -932,11 +940,17 @@ function toggleMaxSpring(id){
   const dx=r0.left-r1.left, dy=r0.top-r1.top, sx=r0.width/r1.width, sy=r0.height/r1.height;
   el.style.transformOrigin='top left';
   el.style.willChange='transform';
+  /* Repair 11c: the window's backdrop blur (24px) is the lag — while it
+     scales, the browser re-blurs the whole wallpaper every frame. Turn
+     the blur off for the 250ms, turn it back on when done (same trick
+     as the genie). */
+  const savedBlur=el.style.backdropFilter, savedBlurW=el.style.webkitBackdropFilter;
+  el.style.backdropFilter='none'; el.style.webkitBackdropFilter='none';
   const from='translate('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px) scale('+sx.toFixed(3)+','+sy.toFixed(3)+')';
   const mid='translate('+(dx*0.55).toFixed(1)+'px,'+(dy*0.55).toFixed(1)+'px) scale('+((sx+(1-sx)*0.45)).toFixed(3)+','+((sy+(1-sy)*0.45)).toFixed(3)+')';
-  const anim=el.animate([{transform:from,offset:0},{transform:mid,offset:0.45},{transform:'none',offset:1}],{duration:300,easing:'cubic-bezier(0.22,1,0.36,1)',fill:'backwards'});
+  const anim=el.animate([{transform:from,offset:0},{transform:mid,offset:0.45},{transform:'none',offset:1}],{duration:250,easing:'cubic-bezier(0.22,1,0.36,1)',fill:'backwards'});
   el._maxAnim=anim;
-  const done=()=>{ el.style.transform=''; el.style.transformOrigin=''; el.style.willChange=''; el._maxAnim=null; };
+  const done=()=>{ el.style.transform=''; el.style.transformOrigin=''; el.style.willChange=''; el.style.backdropFilter=savedBlur||''; el.style.webkitBackdropFilter=savedBlurW||''; el._maxAnim=null; };
   anim.onfinish=done; anim.oncancel=done;
 }
 /* Open / close: quick scale + fade (WAAPI, so a re-open mid-close reverses instead of recreating). */
@@ -1084,7 +1098,11 @@ function openWindow(id,title,html,w,h){
       el.style.top='30px'; el.style.height='calc(100vh - 30px)'; focusWin(id); showSnap(null); return; }
     showSnap(null);
     if(REDUCED_MOTION){ el.style.left=Math.max(0,ox+dx)+'px'; el.style.top=Math.max(0,oy+dy)+'px'; el.style.transform=''; return; }
-    if(el._wob){ el._wob.dragging=false; } });
+    if(el._wob){ el._wob.dragging=false;
+      /* Repair 11c: fallback — if the frame loop is stalled (throttled
+         rAF), force the window flat 600ms after release. The identity
+         guard means a new drag started in between is never torn down. */
+      const w=el._wob; setTimeout(()=>{ if(el._wob===w) wobbleTeardown(el,true); },600); } });
   updateTaskbar(); return el;
 }
 function focusWin(id){ const el=windows[id]; if(!el)return; focusedWin=id; el.style.zIndex=++zTop; document.querySelectorAll('.task-btn[data-win]').forEach(b=>b.classList.toggle('active', b.dataset.win===id)); syncDockDots(); }
@@ -2102,8 +2120,8 @@ function renderCcPanel(){
     +'<button class="cc-round" id="cc-power" title="Power options">'+icon('power')+'</button></span></div>'
     +'<div class="cc-power-menu" id="cc-power-menu" style="display:none"><button class="btn small" id="cc-restart">\u21bb Restart</button> <button class="btn small ghost" id="cc-shutdown">\u23fb Shut down</button></div></div>';
   const cl=b.querySelector('#notif-clear');
-  if(cl) cl.onclick=()=>{ clearNotifs(); };
-  b.querySelectorAll('.notif-x').forEach(x=>x.onclick=()=>{ NOTIFS.splice(+x.dataset.i,1); saveNotifs(); updateBellBadge(); renderNotifs(); });
+  if(cl) cl.onclick=(e)=>{ e.stopPropagation(); clearNotifs(); }; /* Repair 11c: without this, the re-render detaches the button and the document closer thinks the click was outside */
+  b.querySelectorAll('.notif-x').forEach(x=>x.onclick=(e)=>{ e.stopPropagation(); NOTIFS.splice(+x.dataset.i,1); saveNotifs(); updateBellBadge(); renderNotifs(); }); /* Repair 11c: same detach-then-close bug as Clear all */
   b.querySelector('#cc-shot').onclick=async()=>{ if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){ toast('Screenshots are not supported in this browser.'); return; } try{ const stream=await navigator.mediaDevices.getDisplayMedia({video:true}); const v=document.createElement('video'); v.srcObject=stream; await v.play(); const c=document.createElement('canvas'); c.width=v.videoWidth||1280; c.height=v.videoHeight||720; c.getContext('2d').drawImage(v,0,0); stream.getTracks().forEach(t=>t.stop()); c.toBlob(bl=>{ if(!bl){ toast('Screenshot failed.'); return; } const a=document.createElement('a'); a.href=URL.createObjectURL(bl); a.download='ciago-os-screenshot.png'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); toast('Screenshot saved.'); }); }catch(e){ toast('Screenshot needs screen-share permission.'); } };
   b.querySelector('#cc-gear').onclick=()=>{ hideCcPanel(); route('settings'); };
   b.querySelector('#cc-lock').onclick=()=>lockOS();

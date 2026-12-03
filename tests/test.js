@@ -2548,7 +2548,7 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
   test('wobble: Compiz spring grid, anchor-only motion, tile render, settle to rest', () => {
     const js = read('js/app.js'); const css = read('css/styles.css');
     assert.ok(js.includes('function wobbleStartDrag(el, sx, sy, ox, oy)') && js.includes('function wobbleFrame(el)'), 'the wobble is a velocity-driven tilt on one layer (Repair 11 — the grid read as blocks on the phone)');
-    assert.ok(js.includes('w.vx *= 0.82; w.vy *= 0.82'), 'the velocity decays when the pointer stops, so the tilt eases back to flat');
+    assert.ok(js.includes('const decay = Math.pow(0.82, dt / 16.7)') && js.includes('w.vx *= decay; w.vy *= decay'), 'the velocity decays in wall-clock time, so the tilt eases back to flat at any frame rate (Repair 11c)');
     assert.ok(js.includes('const targetRot = w.flat ? 0 : clampN(w.vx * 2.5, -WOB_MAX_ROT, WOB_MAX_ROT)'), 'the rotation follows the horizontal velocity, capped at 3 deg — and is 0 for a full-screen window');
     assert.ok(js.includes('w.vx=w.vx*0.6+ivx*0.4'), 'the velocity is smoothed (exponential moving average) so the tilt does not jump');
     assert.ok(!js.includes('wobbleBuildTiles') && !css.includes('.wob-tile{'), 'no tiles any more — the layers were what tore on the phone');
@@ -2573,7 +2573,9 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
     assert.ok(!fn.includes('rotate('), 'no rotation in the maximize keyframes (a rotated layer is re-rasterized every frame)');
     assert.ok(fn.includes("el.style.willChange='transform'"), 'the window is promoted to its own layer before the animation');
     assert.ok(fn.includes("el.style.willChange=''"), 'will-change is cleared when the animation ends');
-    assert.ok(fn.includes('duration:300'), '300ms, not 380ms');
+    assert.ok(fn.includes('duration:250'), '250ms, not 300ms — snappier, like the video (Repair 11c)');
+    assert.ok(fn.includes("el.style.backdropFilter='none'"), 'the backdrop blur is off during the FLIP — re-blurring the wallpaper every frame was the lag (Repair 11c)');
+    assert.ok(fn.includes("el.style.backdropFilter=savedBlur||''"), 'the blur is restored when the animation ends');
     assert.ok(fn.includes("easing:'cubic-bezier(0.22,1,0.36,1)'"), 'no overshoot ease (the 1.35 overshoot forced rasterizing larger than the final size)');
   });
   test('taskbar: Copilot is a dock app, icons truly centered in a 3-column grid', () => {
@@ -2638,8 +2640,8 @@ describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGP
     assert.ok(js.includes('const flat = r.width >= innerWidth - 4'), 'a full-screen window drags flat — tilting the whole screen looks broken');
     assert.ok(js.includes('el.style.transformOrigin = ((sx - r.left) / r.width * 100).toFixed(1)'), 'the tilt pivots around the grab point, like holding a sheet');
     assert.ok(js.includes('const ivx=(e.clientX - w.lastX)/dt'), 'the velocity is measured from the pointer (smoothed, Repair 11b)');
-    assert.ok(js.includes('w.vx *= 0.82; w.vy *= 0.82'), 'the velocity decays when the pointer stops');
-    assert.ok(js.includes('w.rot += (targetRot - w.rot) * 0.2'), 'the tilt is smoothed toward its target, not snapped (gentler in Repair 11b)');
+    assert.ok(js.includes('const decay = Math.pow(0.82, dt / 16.7)'), 'the velocity decays in wall-clock time, not per frame (Repair 11c)');
+    assert.ok(js.includes('w.rot += (targetRot - w.rot) * (1 - Math.pow(0.8, dt / 16.7))'), 'the tilt is smoothed toward its target, not snapped (time-based in Repair 11c)');
     assert.ok(js.includes('if (Math.abs(w.rot) < 0.05 && Math.abs(w.vx) < 0.01 && Math.abs(w.vy) < 0.01)'), 'the settle waits until the tilt is flat');
     assert.ok(!js.includes('wobbleModel') && !js.includes('wobbleBuildTiles') && !js.includes('wobbleRenderTiles') && !js.includes('pendX'), 'no spring grid, no tiles, no pointer-delta accumulator');
     assert.ok(js.includes("el.style.left = Math.max(0, w.origin.x + w.totalDx) + 'px'"), 'the dragged offset is committed to left/top on settle');
@@ -2650,7 +2652,7 @@ describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGP
     assert.ok(fn.includes('if(Math.abs(r0.width-r1.width)<2'), 'the before/after rects are compared');
     assert.ok(fn.includes('return;'), 'nothing changes, so it returns before the FLIP runs');
     assert.ok(!fn.includes('rotate('), 'still no rotation in the maximize keyframes');
-    assert.ok(fn.includes('duration:300'), 'still 300ms on desktop');
+    assert.ok(fn.includes('duration:250'), 'still 250ms on desktop (Repair 11c)');
   });
   test('dock: modern floating card — header, search, rows with name + type, minimal handle', () => {
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
@@ -2685,7 +2687,8 @@ describe('Repair round 11b (user, 2026-12-04 00:24/00:26 IST): dock header overl
     assert.ok(js.includes('w.vx=w.vx*0.6+ivx*0.4'), 'the velocity is an exponential moving average');
     assert.ok(js.includes('const flat = r.width >= innerWidth - 4 && r.height >= innerHeight - 100'), 'full-screen windows are detected');
     assert.ok(js.includes('const targetRot = w.flat ? 0 : clampN(w.vx * 2.5, -WOB_MAX_ROT, WOB_MAX_ROT)'), 'a full-screen window gets no tilt at all');
-    assert.ok(js.includes("w.rot += (targetRot - w.rot) * 0.2"), 'the tilt eases toward its target more gently');
+    assert.ok(js.includes("w.rot += (targetRot - w.rot) * (1 - Math.pow(0.8, dt / 16.7))"), 'the tilt eases toward its target in wall-clock time (Repair 11c)');
+    assert.ok(js.includes('const w=el._wob; setTimeout(()=>{ if(el._wob===w) wobbleTeardown(el,true); },600)'), 'a guarded fallback forces the window flat 600ms after release if the frame loop is stalled');
   });
   test('taskbar items are centred on the Y axis of the whole bar, safe-area included', () => {
     const css = read('css/styles.css');
@@ -2693,5 +2696,44 @@ describe('Repair round 11b (user, 2026-12-04 00:24/00:26 IST): dock header overl
     assert.ok(css.includes('#taskbar{height:calc(54px + env(safe-area-inset-bottom, 0px));'), 'the phone bar does the same');
     assert.ok(!css.includes('padding-bottom:max(0px,env(safe-area-inset-bottom))'), 'no bottom padding shrinking the content box any more (that pushed the items high)');
     assert.ok(css.includes('align-items:center'), 'the grid centres its items in the full bar height');
+  });
+});
+
+describe('Repair round 11c (user, 2026-12-04 00:29 IST): maximize still laggy, hidden Copilot label, drag not settling flat', () => {
+  test('maximize is smooth: blur off during the FLIP, 250ms, no rotation', () => {
+    const js = read('js/app.js');
+    const fn = js.slice(js.indexOf('function toggleMaxSpring'), js.indexOf('function toggleMaxSpring') + js.slice(js.indexOf('function toggleMaxSpring')).indexOf('\nfunction ', 1));
+    assert.ok(fn.includes("el.style.backdropFilter='none'") && fn.includes("el.style.webkitBackdropFilter='none'"), 'both backdrop-filter properties are off during the animation');
+    assert.ok(fn.includes('duration:250'), '250ms');
+    assert.ok(!fn.includes('rotate('), 'still no rotation');
+    assert.ok(fn.includes("el.style.backdropFilter=savedBlur||''") && fn.includes("el.style.webkitBackdropFilter=savedBlurW||''"), 'the blur comes back when the animation ends');
+  });
+  test('the chat panel has no hidden Copilot label left', () => {
+    const html = read('index.html'); const js = read('js/app.js');
+    assert.ok(html.includes('aria-label="ChatGPT"'), 'the popover dialog is labelled ChatGPT');
+    assert.ok(!html.includes('aria-label="Copilot"'), 'no Copilot aria-label anywhere in the markup');
+    assert.ok(!js.includes('aria-label="Copilot"'), 'no Copilot aria-label built by JS either');
+  });
+  test('Clear all clears the notifications but leaves the Action Center open', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("if(cl) cl.onclick=(e)=>{ e.stopPropagation(); clearNotifs(); };"), 'Clear all stops the click from reaching the document closer');
+    assert.ok(js.includes("b.querySelectorAll('.notif-x').forEach(x=>x.onclick=(e)=>{ e.stopPropagation();"), 'each notification dismiss does the same');
+    assert.ok(js.includes("e.target.isConnected && !b.contains(e.target)"), 'the document closer ignores a target detached by its own handler (it was inside)');
+  });
+  test('the Projects folder in the side dock uses the user-supplied icon', () => {
+    const fs = require('fs');
+    const buf = fs.readFileSync('public/icons/win/folder-projects.png');
+    assert.ok(buf.length > 1000, 'the icon file exists and is not empty');
+    assert.ok(buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47, 'it is a PNG');
+    const js = read('js/app.js');
+    assert.ok(js.includes("folderProjects:'icons/win/folder-projects.png'"), 'the Projects folder still maps to folder-projects.png');
+    assert.ok(js.includes("if(n==='Projects') return FILE_ICON_IMG.folderProjects"), 'the mapping is by the Projects name');
+  });
+  test('the drag settles flat in wall-clock time, even when frames are slow', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('lastFrame: performance.now()'), 'the wobble tracks the real time between frames');
+    assert.ok(js.includes('const dt = Math.min(100, Math.max(1, now - (w.lastFrame || now)))'), 'the frame delta is measured and capped');
+    assert.ok(js.includes('const decay = Math.pow(0.82, dt / 16.7)'), 'the velocity decay is time-based');
+    assert.ok(js.includes('setTimeout(()=>{ if(el._wob===w) wobbleTeardown(el,true); },600)'), 'a guarded 600ms fallback forces it flat');
   });
 });
