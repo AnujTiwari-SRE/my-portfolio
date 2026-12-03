@@ -717,7 +717,7 @@ const clampN = (v,a,b) => Math.max(a,Math.min(b,v));
    row's x is pulled toward the icon's x by a normalized sigmoid of its
    distance from the icon. Rendered as horizontal strips (clones of the
    window, transform-only) so it stays on the compositor at 60fps. */
-const GENIE_ROWS = 16; /* Compiz default grid res is 100; 16 rows is smooth in a browser */
+const GENIE_ROWS = 11; /* Compiz default grid res is 100; 10 strips is smooth in a browser and a third fewer layers (Repair 9b) */
 const compizSigmoid = x => 1 / (1 + Math.exp(-10 * (x - 0.5)));
 const compizSigmoid2 = (x, s) => 1 / (1 + Math.exp(-s * 2 * (x - 0.5)));
 const compizDecelerate = p => { const x = 1 - p; return 1 - ((compizSigmoid2(0.5 + x * 0.25, 8) - compizSigmoid2(0.5, 8)) / (compizSigmoid2(0.75, 8) - compizSigmoid2(0.5, 8))); };

@@ -2535,9 +2535,9 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
     assert.ok(js.includes('function genieGeom(rect, icon)'), 'the phase geometry is computed from the window and icon rects');
     assert.ok(js.includes('const stretchedPos = (1 - gridY) * origy + gridY * icony'), 'rows slide toward the icon in proportion to their height (magiclamp.c)');
     assert.ok(js.includes('const fy = (compizSigmoid(fx) - compizSigmoid(0)) / (compizSigmoid(1) - compizSigmoid(0))'), 'the x pull is the normalized sigmoid (magiclamp.c)');
-    assert.ok(js.includes('const GENIE_ROWS = 16'), '16 mesh rows (Compiz default is 100; 16 is smooth in a browser)');
+    assert.ok(js.includes('const GENIE_ROWS = 11'), '10 mesh strips (Compiz default is 100; 10 is smooth in a browser and a third fewer layers)');
     assert.ok(css.includes('.genie-layer{position:fixed;inset:0;pointer-events:none;z-index:6000}'), 'the strips live in a fixed overlay layer');
-    assert.ok(css.includes('.genie-strip{position:absolute;overflow:hidden;will-change:transform;transform-origin:top left}'), 'each strip is transform-only (compositor, 60fps)');
+    assert.ok(css.includes('.genie-strip{position:absolute;overflow:hidden;will-change:transform;transform-origin:top left;contain:paint}'), 'each strip is transform-only (compositor, 60fps)');
     assert.ok(!js.includes('clipPath'), 'no clip-path anywhere in the genie path any more');
   });
   test('wobble: Compiz spring grid, anchor-only motion, tile render, settle to rest', () => {
@@ -2551,7 +2551,15 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
     assert.ok(js.includes('p.vx += p.fx / WOB_MASS'), 'velocity integrates force / MASS (modelStepObject)');
     assert.ok(js.includes('function wobbleRestError(m)'), 'the settle waits until the grid is back at rest');
     assert.ok(css.includes('.wob-layer{position:fixed;inset:0;pointer-events:none;z-index:6000}'), 'the tiles live in a fixed overlay layer');
-    assert.ok(css.includes('.wob-tile{position:absolute;overflow:hidden;will-change:transform;transform-origin:top left}'), 'each tile is transform-only');
+    assert.ok(css.includes('.wob-tile{position:absolute;overflow:hidden;will-change:transform;transform-origin:top left;contain:paint}'), 'each tile is transform-only');
+  });
+  test('smoothness: animation clones carry no backdrop blur, fewer layers', () => {
+    const css = read('css/styles.css'); const js = read('js/app.js');
+    assert.ok(css.includes('.genie-strip .window,.wob-tile .window{backdrop-filter:none !important'), 'the clones drop the live backdrop blur (one blur per strip/tile, re-rendered every frame, is what stuttered the OS)');
+    assert.ok(css.includes('background:rgba(35,38,51,.94) !important'), 'the clones use a solid glass background instead');
+    assert.ok(css.includes('.genie-strip{position:absolute;overflow:hidden;will-change:transform;transform-origin:top left;contain:paint}'), 'strips are contained so the browser skips work outside the clip');
+    assert.ok(css.includes('.wob-tile{position:absolute;overflow:hidden;will-change:transform;transform-origin:top left;contain:paint}'), 'tiles are contained the same way');
+    assert.ok(js.includes('const GENIE_ROWS = 11'), 'fewer genie strips (10 instead of 15)');
   });
   test('dock refinement: gradient border, double chevron, breathing glow, 18px tab', () => {
     const html = read('index.html'); const css = read('css/styles.css');
