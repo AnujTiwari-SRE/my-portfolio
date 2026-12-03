@@ -395,18 +395,18 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
       assert.ok(js.includes(needle), `Settings form missing: ${needle}`);
     }
     // Panel element exists in the HTML, top-right, fixed, hidden by default
-    assert.ok(html.includes('id="action-center"'), 'index.html must have the #action-center element');
-    assert.ok(html.includes('style="display:none"'), '#action-center must be hidden by default');
-    assert.ok(css.includes('#action-center{') && css.includes('position:fixed') && css.includes('bottom:68px') && css.includes('right:8px'), '#action-center must be a fixed bottom-right dropdown above the 60px taskbar');
+    assert.ok(html.includes('id="qs-panel"') && html.includes('id="notif-panel"'), 'index.html must have the two split panels (Quick Settings + Notifications)');
+    assert.ok(html.includes('style="display:none"'), 'both panels must be hidden by default');
+    assert.ok(css.includes('#qs-panel,#notif-panel{') && css.includes('position:fixed') && css.includes('bottom:68px') && css.includes('right:8px'), 'both panels must be fixed bottom-right dropdowns above the 60px taskbar');
     assert.ok(!html.includes('id="cc-panel"') && !html.includes('id="notif-bar"'), 'the old Quick Settings flyout and side notification bar are gone');
     assert.ok(js.includes('function notifsHTML()'), 'notifications render from a shared builder');
-    assert.ok(js.includes("notifsHTML()+'</div><div class=\"ac-sec\"><div class=\"ac-sec-h\">Quick settings"), 'the action center stacks notifications above quick settings');
-    assert.ok(css.includes('#action-center.open{display:block}'), '#action-center.open must show it');
+    assert.ok(js.includes("getElementById('notif-panel')") && !js.includes("notifsHTML()+'</div><div"), 'notifications render into their own panel — renderCcPanel no longer stacks them above Quick Settings');
+    assert.ok(css.includes('#qs-panel.open,#notif-panel.open{display:block}'), 'both panels show with .open');
     // Control Center is in NO menu — there are no menus in Aero; the tray is the only entry point
     assert.ok(!js.includes('function buildMenus()'), 'no top-bar menus in Aero');
-    assert.ok(js.includes("tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }"), 'the tray opens the Action Center panel');
+    assert.ok(js.includes("tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }"), 'the tray opens Quick Settings');
     // ...but Ctrl+K search can still find it
-    assert.ok(js.includes("['Action Center','control']"), 'Ctrl+K search must still find the Action Center');
+    assert.ok(js.includes("['Quick Settings','control']"), 'Ctrl+K search must still find Quick Settings');
   });
 
   test('Window buttons: Aero traffic lights on the left, glass window, centred title', () => {
@@ -496,7 +496,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(!js.includes("openWindow('control'"), 'panel must never be created via openWindow');
     assert.ok(!js.includes("windows['control']"), 'panel must not be in the windows registry');
     assert.ok(!html.includes('id="win-control"'), 'no window element for the panel');
-    assert.ok(html.indexOf('id="action-center"') < html.indexOf('id="main"'), '#action-center must sit outside #main (not inside the windows area)');
+    assert.ok(html.indexOf('id="qs-panel"') < html.indexOf('id="main"') && html.indexOf('id="notif-panel"') < html.indexOf('id="main"'), 'both panels must sit outside #main (not inside the windows area)');
     assert.ok(js.includes("if(id==='control') return toggleCcPanel();"), 'route(control) must toggle the panel');
   });
 
@@ -639,7 +639,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(css.includes('.cc-pill{') && /\.cc-pill\{[^}]*min-width:0/.test(css), 'pills must be allowed to shrink (min-width:0)');
     assert.ok(css.includes('.cc-pill-txt b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'), 'pill labels ellipsize only as a last resort');
     assert.ok(/\.cc-pill-chev\{[^}]*border-left:1px solid/.test(css), 'pill chevron has the reference-style divider line');
-    assert.ok(css.includes('@media (max-width:400px){#action-center{padding:12px'), 'very narrow screens get tighter panel padding');
+    assert.ok(css.includes('@media (max-width:400px){#qs-panel,#notif-panel{padding:12px'), 'very narrow screens get tighter panel padding');
     // Exactly Fedora's contents: 8 pills incl Keyboard, 4 top buttons incl Screenshot, no title, no app launcher
     assert.ok(js.includes('id="set-keyboard"'), 'On-screen Keyboard control lives in Settings now');
     assert.ok(js.includes('id="cc-shot"'), 'screenshot round button must exist (Fedora has 4 top buttons)');
@@ -744,7 +744,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     const js = read('js/app.js');
     assert.ok(js.includes('5. NEW APPS'), 'README.txt must have a New apps section');
     assert.ok(js.includes('9. NEW APPS'), 'instruction.txt must have a New apps section');
-    for (const needle of ['Calculator — calc', 'Notes — notes', 'Calendar — calendar', 'System Monitor — monitor', 'File Search — search', 'Music Player — music', 'Action Center — control']) {
+    for (const needle of ['Calculator — calc', 'Notes — notes', 'Calendar — calendar', 'System Monitor — monitor', 'File Search — search', 'Music Player — music', 'Quick Settings — control', 'type: notifications']) {
       assert.ok(js.includes(needle), `new-apps docs missing: ${needle}`);
     }
   });
@@ -784,7 +784,7 @@ describe('GNOME Shell top bar (v15)', () => {
     assert.ok(!js.includes('function renderCalPopover()'), 'renderCalPopover is gone');
     assert.ok(!js.includes('function toggleCalPopover()'), 'toggleCalPopover is gone');
     assert.ok(!js.includes('hideCalPopover'), 'no hideCalPopover call sites remain');
-    assert.ok(js.includes("ck.onclick=e=>{ e.stopPropagation(); route('calendar'); };"), 'clicking the clock pill opens the Calendar app');
+    assert.ok(js.includes("ck.onclick=e=>{ e.stopPropagation(); hideCcPanel(); hideNotifBar(); route('calendar'); };"), 'clicking the clock pill opens the Calendar app');
     assert.ok(html.includes('title="Calendar"'), 'the clock button is labelled Calendar');
     for (const needle of ['function updateWorldClocks()', 'Bengaluru (IST)', "fmt('Asia/Kolkata')", "fmt('UTC')", "fmt('America/New_York')", 'id="mc-wc"', 'World Clocks']) {
       assert.ok(js.includes(needle), `world clocks must live in the Calendar app now: ${needle}`);
@@ -1982,7 +1982,7 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(js.includes("document.querySelector('.btop')"), 'the terminal input checks for an open btop panel');
     assert.ok(js.includes("['q','Escape','ArrowUp','ArrowDown','p'].includes(e.key)"), 'btop keys are forwarded to the panel');
     assert.ok(js.includes("bt.dispatchEvent(new KeyboardEvent('keydown'"), 'the forwarded key reaches the panel handler');
-    assert.ok(js.includes("ck.onclick=e=>{ e.stopPropagation(); route('calendar'); };"), 'clicking the clock opens the Calendar app, not a popover');
+    assert.ok(js.includes("ck.onclick=e=>{ e.stopPropagation(); hideCcPanel(); hideNotifBar(); route('calendar'); };"), 'clicking the clock opens the Calendar app, not a popover');
     assert.ok(!html.includes('cal-popover'), 'the stale popover element is gone');
   });
   test('Phase 4 terminal logo: fastfetch shows CIAGO, not Tux (already true, pinned)', () => {
@@ -2066,17 +2066,17 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     const js = read('js/app.js');
     const html = read('index.html');
     const css = read('css/styles.css');
-    assert.ok(html.includes('id="action-center"'), 'a Windows-style Action Center element exists');
+    assert.ok(html.includes('id="qs-panel"') && html.includes('id="notif-panel"'), 'Quick Settings and Notifications are separate Windows-style panels');
     assert.ok(!html.includes('id="notif-bar"'), 'the old side notification bar is gone');
     assert.ok(html.includes('id="tray-bell"'), 'a bell button sits in the taskbar');
-    assert.ok(js.includes('function renderNotifs()'), 'notifications render into the action center');
-    assert.ok(js.includes('function toggleNotifBar()'), 'the bell toggles the action center');
+    assert.ok(js.includes('function renderNotifs()'), 'notifications render into their own panel');
+    assert.ok(js.includes('function toggleNotifBar()'), 'the bell toggles Notifications');
     assert.ok(js.includes('function updateBellBadge()'), 'the bell shows an unread count badge');
     assert.ok(js.includes("hideNotifBar()"), 'Escape closes the action center');
     assert.ok(!js.includes("'<div class=\"cal-left\">'"), 'the calendar popover has no notifications column left');
     assert.ok(!js.includes("id=\"cal-clear\""), 'no Clear button in the calendar popover any more');
     assert.ok(html.includes('title="Calendar"'), 'the clock button opens the Calendar app');
-    assert.ok(css.includes('#action-center{') && css.includes('bottom:68px') && css.includes('right:8px'), 'the action center is a bottom-right panel above the taskbar');
+    assert.ok(css.includes('#qs-panel,#notif-panel{') && css.includes('bottom:68px') && css.includes('right:8px'), 'both panels are bottom-right, above the taskbar');
     assert.ok(css.includes('.bell-badge{'), 'the bell badge is styled');
   });
   test('Phase 4 Start launcher: avatar, Pinned Apps, Recent Files & Projects, power row', () => {
@@ -2207,7 +2207,7 @@ describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Setti
     assert.ok(css.includes('#app-grid{position:fixed;inset:0;z-index:8000;background:transparent;'), 'the launcher container is a transparent click-catcher');
     assert.ok(css.includes('.ag-panel.ag-launch-panel{width:min(680px,94vw)}'), 'the Launchpad panel is 680px wide');
     assert.ok(css.includes('align-items:flex-start;justify-content:flex-end;padding:0 0 68px 12px'), 'the Start panel anchors bottom-left, not centred');
-    assert.ok(css.includes('#ag-pinned{grid-template-columns:repeat(4,1fr)}'), 'Pinned grid is 4 across, 2 rows — no clipped 8th tile');
+    assert.ok(css.includes('#ag-pinned{grid-template-columns:repeat(6,1fr)}'), 'Pinned grid is 6 across — smaller equal tiles, no clipped tile');
     assert.ok(css.includes('.ag-az{width:232px;'), 'the A-Z list column is 232px wide');
     assert.ok(js.includes("if(AG_APPS.some(a=>a[1]===id)) pushRecentApp(id);"), 'route() records every app open for Recent Apps');
   });
@@ -2306,14 +2306,14 @@ describe('Repair round 5 (user screenshots, 2026-12-03)', () => {
     const js = read('js/app.js');
     assert.ok(!js.includes("tray.addEventListener('click'"), 'updateTray must assign tray.onclick, not addEventListener — it runs on boot and every sound/volume change, and stacked listeners toggled the panel open-then-closed');
     assert.ok(js.includes("tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }"), 'one assigned handler: it stops propagation like the bell, volume icon mutes, everything else toggles the panel');
-    assert.ok(js.includes("!e.target.closest('#tray-bell') && !e.target.closest('#tray')) hideNotifBar()"), 'the outside-click closer exempts the tray too, or the tray click would open the panel and the closer would shut it again');
+    assert.ok(js.includes("!e.target.closest('#tray-bell')) hideNotifBar()"), 'the notifications closer exempts only the bell — a tray click opens Quick Settings instead, so it must not keep this panel open');
     assert.ok(!js.includes('Control Center — control'), 'no stale Control Center label left in the user-visible copy');
     assert.ok(!js.includes('turn it on in Control Center'), 'the sound-off toast names the Action Center');
   });
-  test('Action Center keeps both sections and the bell badge', () => {
+  test('Quick Settings and Notifications are separate panels (Windows 11 split)', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
-    assert.ok(js.includes("getElementById('action-center')"), 'both getters point at the one panel');
+    assert.ok(js.includes("getElementById('qs-panel')") && js.includes("getElementById('notif-panel')"), 'each getter points at its own panel');
     assert.ok(css.includes('.ac-sec-h{'), 'each section has a Windows-style heading');
     assert.ok(css.includes('.qs-grid{display:grid;grid-template-columns:repeat(3,1fr);'), 'quick settings is a Windows 3-column tile grid');
     assert.ok(css.includes('.qs-grid .qs-tile{flex-direction:column;align-items:flex-start;'), 'tiles are vertical like Windows (icon on top, label below)');
@@ -2345,12 +2345,12 @@ describe('Repair round 6 (user, 2026-12-03 20:10 IST): Windows tray, no widgets,
   test('hidden left RocketDock: sliver, slide-out, magnification, desktop items, desktop icons hidden', () => {
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
     assert.ok(html.includes('id="side-dock"'), 'the dock container exists');
-    assert.ok(css.includes('#side-dock{position:fixed;left:0;top:50%;transform:translate(calc(-100% + 5px),-50%)'), 'the dock hides at the left edge showing only a 5px line');
+    assert.ok(css.includes('#side-dock{position:fixed;left:0;top:50%;transform:translate(calc(-100% + 9px),-50%)'), 'the dock hides at the left edge showing a visible 9px tab (Repair 7)');
     assert.ok(css.includes('#side-dock.open{transform:translate(0,-50%)}'), 'hover slides the dock out');
     assert.ok(js.includes('function renderSideDock()'), 'the dock renders from the desktop items');
     assert.ok(js.includes('renderSideDock();'), 'desktop changes re-render the dock');
     assert.ok(js.includes("dock.addEventListener('mousemove'"), 'mousemove drives the RocketDock magnification');
-    assert.ok(js.includes('1+0.55*Math.max(0,1-d/110)'), 'icons grow near the cursor and shrink away from it');
+    assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'icons grow near the cursor and shrink away from it (Repair 7: capped at 1.28x so a hovered icon never covers its neighbours)');
     assert.ok(js.includes('openDesktopItem(path)'), 'a dock click opens the item');
     assert.ok(css.includes('#desktop-icons{display:none}'), 'the desktop icons are hidden — the dock is where they live now');
   });
@@ -2376,5 +2376,60 @@ describe('Repair round 6 (user, 2026-12-03 20:10 IST): Windows tray, no widgets,
     assert.ok(!worker.includes('lastIndex('), 'no lastIndex typo in the worker — the image branch must call lastIndexOf (a one-letter typo here 500s every image)');
     assert.ok(worker.includes('types[path.slice(path.lastIndexOf("."))]'), 'the image branch reads its content-type with lastIndexOf');
     assert.ok(worker.includes('".webm"') && worker.includes('max-age=31536000, immutable'), 'webm videos are served with a year-long immutable cache');
+  });
+});
+
+describe('Repair round 7 (user, 2026-12-03 20:54 IST): dock polish, Start menu, Files alignment, tray split, /etc + /var, image caching', () => {
+  test('dock: visible handle, capped magnification, roomier items', () => {
+    const css = read('css/styles.css'); const js = read('js/app.js');
+    assert.ok(css.includes('translate(calc(-100% + 9px),-50%)'), 'the collapsed dock shows a 9px sliver, not a barely-visible 5px line');
+    assert.ok(css.includes('#side-dock::before'), 'a bright gradient chevron tab marks the hidden dock');
+    assert.ok(css.includes('#side-dock::after'), 'an invisible hover catcher makes the thin edge easy to hit');
+    assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'magnification is capped at 1.28x so a hovered icon cannot cover its neighbours');
+    assert.ok(css.includes('#side-dock-items{display:flex;flex-direction:column;gap:10px'), 'dock items have room between them');
+    assert.ok(css.includes('.sd-item:hover{background:rgba(255,255,255,.08)'), 'docked items highlight on hover');
+  });
+  test('Start menu: full-width search, Pinned Apps below it, smaller equal tiles, 6 across', () => {
+    const js = read('js/app.js'); const css = read('css/styles.css');
+    assert.ok(!js.includes('<div class="ag-az"><div class="ag-search">'), 'the search bar is no longer inside the A-Z column');
+    assert.ok(js.indexOf('id="ag-input"') < js.indexOf('Pinned Apps'), 'search sits above Pinned Apps');
+    assert.ok(css.includes('#ag-pinned{grid-template-columns:repeat(6,1fr)}'), 'six pinned tiles per row');
+    assert.ok(css.includes('.ag-panel.ag-launch-panel .ag-tile{height:88px'), 'every pinned tile is the same fixed height');
+    assert.ok(css.includes('.ag-panel.ag-launch-panel .ag-tile .aero-ico{width:44px;height:44px'), 'pinned icons are smaller (44px)');
+    assert.ok(css.includes('white-space:nowrap;overflow:hidden;text-overflow:ellipsis'), 'pinned labels stay on one line');
+    assert.ok(css.includes('.ag-panel.ag-launch-panel>.ag-h{margin:18px 0 10px}'), 'vertical margin between the search and Pinned Apps');
+  });
+  test('Files grid: 2-line names align — fixed icon box, 2-line clamped labels', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('.file-item .ico{font-size:28px;display:flex;align-items:center;justify-content:center;height:48px'), 'every icon sits in a fixed 48px box');
+    assert.ok(css.includes('-webkit-line-clamp:2') && css.includes('min-height:2.5em'), 'labels clamp to 2 lines at a fixed height so rows stay level');
+  });
+  test('tray split: bell opens Notifications only, tray opens Quick Settings only', () => {
+    const html = read('index.html'); const js = read('js/app.js'); const css = read('css/styles.css');
+    assert.ok(html.includes('id="qs-panel"') && html.includes('id="notif-panel"'), 'two panels exist');
+    assert.ok(!html.includes('id="action-center"') && !js.includes("getElementById('action-center')"), 'the merged panel is gone');
+    assert.ok(js.includes("function notifBarEl(){ return document.getElementById('notif-panel'); }"), 'the bell getter points at the notifications panel');
+    assert.ok(js.includes("function ccPanelEl(){ return document.getElementById('qs-panel'); }"), 'the Quick Settings getter points at its own panel');
+    assert.ok(js.includes('hideCcPanel(); renderNotifs();'), 'opening Notifications closes Quick Settings');
+    assert.ok(js.includes('hideNotifBar(); renderCcPanel();'), 'opening Quick Settings closes Notifications');
+    assert.ok(js.includes("if(id==='notifications') return toggleNotifBar();"), 'Ctrl+K and the terminal can open Notifications');
+    assert.ok(js.includes("case 'notifications': toggleNotifBar();"), 'the terminal has a notifications command');
+    assert.ok(css.includes('#qs-panel,#notif-panel{'), 'both panels share the bottom-right dropdown style');
+  });
+  test('/etc holds config files and /var holds logs (and more)', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("'/etc': ['hostname','hosts','resolv.conf','fstab','os-release','passwd','group','timezone','locale.conf','sudoers','ssh','nginx','systemd']"), '/etc lists real config files and directories');
+    assert.ok(js.includes("'/var/log': ['syslog','auth.log','kern.log','boot.log','dpkg.log','nginx','guestbook.log','changelog.log']"), '/var/log lists real log files');
+    assert.ok(js.includes("'/var/log/nginx': ['access.log','error.log']"), 'nginx logs live under /var/log/nginx');
+    assert.ok(js.includes("'/root': ['.bashrc','.profile','notes.txt','todo.md']"), '/root has files too');
+    assert.ok(js.includes("path==='/etc'&&name==='hostname'") && js.includes("path==='/var/log'&&name==='syslog'"), 'the files have real content');
+    assert.ok(js.includes('Object.prototype.hasOwnProperty.call(VFS, dest)'), 'the terminal can cd into the system paths');
+    assert.ok(js.includes("f.startsWith('/')&&f.slice(1).includes('/')"), 'the terminal can cat an absolute system path');
+  });
+  test('images load fast: immutable cache for images, logo + aurora preloaded', () => {
+    const html = read('index.html'); const worker = read('scripts/kv-worker.js');
+    assert.ok(worker.includes('".jpg"') && worker.includes('".png"'), 'images join videos in the immutable set');
+    assert.ok(html.includes('rel="preload" as="image" href="icons/ciago-os-logo.png"'), 'the logo is preloaded');
+    assert.ok(html.includes('rel="preload" as="image" href="assets/bg-aurora.jpg"'), 'the default wallpaper is preloaded');
   });
 });

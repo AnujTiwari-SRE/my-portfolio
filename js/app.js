@@ -39,10 +39,10 @@ function showToastEl(n){
 }
 function toast(m){ showToastEl({title:m, body:'', icon:'bell', category:'system'}); }
 function clearNotifs(){ NOTIFS=[]; saveNotifs(); updateBellBadge(); if(notifBarOpen()) renderNotifs(); }
-function notifBarEl(){ return document.getElementById('action-center'); }
+function notifBarEl(){ return document.getElementById('notif-panel'); }
 function notifBarOpen(){ const b=notifBarEl(); return !!b && b.style.display!=='none'; }
 function updateBellBadge(){ const b=document.getElementById('tray-bell-badge'); if(!b) return; b.textContent=String(NOTIFS.length); b.style.display=NOTIFS.length?'':'none'; }
-function toggleNotifBar(){ const b=notifBarEl(); if(!b) return; if(notifBarOpen()){ hideNotifBar(); } else { renderNotifs(); b.style.display='block'; } }
+function toggleNotifBar(){ const b=notifBarEl(); if(!b) return; if(notifBarOpen()){ hideNotifBar(); } else { hideCcPanel(); renderNotifs(); b.style.display='block'; } }
 function hideNotifBar(){ const b=notifBarEl(); if(b) b.style.display='none'; }
 function notifsHTML(){
   const notifs=NOTIFS.slice(0,20);
@@ -54,8 +54,14 @@ function notifsHTML(){
     : '<div class="cal-empty">'+icon('bell')+'<h4>No Notifications</h4><p>Notifications from Ciago OS appear here.</p></div>');
   return '<div class="notif-bar-head"><h3>Notifications</h3>'+(notifs.length?'<button class="cal-clear" id="notif-clear">Clear all</button>':'')+'</div>'+list;
 }
-function renderNotifs(){ renderCcPanel(); }
-document.addEventListener('click', e=>{ const b=notifBarEl(); if(b && b.style.display!=='none' && !b.contains(e.target) && !e.target.closest('#tray-bell') && !e.target.closest('#tray')) hideNotifBar(); });
+function renderNotifs(){
+  const b=notifBarEl(); if(!b) return;
+  b.innerHTML='<div class="ac-sec">'+notifsHTML()+'</div>';
+  const cl=b.querySelector('#notif-clear');
+  if(cl) cl.onclick=()=>{ clearNotifs(); };
+  b.querySelectorAll('.notif-x').forEach(x=>x.onclick=()=>{ NOTIFS.splice(+x.dataset.i,1); saveNotifs(); updateBellBadge(); renderNotifs(); });
+}
+document.addEventListener('click', e=>{ const b=notifBarEl(); if(b && b.style.display!=='none' && !b.contains(e.target) && !e.target.closest('#tray-bell')) hideNotifBar(); }); /* Repair 7: the tray opens Quick Settings, not Notifications — a tray click must not keep this panel open */
 /* ---------- Edge telemetry, wall, Conky widget ---------- */
 let SYSINFO=null, SYSINFO_T=0;
 const SESSION_ID=(function(){ let id=null; try{ id=sessionStorage.getItem('ciago_session'); }catch(e){} if(!id){ id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); try{ sessionStorage.setItem('ciago_session', id); }catch(e){} } return id; })();
@@ -290,7 +296,7 @@ function aeroIcon(id){ const img=APP_ICON_IMG[id]; if(img) return '<span class="
 function updateTray(){
   const w=$('#tray-wifi'), bt=$('#tray-batt'), v=$('#tray-vol');
   const wifiOn=cc.wifi && !cc.airplane && navigator.onLine;
-  if(w){ w.innerHTML=icon(wifiOn?'wifi':'wifiOff'); w.title=wifiOn?"Wi-Fi — Anuj's S24 (demo network)":'Wi-Fi off — turn it on in the Action Center'; }
+  if(w){ w.innerHTML=icon(wifiOn?'wifi':'wifiOff'); w.title=wifiOn?"Wi-Fi — Anuj's S24 (demo network)":'Wi-Fi off — turn it on in Quick Settings'; }
   if(v){ v.innerHTML=icon(!soundOn()||cc.volume===0?'volumeOff':(cc.volume<50?'volumeLow':'volume')); v.title=soundOn()?('Sound on, volume '+cc.volume+'% — click to mute'):'Sound off — click to unmute'; }
   if(bt && navigator.getBattery){
     navigator.getBattery().then(b=>{
@@ -435,7 +441,7 @@ function showLock(){ $('#boot').style.display='none'; const l=$('#lock'); l.styl
 function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').style.display='none'; $('#desktop').classList.add('on'); clock(); updateTray();
   const ts=$('#task-start'); if(ts) ts.onclick=()=>toggleAppGrid();
   const tsearch=$('#task-search'); if(tsearch) tsearch.onclick=()=>openSpotlight();
-  const ck=$('#clock'); if(ck) ck.onclick=e=>{ e.stopPropagation(); route('calendar'); };
+  const ck=$('#clock'); if(ck) ck.onclick=e=>{ e.stopPropagation(); hideCcPanel(); hideNotifBar(); route('calendar'); };
   const tv=$('#tray-vol'); if(tv) tv.onclick=e=>{ e.stopPropagation(); setSound(!soundOn()); };
   const tray=$('#tray'); if(tray) tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); };
   const bell=$('#tray-bell'); if(bell){ const bi=$('#tray-bell-ico'); if(bi) bi.innerHTML=icon('bell'); bell.onclick=e=>{ e.stopPropagation(); toggleNotifBar(); }; }
@@ -590,7 +596,7 @@ function renderSideDock(){
     sd.addEventListener('mouseleave',()=>{ sd.classList.remove('open'); dock.querySelectorAll('.sd-ico').forEach(x=>x.style.transform=''); });
     sd.addEventListener('click',e=>{ if(!e.target.closest('.sd-item')) sd.classList.toggle('open'); });
     dock.addEventListener('mousemove',e=>{
-      dock.querySelectorAll('.sd-ico').forEach(x=>{ const r=x.getBoundingClientRect(); const d=Math.abs((r.top+r.height/2)-e.clientY); const sc=1+0.55*Math.max(0,1-d/110); x.style.transform='scale('+sc.toFixed(2)+')'; });
+      dock.querySelectorAll('.sd-ico').forEach(x=>{ const r=x.getBoundingClientRect(); const d=Math.abs((r.top+r.height/2)-e.clientY); const sc=1+0.28*Math.max(0,1-d/90); /* Repair 7: 1.55x covered the neighbours and the label — 1.28x max fits the item pitch */ x.style.transform='scale('+sc.toFixed(2)+')'; });
     });
   }
 }
@@ -671,7 +677,7 @@ function ctxMenuAction(a){
 document.addEventListener('contextmenu', e=>{
   const main=document.getElementById('main');
   if(!main||!main.contains(e.target)) return;
-  if(e.target.closest('.window')||e.target.closest('#dock')||e.target.closest('#topbar')||e.target.closest('#action-center')||e.target.closest('#app-grid')||e.target.closest('#desktop-icons')) return;
+  if(e.target.closest('.window')||e.target.closest('#dock')||e.target.closest('#topbar')||e.target.closest('#qs-panel')||e.target.closest('#notif-panel')||e.target.closest('#app-grid')||e.target.closest('#desktop-icons')) return;
   e.preventDefault(); hideCcPanel(); openCtxMenu(e.clientX, e.clientY);
 });
 document.addEventListener('click', e=>{ const m=ctxMenuEl(); if(m&&m.classList.contains('open')&&!m.contains(e.target)) hideCtxMenu(); const im=iconMenuEl(); if(im&&im.classList.contains('open')&&!im.contains(e.target)) hideIconMenu(); if(!e.target.closest('.dicon')) document.querySelectorAll('.dicon.sel').forEach(x=>x.classList.remove('sel')); });
@@ -782,13 +788,14 @@ function renderAppGrid(){
   const sorted=[...AG_APPS].sort((a,b)=>a[0].localeCompare(b[0]));
   let azHtml='', curL='';
   sorted.forEach(([l,id,key])=>{ const L=l[0].toUpperCase(); if(L!==curL){ curL=L; azHtml+='<div class="ag-az-h">'+L+'</div>'; } const ico=key==='avatar'?'<img class="ag-avatar ag-az-av" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(key); azHtml+='<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+l+'</span></button>'; });
-  const pinnedTiles=AG_PINNED.map(id=>{ const a=AG_APPS.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-tile" data-open="'+id+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
+  const pinnedTiles=AG_PINNED.map(id=>{ const a=AG_APPS.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-tile" data-open="'+id+'" title="'+a[0]+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
   const recentRows=RECENT_APPS.map(id=>{ const a=AG_APPS.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar ag-az-av" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
   g.innerHTML='<div class="ag-panel ag-launch-panel">'
+    +'<div class="ag-search"><input id="ag-input" placeholder="Search" aria-label="Search applications"></div>'
+    +'<h3 class="ag-h">Pinned Apps</h3><div class="ag-grid" id="ag-pinned">'+pinnedTiles+'</div>'
     +'<div class="ag-launch">'
-    +'<div class="ag-az"><div class="ag-search"><input id="ag-input" placeholder="Search" aria-label="Search applications"></div><div class="ag-az-list" id="ag-az-list">'+azHtml+'</div></div>'
-    +'<div class="ag-right"><h3 class="ag-h">Pinned Apps</h3><div class="ag-grid" id="ag-pinned">'+pinnedTiles+'</div>'
-    +'<h3 class="ag-h">Recent Apps</h3>'+(recentRows?'<div class="ag-recent-apps">'+recentRows+'</div>':'<p class="muted">Open an app and it will show up here.</p>')
+    +'<div class="ag-az"><div class="ag-az-list" id="ag-az-list">'+azHtml+'</div></div>'
+    +'<div class="ag-right"><h3 class="ag-h">Recent Apps</h3>'+(recentRows?'<div class="ag-recent-apps">'+recentRows+'</div>':'<p class="muted">Open an app and it will show up here.</p>')
     +'</div></div>'
     +'<div class="ag-foot"><div class="ag-user"><img src="icons/adwaita/avatar-anuj.jpg" alt="Anuj Kumar Tiwari"><div><b>'+esc(D.profile.name||'Anuj Kumar Tiwari')+'</b><span>'+esc((D.profile.title||'Software Engineer')+' \u00b7 '+(D.profile.location||'Bangalore, India'))+'</span></div></div>'
     +'<div class="ag-foot-btns"><button id="ag-settings-btn" title="Settings" aria-label="Settings">'+icon('gear')+'</button><button class="ag-pw" data-pw="shutdown" title="Shut down" aria-label="Shut down">'+icon('power')+'</button><button class="ag-pw" data-pw="restart" title="Restart" aria-label="Restart">'+icon('refresh')+'</button><button class="ag-pw" data-pw="lock" title="Lock" aria-label="Lock">'+icon('lock')+'</button></div></div>'
@@ -821,6 +828,7 @@ function route(id){
   if(id==='search') return openFileSearch('');
   if(id==='music') return openMusic();
   if(id==='control') return toggleCcPanel();
+  if(id==='notifications') return toggleNotifBar();
   if(id==='readme') return openWindow('readme','README.txt', readmeHTML());
   if(id==='restart'){ location.reload(); return; }
   if(id==='shutdown'){ showPowerSplash(); return; }
@@ -834,12 +842,12 @@ $('#search-overlay').addEventListener('click', e=>{ if(e.target.id==='search-ove
 /* Clicking anywhere outside the quick-settings panel closes it (tray clicks toggle it instead).
    Clicks inside an open window (e.g. tapping the Terminal to type `control`) do NOT close it,
    or the toggle command would re-open a panel the tap just closed. */
-document.addEventListener('click', e=>{ const p=document.getElementById('action-center'); if(p && p.style.display!=='none' && !p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')) hideCcPanel(); });
+document.addEventListener('click', e=>{ const p=document.getElementById('qs-panel'); if(p && p.style.display!=='none' && !p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')) hideCcPanel(); });
 let spotSel=0, spotItems=[];
 function openSpotlight(){ const inp=$('#search-input'); if(inp){ inp.value=''; } spotItems=[]; spotSel=0; const r=$('#search-results'); if(r) r.innerHTML=''; $('#search-overlay').classList.add('on'); if(inp) inp.focus(); }
 function spotlightGroups(q){
   const groups=[];
-  const apps=[]; [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Action Center','control'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>{ if(l.toLowerCase().includes(q)) apps.push(['App: '+l, ()=>route(id)]); });
+  const apps=[]; [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Quick Settings','control'],['Notifications','notifications'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>{ if(l.toLowerCase().includes(q)) apps.push(['App: '+l, ()=>route(id)]); });
   if(apps.length) groups.push(['Apps', apps]);
   const projs=[]; D.projects.forEach(p=>{ if((p.name+' '+p.tagline+' '+p.tags.join(' ')).toLowerCase().includes(q)) projs.push(['Project: '+p.name, ()=>openProject(p.slug)]); });
   if(projs.length) groups.push(['Projects', projs]);
@@ -945,9 +953,10 @@ demos. No fake live claims. Private repos are labelled Private.
    System Monitor — monitor — live demo CPU/RAM bars + open windows.
    File Search — search linux — files, projects, skills, commands.
    Music Player — music — 3 demo synth tracks made in your browser.
-   Action Center — control — Windows-style notifications + quick settings
+   Quick Settings — control — Windows-style quick settings
    that opens from the taskbar: click the Wi-Fi / battery / volume
-   icons or the bell in the taskbar (or type: control). Battery, volume +
+   icons in the taskbar (or type: control). Notifications open from the
+   bell in the taskbar (or type: notifications). Battery, volume +
    brightness sliders, Wi-Fi, Bluetooth, Power Mode, Night Light,
    Dark Style, Do Not Disturb, Keyboard, Airplane Mode — all working,
    all saved in this browser. The camera button takes a real screenshot
@@ -959,14 +968,26 @@ demos. No fake live claims. Private repos are labelled Private.
    The dock is at the BOTTOM, Fedora style; the top bar has Wi-Fi, battery and
    sound icons, and the clock shows the date.
 `;
-function readmeHTML(){ return '<h2>README.txt — How to use Ciago OS</h2><p><button class="btn" onclick="window.__os && window.__os.resume()">Open Resume (PDF)</button> <button class="btn ghost" onclick="window.__os && window.__os.projects()">Open Projects</button></p><pre style="white-space:pre-wrap;line-height:1.6">Welcome to Ciago OS 1.0 — the portfolio of Anuj Kumar Tiwari.\n\nSee instruction.txt for the full guide — Files → instruction.txt,\nor in the Terminal: cat instruction.txt\n\n1. TERMINAL (dock, bottom)\n   Type: help — lists every command.\n   Type: projects — lists all 8 projects.\n   Type: open 2 — opens linux-perf-doctor.\n   Then pick a symptom and click Run diagnosis.\n   Also try: whoami, neofetch, scheduler, ls -a\n\n2. PROJECTS (dock → Projects)\n   Click "Open interactive →" on any card.\n   Follow the steps inside that demo — pick, click, run.\n   Example: linux-perf-doctor → pick "CPU throttling" → Run diagnosis.\n\n3. HACKER MODE — 3 challenges, in order\n   1) Terminal: ls -a ~  then  cat .flag.txt\n   2) Projects → campus-meet → IDOR lab (Try /order/B-2002 as A)\n   3) Terminal: sudo\n   Finish all 3 to unlock the offer-letter note.\n   Bonus game: defend — then type: block 203.0.113.7\n\n4. SCHEDULER, FILES, RESUME\n   Scheduler Playground (dock / type: scheduler) — change the numbers,\n   click Run scheduler. Verified case: $4.40 hybrid vs $7.20 all-cloud.\n   Files (dock → Home) — about.txt, instruction.txt, experience.log,\n   skills.json, education.txt, contact.txt, Anuj_Resume.pdf.\n   Resume — Files → Anuj_Resume.pdf → View / Download PDF.\n\n5. NEW APPS (dock, Applications menu, or Terminal)\n   Calculator — calc — digits, + − × ÷, %, ±, keyboard support.\n   Notes — notes — saved in this browser, create/edit/delete.\n   Calendar — calendar — real current date (IST), click a day.\n   System Monitor — monitor — live demo CPU/RAM bars + open windows.\n   File Search — search linux — files, projects, skills, commands.\n   Music Player — music — 3 demo synth tracks made in your browser.\n   Action Center — control — Windows-style notifications + quick settings\n   that opens from the taskbar: click the Wi-Fi / battery / volume\n   icons or the bell in the taskbar (or type: control). Battery, volume +\n   brightness sliders, Wi-Fi, Bluetooth, Power Mode, Night Light,\n   Dark Style, Do Not Disturb, Keyboard, Airplane Mode — all working.\n   The camera button takes a real screenshot (it asks which screen\n   to share). It is a dropdown panel, not a window — click anywhere\n   else or press Esc to close it. Settings is the full form —\n   System → Settings only (not in Applications). Dock is at the bottom.\n\nEverything here is real data from data/*.json.\nPrivate repos are labelled Private — no dead links.\nDemos are labelled as demos. No fake live claims.\n\nEdit data/projects.json to add a project, then reload.</pre>'; }
+function readmeHTML(){ return '<h2>README.txt — How to use Ciago OS</h2><p><button class="btn" onclick="window.__os && window.__os.resume()">Open Resume (PDF)</button> <button class="btn ghost" onclick="window.__os && window.__os.projects()">Open Projects</button></p><pre style="white-space:pre-wrap;line-height:1.6">Welcome to Ciago OS 1.0 — the portfolio of Anuj Kumar Tiwari.\n\nSee instruction.txt for the full guide — Files → instruction.txt,\nor in the Terminal: cat instruction.txt\n\n1. TERMINAL (dock, bottom)\n   Type: help — lists every command.\n   Type: projects — lists all 8 projects.\n   Type: open 2 — opens linux-perf-doctor.\n   Then pick a symptom and click Run diagnosis.\n   Also try: whoami, neofetch, scheduler, ls -a\n\n2. PROJECTS (dock → Projects)\n   Click "Open interactive →" on any card.\n   Follow the steps inside that demo — pick, click, run.\n   Example: linux-perf-doctor → pick "CPU throttling" → Run diagnosis.\n\n3. HACKER MODE — 3 challenges, in order\n   1) Terminal: ls -a ~  then  cat .flag.txt\n   2) Projects → campus-meet → IDOR lab (Try /order/B-2002 as A)\n   3) Terminal: sudo\n   Finish all 3 to unlock the offer-letter note.\n   Bonus game: defend — then type: block 203.0.113.7\n\n4. SCHEDULER, FILES, RESUME\n   Scheduler Playground (dock / type: scheduler) — change the numbers,\n   click Run scheduler. Verified case: $4.40 hybrid vs $7.20 all-cloud.\n   Files (dock → Home) — about.txt, instruction.txt, experience.log,\n   skills.json, education.txt, contact.txt, Anuj_Resume.pdf.\n   Resume — Files → Anuj_Resume.pdf → View / Download PDF.\n\n5. NEW APPS (dock, Applications menu, or Terminal)\n   Calculator — calc — digits, + − × ÷, %, ±, keyboard support.\n   Notes — notes — saved in this browser, create/edit/delete.\n   Calendar — calendar — real current date (IST), click a day.\n   System Monitor — monitor — live demo CPU/RAM bars + open windows.\n   File Search — search linux — files, projects, skills, commands.\n   Music Player — music — 3 demo synth tracks made in your browser.\n   Quick Settings — control — Windows-style quick settings\n   that opens from the taskbar: click the Wi-Fi / battery / volume\n   icons in the taskbar (or type: control). Notifications open from the\n   bell in the taskbar (or type: notifications). Battery, volume +\n   brightness sliders, Wi-Fi, Bluetooth, Power Mode, Night Light,\n   Dark Style, Do Not Disturb, Keyboard, Airplane Mode — all working.\n   The camera button takes a real screenshot (it asks which screen\n   to share). It is a dropdown panel, not a window — click anywhere\n   else or press Esc to close it. Settings is the full form —\n   System → Settings only (not in Applications). Dock is at the bottom.\n\nEverything here is real data from data/*.json.\nPrivate repos are labelled Private — no dead links.\nDemos are labelled as demos. No fake live claims.\n\nEdit data/projects.json to add a project, then reload.</pre>'; }
 
 /* ---------- Files ---------- */
 const VFS = {
  '/home/anuj': ['about.txt','instruction.txt','experience.log','skills.json','stats.txt','education.txt','contact.txt','resume.md','Anuj_Resume.pdf','.flag.txt','.ssh','projects','experience','skills'],
  '/home/anuj/projects': [],
  '/home/anuj/experience': ['jio.log','microtex.log','synapsesphere.log'],
- '/home/anuj/skills': ['languages.txt','tools.txt']
+ '/home/anuj/skills': ['languages.txt','tools.txt'],
+ '/': ['root','etc','var','home'],
+ '/root': ['.bashrc','.profile','notes.txt','todo.md'],
+ '/etc': ['hostname','hosts','resolv.conf','fstab','os-release','passwd','group','timezone','locale.conf','sudoers','ssh','nginx','systemd'],
+ '/etc/ssh': ['sshd_config','ssh_config'],
+ '/etc/nginx': ['nginx.conf','mime.types'],
+ '/etc/systemd': ['ciago-os.service','system.conf'],
+ '/var': ['log','lib','cache','tmp'],
+ '/var/log': ['syslog','auth.log','kern.log','boot.log','dpkg.log','nginx','guestbook.log','changelog.log'],
+ '/var/log/nginx': ['access.log','error.log'],
+ '/var/lib': ['ciago-os.json'],
+ '/var/cache': ['apt-archives.txt'],
+ '/var/tmp': []
 };
 let SSH_KEYS=null;
 try{ SSH_KEYS=JSON.parse(localStorage.getItem('ciago_ssh')||'null'); }catch(e){ SSH_KEYS=null; }
@@ -1001,13 +1022,46 @@ function fileContent(name, path){
   if(name==='languages.txt') return (D.skills.languages||D.skills.Languages||[]).join(', ')||Object.entries(D.skills).map(([k,v])=>k+': '+v.join(', ')).join('\n');
   if(name==='tools.txt') return (D.skills.tools||D.skills.Tools||[]).join(', ')||'(see skills.json)';
   if(name.endsWith('.md')){ const pr=D.projects.find(x=>x.slug+'.md'===name); if(pr) return '# '+pr.name+'\n\n'+pr.tagline+'\n\n'+pr.description+'\n\nStack: '+pr.stack.join(', ')+'\nVisibility: '+pr.visibility+(pr.githubUrl?'\nGitHub: '+pr.githubUrl:'')+(pr.liveUrl?'\nLive: '+pr.liveUrl:''); }
+  if(path==='/etc'&&name==='hostname') return 'ciago-os\n';
+  if(path==='/etc'&&name==='hosts') return '127.0.0.1 localhost\n127.0.1.1 ciago-os\n::1 localhost ip6-localhost ip6-loopback\n';
+  if(path==='/etc'&&name==='resolv.conf') return 'nameserver 1.1.1.1\nsearch ciago.local\n';
+  if(path==='/etc'&&name==='fstab') return '# /etc/fstab — static filesystem info\nUUID=ciago-root / ext4 defaults 0 1\nUUID=ciago-boot /boot ext4 defaults 0 2\n';
+  if(path==='/etc'&&name==='os-release') return 'NAME="Ciago OS"\nVERSION="1.0 (Aero)"\nID=ciago-os\nPRETTY_NAME="Ciago OS 1.0 — Aero"\nHOME_URL="https://ciagotech.com"\n';
+  if(path==='/etc'&&name==='passwd') return 'root:x:0:0:root:/root:/bin/bash\nanuj:x:1000:1000:Anuj Kumar Tiwari:/home/anuj:/bin/bash\n';
+  if(path==='/etc'&&name==='group') return 'root:x:0:\nsudo:x:27:anuj\nanuj:x:1000:\n';
+  if(path==='/etc'&&name==='timezone') return 'Asia/Kolkata\n';
+  if(path==='/etc'&&name==='locale.conf') return 'LANG=en_IN.UTF-8\n';
+  if(path==='/etc'&&name==='sudoers') return '# /etc/sudoers — anuj may run any command as root\nanuj ALL=(ALL:ALL) ALL\n';
+  if(path==='/etc/ssh'&&name==='sshd_config') return '# OpenSSH server — Ciago OS edge node\nPort 22\nPermitRootLogin no\nPasswordAuthentication yes\nPubkeyAuthentication yes\n';
+  if(path==='/etc/ssh'&&name==='ssh_config') return 'Host *\n  ServerAliveInterval 60\n  StrictHostKeyChecking accept-new\n';
+  if(path==='/etc/nginx'&&name==='nginx.conf') return 'user www-data;\nworker_processes auto;\n\nevents { worker_connections 1024; }\n\nhttp {\n  include mime.types;\n  server {\n    listen 80;\n    server_name ciago-os.anuj-7af.workers.dev;\n    location / { proxy_pass http://127.0.0.1:8787; }\n  }\n}\n';
+  if(path==='/etc/nginx'&&name==='mime.types') return 'types {\n  text/html html htm;\n  text/css css;\n  application/javascript js;\n  image/png png;\n  image/jpeg jpg jpeg;\n}\n';
+  if(path==='/etc/systemd'&&name==='ciago-os.service') return '[Unit]\nDescription=Ciago OS Edge Desktop\nAfter=network.target\n\n[Service]\nExecStart=/usr/local/bin/ciago-os\nRestart=always\n\n[Install]\nWantedBy=multi-user.target\n';
+  if(path==='/etc/systemd'&&name==='system.conf') return '# /etc/systemd/system.conf\nDefaultTimeoutStopSec=10s\n';
+  if(path==='/var/log'&&name==='syslog') return 'Dec 3 20:41:12 ciago-os systemd[1]: Started Ciago OS Edge Desktop.\nDec 3 20:41:12 ciago-os ciago-os[412]: edge up — TLS 1.3, KV ciago-os-assets\nDec 3 20:41:13 ciago-os ciago-os[412]: guestbook: entries loaded\n';
+  if(path==='/var/log'&&name==='auth.log') return 'Dec 3 20:41:02 ciago-os sshd[388]: Accepted publickey for anuj from 127.0.0.1\nDec 3 20:41:02 ciago-os sudo: anuj : TTY=pts/0 ; PWD=/home/anuj ; COMMAND=/usr/bin/systemctl status ciago-os\n';
+  if(path==='/var/log'&&name==='kern.log') return '[    0.000000] Linux version 6.8.0-ciago (gcc 13.2.0)\n[    0.000000] Command line: BOOT_IMAGE=/vmlinuz-6.8.0-ciago root=UUID=ciago-root ro quiet\n[    0.412208] ciago-os: edge desktop initialised\n';
+  if(path==='/var/log'&&name==='boot.log') return 'Starting Ciago OS Edge Desktop...\n[ OK ] Reached target Multi-User System.\n[ OK ] Started Ciago OS Edge Desktop.\n';
+  if(path==='/var/log'&&name==='dpkg.log') return '2026-12-03 20:40:11 install ciago-os:amd64 1.0-aero\n2026-12-03 20:40:11 status installed ciago-os:amd64 1.0-aero\n';
+  if(path==='/var/log'&&name==='guestbook.log') return 'Live guestbook — open it to see real entries, or run: cat /var/log/guestbook.log';
+  if(path==='/var/log'&&name==='changelog.log') return 'Ciago OS edge changelog — see the full list in the Terminal: changelog\n';
+  if(path==='/var/log/nginx'&&name==='access.log') return '127.0.0.1 - - [03/Dec/2026:20:41:12 +0530] "GET / HTTP/1.1" 200 48211\n127.0.0.1 - - [03/Dec/2026:20:41:12 +0530] "GET /js/app.js HTTP/1.1" 200 262204\n';
+  if(path==='/var/log/nginx'&&name==='error.log') return '2026/12/03 20:41:12 [notice] 412#412: using the "epoll" event method\n';
+  if(path==='/var/lib'&&name==='ciago-os.json') return '{\n  "version": "1.0-aero",\n  "edge": "ciago-os.anuj-7af.workers.dev",\n  "kvNamespace": "ciago-os-assets"\n}\n';
+  if(path==='/var/cache'&&name==='apt-archives.txt') return 'ciago-os_1.0-aero_amd64.deb — 4.2 MB\nlinux-image-6.8.0-ciago_amd64.deb — 11.8 MB\n';
+  if(path==='/root'&&name==='.bashrc') return '# ~/.bashrc — root\nPS1=\'root@ciago-os:\\w\\$ \'\nalias ll=\'ls -la\'\n';
+  if(path==='/root'&&name==='.profile') return '# ~/.profile — root\nif [ -n "$BASH_VERSION" ]; then\n  . ~/.bashrc\nfi\n';
+  if(path==='/root'&&name==='notes.txt') return 'Ciago OS edge node — root notes\n- KV writes are the scarce resource (1,000/day free tier).\n- Presence heartbeat: REMOVED — it cost a write every 30s per tab.\n- Health + GitHub stats cache: 30 min.\n';
+  if(path==='/root'&&name==='todo.md') return '# root todo\n\n- [ ] Approve Phase 4\n- [ ] Mobile + tablet layouts (Phase 5)\n- [ ] 100 merged open-source PRs\n';
   return '(empty file)';
 }
 /* ---------- Files preview pane (Aero) ---------- */
 function fileTypeLabel(name){
   if(name==='projects') return 'Folder';
+  const CONF_NAMES={hostname:'Configuration File',hosts:'Configuration File','resolv.conf':'Configuration File',fstab:'Configuration File',passwd:'Configuration File',group:'Configuration File',timezone:'Configuration File','locale.conf':'Configuration File',sudoers:'Configuration File','os-release':'OS Release Info','mime.types':'MIME Types File'};
+  if(CONF_NAMES[name]) return CONF_NAMES[name];
   const ext=(name.split('.').pop()||'').toLowerCase();
-  return {cpp:'C++ Source File',h:'C++ Header',c:'C Source File',py:'Python Source File',js:'JavaScript Source File',json:'JSON Document',md:'Markdown Document',txt:'Text Document',log:'Log File',pdf:'PDF Document',html:'HTML Document',css:'CSS Stylesheet',sh:'Shell Script'}[ext]||'Document';
+  return {cpp:'C++ Source File',h:'C++ Header',c:'C Source File',py:'Python Source File',js:'JavaScript Source File',json:'JSON Document',md:'Markdown Document',txt:'Text Document',log:'Log File',pdf:'PDF Document',html:'HTML Document',css:'CSS Stylesheet',sh:'Shell Script',conf:'Configuration File',service:'Systemd Service File'}[ext]||'Document';
 }
 function fileMeta(name, path){
   const content=fileContent(name, path);
@@ -1588,7 +1642,7 @@ function searchItems(){
   D.projects.forEach(p=>items.push({label:'Project: '+p.name, hint:p.tagline, run:()=>openProject(p.slug)}));
   Object.entries(D.skills).forEach(([k,v])=>v.forEach(s=>items.push({label:'Skill: '+s, hint:k, run:()=>openWindow('about','About — Anuj Kumar Tiwari', aboutHTML())})));
   COMMANDS.forEach(c=>items.push({label:'Command: '+c, hint:'type in Terminal', run:()=>openTerminal()}));
-  [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Action Center','control'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>items.push({label:'App: '+l, hint:'open the app', run:()=>route(id)}));
+  [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Quick Settings','control'],['Notifications','notifications'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>items.push({label:'App: '+l, hint:'open the app', run:()=>route(id)}));
   return items;
 }
 function openFileSearch(q){
@@ -1631,7 +1685,7 @@ function musicSchedule(){
 }
 function musicStop(){ if(musicTimer){ clearTimeout(musicTimer); musicTimer=null; } if(musicCtx) musicCtx.suspend(); }
 function musicStart(){
-  if(!soundOn()){ toast('Sound is off — turn it on in the Action Center (or the speaker icon in the tray).'); return false; }
+  if(!soundOn()){ toast('Sound is off — turn it on in Quick Settings (or the speaker icon in the tray).'); return false; }
   if(!musicCtx){ musicCtx=new (window.AudioContext||window.webkitAudioContext)(); musicGain=musicCtx.createGain(); musicGain.gain.value=soundOn()?cc.volume/100:0; musicGain.connect(musicCtx.destination); }
   musicCtx.resume(); musicSchedule(); return true;
 }
@@ -1663,15 +1717,15 @@ function openMusic(){
 /* --- Action Center: Windows-style panel (bottom-right) --- */
 /* Not a window: a panel that drops down from the top-right tray area, like GNOME. */
 const CC_POWERS=['Performance','Balanced','Power Saver'];
-function ccPanelEl(){ return document.getElementById('action-center'); }
+function ccPanelEl(){ return document.getElementById('qs-panel'); }
 function ccPanelOpen(){ const p=ccPanelEl(); return !!p && (p.classList.contains('open') || p.style.display==='block'); }
-function toggleCcPanel(){ const p=ccPanelEl(); if(!p) return; if(ccPanelOpen()){ hideCcPanel(); } else { renderCcPanel(); p.style.display='block'; p.classList.add('open'); } }
+function toggleCcPanel(){ const p=ccPanelEl(); if(!p) return; if(ccPanelOpen()){ hideCcPanel(); } else { hideNotifBar(); renderCcPanel(); p.style.display='block'; p.classList.add('open'); } }
 function hideCcPanel(){ const p=ccPanelEl(); if(p){ p.style.display='none'; p.classList.remove('open'); } }
 function renderCcPanel(){
   const b=ccPanelEl(); if(!b) return;
   const tile=(id,ico,label,sub,on)=>'<button class="qs-tile'+(on?' on':'')+'" data-cc="'+id+'"><span class="qs-tile-ico">'+ico+'</span><span class="qs-tile-txt"><b>'+label+'</b><i>'+esc(sub)+'</i></span></button>';
   const tr=MUSIC_TRACKS[musicTrack];
-  b.innerHTML='<div class="ac-sec">'+notifsHTML()+'</div><div class="ac-sec"><div class="ac-sec-h">Quick settings</div>'
+  b.innerHTML='<div class="ac-sec"><div class="ac-sec-h">Quick settings</div>'
     +'<div class="qs-grid">'
     +tile('wifi',icon('wifi'),'Wi-Fi',cc.airplane?'Off \u2014 Airplane Mode':(cc.wifi?"Anuj's S24":'Off'),cc.wifi&&!cc.airplane)
     +tile('bt',icon('bluetooth'),'Bluetooth',cc.bt?'On':'Off',cc.bt)
@@ -1724,9 +1778,6 @@ function renderCcPanel(){
     else if(k==='mode'){ hideCcPanel(); setMode(mode==='hacker'?'recruiter':'hacker'); }
     saveCc(); applyCc(); renderCcPanel();
   });
-  const cl=b.querySelector('#notif-clear');
-  if(cl) cl.onclick=()=>{ clearNotifs(); };
-  b.querySelectorAll('.notif-x').forEach(x=>x.onclick=()=>{ NOTIFS.splice(+x.dataset.i,1); saveNotifs(); updateBellBadge(); renderNotifs(); });
 }
 
 /* ---------- On-screen keyboard (toggled by the Keyboard pill) ---------- */
@@ -2004,7 +2055,8 @@ const CO_CMD_DOCS={
   monitor:'monitor — the System Monitor app (Task Manager style).',
   search:'search <text> — searches files, projects, skills and commands.',
   music:'music — the Music Player app (3 demo synth tracks).',
-  control:'control — opens the Action Center: quick settings + notifications.',
+  control:'control — opens Quick Settings (Wi-Fi, Bluetooth, brightness, volume).',
+    notifications:'notifications — opens the Notifications panel (bell).',
   whoami:'whoami — prints who you are logged in as (anuj).',
   neofetch:'neofetch — the Ciago OS system summary.',
   clear:'clear — clears the terminal.',
@@ -2293,12 +2345,14 @@ function runCmd(out, raw){
       else if(dest==='/home/anuj/Desktop'||arg==='Desktop'){ cwd='/home/anuj/Desktop'; }
       else if(dest==='/home/anuj/.ssh'||arg==='.ssh'){ cwd='/home/anuj/.ssh'; }
       else if(dest.indexOf('/home/anuj/Desktop/')===0 && DESK.dirs[dest]){ cwd=dest; }
-      else if(arg==='..'){ cwd=cwd.split('/').slice(0,-1).join('/')||'/home/anuj'; if(!cwd.startsWith('/home/anuj')) cwd='/home/anuj'; }
+      else if(Object.prototype.hasOwnProperty.call(VFS, dest)){ cwd=dest; }
+      else if(arg==='..'){ if(cwd==='/home/anuj'){ cwd='/home/anuj'; } else { const par=cwd.split('/').slice(0,-1).join('/')||'/'; cwd=(par==='/'||Object.prototype.hasOwnProperty.call(VFS,par)||par.indexOf('/home/anuj')===0)?par:'/home/anuj'; } }
       else { print(out,'<span class="err">cd: no such directory: '+esc(arg)+'</span>\n'); break; }
       setTermTitle(); print(out,''); break; }
     case 'cat': { if(!arg){ print(out,'usage: cat &lt;file&gt; — try: cat about.txt\n'); break; } if(arg==='/var/log/guestbook.log'){ printGuestbook(out); break; } if(arg==='/var/log/changelog.log'){ printChangelog(out); break; } let f=arg, listPath=cwd;
       if(f.startsWith('~/')&&f.slice(2).includes('/')){ const parts=f.slice(2).split('/'); const nm=parts.pop(); const dir='/home/anuj/'+parts.join('/'); if(fileList(dir).includes(nm)){ print(out, esc(fileContent(nm,dir))+'\n'); break; } }
       if(f.startsWith('/home/anuj/')&&f.slice(11).includes('/')){ const parts=f.slice(11).split('/'); const nm=parts.pop(); const dir='/home/anuj/'+parts.join('/'); if(fileList(dir).includes(nm)){ print(out, esc(fileContent(nm,dir))+'\n'); break; } }
+      if(f.startsWith('/')&&f.slice(1).includes('/')){ const parts=f.slice(1).split('/'); const nm=parts.pop(); const dir='/'+parts.join('/'); if(fileList(dir).includes(nm)){ print(out, esc(fileContent(nm,dir))+'\n'); break; } }
       if(f.startsWith('~/')){ f=f.slice(2); listPath='/home/anuj'; }
       else if(f.startsWith('/home/anuj/')){ f=f.slice(11); listPath='/home/anuj'; }
       if(!fileList(listPath).includes(f)){ print(out,'<span class="err">cat: '+esc(arg)+': No such file</span>\n'); break; } print(out, esc(fileContent(f,listPath))+'\n'); break; }
@@ -2317,7 +2371,8 @@ function runCmd(out, raw){
     case 'btop': openBtop(out); break;
     case 'search': openFileSearch(arg); print(out,'Opened File Search.\n'); break;
     case 'music': openMusic(); print(out,'Opened Music Player.\n'); break;
-    case 'control': toggleCcPanel(); print(out,'Action Center '+(ccPanelOpen()?'opened':'closed')+' — click the Wi-Fi / battery / volume icons or the bell in the taskbar to toggle it.\n'); break;
+    case 'control': toggleCcPanel(); print(out,'Quick Settings '+(ccPanelOpen()?'opened':'closed')+' — click the Wi-Fi / battery / volume icons in the taskbar to toggle it; the bell opens Notifications.\n'); break;
+    case 'notifications': toggleNotifBar(); print(out,'Notifications '+(notifBarOpen()?'opened':'closed')+' — click the bell in the taskbar to toggle it.\n'); break;
     case 'scheduler': openScheduler(); print(out,'Opened Scheduler Playground.\n'); break;
     case 'clear': out.innerHTML=''; break;
     case 'date': print(out, new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST\n'); break;

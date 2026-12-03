@@ -643,7 +643,7 @@ export default {
       ".webm": "video/webm",
       ".mp4": "video/mp4",
     };
-    const IMMUTABLE_MEDIA = new Set([".webm", ".mp4"]); /* Repair 6: video wallpapers never change under the same name — let the browser cache them */
+    const IMMUTABLE_MEDIA = new Set([".webm", ".mp4", ".jpg", ".jpeg", ".png", ".svg", ".webp"]); /* Repair 7: images + videos never change under the same name — let the browser cache them (a changed image gets a new filename) */
     function cacheHdr(ext){ return IMMUTABLE_MEDIA.has(ext) ? "public, max-age=31536000, immutable" : "no-store"; }
     async function readChunks(base) {
       let b64 = "";
