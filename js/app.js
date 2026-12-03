@@ -39,10 +39,10 @@ function showToastEl(n){
 }
 function toast(m){ showToastEl({title:m, body:'', icon:'bell', category:'system'}); }
 function clearNotifs(){ NOTIFS=[]; saveNotifs(); updateBellBadge(); if(notifBarOpen()) renderNotifs(); }
-function notifBarEl(){ return document.getElementById('notif-panel'); }
+function notifBarEl(){ return document.getElementById('action-center'); }
 function notifBarOpen(){ const b=notifBarEl(); return !!b && b.style.display!=='none'; }
 function updateBellBadge(){ const b=document.getElementById('tray-bell-badge'); if(!b) return; b.textContent=String(NOTIFS.length); b.style.display=NOTIFS.length?'':'none'; }
-function toggleNotifBar(){ const b=notifBarEl(); if(!b) return; if(notifBarOpen()){ hideNotifBar(); } else { hideCcPanel(); renderNotifs(); b.style.display='block'; } }
+function toggleNotifBar(){ const b=notifBarEl(); if(!b) return; if(notifBarOpen()){ hideNotifBar(); } else { renderNotifs(); b.style.display='block'; } }
 function hideNotifBar(){ const b=notifBarEl(); if(b) b.style.display='none'; }
 function notifsHTML(){
   const notifs=NOTIFS.slice(0,20);
@@ -54,14 +54,8 @@ function notifsHTML(){
     : '<div class="cal-empty">'+icon('bell')+'<h4>No Notifications</h4><p>Notifications from Ciago OS appear here.</p></div>');
   return '<div class="notif-bar-head"><h3>Notifications</h3>'+(notifs.length?'<button class="cal-clear" id="notif-clear">Clear all</button>':'')+'</div>'+list;
 }
-function renderNotifs(){
-  const b=notifBarEl(); if(!b) return;
-  b.innerHTML='<div class="ac-sec">'+notifsHTML()+'</div>';
-  const cl=b.querySelector('#notif-clear');
-  if(cl) cl.onclick=()=>{ clearNotifs(); };
-  b.querySelectorAll('.notif-x').forEach(x=>x.onclick=()=>{ NOTIFS.splice(+x.dataset.i,1); saveNotifs(); updateBellBadge(); renderNotifs(); });
-}
-document.addEventListener('click', e=>{ const b=notifBarEl(); if(b && b.style.display!=='none' && !b.contains(e.target) && !e.target.closest('#tray-bell')) hideNotifBar(); }); /* Repair 7: the tray opens Quick Settings, not Notifications — a tray click must not keep this panel open */
+function renderNotifs(){ renderCcPanel(); } /* merged Action Center: notifications render as the top section of the one panel */
+document.addEventListener('click', e=>{ const b=notifBarEl(); if(b && b.style.display!=='none' && !b.contains(e.target) && !e.target.closest('#tray-bell') && !e.target.closest('#tray')) hideNotifBar(); });
 /* ---------- Edge telemetry, wall, Conky widget ---------- */
 let SYSINFO=null, SYSINFO_T=0;
 const SESSION_ID=(function(){ let id=null; try{ id=sessionStorage.getItem('ciago_session'); }catch(e){} if(!id){ id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); try{ sessionStorage.setItem('ciago_session', id); }catch(e){} } return id; })();
@@ -296,7 +290,7 @@ function aeroIcon(id){ const img=APP_ICON_IMG[id]; if(img) return '<span class="
 function updateTray(){
   const w=$('#tray-wifi'), bt=$('#tray-batt'), v=$('#tray-vol');
   const wifiOn=cc.wifi && !cc.airplane && navigator.onLine;
-  if(w){ w.innerHTML=icon(wifiOn?'wifi':'wifiOff'); w.title=wifiOn?"Wi-Fi — Anuj's S24 (demo network)":'Wi-Fi off — turn it on in Quick Settings'; }
+  if(w){ w.innerHTML=icon(wifiOn?'wifi':'wifiOff'); w.title=wifiOn?"Wi-Fi — Anuj's S24 (demo network)":'Wi-Fi off — turn it on in the Action Center'; }
   if(v){ v.innerHTML=icon(!soundOn()||cc.volume===0?'volumeOff':(cc.volume<50?'volumeLow':'volume')); v.title=soundOn()?('Sound on, volume '+cc.volume+'% — click to mute'):'Sound off — click to unmute'; }
   if(bt && navigator.getBattery){
     navigator.getBattery().then(b=>{
@@ -441,7 +435,7 @@ function showLock(){ $('#boot').style.display='none'; const l=$('#lock'); l.styl
 function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').style.display='none'; $('#desktop').classList.add('on'); clock(); updateTray();
   const ts=$('#task-start'); if(ts) ts.onclick=()=>toggleAppGrid();
   const tsearch=$('#task-search'); if(tsearch) tsearch.onclick=()=>openSpotlight();
-  const ck=$('#clock'); if(ck) ck.onclick=e=>{ e.stopPropagation(); hideCcPanel(); hideNotifBar(); route('calendar'); };
+  const ck=$('#clock'); if(ck) ck.onclick=e=>{ e.stopPropagation(); hideCcPanel(); route('calendar'); };
   const tv=$('#tray-vol'); if(tv) tv.onclick=e=>{ e.stopPropagation(); setSound(!soundOn()); };
   const tray=$('#tray'); if(tray) tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); };
   const bell=$('#tray-bell'); if(bell){ const bi=$('#tray-bell-ico'); if(bi) bi.innerHTML=icon('bell'); bell.onclick=e=>{ e.stopPropagation(); toggleNotifBar(); }; }
@@ -677,7 +671,7 @@ function ctxMenuAction(a){
 document.addEventListener('contextmenu', e=>{
   const main=document.getElementById('main');
   if(!main||!main.contains(e.target)) return;
-  if(e.target.closest('.window')||e.target.closest('#dock')||e.target.closest('#topbar')||e.target.closest('#qs-panel')||e.target.closest('#notif-panel')||e.target.closest('#app-grid')||e.target.closest('#desktop-icons')) return;
+  if(e.target.closest('.window')||e.target.closest('#dock')||e.target.closest('#topbar')||e.target.closest('#action-center')||e.target.closest('#app-grid')||e.target.closest('#desktop-icons')) return;
   e.preventDefault(); hideCcPanel(); openCtxMenu(e.clientX, e.clientY);
 });
 document.addEventListener('click', e=>{ const m=ctxMenuEl(); if(m&&m.classList.contains('open')&&!m.contains(e.target)) hideCtxMenu(); const im=iconMenuEl(); if(im&&im.classList.contains('open')&&!im.contains(e.target)) hideIconMenu(); if(!e.target.closest('.dicon')) document.querySelectorAll('.dicon.sel').forEach(x=>x.classList.remove('sel')); });
@@ -792,10 +786,10 @@ function renderAppGrid(){
   const recentRows=RECENT_APPS.map(id=>{ const a=AG_APPS.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar ag-az-av" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
   g.innerHTML='<div class="ag-panel ag-launch-panel">'
     +'<div class="ag-search"><input id="ag-input" placeholder="Search" aria-label="Search applications"></div>'
-    +'<h3 class="ag-h">Pinned Apps</h3><div class="ag-grid" id="ag-pinned">'+pinnedTiles+'</div>'
     +'<div class="ag-launch">'
     +'<div class="ag-az"><div class="ag-az-list" id="ag-az-list">'+azHtml+'</div></div>'
-    +'<div class="ag-right"><h3 class="ag-h">Recent Apps</h3>'+(recentRows?'<div class="ag-recent-apps">'+recentRows+'</div>':'<p class="muted">Open an app and it will show up here.</p>')
+    +'<div class="ag-right"><h3 class="ag-h">Pinned Apps</h3><div class="ag-grid" id="ag-pinned">'+pinnedTiles+'</div>'
+    +'<h3 class="ag-h">Recent Apps</h3>'+(recentRows?'<div class="ag-recent-apps">'+recentRows+'</div>':'<p class="muted">Open an app and it will show up here.</p>')
     +'</div></div>'
     +'<div class="ag-foot"><div class="ag-user"><img src="icons/adwaita/avatar-anuj.jpg" alt="Anuj Kumar Tiwari"><div><b>'+esc(D.profile.name||'Anuj Kumar Tiwari')+'</b><span>'+esc((D.profile.title||'Software Engineer')+' \u00b7 '+(D.profile.location||'Bangalore, India'))+'</span></div></div>'
     +'<div class="ag-foot-btns"><button id="ag-settings-btn" title="Settings" aria-label="Settings">'+icon('gear')+'</button><button class="ag-pw" data-pw="shutdown" title="Shut down" aria-label="Shut down">'+icon('power')+'</button><button class="ag-pw" data-pw="restart" title="Restart" aria-label="Restart">'+icon('refresh')+'</button><button class="ag-pw" data-pw="lock" title="Lock" aria-label="Lock">'+icon('lock')+'</button></div></div>'
@@ -828,7 +822,6 @@ function route(id){
   if(id==='search') return openFileSearch('');
   if(id==='music') return openMusic();
   if(id==='control') return toggleCcPanel();
-  if(id==='notifications') return toggleNotifBar();
   if(id==='readme') return openWindow('readme','README.txt', readmeHTML());
   if(id==='restart'){ location.reload(); return; }
   if(id==='shutdown'){ showPowerSplash(); return; }
@@ -842,12 +835,12 @@ $('#search-overlay').addEventListener('click', e=>{ if(e.target.id==='search-ove
 /* Clicking anywhere outside the quick-settings panel closes it (tray clicks toggle it instead).
    Clicks inside an open window (e.g. tapping the Terminal to type `control`) do NOT close it,
    or the toggle command would re-open a panel the tap just closed. */
-document.addEventListener('click', e=>{ const p=document.getElementById('qs-panel'); if(p && p.style.display!=='none' && !p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')) hideCcPanel(); });
+document.addEventListener('click', e=>{ const p=document.getElementById('action-center'); if(p && p.style.display!=='none' && !p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')) hideCcPanel(); });
 let spotSel=0, spotItems=[];
 function openSpotlight(){ const inp=$('#search-input'); if(inp){ inp.value=''; } spotItems=[]; spotSel=0; const r=$('#search-results'); if(r) r.innerHTML=''; $('#search-overlay').classList.add('on'); if(inp) inp.focus(); }
 function spotlightGroups(q){
   const groups=[];
-  const apps=[]; [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Quick Settings','control'],['Notifications','notifications'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>{ if(l.toLowerCase().includes(q)) apps.push(['App: '+l, ()=>route(id)]); });
+  const apps=[]; [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Action Center','control'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>{ if(l.toLowerCase().includes(q)) apps.push(['App: '+l, ()=>route(id)]); });
   if(apps.length) groups.push(['Apps', apps]);
   const projs=[]; D.projects.forEach(p=>{ if((p.name+' '+p.tagline+' '+p.tags.join(' ')).toLowerCase().includes(q)) projs.push(['Project: '+p.name, ()=>openProject(p.slug)]); });
   if(projs.length) groups.push(['Projects', projs]);
@@ -953,10 +946,9 @@ demos. No fake live claims. Private repos are labelled Private.
    System Monitor — monitor — live demo CPU/RAM bars + open windows.
    File Search — search linux — files, projects, skills, commands.
    Music Player — music — 3 demo synth tracks made in your browser.
-   Quick Settings — control — Windows-style quick settings
-   that opens from the taskbar: click the Wi-Fi / battery / volume
-   icons in the taskbar (or type: control). Notifications open from the
-   bell in the taskbar (or type: notifications). Battery, volume +
+   Action Center — control — Windows-style notifications +
+   quick settings that opens from the taskbar: click the tray
+   (Wi-Fi / battery / volume / bell) or type: control. Battery, volume +
    brightness sliders, Wi-Fi, Bluetooth, Power Mode, Night Light,
    Dark Style, Do Not Disturb, Keyboard, Airplane Mode — all working,
    all saved in this browser. The camera button takes a real screenshot
@@ -968,7 +960,7 @@ demos. No fake live claims. Private repos are labelled Private.
    The dock is at the BOTTOM, Fedora style; the top bar has Wi-Fi, battery and
    sound icons, and the clock shows the date.
 `;
-function readmeHTML(){ return '<h2>README.txt — How to use Ciago OS</h2><p><button class="btn" onclick="window.__os && window.__os.resume()">Open Resume (PDF)</button> <button class="btn ghost" onclick="window.__os && window.__os.projects()">Open Projects</button></p><pre style="white-space:pre-wrap;line-height:1.6">Welcome to Ciago OS 1.0 — the portfolio of Anuj Kumar Tiwari.\n\nSee instruction.txt for the full guide — Files → instruction.txt,\nor in the Terminal: cat instruction.txt\n\n1. TERMINAL (dock, bottom)\n   Type: help — lists every command.\n   Type: projects — lists all 8 projects.\n   Type: open 2 — opens linux-perf-doctor.\n   Then pick a symptom and click Run diagnosis.\n   Also try: whoami, neofetch, scheduler, ls -a\n\n2. PROJECTS (dock → Projects)\n   Click "Open interactive →" on any card.\n   Follow the steps inside that demo — pick, click, run.\n   Example: linux-perf-doctor → pick "CPU throttling" → Run diagnosis.\n\n3. HACKER MODE — 3 challenges, in order\n   1) Terminal: ls -a ~  then  cat .flag.txt\n   2) Projects → campus-meet → IDOR lab (Try /order/B-2002 as A)\n   3) Terminal: sudo\n   Finish all 3 to unlock the offer-letter note.\n   Bonus game: defend — then type: block 203.0.113.7\n\n4. SCHEDULER, FILES, RESUME\n   Scheduler Playground (dock / type: scheduler) — change the numbers,\n   click Run scheduler. Verified case: $4.40 hybrid vs $7.20 all-cloud.\n   Files (dock → Home) — about.txt, instruction.txt, experience.log,\n   skills.json, education.txt, contact.txt, Anuj_Resume.pdf.\n   Resume — Files → Anuj_Resume.pdf → View / Download PDF.\n\n5. NEW APPS (dock, Applications menu, or Terminal)\n   Calculator — calc — digits, + − × ÷, %, ±, keyboard support.\n   Notes — notes — saved in this browser, create/edit/delete.\n   Calendar — calendar — real current date (IST), click a day.\n   System Monitor — monitor — live demo CPU/RAM bars + open windows.\n   File Search — search linux — files, projects, skills, commands.\n   Music Player — music — 3 demo synth tracks made in your browser.\n   Quick Settings — control — Windows-style quick settings\n   that opens from the taskbar: click the Wi-Fi / battery / volume\n   icons in the taskbar (or type: control). Notifications open from the\n   bell in the taskbar (or type: notifications). Battery, volume +\n   brightness sliders, Wi-Fi, Bluetooth, Power Mode, Night Light,\n   Dark Style, Do Not Disturb, Keyboard, Airplane Mode — all working.\n   The camera button takes a real screenshot (it asks which screen\n   to share). It is a dropdown panel, not a window — click anywhere\n   else or press Esc to close it. Settings is the full form —\n   System → Settings only (not in Applications). Dock is at the bottom.\n\nEverything here is real data from data/*.json.\nPrivate repos are labelled Private — no dead links.\nDemos are labelled as demos. No fake live claims.\n\nEdit data/projects.json to add a project, then reload.</pre>'; }
+function readmeHTML(){ return '<h2>README.txt — How to use Ciago OS</h2><p><button class="btn" onclick="window.__os && window.__os.resume()">Open Resume (PDF)</button> <button class="btn ghost" onclick="window.__os && window.__os.projects()">Open Projects</button></p><pre style="white-space:pre-wrap;line-height:1.6">Welcome to Ciago OS 1.0 — the portfolio of Anuj Kumar Tiwari.\n\nSee instruction.txt for the full guide — Files → instruction.txt,\nor in the Terminal: cat instruction.txt\n\n1. TERMINAL (dock, bottom)\n   Type: help — lists every command.\n   Type: projects — lists all 8 projects.\n   Type: open 2 — opens linux-perf-doctor.\n   Then pick a symptom and click Run diagnosis.\n   Also try: whoami, neofetch, scheduler, ls -a\n\n2. PROJECTS (dock → Projects)\n   Click "Open interactive →" on any card.\n   Follow the steps inside that demo — pick, click, run.\n   Example: linux-perf-doctor → pick "CPU throttling" → Run diagnosis.\n\n3. HACKER MODE — 3 challenges, in order\n   1) Terminal: ls -a ~  then  cat .flag.txt\n   2) Projects → campus-meet → IDOR lab (Try /order/B-2002 as A)\n   3) Terminal: sudo\n   Finish all 3 to unlock the offer-letter note.\n   Bonus game: defend — then type: block 203.0.113.7\n\n4. SCHEDULER, FILES, RESUME\n   Scheduler Playground (dock / type: scheduler) — change the numbers,\n   click Run scheduler. Verified case: $4.40 hybrid vs $7.20 all-cloud.\n   Files (dock → Home) — about.txt, instruction.txt, experience.log,\n   skills.json, education.txt, contact.txt, Anuj_Resume.pdf.\n   Resume — Files → Anuj_Resume.pdf → View / Download PDF.\n\n5. NEW APPS (dock, Applications menu, or Terminal)\n   Calculator — calc — digits, + − × ÷, %, ±, keyboard support.\n   Notes — notes — saved in this browser, create/edit/delete.\n   Calendar — calendar — real current date (IST), click a day.\n   System Monitor — monitor — live demo CPU/RAM bars + open windows.\n   File Search — search linux — files, projects, skills, commands.\n   Music Player — music — 3 demo synth tracks made in your browser.\n   Action Center — control — Windows-style notifications + quick settings\n   that opens from the taskbar: click the Wi-Fi / battery / volume\n   icons in the taskbar (or type: control). Battery, volume +\n   brightness sliders, Wi-Fi, Bluetooth, Power Mode, Night Light,\n   Dark Style, Do Not Disturb, Keyboard, Airplane Mode — all working.\n   The camera button takes a real screenshot (it asks which screen\n   to share). It is a dropdown panel, not a window — click anywhere\n   else or press Esc to close it. Settings is the full form —\n   System → Settings only (not in Applications). Dock is at the bottom.\n\nEverything here is real data from data/*.json.\nPrivate repos are labelled Private — no dead links.\nDemos are labelled as demos. No fake live claims.\n\nEdit data/projects.json to add a project, then reload.</pre>'; }
 
 /* ---------- Files ---------- */
 const VFS = {
@@ -1642,7 +1634,7 @@ function searchItems(){
   D.projects.forEach(p=>items.push({label:'Project: '+p.name, hint:p.tagline, run:()=>openProject(p.slug)}));
   Object.entries(D.skills).forEach(([k,v])=>v.forEach(s=>items.push({label:'Skill: '+s, hint:k, run:()=>openWindow('about','About — Anuj Kumar Tiwari', aboutHTML())})));
   COMMANDS.forEach(c=>items.push({label:'Command: '+c, hint:'type in Terminal', run:()=>openTerminal()}));
-  [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Quick Settings','control'],['Notifications','notifications'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>items.push({label:'App: '+l, hint:'open the app', run:()=>route(id)}));
+  [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Action Center','control'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>items.push({label:'App: '+l, hint:'open the app', run:()=>route(id)}));
   return items;
 }
 function openFileSearch(q){
@@ -1685,7 +1677,7 @@ function musicSchedule(){
 }
 function musicStop(){ if(musicTimer){ clearTimeout(musicTimer); musicTimer=null; } if(musicCtx) musicCtx.suspend(); }
 function musicStart(){
-  if(!soundOn()){ toast('Sound is off — turn it on in Quick Settings (or the speaker icon in the tray).'); return false; }
+  if(!soundOn()){ toast('Sound is off — turn it on in the Action Center (or the speaker icon in the tray).'); return false; }
   if(!musicCtx){ musicCtx=new (window.AudioContext||window.webkitAudioContext)(); musicGain=musicCtx.createGain(); musicGain.gain.value=soundOn()?cc.volume/100:0; musicGain.connect(musicCtx.destination); }
   musicCtx.resume(); musicSchedule(); return true;
 }
@@ -1717,15 +1709,15 @@ function openMusic(){
 /* --- Action Center: Windows-style panel (bottom-right) --- */
 /* Not a window: a panel that drops down from the top-right tray area, like GNOME. */
 const CC_POWERS=['Performance','Balanced','Power Saver'];
-function ccPanelEl(){ return document.getElementById('qs-panel'); }
+function ccPanelEl(){ return document.getElementById('action-center'); }
 function ccPanelOpen(){ const p=ccPanelEl(); return !!p && (p.classList.contains('open') || p.style.display==='block'); }
-function toggleCcPanel(){ const p=ccPanelEl(); if(!p) return; if(ccPanelOpen()){ hideCcPanel(); } else { hideNotifBar(); renderCcPanel(); p.style.display='block'; p.classList.add('open'); } }
+function toggleCcPanel(){ const p=ccPanelEl(); if(!p) return; if(ccPanelOpen()){ hideCcPanel(); } else { renderCcPanel(); p.style.display='block'; p.classList.add('open'); } }
 function hideCcPanel(){ const p=ccPanelEl(); if(p){ p.style.display='none'; p.classList.remove('open'); } }
 function renderCcPanel(){
   const b=ccPanelEl(); if(!b) return;
   const tile=(id,ico,label,sub,on)=>'<button class="qs-tile'+(on?' on':'')+'" data-cc="'+id+'"><span class="qs-tile-ico">'+ico+'</span><span class="qs-tile-txt"><b>'+label+'</b><i>'+esc(sub)+'</i></span></button>';
   const tr=MUSIC_TRACKS[musicTrack];
-  b.innerHTML='<div class="ac-sec"><div class="ac-sec-h">Quick settings</div>'
+  b.innerHTML='<div class="ac-sec">'+notifsHTML()+'</div><div class="ac-sec"><div class="ac-sec-h">Quick settings</div>'
     +'<div class="qs-grid">'
     +tile('wifi',icon('wifi'),'Wi-Fi',cc.airplane?'Off \u2014 Airplane Mode':(cc.wifi?"Anuj's S24":'Off'),cc.wifi&&!cc.airplane)
     +tile('bt',icon('bluetooth'),'Bluetooth',cc.bt?'On':'Off',cc.bt)
@@ -1747,6 +1739,9 @@ function renderCcPanel(){
     +'<button class="cc-round" id="cc-lock" title="Lock screen">'+icon('lock')+'</button>'
     +'<button class="cc-round" id="cc-power" title="Power options">'+icon('power')+'</button></span></div>'
     +'<div class="cc-power-menu" id="cc-power-menu" style="display:none"><button class="btn small" id="cc-restart">\u21bb Restart</button> <button class="btn small ghost" id="cc-shutdown">\u23fb Shut down</button></div></div>';
+  const cl=b.querySelector('#notif-clear');
+  if(cl) cl.onclick=()=>{ clearNotifs(); };
+  b.querySelectorAll('.notif-x').forEach(x=>x.onclick=()=>{ NOTIFS.splice(+x.dataset.i,1); saveNotifs(); updateBellBadge(); renderNotifs(); });
   b.querySelector('#cc-shot').onclick=async()=>{ if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){ toast('Screenshots are not supported in this browser.'); return; } try{ const stream=await navigator.mediaDevices.getDisplayMedia({video:true}); const v=document.createElement('video'); v.srcObject=stream; await v.play(); const c=document.createElement('canvas'); c.width=v.videoWidth||1280; c.height=v.videoHeight||720; c.getContext('2d').drawImage(v,0,0); stream.getTracks().forEach(t=>t.stop()); c.toBlob(bl=>{ if(!bl){ toast('Screenshot failed.'); return; } const a=document.createElement('a'); a.href=URL.createObjectURL(bl); a.download='ciago-os-screenshot.png'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); toast('Screenshot saved.'); }); }catch(e){ toast('Screenshot needs screen-share permission.'); } };
   b.querySelector('#cc-gear').onclick=()=>{ hideCcPanel(); route('settings'); };
   b.querySelector('#cc-lock').onclick=()=>lockOS();
@@ -2055,8 +2050,7 @@ const CO_CMD_DOCS={
   monitor:'monitor — the System Monitor app (Task Manager style).',
   search:'search <text> — searches files, projects, skills and commands.',
   music:'music — the Music Player app (3 demo synth tracks).',
-  control:'control — opens Quick Settings (Wi-Fi, Bluetooth, brightness, volume).',
-    notifications:'notifications — opens the Notifications panel (bell).',
+  control:'control — opens the Action Center (notifications + Quick Settings).',
   whoami:'whoami — prints who you are logged in as (anuj).',
   neofetch:'neofetch — the Ciago OS system summary.',
   clear:'clear — clears the terminal.',
@@ -2387,8 +2381,7 @@ function runCmdOne(out, raw){
     case 'btop': openBtop(out); break;
     case 'search': openFileSearch(arg); print(out,'Opened File Search.\n'); break;
     case 'music': openMusic(); print(out,'Opened Music Player.\n'); break;
-    case 'control': toggleCcPanel(); print(out,'Quick Settings '+(ccPanelOpen()?'opened':'closed')+' — click the Wi-Fi / battery / volume icons in the taskbar to toggle it; the bell opens Notifications.\n'); break;
-    case 'notifications': toggleNotifBar(); print(out,'Notifications '+(notifBarOpen()?'opened':'closed')+' — click the bell in the taskbar to toggle it.\n'); break;
+    case 'control': toggleCcPanel(); print(out,'Action Center '+(ccPanelOpen()?'opened':'closed')+' — notifications on top, quick settings below; click the tray icons or the bell in the taskbar to toggle it.\n'); break;
     case 'scheduler': openScheduler(); print(out,'Opened Scheduler Playground.\n'); break;
     case 'clear': out.innerHTML=''; break;
     case 'date': print(out, new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST\n'); break;
