@@ -57,7 +57,9 @@ button{font:inherit;cursor:pointer}
 .ws-dot{color:var(--green2);font-size:10px}
 #tray{cursor:pointer;gap:11px;padding:3px 12px}
 #tray-vol{background:none;border:0;color:var(--text);padding:0;display:flex;cursor:pointer}
-#tray-vol:hover{color:var(--green2)}
+#tray.tb-pill:hover{background:transparent}
+#tray>span,#tray>button{padding:4px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center}
+#tray>span:hover,#tray>button:hover{background:rgba(255,255,255,.14)}
 #tray svg{width:16px;height:16px}
 .menu{position:relative}
 .dropdown{display:none;position:absolute;top:34px;left:0;background:#28282d;border:1px solid rgba(255,255,255,.09);min-width:220px;border-radius:14px;box-shadow:0 25px 50px -12px rgba(0,0,0,.55);z-index:60;padding:6px;overflow:hidden}
@@ -615,7 +617,7 @@ body.kb-open[data-vp="phone"] .window{height:calc(100dvh - 12px)!important}
 body.kb-open[data-vp="fold"] .window,body.kb-open[data-vp="tablet"] .window{top:0!important;left:0!important;width:100%!important;height:calc(100dvh - 12px)!important;max-width:100vw}
 
 /* ---------- Files preview pane (Aero Phase 2) ---------- */
-.file-preview{width:35%;min-width:260px;flex-shrink:0;background:#1D1F26;border-left:1px solid rgba(255,255,255,.08);padding:12px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.file-preview{width:30%;min-width:240px;flex-shrink:0;background:#1D1F26;border-left:1px solid rgba(255,255,255,.08);padding:12px;overflow:auto;display:flex;flex-direction:column;gap:12px}
 .file-preview[hidden]{display:none}
 .file-item.selected{background:#383F49}
 .pv-empty{color:var(--muted);text-align:center;padding:32px 8px;line-height:1.5}
@@ -646,7 +648,7 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 .tm-nav-btn.on{background:rgba(255,255,255,.14);box-shadow:inset 2px 0 0 #60CDFF}
 .tm-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;padding:12px 14px;overflow:auto}
 .tm-view:not([hidden]){flex:1;display:flex;flex-direction:column;min-height:0}
-.tm-table-wrap{flex:1;min-height:0;overflow:auto}
+.tm-table-wrap{flex:1;min-height:0;overflow:auto;background:repeating-linear-gradient(to bottom, transparent 0, transparent 36px, rgba(255,255,255,.035) 36px, rgba(255,255,255,.035) 37px)}
 .tm-toolbar{display:flex;gap:8px;margin-bottom:10px}
 .tm-toolbar input{flex:1}
 .tm-table{width:100%;border-collapse:collapse;font-size:14px}
@@ -668,7 +670,8 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 .tm-graph-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
 .tm-graph-head b{font-size:18px}
 .tm-graph-head span{font-size:22px;font-weight:700;color:#60CDFF}
-.tm-canvas-wrap{position:relative}
+.tm-canvas-wrap{position:relative;flex:1;min-height:0}
+#tm-canvas{width:100%;height:100%;display:block}
 #tm-canvas{width:100%;height:220px;background:rgba(0,0,0,.25);border:1px solid var(--divider);border-radius:8px;cursor:crosshair;display:block}
 .tm-tip{position:absolute;background:#1D1F26;border:1px solid var(--window-border);border-radius:6px;padding:3px 8px;font-size:12px;pointer-events:none;white-space:nowrap;z-index:2}
 .tm-stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--text-secondary)}
@@ -829,6 +832,24 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 .wg-big{font-size:20px;font-weight:700;line-height:1.1}
 .wg-big b{font-variant-numeric:tabular-nums}
 .wg-note{font-size:10.5px;color:var(--muted);margin:6px 0 0}
-.wg-spark{width:100%;height:36px;display:block}
+.wg-spark{width:100%;height:54px;display:block}
 #conky .wg-head{margin-bottom:6px}
 #wg-mem .sys-bar,#conky .sys-bar{margin:6px 0 0}
+
+/* Start menu — Launchpad layout (user, 2026-12-03): A-Z list + Pinned + Recent Apps, dark design kept */
+.ag-panel.ag-launch-panel{width:min(680px,94vw)}
+.ag-launch{display:flex;gap:20px;min-height:0}
+.ag-az{width:232px;flex:none;display:flex;flex-direction:column;min-height:0}
+.ag-az .ag-search{margin-bottom:8px}
+.ag-az-list{overflow-y:auto;max-height:calc(100vh - 330px);min-height:200px;padding-right:4px}
+.ag-az-h{font-size:12px;font-weight:700;color:var(--text-secondary);padding:10px 8px 4px}
+.ag-az-row{display:flex;align-items:center;gap:10px;width:100%;background:transparent;border:0;color:var(--text);cursor:pointer;font-size:13.5px;padding:6px 8px;border-radius:8px;text-align:left}
+.ag-az-row:hover{background:rgba(255,255,255,.08)}
+.ag-az-row .aero-ico{width:28px;height:28px;border-radius:8px;flex:none}
+.ag-az-row .aero-ico svg{width:16px;height:16px}
+.ag-az-row .ag-az-av{width:28px;height:28px;border-radius:50%}
+.ag-right{flex:1;min-width:0}
+.ag-right>.ag-h:first-child{margin-top:0}
+.ag-recent-apps{display:flex;flex-direction:column;gap:2px}
+/* This PC — User Folders in a 3-column grid like the reference */
+.fe-userfolders{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}

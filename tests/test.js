@@ -471,7 +471,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Tray click toggles the panel; outside click and Esc close it', () => {
     const js = read('js/app.js');
-    for (const needle of ["tray.addEventListener('click'", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideCalPopover(); hideAppGrid(); hideNotifBar(); closeQuickLook(); }"]) {
+    for (const needle of ["tray.addEventListener('click'", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); }"]) {
       assert.ok(js.includes(needle), `panel open/close wiring missing: ${needle}`);
     }
     // Volume button clicks must NOT toggle the panel
@@ -772,16 +772,18 @@ describe('GNOME Shell top bar (v15)', () => {
     assert.ok(!js.includes("icon('panDown')"), 'no menu carets left — the top-bar menus are gone');
   });
 
-  test('Clock pill opens a Calendar + World Clocks (IST) popover (notifications live in the side bar now, Phase 4)', () => {
+  test('Clock pill opens the Calendar app — the old Linux calendar popover is gone (user, 2026-12-03)', () => {
     const js = read('js/app.js');
     const html = read('index.html');
-    const css = read('css/styles.css');
-    assert.ok(html.includes('id="cal-popover"'), 'calendar popover element must exist');
-    assert.ok(css.includes('.gnome-pop{position:fixed;top:auto;bottom:68px;left:50%;transform:translateX(-50%)'), 'popover is centred above the taskbar');
-    for (const needle of ['function renderCalPopover()', 'function toggleCalPopover()', 'function hideCalPopover()', 'function updateWorldClocks()', 'Bengaluru (IST)', "fmt('Asia/Kolkata')", "fmt('UTC')", "fmt('America/New_York')", 'Add World Clocks', 'Select Weather Location']) {
-      assert.ok(js.includes(needle), `calendar popover missing: ${needle}`);
+    assert.ok(!html.includes('id="cal-popover"'), 'the old calendar popover element is gone');
+    assert.ok(!js.includes('function renderCalPopover()'), 'renderCalPopover is gone');
+    assert.ok(!js.includes('function toggleCalPopover()'), 'toggleCalPopover is gone');
+    assert.ok(!js.includes('hideCalPopover'), 'no hideCalPopover call sites remain');
+    assert.ok(js.includes("ck.onclick=e=>{ e.stopPropagation(); route('calendar'); };"), 'clicking the clock pill opens the Calendar app');
+    assert.ok(html.includes('title="Calendar"'), 'the clock button is labelled Calendar');
+    for (const needle of ['function updateWorldClocks()', 'Bengaluru (IST)', "fmt('Asia/Kolkata')", "fmt('UTC')", "fmt('America/New_York')", 'id="mc-wc"', 'World Clocks']) {
+      assert.ok(js.includes(needle), `world clocks must live in the Calendar app now: ${needle}`);
     }
-    assert.ok(js.includes("ck.onclick=e=>{ e.stopPropagation(); toggleCalPopover(); };"), 'clicking the clock pill toggles the popover');
   });
 
   test('App Grid overlay: the Ciago logo opens it, search filters it', () => {
@@ -790,10 +792,10 @@ describe('GNOME Shell top bar (v15)', () => {
     const css = read('css/styles.css');
     assert.ok(html.includes('id="app-grid"'), 'app grid overlay element must exist');
     assert.ok(css.includes('#app-grid{position:fixed;inset:0;'), 'app grid container is full-screen (the panel inside it is centred)');
-    assert.ok(css.includes('.ag-panel{width:min(640px,94vw);'), 'Start Menu is a centred floating panel, not a full-screen overlay');
+    assert.ok(css.includes('.ag-panel.ag-launch-panel{width:min(680px,94vw)}'), 'Start Menu is a Launchpad panel, not a full-screen overlay');
     assert.ok(!js.includes('Open Windows'), 'the Start Menu has no Open Windows section — the taskbar dots show running apps');
     assert.ok(css.includes('#app-grid.open{display:flex}'), 'app grid shows via .open');
-    for (const needle of ['function renderAppGrid()', 'function toggleAppGrid()', 'function hideAppGrid()', 'const AG_APPS=', 'Recommended', 'Pinned', 'Applications', 'id="ag-input"', 'Type here to search', 'ag-panel', 'ag-foot', 'taskbar-on-top']) {
+    for (const needle of ['function renderAppGrid()', 'function toggleAppGrid()', 'function hideAppGrid()', 'const AG_APPS=', 'Recent Apps', 'Pinned Apps', 'Applications', 'id="ag-input"', 'placeholder="Search"', 'ag-panel', 'ag-foot', 'ag-launch-panel', 'ag-az-list', 'ag-az-row', 'RECENT_APPS', 'taskbar-on-top']) {
       assert.ok(js.includes(needle), `app grid missing: ${needle}`);
     }
     assert.ok(!js.includes("ws.onclick"), 'no workspace-pill wiring left (App Grid opens from the dock and Super key)');
@@ -972,7 +974,7 @@ describe('v18: GDM lock, Bluetooth default, boot auto-advance (2026-11-28)', () 
     assert.strictEqual(opens, closes, '#lock-screen must sit outside #desktop (balanced divs between them)');
     assert.ok(html.includes('id="lock-unlock"'), 'Unlock button must exist');
     const js = read('js/app.js');
-    assert.ok(js.includes("function lockOS(){ hideCcPanel(); hideCalPopover(); hideAppGrid();"), 'lockOS must hide panels before locking');
+    assert.ok(js.includes("function lockOS(){ hideCcPanel(); hideAppGrid();"), 'lockOS must hide panels before locking');
     assert.ok(js.includes("l.classList.add('open')"), 'showGdmLock must add .open');
   });
 
@@ -1182,7 +1184,7 @@ describe('v22: photo avatar, real boot every load, verification fixes (2026-11-2
   test('Conky redesign keeps the blurry background', () => {
     const css = read('css/styles.css'); const js = read('js/app.js');
     assert.ok(css.includes('#conky{') && css.includes('backdrop-filter:blur(12px)'), 'Conky keeps its blurry background');
-    assert.ok(js.includes('ck-head') && js.includes('ck-live'), 'Conky has the new LIVE header');
+    assert.ok(js.includes('wg-head') && js.includes('renderGpuCard()'), 'the GPU card has a header (the old Edge LIVE card is gone)');
     assert.ok(css.includes('#conky .ck-live{'), 'LIVE badge is styled');
   });
 });
@@ -1761,15 +1763,15 @@ describe('Aero Phase 2: toasts are transient, notify dedupes, toasts sit bottom-
 });
 
 describe('Aero Phase 2: Files side preview pane', () => {
-  test('Files has a 35% preview pane with code preview, Information, Quick Actions', () => {
+  test('Files has a 30% preview pane with code preview, Information, Quick Actions', () => {
     const js = read('js/app.js'); const css = read('css/styles.css');
     assert.ok(js.includes('id="file-preview"'), 'renderFiles adds the preview pane column');
     assert.ok(js.includes('function renderPreview(win, name, path){'), 'a preview renderer fills the pane');
     assert.ok(js.includes('function fileMeta(name, path){'), 'file metadata is computed from the real content');
     assert.ok(js.includes('function highlightCode(code, name){'), 'code preview is syntax-highlighted');
     assert.ok(js.includes('function fileTypeLabel(name){'), 'file type is labelled from the extension');
-    assert.ok(css.includes('.file-preview{width:35%;'), 'the pane is 35% of the Files window');
-    assert.ok(css.includes('.file-preview{width:35%;min-width:260px;flex-shrink:0;background:#1D1F26;'), 'the pane uses the reference #1D1F26 background');
+    assert.ok(css.includes('.file-preview{width:30%;'), 'the pane is 30% of the Files window');
+    assert.ok(css.includes('.file-preview{width:30%;min-width:240px;flex-shrink:0;background:#1D1F26;'), 'the pane uses the reference #1D1F26 background');
     assert.ok(css.includes('.pv-codebox{background:#2C333D;'), 'the code panel uses the reference #2C333D background');
     for (const f of ['Type','Size','Created','Modified','Last Opened','Git Status','Permissions']) assert.ok(js.includes("'"+f+"'"), 'Information row missing: ' + f);
     for (const a of ['Open in VS Code','Run in Terminal','Share','More']) assert.ok(js.includes(a), 'Quick Action missing: ' + a);
@@ -1845,7 +1847,8 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(js.includes("if(f==='Anuj_Resume.pdf'){ openResume(); return; }"), 'double-click on the resume opens the PDF viewer');
     assert.ok(js.includes("if(f.endsWith('.md')){ const pr=D.projects.find(x=>x.slug+'.md'===f); if(pr){ openProject(pr.slug); return; } }"), 'double-click on a project .md opens the project');
     // Single click must NOT return early for those files — it must reach renderPreview.
-    const handler = js.slice(js.indexOf("body.querySelectorAll('[data-f]').forEach(b=>{"), js.indexOf('b.ondblclick'));
+    const hStart = js.indexOf("body.querySelectorAll('[data-f]').forEach(b=>{");
+    const handler = js.slice(hStart, js.indexOf('b.ondblclick', hStart));
     assert.ok(handler.includes('renderPreview(win, f, path);'), 'single click always reaches renderPreview');
     assert.ok(!handler.includes('openResume()'), 'single click no longer opens the resume');
     assert.ok(!handler.includes('openProject('), 'single click no longer opens a project');
@@ -1966,8 +1969,8 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(js.includes("document.querySelector('.btop')"), 'the terminal input checks for an open btop panel');
     assert.ok(js.includes("['q','Escape','ArrowUp','ArrowDown','p'].includes(e.key)"), 'btop keys are forwarded to the panel');
     assert.ok(js.includes("bt.dispatchEvent(new KeyboardEvent('keydown'"), 'the forwarded key reaches the panel handler');
-    assert.ok(html.includes('aria-label="Calendar and world clocks"'), 'the clock popover no longer promises notifications');
-    assert.ok(!html.includes('aria-label="Calendar, world clocks and notifications"'), 'the stale popover label is gone');
+    assert.ok(js.includes("ck.onclick=e=>{ e.stopPropagation(); route('calendar'); };"), 'clicking the clock opens the Calendar app, not a popover');
+    assert.ok(!html.includes('cal-popover'), 'the stale popover element is gone');
   });
   test('Phase 4 terminal logo: fastfetch shows CIAGO, not Tux (already true, pinned)', () => {
     const js = read('js/app.js');
@@ -2057,7 +2060,7 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(js.includes("hideNotifBar()"), 'Escape closes the notification bar');
     assert.ok(!js.includes("'<div class=\"cal-left\">'"), 'the calendar popover has no notifications column left');
     assert.ok(!js.includes("id=\"cal-clear\""), 'no Clear button in the calendar popover any more');
-    assert.ok(html.includes('title="Calendar and world clocks"'), 'the clock button no longer promises notifications');
+    assert.ok(html.includes('title="Calendar"'), 'the clock button opens the Calendar app');
     assert.ok(css.includes('#notif-bar{position:fixed;top:0;right:0;bottom:60px'), 'the bar slides in from the right, above the taskbar');
     assert.ok(css.includes('.bell-badge{'), 'the bell badge is styled');
   });
@@ -2071,8 +2074,9 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(js.includes("pushRecent('file','Anuj_Resume.pdf','resume')"), 'opening the resume records it');
     assert.ok(js.includes('class="ag-user"'), 'launcher shows the user header');
     assert.ok(js.includes('icons/adwaita/avatar-anuj.jpg'), 'launcher header uses the real user photo');
-    assert.ok(js.includes('Pinned <button'), 'launcher has a Pinned section');
-    assert.ok(js.includes('Recommended'), 'launcher has a Recommended section');
+    assert.ok(js.includes('Pinned Apps'), 'launcher has a Pinned Apps section');
+    assert.ok(js.includes('Recent Apps'), 'launcher has a Recent Apps section');
+    assert.ok(js.includes("function pushRecentApp(id)"), 'opening an app records it as recent');
     assert.ok(js.includes('data-pw="shutdown"'), 'power row has Shut down');
     assert.ok(js.includes('data-pw="restart"'), 'power row has Restart');
     assert.ok(js.includes('data-pw="lock"'), 'power row has Lock');
@@ -2178,23 +2182,26 @@ describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Setti
     assert.ok(css.includes('.qs-tile.on{background:var(--green)'), 'an on tile uses the accent fill');
     assert.ok(!js.includes('cc-pill'), 'the old GNOME-style pill markup is gone');
   });
-  test('Start Menu is a centred panel: search, Pinned, Recommended, user + power footer', () => {
+  test('Start Menu is a Launchpad panel: A-Z list + Pinned Apps + Recent Apps, user + power footer', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
-    for (const needle of ['ag-panel', 'ag-foot', 'ag-all-btn', 'All apps', 'Recommended', 'ag-settings-btn', 'data-pw="shutdown"', 'data-pw="restart"', 'data-pw="lock"']) {
+    for (const needle of ['ag-panel', 'ag-foot', 'ag-launch-panel', 'ag-launch', 'ag-az-list', 'ag-az-row', 'ag-az-h', 'Pinned Apps', 'Recent Apps', 'ag-settings-btn', 'data-pw="shutdown"', 'data-pw="restart"', 'data-pw="lock"']) {
       assert.ok(js.includes(needle), `Start Menu missing: ${needle}`);
     }
+    assert.ok(!js.includes('ag-all-btn'), 'the old All apps toggle is gone — the A-Z list is all apps');
+    assert.ok(!js.includes('Recommended'), 'the old Recommended section is gone — Recent Apps replaces it');
     assert.ok(css.includes('#app-grid{position:fixed;inset:0;z-index:8000;background:transparent;'), 'the launcher container is a transparent click-catcher');
-    assert.ok(css.includes('.ag-panel{width:min(640px,94vw);'), 'the Start panel is 640px wide');
+    assert.ok(css.includes('.ag-panel.ag-launch-panel{width:min(680px,94vw)}'), 'the Launchpad panel is 680px wide');
     assert.ok(css.includes('align-items:flex-start;justify-content:flex-end;padding:0 0 68px 12px'), 'the Start panel anchors bottom-left, not centred');
-    assert.ok(css.includes('#app-grid #ag-apps.ag-grid{grid-template-columns:repeat(4,1fr)}'), 'All apps grid is 4 across');
     assert.ok(css.includes('#ag-pinned{grid-template-columns:repeat(4,1fr)}'), 'Pinned grid is 4 across, 2 rows — no clipped 8th tile');
+    assert.ok(css.includes('.ag-az{width:232px;'), 'the A-Z list column is 232px wide');
+    assert.ok(js.includes("if(AG_APPS.some(a=>a[1]===id)) pushRecentApp(id);"), 'route() records every app open for Recent Apps');
   });
   test('Widgets are a macOS-style 3x2 grid of compact cards', () => {
     const js = read('js/app.js');
     const html = read('index.html');
     const css = read('css/styles.css');
-    for (const id of ['wg-mem', 'wg-net', 'wg-edge']) {
+    for (const id of ['wg-mem', 'wg-net', 'wg-gpu']) {
       assert.ok(html.includes(`id="${id}"`), `widgets column is missing the ${id} card`);
       assert.ok(js.includes(id), `renderConky must fill the ${id} card`);
     }
@@ -2206,5 +2213,43 @@ describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Setti
     assert.ok(css.includes('#widgets{position:fixed;right:14px;top:50px;width:320px;z-index:5;display:grid;grid-template-columns:1fr 1fr;'), 'widgets are a 2-column grid');
     assert.ok(css.includes('border-radius:18px'), 'widget cards use the mac 18px radius');
     assert.ok(css.includes('.wg-big{font-size:20px'), 'widget cards show a big value');
+    assert.ok(js.includes('function renderGpuCard()'), 'the GPU card renders from the real WebGPU adapter');
+    assert.ok(js.includes('navigator.gpu'), 'the GPU card reads navigator.gpu, never an invented percentage');
+    assert.ok(js.includes('Utilisation not measurable in-browser'), 'the GPU card is honest about what the browser cannot measure');
+    assert.ok(js.includes('wg-spark-grad'), 'the Network sparkline is an area chart, like the reference graph card');
+    assert.ok(css.includes('.wg-spark{width:100%;height:54px;'), 'the Network sparkline is tall enough to read as a graph');
+  });
+});
+
+describe('Repair round 3 (user, 2026-12-03 15:00 IST): Launchpad, monitor fill, tray hover, clock, widgets, This PC', () => {
+  test('Monitor views fill: row grid, canvas fills Performance, hint row when few processes', () => {
+    const js = read('js/app.js'); const css = read('css/styles.css');
+    assert.ok(css.includes('repeating-linear-gradient(to bottom, transparent 0, transparent 36px, rgba(255,255,255,.035) 36px'), 'the empty table area reads as a table via faint row lines');
+    assert.ok(css.includes('.tm-canvas-wrap{position:relative;flex:1;min-height:0}'), 'the Performance chart wrap fills the view');
+    assert.ok(css.includes('#tm-canvas{width:100%;height:100%;display:block}'), 'the canvas fills its wrap');
+    assert.ok(js.includes("if(rows.length<3) rowsHtml+='<tr class=\"tm-hint\""), 'a hint row explains the short table when few windows are open');
+    assert.ok(css.includes('.tm-view:not([hidden]){flex:1;display:flex;flex-direction:column;min-height:0}'), 'only the active monitor view shows and fills');
+  });
+  test('Tray hover highlights each icon on its own, not the whole tray as one pill', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('#tray.tb-pill:hover{background:transparent}'), 'the tray group itself has no pill hover any more');
+    assert.ok(css.includes('#tray>span:hover,#tray>button:hover{background:rgba(255,255,255,.14)}'), 'each tray icon gets its own hover highlight');
+    assert.ok(!css.includes('#tray-vol:hover{color:var(--green2)}'), 'the green volume hover is gone');
+  });
+  test('This PC: User Folders in a 3-column grid; single click selects + previews, double-click opens', () => {
+    const js = read('js/app.js'); const css = read('css/styles.css');
+    assert.ok(css.includes('.fe-userfolders{display:grid;grid-template-columns:repeat(3,1fr);'), 'User Folders are a 3-column grid like the reference');
+    assert.ok(js.includes('function previewFolder(win, label, path){'), 'a folder preview fills the pane with Information + Quick Actions');
+    assert.ok(js.includes("b.ondblclick=()=>renderFiles(win, b.dataset.navP);"), 'double-click on a This PC folder navigates');
+    assert.ok(js.includes("b.ondblclick=()=>openResume();"), 'double-click on the This PC resume opens it');
+    assert.ok(js.includes("previewFolder(win, b.querySelector('.nm').textContent, b.dataset.navP);"), 'single click on a This PC folder previews it');
+    assert.ok(!js.includes("body.querySelectorAll('[data-nav-p]').forEach(b=>b.onclick=()=>renderFiles(win, b.dataset.navP));"), 'single click no longer navigates straight away');
+  });
+  test('GPU widget uses the real adapter; no invented disks on This PC', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('loadGpuInfo()'), 'the GPU card loads the real adapter once');
+    assert.ok(!js.includes('Local Disk (Aero OS)'), 'no invented local disk');
+    assert.ok(!js.includes('Developer NVMe'), 'no invented second disk');
+    assert.ok(js.includes('Browser storage'), 'the one real drive is the browser storage estimate');
   });
 });

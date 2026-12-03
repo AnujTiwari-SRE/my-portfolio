@@ -42,7 +42,7 @@ function clearNotifs(){ NOTIFS=[]; saveNotifs(); updateBellBadge(); if(notifBarO
 function notifBarEl(){ return document.getElementById('notif-bar'); }
 function notifBarOpen(){ const b=notifBarEl(); return !!b && b.style.display!=='none'; }
 function updateBellBadge(){ const b=document.getElementById('tray-bell-badge'); if(!b) return; b.textContent=String(NOTIFS.length); b.style.display=NOTIFS.length?'':'none'; }
-function toggleNotifBar(){ const b=notifBarEl(); if(!b) return; if(notifBarOpen()){ hideNotifBar(); } else { hideCcPanel(); hideCalPopover(); renderNotifs(); b.style.display='block'; } }
+function toggleNotifBar(){ const b=notifBarEl(); if(!b) return; if(notifBarOpen()){ hideNotifBar(); } else { hideCcPanel(); renderNotifs(); b.style.display='block'; } }
 function hideNotifBar(){ const b=notifBarEl(); if(b) b.style.display='none'; }
 function renderNotifs(){
   const b=notifBarEl(); if(!b) return;
@@ -89,7 +89,7 @@ function renderConky(sys, ping){
   el.innerHTML='<div class="wg-head"><span>'+icon('gauge')+' CPU</span></div><div class="wg-big"><b id="ck-cpu-v">…</b></div><div class="sys-bar"><i id="ck-cpu" style="width:0%"></i></div><p class="wg-note">Simulated in-browser</p>';
   const mem=document.getElementById('wg-mem'); if(mem) mem.innerHTML='<div class="wg-head"><span>'+icon('gauge')+' Memory</span></div><div class="wg-big"><b id="ck-ram-v">…</b></div><div class="sys-bar"><i id="ck-ram" style="width:0%"></i></div><p class="wg-note">'+(performance.memory?'JS heap — real':'Simulated')+'</p>';
   const net=document.getElementById('wg-net'); if(net) net.innerHTML='<div class="wg-head"><span>'+icon('activity')+' Network</span></div>'+spark+'<p class="wg-note">Edge '+esc(sys&&sys.colo?sys.colo:'—')+' · '+esc(sys&&sys.country?sys.country:'—')+' · '+(ping==null?'…':ping+' ms')+'</p>';
-  const edge=document.getElementById('wg-edge'); if(edge) edge.innerHTML='<div class="ck-head"><span class="ck-dot"></span><span>Ciago Edge</span><span class="ck-live">LIVE</span></div><div class="wg-big"><b>'+esc(sys&&sys.colo?sys.colo:'—')+'</b></div><p class="wg-note">'+upCount+'/'+health.length+' services up</p>';
+  const gpu=document.getElementById('wg-gpu'); if(gpu) renderGpuCard(); if(!gpuLoading) loadGpuInfo();
   const cal=document.getElementById('widget-cal'); if(cal){ cal.onclick=()=>route('calendar'); cal.onkeydown=e=>{ if(e.key==='Enter') route('calendar'); }; }
 }
 async function refreshConky(){
@@ -122,8 +122,29 @@ let lastSys=null, wgTickN=0;
 function netSparkSVG(){
   if(pingHist.length<2) return '<span class="muted">collecting ping…</span>';
   const lo=Math.min.apply(null,pingHist), hi=Math.max.apply(null,pingHist), span=Math.max(5,hi-lo);
-  const pts=pingHist.map((p,i)=>{ const x=(i/(pingHist.length-1)*120).toFixed(1); const y=(30-((p-lo)/span)*26).toFixed(1); return x+','+y; }).join(' ');
-  return '<svg class="wg-spark" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pts+'" fill="none" stroke="#60CDFF" stroke-width="2"/></svg>';
+  const xy=pingHist.map((p,i)=>[+(i/(pingHist.length-1)*120).toFixed(1), +(50-((p-lo)/span)*44).toFixed(1)]);
+  const pts=xy.map(p=>p[0]+','+p[1]).join(' ');
+  const area='M'+xy[0][0]+',54 L'+xy.map(p=>p[0]+','+p[1]).join(' L')+' L'+xy[xy.length-1][0]+',54 Z';
+  return '<svg class="wg-spark" viewBox="0 0 120 54" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wg-spark-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#60CDFF" stop-opacity=".35"/><stop offset="1" stop-color="#60CDFF" stop-opacity="0"/></linearGradient></defs><path d="'+area+'" fill="url(#wg-spark-grad)"/><polyline points="'+pts+'" fill="none" stroke="#60CDFF" stroke-width="2"/></svg>';
+}
+let gpuInfo=null, gpuLoading=false;
+function renderGpuCard(){
+  const el=document.getElementById('wg-gpu'); if(!el) return;
+  el.innerHTML='<div class="wg-head"><span>'+icon('gauge')+' GPU</span></div><div class="wg-big"><b>'+esc(gpuInfo||'Checking…')+'</b></div><p class="wg-note">Utilisation not measurable in-browser</p>';
+}
+function loadGpuInfo(){
+  if(gpuLoading) return; gpuLoading=true;
+  const done=(txt)=>{ gpuInfo=txt; renderGpuCard(); };
+  try{
+    if(!navigator.gpu){ done('WebGPU unavailable'); return; }
+    navigator.gpu.requestAdapter().then(async ad=>{
+      if(!ad){ done('No adapter'); return; }
+      let info=null;
+      try{ info=ad.requestAdapterInfo?await ad.requestAdapterInfo():ad.info; }catch(e){}
+      const v=info&&info.vendor?info.vendor+' ':''; const d=info&&info.device?info.device:(info&&info.architecture?info.architecture:'GPU');
+      done((v+d).trim()||'GPU');
+    }).catch(()=>done('WebGPU unavailable'));
+  }catch(e){ done('WebGPU unavailable'); }
 }
 function tickWidgets(){
   const col=document.getElementById('widgets'); if(!col || col.style.display==='none') return;
@@ -145,7 +166,7 @@ async function loadData(){
 }
 function clock(){ try{ const now=new Date(); const c=$('#clock'); if(c){ const parts={}; new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Kolkata',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(now).forEach(x=>parts[x.type]=x.value); c.textContent=parts.month+' '+parts.day+'  '+parts.hour+':'+parts.minute; } updateWorldClocks(); }catch(e){ const c=$('#clock'); if(c) c.textContent = new Date().toLocaleString(); } }
 function istParts(){ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date()); const o={}; parts.forEach(x=>o[x.type]=+x.value); return o; }
-function updateWorldClocks(){ const el=document.getElementById('wc-times'); if(!el) return; const fmt=(tz)=>new Date().toLocaleTimeString('en-IN',{timeZone:tz,hour:'2-digit',minute:'2-digit',hour12:false}); el.innerHTML='<div class="wc-row"><span>Bengaluru (IST)</span><b>'+fmt('Asia/Kolkata')+'</b></div><div class="wc-row"><span>UTC</span><b>'+fmt('UTC')+'</b></div><div class="wc-row"><span>New York</span><b>'+fmt('America/New_York')+'</b></div>'; }
+function updateWorldClocks(){ const fmt=(tz)=>new Date().toLocaleTimeString('en-IN',{timeZone:tz,hour:'2-digit',minute:'2-digit',hour12:false}); const html='<div class="wc-row"><span>Bengaluru (IST)</span><b>'+fmt('Asia/Kolkata')+'</b></div><div class="wc-row"><span>UTC</span><b>'+fmt('UTC')+'</b></div><div class="wc-row"><span>New York</span><b>'+fmt('America/New_York')+'</b></div>'; const el=document.getElementById('wc-times'); if(el) el.innerHTML=html; const mc=document.getElementById('mc-wc'); if(mc) mc.innerHTML=html; }
 setInterval(clock, 10000);
 /* sound flag (Control Center + tray volume toggle) */
 function soundOn(){ return localStorage.getItem('ciago_sound')!=='0'; }
@@ -171,7 +192,7 @@ function applyDarkStyle(){
   if(cc.dark){ document.body.dataset.theme='matrix'; localStorage.setItem('ciago_theme','matrix'); }
   else { document.body.dataset.theme='fedora'; localStorage.setItem('ciago_theme','fedora'); }
 }
-function lockOS(){ hideCcPanel(); hideCalPopover(); hideAppGrid(); const desk=document.getElementById('desktop'); if(desk) desk.classList.remove('on'); showGdmLock(); }
+function lockOS(){ hideCcPanel(); hideAppGrid(); const desk=document.getElementById('desktop'); if(desk) desk.classList.remove('on'); showGdmLock(); }
 function showGdmLock(){
   const now=new Date();
   const c=document.getElementById('lock-clock'); if(c) c.textContent=now.toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:false});
@@ -395,13 +416,13 @@ function showLock(){ $('#boot').style.display='none'; const l=$('#lock'); l.styl
 function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').style.display='none'; $('#desktop').classList.add('on'); clock(); updateTray();
   const ts=$('#task-start'); if(ts) ts.onclick=()=>toggleAppGrid();
   const tsearch=$('#task-search'); if(tsearch) tsearch.onclick=()=>openSpotlight();
-  const ck=$('#clock'); if(ck) ck.onclick=e=>{ e.stopPropagation(); toggleCalPopover(); };
+  const ck=$('#clock'); if(ck) ck.onclick=e=>{ e.stopPropagation(); route('calendar'); };
   const tv=$('#tray-vol'); if(tv) tv.onclick=e=>{ e.stopPropagation(); setSound(!soundOn()); };
   const tray=$('#tray'); if(tray) tray.addEventListener('click', e=>{ if(e.target.closest('#tray-vol')) return; toggleCcPanel(); });
   const bell=$('#tray-bell'); if(bell){ const bi=$('#tray-bell-ico'); if(bi) bi.innerHTML=icon('bell'); bell.onclick=e=>{ e.stopPropagation(); toggleNotifBar(); }; }
   updateBellBadge();
   buildDock(); renderDesktopIcons(); updateTaskbar();
-  const cp=$('#task-copilot'); if(cp) cp.onclick=e=>{ e.stopPropagation(); hideCcPanel(); hideCalPopover(); toggleCopilot(); };
+  const cp=$('#task-copilot'); if(cp) cp.onclick=e=>{ e.stopPropagation(); hideCcPanel(); toggleCopilot(); };
   syncModePill();
   if(whatsnewOn()) renderWhatsNew();
   renderWidgets();
@@ -431,36 +452,7 @@ let __hotTimer=null;
 const __hot=document.getElementById('hot-corner');
 if(__hot){ __hot.addEventListener('mouseenter',()=>{ __hotTimer=setTimeout(()=>{ const desk=document.getElementById('desktop'); if(desk&&desk.classList.contains('on')) toggleAppGrid(); },350); }); __hot.addEventListener('mouseleave',()=>{ if(__hotTimer){ clearTimeout(__hotTimer); __hotTimer=null; } }); }
 document.addEventListener('keydown', e=>{ if($('#lock').style.display!=='none' && e.key==='Enter') enterOS('recruiter'); });
-/* ---------- Calendar + world clocks + notifications popover (clock pill) ---------- */
-function calPopoverEl(){ return document.getElementById('cal-popover'); }
-function calPopoverOpen(){ const p=calPopoverEl(); return !!p && p.style.display!=='none'; }
-function toggleCalPopover(){ const p=calPopoverEl(); if(!p) return; if(calPopoverOpen()){ hideCalPopover(); } else { hideCcPanel(); renderCalPopover(); p.style.display='block'; } }
-function hideCalPopover(){ const p=calPopoverEl(); if(p) p.style.display='none'; }
-function renderCalPopover(){
-  const p=calPopoverEl(); if(!p) return;
-  const t=istParts();
-  const now=new Date();
-  const weekday=now.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',weekday:'long'});
-  const monthLong=new Date(t.year, t.month-1, 1).toLocaleString('en-IN',{month:'long'});
-  const first=new Date(t.year, t.month-1, 1); const startDow=first.getDay();
-  const days=new Date(t.year, t.month, 0).getDate(); const prevDays=new Date(t.year, t.month-1, 0).getDate();
-  let cells=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>'<span class="wd">'+d+'</span>').join('');
-  for(let i=0;i<startDow;i++) cells+='<span class="oth">'+(prevDays-startDow+1+i)+'</span>';
-  for(let d=1;d<=days;d++) cells+='<span class="'+(d===t.day?'today':'')+'">'+d+'</span>';
-  const total=startDow+days; for(let i=total;i<42;i++) cells+='<span class="oth">'+(i-total+1)+'</span>';
-  p.innerHTML='<div class="cal-pop"><div class="cal-right"><div class="cal-date">'+esc(weekday)+'</div><div class="cal-big">'+monthLong+' '+t.day+' '+t.year+'</div>'
-    +'<div class="cal-grid">'+cells+'</div>'
-    +'<div class="cal-today-row"><b>Today</b><span>No Events</span></div>'
-    +'<div id="wc-times" style="display:none"></div>'
-    +'<div class="cal-actions"><button id="cal-wc">Add World Clocks…</button><button id="cal-wx">Select Weather Location…</button></div>'
-    +'<p id="cal-wx-line" class="muted" style="display:none">Bengaluru — 28°C, clear (demo weather).</p>'
-    +'</div></div>';
-  updateWorldClocks();
-  const wcBtn=p.querySelector('#cal-wc');
-  wcBtn.onclick=()=>{ const w=p.querySelector('#wc-times'); const show=w.style.display==='none'; w.style.display=show?'':'none'; wcBtn.textContent=show?'Hide World Clocks…':'Add World Clocks…'; };
-  p.querySelector('#cal-wx').onclick=()=>{ const l=p.querySelector('#cal-wx-line'); l.style.display=l.style.display==='none'?'':'none'; };
-}
-document.addEventListener('click', e=>{ const p=calPopoverEl(); if(p && p.style.display!=='none' && !p.contains(e.target) && !e.target.closest('#clock')) hideCalPopover(); const cp=document.getElementById('copilot-popover'); if(cp && cp.style.display==='block' && !cp.contains(e.target) && !e.target.closest('#task-copilot')) cp.style.display='none'; });
+document.addEventListener('click', e=>{ const cp=document.getElementById('copilot-popover'); if(cp && cp.style.display==='block' && !cp.contains(e.target) && !e.target.closest('#task-copilot')) cp.style.display='none'; });
 
 /* ---------- Persistent ~/Desktop store (synced with Files + Terminal) ---------- */
 const DESK_KEY='ciago_desktop';
@@ -632,8 +624,8 @@ function ctxMenuAction(a){
 document.addEventListener('contextmenu', e=>{
   const main=document.getElementById('main');
   if(!main||!main.contains(e.target)) return;
-  if(e.target.closest('.window')||e.target.closest('#dock')||e.target.closest('#topbar')||e.target.closest('#cc-panel')||e.target.closest('#cal-popover')||e.target.closest('#app-grid')||e.target.closest('#desktop-icons')) return;
-  e.preventDefault(); hideCcPanel(); hideCalPopover(); openCtxMenu(e.clientX, e.clientY);
+  if(e.target.closest('.window')||e.target.closest('#dock')||e.target.closest('#topbar')||e.target.closest('#cc-panel')||e.target.closest('#app-grid')||e.target.closest('#desktop-icons')) return;
+  e.preventDefault(); hideCcPanel(); openCtxMenu(e.clientX, e.clientY);
 });
 document.addEventListener('click', e=>{ const m=ctxMenuEl(); if(m&&m.classList.contains('open')&&!m.contains(e.target)) hideCtxMenu(); const im=iconMenuEl(); if(im&&im.classList.contains('open')&&!im.contains(e.target)) hideIconMenu(); if(!e.target.closest('.dicon')) document.querySelectorAll('.dicon.sel').forEach(x=>x.classList.remove('sel')); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ hideIconMenu(); hideCtxMenu(); } });
@@ -712,7 +704,7 @@ function syncDockDots(){
   });
 }
 function updateTaskbar(){ syncDockDots(); }
-function showPowerSplash(){ const s=document.getElementById('power-splash'); if(!s) return; hideAppGrid(); hideCcPanel(); hideCalPopover(); hideNotifBar();
+function showPowerSplash(){ const s=document.getElementById('power-splash'); if(!s) return; hideAppGrid(); hideCcPanel(); hideNotifBar();
   s.innerHTML='<div class="pw-inner"><img src="icons/ciago-os-logo.png" alt="Ciago OS"><h2>Powering Down…</h2><p class="muted">Saving your session…</p></div>'; s.style.display='flex';
   setTimeout(()=>{ if(s.style.display==='none') return; s.innerHTML='<div class="pw-inner"><img src="icons/ciago-os-logo.png" alt="Ciago OS"><h2>Ciago OS is off.</h2><p>Your progress is saved on this device.</p><button class="btn" onclick="location.reload()">Power on again</button> <button class="btn ghost" id="pw-back">Back to desktop</button></div>'; const b=s.querySelector('#pw-back'); if(b) b.onclick=()=>{ s.style.display='none'; }; }, 1400); }
 const DOCK_ICONS={home:'files',terminal:'terminal',calc:'calc',notes:'notes',calendar:'calendar',monitor:'monitor',music:'music',contact:'avatar'};
@@ -731,38 +723,40 @@ let RECENT=[];
 try{ RECENT=JSON.parse(localStorage.getItem('ciago_recent')||'[]'); }catch(e){ RECENT=[]; }
 function pushRecent(kind, label, slug){ RECENT=RECENT.filter(r=>!(r.kind===kind&&r.label===label)); RECENT.unshift({kind:kind,label:label,slug:slug}); RECENT=RECENT.slice(0,6); try{ localStorage.setItem('ciago_recent', JSON.stringify(RECENT)); }catch(e){} }
 function openRecent(r){ if(r.kind==='project'){ openProject(r.slug); } else if(r.slug==='resume'){ openResume(); } else if(r.slug==='guestbook'){ openGuestbook(); } else { openFiles('/home/anuj'); } }
+let RECENT_APPS=[];
+try{ RECENT_APPS=JSON.parse(localStorage.getItem('ciago_recent_apps')||'[]'); }catch(e){ RECENT_APPS=[]; }
+function pushRecentApp(id){ const a=AG_APPS.find(x=>x[1]===id); if(!a) return; RECENT_APPS=RECENT_APPS.filter(x=>x!==id); RECENT_APPS.unshift(id); RECENT_APPS=RECENT_APPS.slice(0,8); try{ localStorage.setItem('ciago_recent_apps', JSON.stringify(RECENT_APPS)); }catch(e){} }
 function appGridEl(){ return document.getElementById('app-grid'); }
 function appGridOpen(){ const g=appGridEl(); return !!g && g.classList.contains('open'); }
 function toggleAppGrid(){ const g=appGridEl(); if(!g) return; if(appGridOpen()){ hideAppGrid(); } else { renderAppGrid(); g.classList.add('open'); g.style.display='flex'; const dk=document.getElementById('taskbar'); if(dk) dk.classList.add('taskbar-on-top'); const inp=document.getElementById('ag-input'); if(inp){ inp.value=''; inp.focus(); } } }
 function hideAppGrid(){ const g=appGridEl(); if(g){ g.classList.remove('open'); g.style.display='none'; } const dk=document.getElementById('taskbar'); if(dk) dk.classList.remove('taskbar-on-top'); }
 function renderAppGrid(){
   const g=appGridEl(); if(!g) return;
+  const sorted=[...AG_APPS].sort((a,b)=>a[0].localeCompare(b[0]));
+  let azHtml='', curL='';
+  sorted.forEach(([l,id,key])=>{ const L=l[0].toUpperCase(); if(L!==curL){ curL=L; azHtml+='<div class="ag-az-h">'+L+'</div>'; } const ico=key==='avatar'?'<img class="ag-avatar ag-az-av" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(key); azHtml+='<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+l+'</span></button>'; });
   const pinnedTiles=AG_PINNED.map(id=>{ const a=AG_APPS.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-tile" data-open="'+id+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
-  const appTiles=AG_APPS.map(([l,id,key])=>{ const ico=key==='avatar'?'<img class="ag-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(key); return '<button class="ag-tile" data-open="'+id+'">'+ico+'<span>'+l+'</span></button>'; }).join('');
-  const recentRows=RECENT.map((r,i)=>{ const ico=r.kind==='project'?aeroIcon('projects'):aeroIcon('doc'); return '<button class="ag-recent-row" data-i="'+i+'">'+ico+'<span><b>'+esc(r.label)+'</b><em>'+(r.kind==='project'?'Project':'File')+'</em></span></button>'; }).join('');
-  g.innerHTML='<div class="ag-panel">'
-    +'<div class="ag-search"><input id="ag-input" placeholder="Type here to search" aria-label="Search applications"></div>'
-    +'<h3 class="ag-h">Pinned <button class="ag-all-btn" id="ag-all-btn">All apps \u203a</button></h3><div class="ag-grid" id="ag-pinned">'+pinnedTiles+'</div>'
-    +'<div id="ag-all" hidden><h3 class="ag-h">All Applications</h3><div class="ag-grid" id="ag-apps">'+appTiles+'</div></div>'
-    +'<div id="ag-rec">'
-    +(recentRows?'<h3 class="ag-h">Recommended</h3><div class="ag-recent">'+recentRows+'</div>':'<h3 class="ag-h">Recommended</h3><p class="muted">Open an app or a file and it will show up here.</p>')
-    +'</div>'
+  const recentRows=RECENT_APPS.map(id=>{ const a=AG_APPS.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar ag-az-av" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
+  g.innerHTML='<div class="ag-panel ag-launch-panel">'
+    +'<div class="ag-launch">'
+    +'<div class="ag-az"><div class="ag-search"><input id="ag-input" placeholder="Search" aria-label="Search applications"></div><div class="ag-az-list" id="ag-az-list">'+azHtml+'</div></div>'
+    +'<div class="ag-right"><h3 class="ag-h">Pinned Apps</h3><div class="ag-grid" id="ag-pinned">'+pinnedTiles+'</div>'
+    +'<h3 class="ag-h">Recent Apps</h3>'+(recentRows?'<div class="ag-recent-apps">'+recentRows+'</div>':'<p class="muted">Open an app and it will show up here.</p>')
+    +'</div></div>'
     +'<div class="ag-foot"><div class="ag-user"><img src="icons/adwaita/avatar-anuj.jpg" alt="Anuj Kumar Tiwari"><div><b>'+esc(D.profile.name||'Anuj Kumar Tiwari')+'</b><span>'+esc((D.profile.title||'Software Engineer')+' \u00b7 '+(D.profile.location||'Bangalore, India'))+'</span></div></div>'
     +'<div class="ag-foot-btns"><button id="ag-settings-btn" title="Settings" aria-label="Settings">'+icon('gear')+'</button><button class="ag-pw" data-pw="shutdown" title="Shut down" aria-label="Shut down">'+icon('power')+'</button><button class="ag-pw" data-pw="restart" title="Restart" aria-label="Restart">'+icon('refresh')+'</button><button class="ag-pw" data-pw="lock" title="Lock" aria-label="Lock">'+icon('lock')+'</button></div></div>'
     +'</div>';
-  g.querySelectorAll('.ag-tile[data-open]').forEach(b=>b.onclick=()=>{ hideAppGrid(); route(b.dataset.open); });
-  g.querySelectorAll('.ag-recent-row').forEach(b=>b.onclick=()=>{ hideAppGrid(); openRecent(RECENT[+b.dataset.i]); });
+  g.querySelectorAll('.ag-tile[data-open], .ag-az-row[data-open]').forEach(b=>b.onclick=()=>{ hideAppGrid(); route(b.dataset.open); });
   g.querySelectorAll('.ag-pw').forEach(b=>b.onclick=()=>{ const pw=b.dataset.pw; if(pw==='shutdown'){ hideAppGrid(); route('shutdown'); } else if(pw==='restart'){ location.reload(); } else if(pw==='lock'){ lockOS(); } });
   const setBtn=g.querySelector('#ag-settings-btn');
   if(setBtn) setBtn.onclick=()=>{ hideAppGrid(); route('settings'); };
-  const allBtn=g.querySelector('#ag-all-btn'), allSec=g.querySelector('#ag-all'), pinned=g.querySelector('#ag-pinned'), rec=g.querySelector('#ag-rec');
-  if(allBtn) allBtn.onclick=()=>{ const show=allSec.hidden; allSec.hidden=!show; pinned.style.display=show?'none':''; rec.style.display=show?'none':''; allBtn.textContent=show?'\u2039 Pinned':'All apps \u203a'; };
   const inp=g.querySelector('#ag-input');
-  inp.oninput=()=>{ const q=inp.value.toLowerCase(); if(q && allSec.hidden){ allSec.hidden=false; pinned.style.display='none'; rec.style.display='none'; allBtn.textContent='\u2039 Pinned'; } g.querySelectorAll('#ag-apps .ag-tile, #ag-pinned .ag-tile').forEach(t=>{ t.style.display=t.textContent.toLowerCase().includes(q)?'':'none'; }); };
-  inp.onkeydown=e=>{ if(e.key==='Enter'){ const first=g.querySelector('#ag-apps .ag-tile:not([style*="none"])'); if(first){ hideAppGrid(); route(first.dataset.open); } } };
+  inp.oninput=()=>{ const q=inp.value.toLowerCase(); const list=g.querySelector('#ag-az-list'); list.querySelectorAll('.ag-az-row').forEach(r=>{ r.style.display=(!q||r.textContent.toLowerCase().includes(q))?'':'none'; }); list.querySelectorAll('.ag-az-h').forEach(h=>{ let n=h.nextElementSibling, vis=false; while(n&&!n.classList.contains('ag-az-h')){ if(n.style.display!=='none'){ vis=true; break; } n=n.nextElementSibling; } h.style.display=vis?'':'none'; }); };
+  inp.onkeydown=e=>{ if(e.key==='Enter'){ const first=g.querySelector('#ag-az-list .ag-az-row:not([style*="none"])'); if(first){ hideAppGrid(); route(first.dataset.open); } } };
 }
 document.addEventListener('click', e=>{ const g=appGridEl(); if(g && g.classList.contains('open') && e.target===g) hideAppGrid(); });
 function route(id){
+  if(AG_APPS.some(a=>a[1]===id)) pushRecentApp(id);
   if(id==='terminal') return openTerminal();
   if(id==='files'||id==='home') return openFiles('/home/anuj');
   if(id==='projects-folder') return openFiles('/home/anuj/projects');
@@ -787,7 +781,7 @@ function route(id){
 $('#task-search').onclick=()=>openSpotlight();
 document.addEventListener('keydown', e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){ e.preventDefault(); openSpotlight(); }
-  if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideCalPopover(); hideAppGrid(); hideNotifBar(); closeQuickLook(); }
+  if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); }
 });
 $('#search-overlay').addEventListener('click', e=>{ if(e.target.id==='search-overlay') e.target.classList.remove('on'); });
 /* Clicking anywhere outside the quick-settings panel closes it (tray clicks toggle it instead).
@@ -1024,6 +1018,18 @@ function isDirItem(f, path){
   if((extraFolders[path]||[]).includes(f)) return true;
   return Object.prototype.hasOwnProperty.call(VFS, path+'/'+f);
 }
+function previewFolder(win, label, path){
+  const pane=win.querySelector('#file-preview'); if(!pane) return;
+  pane.hidden=false;
+  const items=fileList(path).concat(extraFolders[path]||[]);
+  const rows=[['Type','Folder'],['Items',items.length+(items.length===1?' item':' items')],['Path',path],['Modified','Today'],['Git Status','<span class="pv-gitdot"></span> main'],['Permissions','drwxr-xr-x']];
+  pane.innerHTML='<div class="pv-head"><span class="pv-ico">'+icon('folder')+'</span><div><b>'+esc(label)+'</b><span>Folder \u2014 '+items.length+' items</span></div></div>'
+    +'<h3>Information</h3><div class="pv-info">'+rows.map(([k,v])=>'<div class="pv-row"><span>'+k+'</span><span>'+v+'</span></div>').join('')+'</div>'
+    +'<h3>Quick Actions</h3><div class="pv-actions"><button class="btn small" data-act="open">Open</button><button class="btn small" data-act="term">Open in Terminal</button></div>'
+    +'<p class="pv-hint">Double-click to open</p>';
+  pane.querySelector('[data-act="open"]').onclick=()=>renderFiles(win, path);
+  pane.querySelector('[data-act="term"]').onclick=()=>openTerminal();
+}
 function renderFilesBody(win, path){
   const body = win.querySelector('.win-body');
   const isThisPC = path==='thispc';
@@ -1036,7 +1042,7 @@ function renderFilesBody(win, path){
   else addr='<button data-addr="/home/anuj">Home</button>' + segs.map((sg,i)=>'<span class="fe-sep">›</span><button data-addr="'+esc('/home/anuj/'+segs.slice(0,i+1).join('/'))+'">'+esc(sg)+'</button>').join('');
   const gridItems = items.map(f=>{ const isDir=isDirItem(f, path); return '<button class="file-item" data-f="'+esc(f)+'"><span class="ico">'+(isDir?icon('folder'):(f.endsWith('.pdf')?icon('doc'):icon('file')))+'</span><span class="nm">'+esc(f)+(f.startsWith('.')?' (hidden)':'')+'</span></button>'; }).join('');
   const thispc = '<div class="fe-sec"><div class="fe-sec-h">Devices and Drives</div><div class="fe-drive"><span class="fe-drive-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><line x1="10" y1="12" x2="19" y2="12"/></svg></span><span class="fe-drive-txt"><b>Browser storage</b><i class="fe-drive-bar"><i data-storage-bar style="width:0%"></i></i><em data-storage>Checking storage…</em></span></div></div>'
-    +'<div class="fe-sec"><div class="fe-sec-h">User Folders</div><div class="file-grid">'
+    +'<div class="fe-sec"><div class="fe-sec-h">User Folders</div><div class="file-grid fe-userfolders">'
     +[['Home','/home/anuj'],['Projects','/home/anuj/projects'],['Desktop','/home/anuj/Desktop'],['Experience','/home/anuj/experience'],['Skills','/home/anuj/skills']].map(([l,p])=>'<button class="file-item" data-nav-p="'+esc(p)+'"><span class="ico">'+icon('folder')+'</span><span class="nm">'+l+'</span></button>').join('')
     +'<button class="file-item" data-nav-resume="1"><span class="ico">'+icon('doc')+'</span><span class="nm">Anuj_Resume.pdf</span></button></div></div>';
   body.innerHTML = '<div class="file-layout"><nav class="sidebar" aria-label="File locations"><div class="sb-h">Quick Access</div>'
@@ -1064,8 +1070,8 @@ function renderFilesBody(win, path){
   body.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>renderFiles(win, b.dataset.p));
   body.querySelectorAll('[data-thispc]').forEach(b=>b.onclick=()=>renderFiles(win,'thispc'));
   body.querySelectorAll('[data-trash]').forEach(b=>b.onclick=()=>openTrash());
-  body.querySelectorAll('[data-nav-p]').forEach(b=>b.onclick=()=>renderFiles(win, b.dataset.navP));
-  body.querySelectorAll('[data-nav-resume]').forEach(b=>b.onclick=()=>openResume());
+  body.querySelectorAll('[data-nav-p]').forEach(b=>{ b.onclick=()=>{ body.querySelectorAll('.file-item').forEach(x=>x.classList.toggle('selected', x===b)); const sel=body.querySelector('.fe-sel'); if(sel) sel.textContent=b.querySelector('.nm').textContent; previewFolder(win, b.querySelector('.nm').textContent, b.dataset.navP); }; b.ondblclick=()=>renderFiles(win, b.dataset.navP); });
+  body.querySelectorAll('[data-nav-resume]').forEach(b=>{ b.onclick=()=>{ body.querySelectorAll('.file-item').forEach(x=>x.classList.toggle('selected', x===b)); const sel=body.querySelector('.fe-sel'); if(sel) sel.textContent='Anuj_Resume.pdf'; renderPreview(win, 'Anuj_Resume.pdf', '/home/anuj'); }; b.ondblclick=()=>openResume(); });
   const search=body.querySelector('#fe-search');
   if(search) search.oninput=()=>{ const q=search.value.toLowerCase(); body.querySelectorAll('.file-grid .file-item').forEach(it=>{ it.style.display=it.textContent.toLowerCase().includes(q)?'':'none'; }); };
   const cmdNew=body.querySelector('[data-cmd="new"]');
@@ -1328,7 +1334,7 @@ function openCalendar(){
     +'<p class="macal-side-h">Today</p>'
     +'<p class="macal-big">'+today.d+'</p>'
     +'<p class="macal-todayline">'+new Date(Date.UTC(today.y,today.m,today.d)).toLocaleDateString('en-IN',{weekday:'long',month:'long',day:'numeric',year:'numeric',timeZone:'UTC'})+'</p>'
-    +'<p class="muted">No events scheduled — this calendar has no events stored.</p></aside>'
+    +'<p class="muted">No events scheduled — this calendar has no events stored.</p><p class="macal-side-h">World Clocks</p><div id="mc-wc"></div></aside>'
     +'<div class="macal-main"><div class="macal-bar">'
     +'<button class="btn small" id="mc-prev" aria-label="Previous month">‹</button>'
     +'<button class="btn small" id="mc-next" aria-label="Next month">›</button>'
@@ -1336,6 +1342,7 @@ function openCalendar(){
     +'<button class="btn small ghost" id="mc-today">Today</button>'
     +'<span class="macal-views"><button data-v="month" class="on">Month</button><button data-v="week">Week</button></span>'
     +'</div><div id="mc-grid"></div><div class="macal-detail" id="mc-detail"></div></div></div>';
+  updateWorldClocks();
   const renderDetail=()=>{
     const dt=new Date(Date.UTC(sel.y,sel.m,sel.d));
     const label=dt.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
@@ -1436,7 +1443,9 @@ function openMonitor(){
     if(q) rows=rows.filter(r=>r.name.toLowerCase().includes(q));
     rows.sort((a,c)=>{ const k=sortKey==='name'?a.name.localeCompare(c.name):a[sortKey]-c[sortKey]; return k*sortDir; });
     const rowsEl=b.querySelector('#tm-rows');
-    rowsEl.innerHTML=rows.map(r=>'<tr data-id="'+esc(r.id)+'" class="'+(selId===r.id?'sel':'')+'"><td>'+esc(r.name)+'</td><td>'+r.cpu.toFixed(1)+'%</td><td>'+r.mem.toFixed(1)+'%</td><td>'+r.disk.toFixed(1)+'%</td><td>'+r.net.toFixed(1)+' Mbps</td><td>Running</td></tr>').join('')||'<tr><td colspan="6" class="muted">No windows open.</td></tr>';
+    let rowsHtml=rows.map(r=>'<tr data-id="'+esc(r.id)+'" class="'+(selId===r.id?'sel':'')+'"><td>'+esc(r.name)+'</td><td>'+r.cpu.toFixed(1)+'%</td><td>'+r.mem.toFixed(1)+'%</td><td>'+r.disk.toFixed(1)+'%</td><td>'+r.net.toFixed(1)+' Mbps</td><td>Running</td></tr>').join('');
+    if(rows.length<3) rowsHtml+='<tr class="tm-hint"><td colspan="6" class="muted">Open an app or a window and it will show up here as a process.</td></tr>';
+    rowsEl.innerHTML=rowsHtml||'<tr><td colspan="6" class="muted">No windows open.</td></tr>';
     rowsEl.querySelectorAll('tr[data-id]').forEach(tr=>{
       tr.onclick=()=>{ selId=tr.dataset.id; renderProcs(); };
       tr.ondblclick=()=>{ focusWin(tr.dataset.id); };

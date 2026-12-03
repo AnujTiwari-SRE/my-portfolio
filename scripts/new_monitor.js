@@ -44,7 +44,9 @@ function openMonitor(){
     if(q) rows=rows.filter(r=>r.name.toLowerCase().includes(q));
     rows.sort((a,c)=>{ const k=sortKey==='name'?a.name.localeCompare(c.name):a[sortKey]-c[sortKey]; return k*sortDir; });
     const rowsEl=b.querySelector('#tm-rows');
-    rowsEl.innerHTML=rows.map(r=>'<tr data-id="'+esc(r.id)+'" class="'+(selId===r.id?'sel':'')+'"><td>'+esc(r.name)+'</td><td>'+r.cpu.toFixed(1)+'%</td><td>'+r.mem.toFixed(1)+'%</td><td>'+r.disk.toFixed(1)+'%</td><td>'+r.net.toFixed(1)+' Mbps</td><td>Running</td></tr>').join('')||'<tr><td colspan="6" class="muted">No windows open.</td></tr>';
+    let rowsHtml=rows.map(r=>'<tr data-id="'+esc(r.id)+'" class="'+(selId===r.id?'sel':'')+'"><td>'+esc(r.name)+'</td><td>'+r.cpu.toFixed(1)+'%</td><td>'+r.mem.toFixed(1)+'%</td><td>'+r.disk.toFixed(1)+'%</td><td>'+r.net.toFixed(1)+' Mbps</td><td>Running</td></tr>').join('');
+    if(rows.length<3) rowsHtml+='<tr class="tm-hint"><td colspan="6" class="muted">Open an app or a window and it will show up here as a process.</td></tr>';
+    rowsEl.innerHTML=rowsHtml||'<tr><td colspan="6" class="muted">No windows open.</td></tr>';
     rowsEl.querySelectorAll('tr[data-id]').forEach(tr=>{
       tr.onclick=()=>{ selId=tr.dataset.id; renderProcs(); };
       tr.ondblclick=()=>{ focusWin(tr.dataset.id); };
