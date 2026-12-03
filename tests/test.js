@@ -242,6 +242,7 @@ describe('instruction.txt inside the OS', () => {
     for (const needle of ['help', 'whoami', 'neofetch', 'open 2', 'scheduler', 'ls -a', 'cat .flag.txt', 'HACKER MODE', 'defend', 'block 203.0.113.7', '$4.40 hybrid vs $7.20 all-cloud', '38.9% saving', 'Ctrl+K', 'Background style', 'Matrix Rain', 'Anuj_Resume.pdf']) {
       assert.ok(txt.includes(needle), `instruction.txt is missing: ${needle}`);
     }
+    assert.ok(js.includes("['terminal','projects','scheduler','opensource','settings','calc','calculator','notes','calendar','monitor','search','music','control','readme'].includes(q)"), 'terminal `open` routes known app ids — open monitor works');
     // One how-to-play line per project, same wording as the project windows.
     for (const line of ['Click Match on a profile', 'Pick a symptom, click Run diagnosis', 'Change a Local value', 'credits drop 100 → 75', 'Create VM Instance', 'Pick a skill to see what it does', 'cart total updates in ₹', 'taller = more contributions']) {
       assert.ok(txt.includes(line), `instruction.txt is missing project line: ${line}`);
@@ -2198,6 +2199,10 @@ describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Setti
       assert.ok(js.includes(id), `renderConky must fill the ${id} card`);
     }
     assert.ok(js.includes('pingHist'), 'the Network widget keeps a live ping history for its sparkline');
+    assert.ok(js.includes('function netSparkSVG()'), 'the sparkline is built by a shared helper');
+    assert.ok(js.includes('Math.max(5,hi-lo)'), 'the sparkline scales to the values actually in the history — no flat line for slow pings');
+    assert.ok(js.includes("fetch('/api/os/ip',{cache:'no-store'})"), 'tickWidgets measures a real round-trip ping every 10s for the sparkline');
+    assert.ok(js.includes('sv.outerHTML=netSparkSVG()'), 'the live ping redraws only the Network card');
     assert.ok(css.includes('#widgets{position:fixed;right:14px;top:50px;width:320px;z-index:5;display:grid;grid-template-columns:1fr 1fr;'), 'widgets are a 2-column grid');
     assert.ok(css.includes('border-radius:18px'), 'widget cards use the mac 18px radius');
     assert.ok(css.includes('.wg-big{font-size:20px'), 'widget cards show a big value');

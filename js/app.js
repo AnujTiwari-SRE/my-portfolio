@@ -84,7 +84,8 @@ function renderConky(sys, ping){
   if(ping!=null){ if(pingHist.length===0) pingHist.push(ping); pingHist.push(ping); if(pingHist.length>30) pingHist.shift(); }
   const health=(sys&&sys.health)||[];
   const upCount=health.filter(h=>h.status==='up').length;
-  const spark=pingHist.length>1?'<svg class="wg-spark" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pingHist.map((p,i)=>{ const x=i/(pingHist.length-1)*120; const y=34-Math.min(32, p/10); return x.toFixed(1)+','+y.toFixed(1); }).join(' ')+'" fill="none" stroke="#60CDFF" stroke-width="2"/></svg>':'<span class="muted">collecting ping…</span>';
+  lastSys=sys;
+  const spark=netSparkSVG();
   el.innerHTML='<div class="wg-head"><span>'+icon('gauge')+' CPU</span></div><div class="wg-big"><b id="ck-cpu-v">…</b></div><div class="sys-bar"><i id="ck-cpu" style="width:0%"></i></div><p class="wg-note">Simulated in-browser</p>';
   const mem=document.getElementById('wg-mem'); if(mem) mem.innerHTML='<div class="wg-head"><span>'+icon('gauge')+' Memory</span></div><div class="wg-big"><b id="ck-ram-v">…</b></div><div class="sys-bar"><i id="ck-ram" style="width:0%"></i></div><p class="wg-note">'+(performance.memory?'JS heap — real':'Simulated')+'</p>';
   const net=document.getElementById('wg-net'); if(net) net.innerHTML='<div class="wg-head"><span>'+icon('activity')+' Network</span></div>'+spark+'<p class="wg-note">Edge '+esc(sys&&sys.colo?sys.colo:'—')+' · '+esc(sys&&sys.country?sys.country:'—')+' · '+(ping==null?'…':ping+' ms')+'</p>';
@@ -117,6 +118,13 @@ function renderWidgetMusic(){
 }
 let wgCpu=32;
 let pingHist=[];
+let lastSys=null, wgTickN=0;
+function netSparkSVG(){
+  if(pingHist.length<2) return '<span class="muted">collecting ping…</span>';
+  const lo=Math.min.apply(null,pingHist), hi=Math.max.apply(null,pingHist), span=Math.max(5,hi-lo);
+  const pts=pingHist.map((p,i)=>{ const x=(i/(pingHist.length-1)*120).toFixed(1); const y=(30-((p-lo)/span)*26).toFixed(1); return x+','+y; }).join(' ');
+  return '<svg class="wg-spark" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pts+'" fill="none" stroke="#60CDFF" stroke-width="2"/></svg>';
+}
 function tickWidgets(){
   const col=document.getElementById('widgets'); if(!col || col.style.display==='none') return;
   wgCpu=Math.max(5,Math.min(92,wgCpu+(Math.random()-0.5)*18));
@@ -127,6 +135,7 @@ function tickWidgets(){
   if(c) c.style.width=wgCpu+'%'; if(cv) cv.textContent=Math.round(wgCpu)+'%';
   const r=document.getElementById('ck-ram'), rv=document.getElementById('ck-ram-v');
   if(r) r.style.width=ram+'%'; if(rv) rv.textContent=ram+'%';
+  if(++wgTickN%5===0){ const t0=performance.now(); fetch('/api/os/ip',{cache:'no-store'}).then(()=>{ const p=Math.round(performance.now()-t0); pingHist.push(p); if(pingHist.length>30) pingHist.shift(); const net=document.getElementById('wg-net'); if(net){ const sv=net.querySelector('.wg-spark'); if(sv) sv.outerHTML=netSparkSVG(); const nt=net.querySelector('.wg-note'); if(nt&&lastSys) nt.textContent='Edge '+(lastSys.colo||'—')+' · '+(lastSys.country||'—')+' · '+p+' ms'; } }).catch(()=>{}); }
 }
 function renderWidgets(){ renderWidgetCal(); renderWidgetMusic(); refreshConky(); }
 async function loadData(){
@@ -2118,7 +2127,7 @@ function runCmd(out, raw){
       if(!fileList(listPath).includes(f)){ print(out,'<span class="err">cat: '+esc(arg)+': No such file</span>\n'); break; } print(out, esc(fileContent(f,listPath))+'\n'); break; }
     case 'tree': { const desk=deskList('/home/anuj/Desktop'); const deskTree=desk.length?'\n├── Desktop/\n'+desk.map((n,i)=>'│   '+(i===desk.length-1?'└── ':'├── ')+n+(DESK.dirs['/home/anuj/Desktop/'+n]?'/':'')).join('\n'):''; print(out,'/home/anuj\n├── about.txt\n├── instruction.txt\n├── experience.log\n├── skills.json\n├── stats.txt\n├── education.txt\n├── contact.txt\n├── resume.md\n├── Anuj_Resume.pdf\n├── .flag.txt\n├── projects/\n│   '+D.projects.map(x=>'├── '+x.slug+'.md').join('\n│   ')+'\n├── experience/\n│   ├── jio.log\n│   ├── microtex.log\n│   └── synapsesphere.log\n├── skills/\n│   ├── languages.txt\n│   └── tools.txt'+deskTree+'\n'); break; }
     case 'projects': print(out,'projects/\n'+D.projects.map(x=>'['+x.id+'] '+x.name+'  '+x.tagline+'  '+x.stack.join(' · ')).join('\n')+'\nTo play one: type open 2 — then pick a symptom and click Run diagnosis. Or click Projects in the dock → Open interactive →\n'); break;
-    case 'open': { const q=(arg||'').toLowerCase(); const pr=D.projects.find(x=>String(x.id)===q||x.slug===q||x.name.toLowerCase()===q); if(pr){ openProject(pr.slug); print(out,'Opened '+pr.name+' in a window.\n'); } else if(q==='resume'){ openResume(); print(out,'Opened resume.\n'); } else if(q==='about'){ route('about'); print(out,'Opened About.\n'); } else if(q==='contact'){ openContact(); print(out,'Opened Contact.\n'); } else if(q==='files'||q==='home'){ openFiles('/home/anuj'); print(out,'Opened Files.\n'); } else { print(out,'usage: open &lt;id|name&gt; — try: open 1, open files, open about, open contact\n'); } break; }
+    case 'open': { const q=(arg||'').toLowerCase(); const pr=D.projects.find(x=>String(x.id)===q||x.slug===q||x.name.toLowerCase()===q); if(pr){ openProject(pr.slug); print(out,'Opened '+pr.name+' in a window.\n'); } else if(q==='resume'){ openResume(); print(out,'Opened resume.\n'); } else if(q==='about'){ route('about'); print(out,'Opened About.\n'); } else if(q==='contact'){ openContact(); print(out,'Opened Contact.\n'); } else if(q==='files'||q==='home'){ openFiles('/home/anuj'); print(out,'Opened Files.\n'); } else if(['terminal','projects','scheduler','opensource','settings','calc','calculator','notes','calendar','monitor','search','music','control','readme'].includes(q)){ route(q==='calculator'?'calc':q); print(out,'Opened '+q+'.\n'); } else { print(out,'usage: open &lt;id|name&gt; — try: open 1, open files, open about, open contact\n'); } break; }
     case 'experience': print(out, D.experience.map(e=>e.period+' | '+e.role+' — '+e.company).join('\n')+'\n'); break;
     case 'skills': print(out, Object.entries(D.skills).map(([k,v])=>k+': '+v.join(', ')).join('\n')+'\n'); break;
     case 'education': print(out, D.education.map(e=>e.period+' | '+e.course+' — '+e.institution).join('\n')+'\n'); break;
