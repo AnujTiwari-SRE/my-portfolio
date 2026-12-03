@@ -171,9 +171,9 @@ button{font:inherit;cursor:pointer}
 input,select,textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);padding:8px;border-radius:4px;font:inherit;width:100%}
 select:disabled{opacity:.45;cursor:not-allowed}
 label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
-#taskbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);height:calc(60px + env(safe-area-inset-bottom, 0px));background:var(--aero-taskbar,#1a2430);background:color-mix(in srgb,var(--aero-taskbar,#1a2430) 88%,transparent);border-top:1px solid rgba(255,255,255,.12);align-items:center;padding:0 12px;z-index:60;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 -8px 32px rgba(0,0,0,.35)}
-#taskbar-left{display:flex;align-items:center;gap:10px;justify-self:start;min-width:0}
-#taskbar-apps{display:flex;gap:4px;align-items:center;justify-content:center;justify-self:center;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
+#taskbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);height:calc(60px + env(safe-area-inset-bottom, 0px));align-content:center;background:var(--aero-taskbar,#1a2430);background:color-mix(in srgb,var(--aero-taskbar,#1a2430) 88%,transparent);border-top:1px solid rgba(255,255,255,.12);align-items:center;padding:0 12px;z-index:60;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 -8px 32px rgba(0,0,0,.35)}
+#taskbar-left{display:flex;align-items:center;gap:10px;justify-self:start;min-width:0;height:100%}
+#taskbar-apps{display:flex;gap:4px;align-items:center;justify-content:center;justify-self:center;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;height:100%}
 #taskbar-apps::-webkit-scrollbar{display:none}
 #task-start{background:transparent;border:0;padding:6px;border-radius:12px;cursor:pointer;flex-shrink:0}
 #task-start img{width:34px;height:34px;display:block;border-radius:10px}
@@ -181,7 +181,7 @@ label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
 #task-search{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);border-radius:999px;color:var(--text-secondary,#9aa0aa);padding:8px 16px;font-size:13.5px;cursor:pointer;min-width:0;max-width:340px;flex-shrink:1}
 #task-search:hover{background:rgba(0,0,0,.5);border-color:rgba(255,255,255,.2)}
 #task-search .task-search-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#taskbar-right{display:flex;align-items:center;gap:10px;justify-self:end;flex-shrink:0}
+#taskbar-right{display:flex;align-items:center;gap:10px;justify-self:end;flex-shrink:0;height:100%}
 #taskbar.taskbar-on-top{z-index:8001}
 #taskbar .dock-item{width:48px;padding:3px 0}
 #taskbar .dock-item .ico svg,#taskbar .dock-item .ico img{width:38px;height:38px}
@@ -852,6 +852,7 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 #side-dock-handle{position:absolute;right:0;top:50%;transform:translateY(-50%);width:24px;height:72px;display:flex;align-items:center;justify-content:center;background:rgba(35,38,51,.72);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border:1px solid rgba(255,255,255,.14);border-left:0;border-radius:0 12px 12px 0;box-shadow:0 4px 18px rgba(0,0,0,.45);z-index:2;pointer-events:none}
 #side-dock-handle svg{width:10px;height:14px;color:rgba(255,255,255,.85);transition:transform .3s ease}
 #side-dock.open #side-dock-handle svg{transform:rotate(180deg)}
+#side-dock.menu-open{opacity:0;pointer-events:none} /* Repair 11f: hide the dock (handle + sliver) while its right-click menu is open; hideIconMenu removes the class */
 #side-dock:hover #side-dock-handle{background:rgba(53,58,74,.85)}
 #side-dock:hover #side-dock-handle svg{transform:translateX(1px)}
 #side-dock.open:hover #side-dock-handle svg{transform:rotate(180deg) translateX(1px)}

@@ -536,7 +536,7 @@ function renderTrash(win){
 }
 function deskRm(p){ if(DESK.dirs[p]){ DESK.dirs[p].slice().forEach(c=>deskRm(p+'/'+c)); delete DESK.dirs[p]; } delete DESK.files[p]; const par=deskParent(p); if(DESK.dirs[par]){ const i=DESK.dirs[par].indexOf(deskName(p)); if(i>=0) DESK.dirs[par].splice(i,1); } saveDesk(); renderDesktopIcons(); return true; }
 const FILE_ICON_IMG={folder:'icons/win/folder.png',pdf:'icons/win/pdf.png',md:'icons/win/markdown.png',json:'icons/win/json.png',txt:'icons/win/notepad.png',trash:'icons/win/trash.png',drive:'icons/win/drive.png',desktop:'icons/win/desktop.png',folderProjects:'icons/win/folder-projects.png'};
-function fileIconImg(name, isDir){ const n=(name||''); if(isDir){ if(n==='Projects') return FILE_ICON_IMG.folderProjects; if(n==='Desktop') return FILE_ICON_IMG.desktop; return FILE_ICON_IMG.folder; } const l=n.toLowerCase(); if(l==='trash') return FILE_ICON_IMG.trash; if(l.endsWith('.pdf')) return FILE_ICON_IMG.pdf; if(l.endsWith('.md')) return FILE_ICON_IMG.md; if(l.endsWith('.json')) return FILE_ICON_IMG.json; if(l.endsWith('.txt')||l.endsWith('.log')) return FILE_ICON_IMG.txt; return null; }
+function fileIconImg(name, isDir){ const n=(name||''); const l=n.toLowerCase(); /* Repair 11d: Projects and Trash resolve by NAME, before the isDir branch — the dock and Files computed isDir differently for the same item, so they showed different icons. */ if(l==='projects') return FILE_ICON_IMG.folderProjects; if(l==='trash') return FILE_ICON_IMG.trash; if(isDir){ if(n==='Desktop') return FILE_ICON_IMG.desktop; return FILE_ICON_IMG.folder; } if(l.endsWith('.pdf')) return FILE_ICON_IMG.pdf; if(l.endsWith('.md')) return FILE_ICON_IMG.md; if(l.endsWith('.json')) return FILE_ICON_IMG.json; if(l.endsWith('.txt')||l.endsWith('.log')) return FILE_ICON_IMG.txt; return null; }
 function fileGridIcon(name, isDir){ const img=fileIconImg(name, isDir); return img?'<img class="file-ico-img" src="'+img+'" alt="" draggable="false">':null; }
 function deskIconHTML(name, isDir){ const img=fileIconImg(name, isDir); if(img) return '<span class="dicon-sym"><img src="'+img+'" alt="" draggable="false"></span>'; const spec=DESK_ICONS[name]||(isDir?'folder':'doc'); return spec==='folder'?'<span class="dicon-sym">'+icon('folder')+'</span>':aeroIcon(spec); }
 const DESK_ICONS={'README.md':'doc','Projects':'folder','Resume.pdf':'doc','guestbook.log':'notes','Trash':'trash'};
@@ -572,6 +572,7 @@ function renderDesktopIcons(){
 }
 function sdTypeLabel(name, isDir){
   if(isDir) return name==='Trash' ? 'Trash' : 'Folder';
+  if(name==='Projects') return 'Folder'; /* Repair 11d: Projects is a folder even though DESK.dirs does not list it, so the dock must not call it a File */
   const ext=name.includes('.')?name.slice(name.lastIndexOf('.')).toLowerCase():'';
   return {'.pdf':'PDF document','.md':'Markdown','.txt':'Text file','.log':'Log file','.json':'JSON file'}[ext]||'File';
 }
@@ -605,9 +606,10 @@ function renderSideDock(){
   }
 }
 function iconMenuEl(){ return document.getElementById('icon-menu'); }
-function hideIconMenu(){ const m=iconMenuEl(); if(m) m.classList.remove('open'); }
+function hideIconMenu(){ const m=iconMenuEl(); if(m) m.classList.remove('open'); const sd=document.getElementById('side-dock'); if(sd) sd.classList.remove('menu-open'); /* Repair 11f: show the dock again when the menu closes */ }
 function openIconMenu(path, x, y){
   const m=iconMenuEl(); if(!m) return;
+  const sd=document.getElementById('side-dock'); if(sd) sd.classList.add('menu-open'); /* Repair 11f: hide the dock handle + sliver while the menu is open */
   const name=deskName(path); const isDir=!!DESK.dirs[path]; const isTrash=path==='/home/anuj/Desktop/Trash';
   const ext=name.includes('.')?name.slice(name.lastIndexOf('.')):'';
   let items='<button data-a="open">'+icon('file')+' Open</button>';
@@ -682,9 +684,9 @@ document.addEventListener('contextmenu', e=>{
   const main=document.getElementById('main');
   if(!main||!main.contains(e.target)) return;
   if(e.target.closest('.window')||e.target.closest('#dock')||e.target.closest('#topbar')||e.target.closest('#action-center')||e.target.closest('#app-grid')||e.target.closest('#desktop-icons')) return;
-  e.preventDefault(); hideCcPanel(); openCtxMenu(e.clientX, e.clientY);
+  e.preventDefault(); hideCcPanel(); hideIconMenu(); openCtxMenu(e.clientX, e.clientY); /* Repair 11f: do not leave the icon menu open beside the desktop menu */
 });
-document.addEventListener('click', e=>{ const m=ctxMenuEl(); if(m&&m.classList.contains('open')&&!m.contains(e.target)) hideCtxMenu(); const im=iconMenuEl(); if(im&&im.classList.contains('open')&&!im.contains(e.target)) hideIconMenu(); if(!e.target.closest('.dicon')) document.querySelectorAll('.dicon.sel').forEach(x=>x.classList.remove('sel')); });
+document.addEventListener('click', e=>{ const m=ctxMenuEl(); if(m&&m.classList.contains('open')&&!m.contains(e.target)) hideCtxMenu(); const im=iconMenuEl(); if(im&&im.classList.contains('open')&&!im.contains(e.target)&&!e.target.closest('#side-dock')) hideIconMenu(); /* Repair 11f: a click inside the dock (e.g. the search box, to type) must not close the icon menu */ if(!e.target.closest('.dicon')) document.querySelectorAll('.dicon.sel').forEach(x=>x.classList.remove('sel')); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ hideIconMenu(); hideCtxMenu(); } });
 /* ---------- Guestbook window (live /api/os/guestbook) ---------- */
 async function openGuestbook(){
