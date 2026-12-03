@@ -643,6 +643,8 @@ export default {
       ".webm": "video/webm",
       ".mp4": "video/mp4",
     };
+    const IMMUTABLE_MEDIA = new Set([".webm", ".mp4"]); /* Repair 6: video wallpapers never change under the same name — let the browser cache them */
+    function cacheHdr(ext){ return IMMUTABLE_MEDIA.has(ext) ? "public, max-age=31536000, immutable" : "no-store"; }
     async function readChunks(base) {
       let b64 = "";
       for (let i = 0; i < 80; i++) {
@@ -666,7 +668,7 @@ export default {
     if (path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".ttf") || path.endsWith(".woff2")) {
       const b64 = await readChunks(key);
       if (!b64) return new Response("not found", { status: 404 });
-      return new Response(b64ToBytes(b64), { headers: { "content-type": types[path.slice(path.lastIndexOf("."))] || "application/octet-stream", "cache-control": "no-store" } });
+      return new Response(b64ToBytes(b64), { headers: { "content-type": types[path.slice(path.lastIndex("."))] || "application/octet-stream", "cache-control": cacheHdr(path.slice(path.lastIndexOf("."))) } });
     }
     let val = await env.ASSETS.get(key);
     if (val === null) {
@@ -674,12 +676,12 @@ export default {
       const b64 = await readChunks(key);
       if (b64) {
         const ext2 = path.slice(path.lastIndexOf("."));
-        return new Response(b64ToBytes(b64), { headers: { "content-type": types[ext2] || "text/plain; charset=utf-8", "cache-control": "no-store" } });
+        return new Response(b64ToBytes(b64), { headers: { "content-type": types[ext2] || "text/plain; charset=utf-8", "cache-control": cacheHdr(ext2) } });
       }
       val = await env.ASSETS.get("index.html");
       path = "/index.html";
     }
     const ext = path.slice(path.lastIndexOf("."));
-    return new Response(val, { headers: { "content-type": types[ext] || "text/plain; charset=utf-8", "cache-control": "no-store" } });
+    return new Response(val, { headers: { "content-type": types[ext] || "text/plain; charset=utf-8", "cache-control": cacheHdr(ext) } });
   },
 };

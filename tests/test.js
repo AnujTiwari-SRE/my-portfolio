@@ -768,7 +768,9 @@ describe('GNOME Shell top bar (v15)', () => {
     assert.ok(js.includes('function toggleAppGrid()') && js.includes("ts.onclick=()=>toggleAppGrid()"), 'App Grid stays reachable via the Ciago logo (task-start) and Super key');
     assert.ok(html.includes('id="clock" class="tb-pill tb-clock"'), 'clock must be a pill in the taskbar');
     assert.ok(html.includes('id="tray" class="tb-pill tb-tray"'), 'tray icons must live in one rounded quick-settings pill in the taskbar');
-    assert.ok(html.includes('id="tray-power"'), 'shutdown icon belongs in the unified pill');
+    assert.ok(!html.includes('id="tray-power"'), 'Windows has no power icon in the tray — power lives in the Action Center footer and the Start power row');
+    assert.ok(html.indexOf('id="clock"') < html.indexOf('id="tray-bell"'), 'Windows order: tray pill, clock, then the bell at the far right');
+    assert.ok(html.includes('id="clock-time"') && html.includes('id="clock-date"'), 'the clock shows time over date, like Windows');
     assert.ok(html.includes('id="task-search"'), 'search pill lives in the taskbar');
     assert.ok(html.includes('id="task-copilot"'), 'Copilot button lives in the taskbar');
     assert.ok(js.includes('icons/ciago-os-logo.png'), 'Start button uses the real Ciago OS logo PNG');
@@ -926,15 +928,15 @@ describe('v17: edge backend + Fedora-exact desktop (2026-11-28)', () => {
     assert.ok(js.includes("renderDesktopIcons(); updateTaskbar();") || js.includes('renderDesktopIcons()'), 'desktop icons render on entering the OS');
   });
 
-  test('GNOME notify store + toasts under the clock + Conky widget', () => {
+  test('GNOME notify store + toasts under the clock (widgets removed, user 2026-12-03)', () => {
     const js = read('js/app.js');
     const html = read('index.html');
-    for (const needle of ['function notify(o)', 'function toast(m)', 'NOTIFS', 'ciago_notifs', 'function fetchSysinfo(', '/api/os/sysinfo', 'function wallPoll(', '/api/os/wall', 'function renderConky(', 'function conkyOn()', 'function setConky(', 'Edge connected']) {
+    for (const needle of ['function notify(o)', 'function toast(m)', 'NOTIFS', 'ciago_notifs', 'function fetchSysinfo(', '/api/os/sysinfo', 'function wallPoll(', '/api/os/wall', 'Edge connected']) {
       assert.ok(js.includes(needle) || html.includes(needle), `notify/conky missing: ${needle}`);
     }
     assert.ok(html.includes('id="toasts"'), 'toast container must exist');
-    assert.ok(html.includes('id="conky"'), 'Conky widget must exist');
-    assert.ok(js.includes('id="set-widget"'), 'Desktop Widget toggle lives in Settings now');
+    assert.ok(!html.includes('id="conky"') && !html.includes('id="widgets"'), 'no widgets rail on the desktop any more (user, 2026-12-03)');
+    assert.ok(!js.includes('id="set-widget"'), 'the Settings Desktop Widget toggle is gone with the widgets');
     assert.ok(!js.includes("pill('conky'"), 'no Desktop Widget pill left in Quick Settings');
   });
 
@@ -1001,7 +1003,7 @@ describe('v19: draggable desktop icons, icon menu, Fedora notifications, centred
     assert.ok(js.includes("let W=w?Math.max(320,Math.min(w,innerWidth-16-widgetsRail)):Math.round(frameW*0.8)"), 'a window that asks for a width gets it, clamped to the viewport');
     assert.ok(js.includes("H=h?Math.max(200,Math.min(h,availH-16)):Math.round(availH*0.8)"), 'a window that asks for a height gets it, clamped to the viewport');
     assert.ok(!js.includes('Math.round((innerHeight-36)*0.8)'), 'the old 36px-top-bar height formula is gone');
-    assert.ok(js.includes('const widgetsRail=(typeof conkyOn===\'function\' && innerWidth>700 && conkyOn())?270:0;'), 'centred windows keep clear of the 270px desktop widgets rail');
+    assert.ok(js.includes('const widgetsRail=0;'), 'no widgets rail any more — centred windows use the full viewport');
     assert.ok(js.includes('const frameW=(innerWidth>=1920?1440:innerWidth)-widgetsRail;'), 'ultrawide spawns inside a centred 1440px reference frame, minus the widgets rail (Step 1)');
     assert.ok(js.includes("el.style.left=Math.max(0,Math.round((((dual&&!smallWin)?innerWidth/2:(innerWidth-widgetsRail))-W)/2))+'px';"), 'window is centred horizontally (left segment on dual-screen foldables)');
     assert.ok(!js.includes("el.style.left=(40+ (winCount%5)*36)+'px';"), 'old cascade offset is gone');
@@ -1116,7 +1118,7 @@ describe('v20: Fedora-style boot — GRUB kernel menu, step-by-step log, GDM log
     assert.ok(!html.includes('type="password"'), 'no password input anywhere on the login screen');
     const js = read('js/app.js');
     assert.ok(js.includes("$('#lock-recruiter').onclick=()=>enterOS('recruiter');"), 'Log In still enters Recruiter mode');
-    assert.ok(js.includes("if(bootMode==='recovery'){ conkySessionOff=true; refreshConky();"), 'recovery mode is a real minimal-services boot (widgets off for that session only)');
+    assert.ok(js.includes("if(bootMode==='recovery'){ toast('Recovery mode — minimal services'); }"), 'recovery mode is a real minimal-services boot (no widgets to turn off any more)');
   });
 
   test('boot plays every load, auto-advance and manual skip are preserved', () => {
@@ -1185,11 +1187,10 @@ describe('v22: photo avatar, real boot every load, verification fixes (2026-11-2
     assert.ok(css.includes('.cal-left{flex:1.15;'), 'notification column gets the wider share');
     assert.ok(css.includes('.cal-right{flex:1;'), 'calendar column is narrower');
   });
-  test('Conky redesign keeps the blurry background', () => {
+  test('Conky widget CSS is gone with the widgets (user, 2026-12-03)', () => {
     const css = read('css/styles.css'); const js = read('js/app.js');
-    assert.ok(css.includes('#conky{') && css.includes('backdrop-filter:blur(12px)'), 'Conky keeps its blurry background');
-    assert.ok(js.includes('wg-head') && js.includes('renderGpuCard()'), 'the GPU card has a header (the old Edge LIVE card is gone)');
-    assert.ok(css.includes('#conky .ck-live{'), 'LIVE badge is styled');
+    assert.ok(!css.includes('#conky{') && !css.includes('#widgets{') && !css.includes('.widget{'), 'no Conky/widgets CSS left');
+    assert.ok(js.includes('function renderGpuCard()'), 'the GPU helper stays as a guarded no-op for the Monitor app');
   });
 });
 
@@ -1242,11 +1243,11 @@ describe('v23: wallpapers, vertical centring, Copilot alignment, Conky polish, T
     assert.ok(js.includes('data-q="What projects use Rust?"'), 'the Rust chip asks the first question');
     assert.ok(js.includes('copilotAnswer(q,\'ask\')'), 'chip and typed questions both go through the local engine');
   });
-  test('Conky polish keeps the blurry background', () => {
-    const css = read('css/styles.css');
-    assert.ok(css.includes('backdrop-filter:blur(12px)'), 'Conky blur is untouched');
-    assert.ok(css.includes('#conky::before'), 'Conky has the new gradient accent line');
-    assert.ok(css.includes('#conky .ck-head{margin-bottom:10px}'), 'Conky header has roomier spacing');
+  test('Conky polish rules are gone with the widgets (user, 2026-12-03)', () => {
+    const css = read('css/styles.css'); const js = read('js/app.js');
+    assert.ok(!css.includes('#conky::before'), 'no Conky gradient accent line left');
+    assert.ok(!css.includes('#conky .ck-head'), 'no Conky header CSS left');
+    assert.ok(js.includes('tm-processes'), 'the System Monitor app is the live monitor now');
   });
   test('Trash opens a real window with Restore, Delete permanently and Empty Trash', () => {
     const js = read('js/app.js');
@@ -1384,8 +1385,9 @@ describe('Step 1: viewport profiles — responsive layout engine (2026-11-29)', 
   test('CIAGO EDGE widgets are hidden on mobile (user, 2026-11-30) — no collapse code', () => {
     const css = read('css/styles.css');
     const js = read('js/app.js');
-    assert.ok(css.includes('body[data-vp="cover"] #conky,body[data-vp="phone"] #conky{display:none}'), 'conky is hidden on small profiles (user asked for it gone on mobile)');
-    assert.ok(css.includes('#widgets{display:none}'), 'the whole widgets column is hidden on small profiles');
+    const html = read('index.html');
+    assert.ok(!html.includes('id="widgets"'), 'there is no widgets column to hide — it is gone on every profile');
+    assert.ok(!css.includes('#conky'), 'no Conky CSS left at all');
     assert.ok(!js.includes("el.classList.add('collapsed')"), 'the dead per-card collapse code is gone — the column hides as one');
     assert.ok(!js.includes("el.classList.toggle('collapsed')"), 'no collapse toggle left');
   });
@@ -1496,7 +1498,7 @@ describe('Step 2 — macOS spring animations + optional macOS theme', () => {
 describe('Step 3 — video wallpapers + Guestbook alignment', () => {
   test('background video layer exists with the required attributes', () => {
     const html = read('index.html');
-    assert.ok(html.includes('<video id="bg-video" autoplay loop muted playsinline preload="metadata"'), 'video layer: autoplay loop muted playsinline preload=metadata');
+    assert.ok(html.includes('<video id="bg-video" autoplay loop muted playsinline preload="auto"'), 'video layer: autoplay loop muted playsinline preload=auto — media downloads at page load, so motion starts at once (user, 2026-12-03)');
     const css = read('css/styles.css');
     assert.ok(css.includes('#bg-video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none'), 'video is full-bleed, cover, pointer-events none');
     assert.ok(css.includes('body[data-bg="video-gojo"],body[data-bg="video-breach"],body[data-bg="video-breach60"],body[data-bg="video-custom"]{background:#000}'), 'black body behind videos');
@@ -1546,7 +1548,7 @@ describe('Step 3 — video wallpapers + Guestbook alignment', () => {
     const css = read('css/styles.css');
     assert.ok(css.includes('body[data-videobg="1"] #taskbar{backdrop-filter:blur(8px)'), 'taskbar blur lightened in video mode');
     assert.ok(js.includes('function bgAuroraOn()'), 'live aurora is a canvas animation (video generation is unavailable in this region)');
-    assert.ok(css.includes('body[data-videobg="1"] #conky{backdrop-filter:blur(6px)'), 'Conky blur lightened in video mode');
+    assert.ok(!css.includes('#conky'), 'no Conky rule left for video mode either');
   });
   test('video pauses when the tab hides or reduced motion is on', () => {
     const js = read('js/app.js');
@@ -1730,8 +1732,8 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
     assert.ok(js.includes("inp.addEventListener('focus',()=>{ const o=win.querySelector('#term-out'); if(o) o.scrollTop=o.scrollHeight; })"), 'the terminal scrolls its output to the bottom on input focus');
   });
   test('5. the CIAGO EDGE / Conky bar is gone on mobile', () => {
-    const css = read('css/styles.css');
-    assert.ok(css.includes('body[data-vp="cover"] #conky,body[data-vp="phone"] #conky{display:none}'), 'Conky is display:none on cover/phone');
+    const html = read('index.html');
+    assert.ok(!html.includes('id="widgets"'), 'the widgets column is gone on mobile too — it no longer exists');
   });
   test('7. Aero taskbar is a flex bar — Start/search left, app icons centred, tray/clock right', () => {
     const css = read('css/styles.css');
@@ -2040,14 +2042,14 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(css.includes('.spot-h{'), 'group headers are styled');
     assert.ok(css.includes('#search-results button.sel{'), 'the selected row is highlighted');
   });
-  test('Phase 4 glass widgets: monitor card + calendar + music on the desktop', () => {
+  test('Phase 4 glass widgets are removed: no widgets on screen (user, 2026-12-03)', () => {
     const js = read('js/app.js');
     const html = read('index.html');
     const css = read('css/styles.css');
-    assert.ok(html.includes('id="widgets"'), 'a widgets column sits on the desktop');
+    assert.ok(!html.includes('id="widgets"'), 'the widgets column is gone (user, 2026-12-03)');
     assert.ok(!html.includes('id="widget-cal"'), 'the calendar widget is removed (user, 2026-12-03)');
     assert.ok(!html.includes('id="widget-music"'), 'the music widget is removed (user, 2026-12-03)');
-    for (const w of ['id="conky"', 'id="wg-mem"', 'id="wg-net"', 'id="wg-gpu"']) assert.ok(html.includes(w), 'widget stays: ' + w);
+    for (const w of ['id="conky"', 'id="wg-mem"', 'id="wg-net"', 'id="wg-gpu"']) assert.ok(!html.includes(w), 'widget gone: ' + w);
     assert.ok(js.includes('function renderWidgetCal()'), 'the calendar widget renders the real date');
     assert.ok(js.includes('function renderWidgetMusic()'), 'the music widget renders the real track');
     assert.ok(js.includes('function tickWidgets()'), 'the monitor card ticks live every 2s');
@@ -2056,9 +2058,9 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(js.includes("cal.onclick=()=>route('calendar')"), 'clicking the calendar widget opens Calendar');
     assert.ok(js.includes('Simulated in-browser'), 'the CPU widget labels its simulated numbers honestly');
     assert.ok(js.includes('JS heap — real'), 'the Memory widget says when its number is the real JS heap');
-    assert.ok(css.includes('#widgets{position:fixed;right:14px;top:50px'), 'the widgets column lives top-right');
-    assert.ok(css.includes('.widget{background:rgba(35,38,51,.78)'), 'widgets are Aero glass');
-    assert.ok(css.includes('#widgets{display:none}'), 'widgets hide on small profiles');
+    assert.ok(!css.includes('#widgets{'), 'no widgets column CSS left');
+    assert.ok(!css.includes('.widget{'), 'no widget card CSS left');
+    assert.ok(css.includes('#side-dock{'), 'the hidden left dock replaces the widgets rail');
   });
   test('Phase 4 side notification bar: bell in the taskbar, calendar popover is calendar-only', () => {
     const js = read('js/app.js');
@@ -2125,17 +2127,16 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(js.includes("other?' other':'"), 'adjacent-month days show dimmed');
     assert.ok(!js.includes('cal-table'), 'the old plain-table calendar is gone');
     assert.ok(!css.includes('.cal-day{'), 'the dead old calendar CSS is gone');
-    assert.ok(css.includes('.wg-cal .today{background:#FF3B30'), 'the desktop calendar widget matches with a red today circle');
+    assert.ok(css.includes('.macal-num.today{background:#FF3B30'), 'the Calendar app still marks today with a red circle (the desktop widget is gone)');
   });
-  test('Bell + widgets repair: bell glyph exists; recovery cannot stick widgets off (user, 2026-12-03 01:08 IST)', () => {
+  test('Bell + widgets repair: bell glyph exists; widgets removed (user, 2026-12-03)', () => {
     const js = read('js/app.js');
+    const html = read('index.html');
     assert.ok(js.includes("'bell':'<svg"), 'ICONS has a bell glyph — icon(bell) no longer returns empty');
     assert.ok(js.includes("bi.innerHTML=icon('bell')"), 'the tray bell is filled from the bell glyph');
-    assert.ok(js.includes('let conkySessionOff=false'), 'recovery hide is a session flag');
-    assert.ok(js.includes("if(v==='0' && !localStorage.getItem('ciago_conky_user'))"), 'a stored widgets-off with no deliberate user choice is cleared once');
-    assert.ok(js.includes("localStorage.setItem('ciago_conky_user','1')"), 'the Settings widget toggle records a deliberate choice');
-    assert.ok(js.includes("conkySessionOff=true; refreshConky()"), 'recovery mode hides widgets for this session only');
-    assert.ok(!js.includes("if(bootMode==='recovery'){ setConky(false)"), 'recovery mode no longer writes widgets-off to storage');
+    assert.ok(!html.includes('id="widgets"'), 'the widgets column is gone entirely (user, 2026-12-03)');
+    assert.ok(!js.includes('setConky(!conkyOn())'), 'no Settings toggle flips widgets any more');
+    assert.ok(js.includes("if(bootMode==='recovery'){ toast('Recovery mode — minimal services'); }"), 'recovery mode no longer touches widgets');
   });
   test('taskbar is Windows-like: logo is the launcher, no desktop duplicates (user, 2026-12-02 21:19 IST)', () => {
     const js = read('js/app.js');
@@ -2152,7 +2153,7 @@ describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Setti
   test('Settings is a two-pane window: nav + sections, all controls kept', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
-    for (const needle of ['set-layout', 'set-nav', 'data-sec="personal"', 'data-sec="system"', 'data-sec="apps"', 'data-sec="about"', 'Personalization', 'set-theme', 'set-bg-style', 'set-scan', 'set-keyboard', 'set-widget', 'set-layout', 'set-term-theme', 'set-volume', 'set-reset']) {
+    for (const needle of ['set-layout', 'set-nav', 'data-sec="personal"', 'data-sec="system"', 'data-sec="apps"', 'data-sec="about"', 'Personalization', 'set-theme', 'set-bg-style', 'set-scan', 'set-keyboard', 'set-layout', 'set-term-theme', 'set-volume', 'set-reset']) {
       assert.ok(js.includes(needle), `Settings two-pane missing: ${needle}`);
     }
     assert.ok(js.includes("sc.hidden=sc.dataset.sec!==b.dataset.sec"), 'nav switches the visible section');
@@ -2210,22 +2211,21 @@ describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Setti
     assert.ok(css.includes('.ag-az{width:232px;'), 'the A-Z list column is 232px wide');
     assert.ok(js.includes("if(AG_APPS.some(a=>a[1]===id)) pushRecentApp(id);"), 'route() records every app open for Recent Apps');
   });
-  test('Widgets are a macOS-style 3x2 grid of compact cards', () => {
+  test('Widgets grid is gone; the live monitor lives in the System Monitor app (user, 2026-12-03)', () => {
     const js = read('js/app.js');
     const html = read('index.html');
     const css = read('css/styles.css');
     for (const id of ['wg-mem', 'wg-net', 'wg-gpu']) {
-      assert.ok(html.includes(`id="${id}"`), `widgets column is missing the ${id} card`);
-      assert.ok(js.includes(id), `renderConky must fill the ${id} card`);
+      assert.ok(!html.includes(`id="${id}"`), `widget gone: ${id}`);
     }
     assert.ok(js.includes('pingHist'), 'the Network widget keeps a live ping history for its sparkline');
     assert.ok(js.includes('function netSparkSVG()'), 'the sparkline is built by a shared helper');
     assert.ok(js.includes('Math.max(5,hi-lo)'), 'the sparkline scales to the values actually in the history — no flat line for slow pings');
     assert.ok(js.includes("fetch('/api/os/ip',{cache:'no-store'})"), 'tickWidgets measures a real round-trip ping every 10s for the sparkline');
     assert.ok(js.includes('sv.outerHTML=netSparkSVG()'), 'the live ping redraws only the Network card');
-    assert.ok(css.includes('#widgets{position:fixed;right:14px;top:50px;width:320px;z-index:5;display:grid;grid-template-columns:1fr 1fr;'), 'widgets are a 2-column grid');
-    assert.ok(css.includes('border-radius:18px'), 'widget cards use the mac 18px radius');
-    assert.ok(css.includes('.wg-big{font-size:20px'), 'widget cards show a big value');
+    assert.ok(!css.includes('#widgets{'), 'no widgets column CSS left');
+    assert.ok(css.includes('#side-dock-items{'), 'the side dock takes the widgets rail\'s place on the desktop');
+    assert.ok(!css.includes('.wg-big{'), 'no widget big-value CSS left');
     assert.ok(js.includes('function renderGpuCard()'), 'the GPU card renders from the real WebGPU adapter');
     assert.ok(js.includes('navigator.gpu'), 'the GPU card reads navigator.gpu, never an invented percentage');
     assert.ok(js.includes('function webglRenderer()'), 'when WebGPU gives no adapter, the card falls back to the real WebGL renderer string');
@@ -2233,7 +2233,7 @@ describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Setti
     assert.ok(!js.includes("'No adapter'"), 'the card never says No adapter — the WebGL fallback names the renderer');
     assert.ok(js.includes('Utilisation not measurable in-browser'), 'the GPU card is honest about what the browser cannot measure');
     assert.ok(js.includes('wg-spark-grad'), 'the Network sparkline is an area chart, like the reference graph card');
-    assert.ok(css.includes('.wg-spark{width:100%;height:54px;'), 'the Network sparkline is tall enough to read as a graph');
+    assert.ok(!css.includes('.wg-spark{'), 'no widget sparkline CSS left');
   });
 });
 
@@ -2248,10 +2248,10 @@ describe('Repair round 3 (user, 2026-12-03 15:00 IST): Launchpad, monitor fill, 
     assert.ok(js.includes("if(rows.length<3) rowsHtml+='<tr class=\"tm-hint\""), 'a hint row explains the short table when few windows are open');
     assert.ok(css.includes('.tm-view:not([hidden]){flex:1;display:flex;flex-direction:column;min-height:0}'), 'only the active monitor view shows and fills');
   });
-  test('Tray hover highlights each icon on its own, not the whole tray as one pill', () => {
+  test('Tray hover highlights the whole pill, Windows-style (user, 2026-12-03)', () => {
     const css = read('css/styles.css');
-    assert.ok(css.includes('#tray.tb-pill:hover{background:transparent}'), 'the tray group itself has no pill hover any more');
-    assert.ok(css.includes('#tray>span:hover,#tray>button:hover{background:rgba(255,255,255,.14)}'), 'each tray icon gets its own hover highlight');
+    assert.ok(css.includes('#tray.tb-pill:hover{background:rgba(255,255,255,.15)}'), 'the whole tray pill highlights on hover, like Windows');
+    assert.ok(!css.includes('#tray>span:hover,#tray>button:hover'), 'no per-icon hover any more');
     assert.ok(!css.includes('#tray-vol:hover{color:var(--green2)}'), 'the green volume hover is gone');
   });
   test('This PC: User Folders in an auto-fill grid; single click selects + previews, double-click opens', () => {
@@ -2320,5 +2320,59 @@ describe('Repair round 5 (user screenshots, 2026-12-03)', () => {
     assert.ok(!js.includes('More toggles'), 'nothing hides behind More toggles any more — all 11 toggles are visible tiles');
     assert.ok(js.indexOf("tile('wifi'") < js.indexOf("id=\"cc-bright\""), 'tiles come before the sliders, like Windows');
     assert.ok(js.includes('function updateBellBadge()'), 'the bell badge still counts unread notifications');
+  });
+});
+
+describe('Repair round 6 (user, 2026-12-03 20:10 IST): Windows tray, no widgets, hidden left dock, real icons', () => {
+  test('tray is Windows-style: no power icon, clock before bell, two-line clock, whole-pill hover', () => {
+    const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
+    assert.ok(!html.includes('id="tray-power"'), 'no power icon in the tray');
+    assert.ok(!js.includes('tray-power'), 'updateTray no longer fills a power icon');
+    assert.ok(html.indexOf('id="tray"') < html.indexOf('id="clock"') && html.indexOf('id="clock"') < html.indexOf('id="tray-bell"'), 'order is tray pill, clock, bell');
+    assert.ok(html.includes('id="clock-time"') && html.includes('id="clock-date"'), 'clock has time + date spans');
+    assert.ok(js.includes("$('#clock-time')") && js.includes("$('#clock-date')"), 'clock() fills both spans');
+    assert.ok(css.includes('#tray.tb-pill:hover{background:rgba(255,255,255,.15)}'), 'whole-pill hover');
+  });
+  test('no widgets on screen: rail, toggle, interval and recovery lines are gone', () => {
+    const html = read('index.html'); const js = read('js/app.js'); const css = read('css/styles.css');
+    assert.ok(!html.includes('id="widgets"'), 'no widgets rail in the markup');
+    assert.ok(!js.includes('id="set-widget"'), 'no Settings widget toggle');
+    assert.ok(js.includes('const widgetsRail=0;'), 'centred windows use the full viewport');
+    assert.ok(!js.includes('setInterval(()=>{ refreshConky(); }'), 'no 2-minute Conky refresh interval');
+    assert.ok(!js.includes('conkySessionOff=true'), 'recovery no longer touches widgets');
+    assert.ok(!css.includes('#widgets{') && !css.includes('#conky'), 'no widgets CSS left');
+  });
+  test('hidden left RocketDock: sliver, slide-out, magnification, desktop items, desktop icons hidden', () => {
+    const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
+    assert.ok(html.includes('id="side-dock"'), 'the dock container exists');
+    assert.ok(css.includes('#side-dock{position:fixed;left:0;top:50%;transform:translate(calc(-100% + 5px),-50%)'), 'the dock hides at the left edge showing only a 5px line');
+    assert.ok(css.includes('#side-dock.open{transform:translate(0,-50%)}'), 'hover slides the dock out');
+    assert.ok(js.includes('function renderSideDock()'), 'the dock renders from the desktop items');
+    assert.ok(js.includes('renderSideDock();'), 'desktop changes re-render the dock');
+    assert.ok(js.includes("dock.addEventListener('mousemove'"), 'mousemove drives the RocketDock magnification');
+    assert.ok(js.includes('1+0.55*Math.max(0,1-d/110)'), 'icons grow near the cursor and shrink away from it');
+    assert.ok(js.includes('openDesktopItem(path)'), 'a dock click opens the item');
+    assert.ok(css.includes('#desktop-icons{display:none}'), 'the desktop icons are hidden — the dock is where they live now');
+  });
+  test('real icons: macOS app icons + Windows folder/file icons, with attribution', () => {
+    const js = read('js/app.js'); const css = read('css/styles.css');
+    assert.ok(js.includes('const APP_ICON_IMG='), 'the macOS icon map exists');
+    assert.ok(js.includes("files:'icons/mac/finder.png'") && js.includes("terminal:'icons/mac/terminal.png'"), 'Finder and Terminal map to the real mac icons');
+    assert.ok(js.includes('aero-img'), 'aeroIcon returns the image tile when a real icon exists');
+    assert.ok(css.includes('.aero-ico.aero-img img{'), 'the image fills the squircle tile');
+    assert.ok(js.includes('function fileIconImg('), 'folders and file types map to the Windows icons');
+    assert.ok(js.includes('icons/win/drive.png'), 'the This PC drive uses the real Windows drive icon');
+    assert.ok(js.includes('fileGridIcon(f, isDir)'), 'the Files grid uses the Windows file icons');
+    for (const f of ['public/icons/mac/finder.png', 'public/icons/mac/terminal.png', 'public/icons/mac/vscode.png', 'public/icons/mac/stats.png', 'public/icons/mac/spotify.png', 'public/icons/mac/github.png', 'public/icons/mac/calendar.png', 'public/icons/mac/obsidian.png', 'public/icons/mac/chatgpt.png', 'public/icons/mac/raycast.png', 'public/icons/win/folder.png', 'public/icons/win/folder-projects.png', 'public/icons/win/desktop.png', 'public/icons/win/drive.png', 'public/icons/win/pdf.png', 'public/icons/win/markdown.png', 'public/icons/win/json.png', 'public/icons/win/notepad.png', 'public/icons/win/trash.png', 'public/icons/win/settings.png']) assert.ok(exists(f), 'missing icon file: ' + f);
+    assert.ok(exists('public/icons/ATTRIBUTION.md'), 'the icon sources and licences are credited');
+  });
+  test('video wallpapers start fast: media preloads, other videos prefetched, worker caches videos immutable', () => {
+    const html = read('index.html'); const js = read('js/app.js'); const worker = read('scripts/kv-worker.js');
+    assert.ok(html.includes('preload="auto"'), 'the background video preloads its media, not just metadata');
+    assert.ok(!html.includes('preload="metadata"'), 'no metadata-only preload left');
+    assert.ok(js.includes('function prefetchVideoWallpapers()'), 'the other video wallpapers are prefetched after boot');
+    assert.ok(js.includes('prefetchVideoWallpapers();'), 'the prefetch runs when entering the OS');
+    assert.ok(worker.includes('IMMUTABLE_MEDIA'), 'the worker marks video assets immutable');
+    assert.ok(worker.includes('".webm"') && worker.includes('max-age=31536000, immutable'), 'webm videos are served with a year-long immutable cache');
   });
 });

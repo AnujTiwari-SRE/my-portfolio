@@ -174,7 +174,7 @@ async function loadData(){
   for (const n of names){ try{ const r = await fetch('data/'+n+'.json'); if(!r.ok) throw new Error(r.status); D[n]=await r.json(); }catch(e){ console.warn('data load failed', n, e); } }
   if(!D.profile.name){ document.getElementById('boot-log').textContent = 'ERROR: could not load data/*.json. Run via a local http server, e.g. python3 -m http.server 8000'; }
 }
-function clock(){ try{ const now=new Date(); const c=$('#clock'); if(c){ const parts={}; new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Kolkata',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(now).forEach(x=>parts[x.type]=x.value); c.textContent=parts.month+' '+parts.day+'  '+parts.hour+':'+parts.minute; } updateWorldClocks(); }catch(e){ const c=$('#clock'); if(c) c.textContent = new Date().toLocaleString(); } }
+function clock(){ try{ const now=new Date(); const c=$('#clock'); if(c){ const parts={}; new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Kolkata',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(now).forEach(x=>parts[x.type]=x.value); const t=$('#clock-time'), d=$('#clock-date'); if(t) t.textContent=parts.hour+':'+parts.minute; if(d) d.textContent=parts.month+' '+parts.day; if(c&&!t) c.textContent=parts.month+' '+parts.day+'  '+parts.hour+':'+parts.minute; } updateWorldClocks(); }catch(e){ const c=$('#clock'); if(c) c.textContent = new Date().toLocaleString(); } }
 function istParts(){ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date()); const o={}; parts.forEach(x=>o[x.type]=+x.value); return o; }
 function updateWorldClocks(){ const fmt=(tz)=>new Date().toLocaleTimeString('en-IN',{timeZone:tz,hour:'2-digit',minute:'2-digit',hour12:false}); const html='<div class="wc-row"><span>Bengaluru (IST)</span><b>'+fmt('Asia/Kolkata')+'</b></div><div class="wc-row"><span>UTC</span><b>'+fmt('UTC')+'</b></div><div class="wc-row"><span>New York</span><b>'+fmt('America/New_York')+'</b></div>'; const el=document.getElementById('wc-times'); if(el) el.innerHTML=html; const mc=document.getElementById('mc-wc'); if(mc) mc.innerHTML=html; }
 setInterval(clock, 10000);
@@ -285,13 +285,13 @@ const AERO_GRAD={
  doc:['#FFFFFF','#CBD5E1']
 };
 const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc'};
-function aeroIcon(id){ const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='doc'||id==='resume')?'#2563EB':'#fff'; const gl=icon(AERO_GLYPH[id]||'grid'); const g24=gl.includes('viewBox="0 0 24 24"'); return '<span class="aero-ico'+(g24?' aero-g24':'')+'" style="--g1:'+g[0]+';--g2:'+g[1]+';color:'+ink+'">'+gl+'</span>'; }
+const APP_ICON_IMG={files:'icons/mac/finder.png',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/mac/spotify.png',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/mac/chatgpt.png',search:'icons/mac/raycast.png'};
+function aeroIcon(id){ const img=APP_ICON_IMG[id]; if(img) return '<span class="aero-ico aero-img"><img src="'+img+'" alt="" draggable="false"></span>'; const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='doc'||id==='resume')?'#2563EB':'#fff'; const gl=icon(AERO_GLYPH[id]||'grid'); const g24=gl.includes('viewBox="0 0 24 24"'); return '<span class="aero-ico'+(g24?' aero-g24':'')+'" style="--g1:'+g[0]+';--g2:'+g[1]+';color:'+ink+'">'+gl+'</span>'; }
 function updateTray(){
   const w=$('#tray-wifi'), bt=$('#tray-batt'), v=$('#tray-vol');
   const wifiOn=cc.wifi && !cc.airplane && navigator.onLine;
   if(w){ w.innerHTML=icon(wifiOn?'wifi':'wifiOff'); w.title=wifiOn?"Wi-Fi — Anuj's S24 (demo network)":'Wi-Fi off — turn it on in the Action Center'; }
   if(v){ v.innerHTML=icon(!soundOn()||cc.volume===0?'volumeOff':(cc.volume<50?'volumeLow':'volume')); v.title=soundOn()?('Sound on, volume '+cc.volume+'% — click to mute'):'Sound off — click to unmute'; }
-  const pw=$('#tray-power'); if(pw) pw.innerHTML=icon('power');
   if(bt && navigator.getBattery){
     navigator.getBattery().then(b=>{
       const show=()=>{ const lv=b.level; battText=(b.charging||lv>0.8?icon('battFull'):lv>0.5?icon('battGood'):lv>0.2?icon('battLow'):icon('battEmpty'))+' '+Math.round(lv*100)+'%'; bt.innerHTML=battText; bt.title='Battery '+Math.round(b.level*100)+(b.charging?'% (charging)':'%'); const cb=document.querySelector('#cc-batt'); if(cb) cb.innerHTML=battText; };
@@ -345,6 +345,15 @@ function applyBackground(){
 }
 function videoShouldPlay(){ return isVideoBg(bgSettings.style) && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches; }
 function maybePlayVideo(){ const v=document.getElementById('bg-video'); if(!v) return; if(videoShouldPlay()){ const p=v.play(); if(p && p.catch) p.catch(()=>{}); } else v.pause(); }
+function prefetchVideoWallpapers(){
+  try{
+    if(navigator.connection && navigator.connection.saveData) return;
+    const cur=videoSrcFor(bgSettings.style);
+    const go=()=>{ Object.values(VIDEO_PRESETS).forEach(p=>{ if(p.src && p.src!==cur) fetch(p.src).catch(()=>{}); }); };
+    if('requestIdleCallback' in window) requestIdleCallback(go, {timeout:8000});
+    else setTimeout(go, 4000);
+  }catch(e){}
+}
 document.addEventListener('visibilitychange', maybePlayVideo);
 try{ matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', maybePlayVideo); }catch(e){}
 (function(){ const c=document.getElementById('bg-canvas'), x=c.getContext('2d');
@@ -436,9 +445,10 @@ function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').s
   syncModePill();
   if(whatsnewOn()) renderWhatsNew();
   renderWidgets();
+  prefetchVideoWallpapers();
   fetchSysinfo(true).then(s=>{ if(s&&s.colo) notify({title:'Edge connected', body:'Served from ' + s.colo + (s.country?' · '+s.country:''), icon:'wifi', category:'edge'}); });
-  if(!window.__osLoops){ window.__osLoops=1; setInterval(()=>{ refreshConky(); }, 120000); /* Conky/edge status refresh every 2 min */ setInterval(()=>{ wallPoll(); }, 15000); setInterval(()=>{ tickWidgets(); }, 2000); }
-  if(bootMode==='recovery'){ conkySessionOff=true; refreshConky(); toast('Recovery mode — minimal services (Conky off for this session)'); }
+  if(!window.__osLoops){ window.__osLoops=1; setInterval(()=>{ wallPoll(); }, 15000); setInterval(()=>{ tickWidgets(); }, 2000); }
+  if(bootMode==='recovery'){ toast('Recovery mode — minimal services'); }
   if(m==='hacker'){ openTerminal(); toast('Hacker Mode — terminal first. Try: ls -a ~'); }
   else { openWindow('about','About — Anuj Kumar Tiwari', aboutHTML()); toast('Recruiter Mode — resume is one click away: open README.txt or Files → Anuj_Resume.pdf'); }
   maybeRestoreSnapshot();
@@ -526,14 +536,17 @@ function renderTrash(win){
   const eb=body.querySelector('#trash-empty'); if(eb) eb.onclick=()=>{ emptyTrash(); renderTrash(win); };
 }
 function deskRm(p){ if(DESK.dirs[p]){ DESK.dirs[p].slice().forEach(c=>deskRm(p+'/'+c)); delete DESK.dirs[p]; } delete DESK.files[p]; const par=deskParent(p); if(DESK.dirs[par]){ const i=DESK.dirs[par].indexOf(deskName(p)); if(i>=0) DESK.dirs[par].splice(i,1); } saveDesk(); renderDesktopIcons(); return true; }
+const FILE_ICON_IMG={folder:'icons/win/folder.png',pdf:'icons/win/pdf.png',md:'icons/win/markdown.png',json:'icons/win/json.png',txt:'icons/win/notepad.png',trash:'icons/win/trash.png',drive:'icons/win/drive.png',desktop:'icons/win/desktop.png',folderProjects:'icons/win/folder-projects.png'};
+function fileIconImg(name, isDir){ const n=(name||''); if(isDir){ if(n==='Projects') return FILE_ICON_IMG.folderProjects; if(n==='Desktop') return FILE_ICON_IMG.desktop; return FILE_ICON_IMG.folder; } const l=n.toLowerCase(); if(l==='trash') return FILE_ICON_IMG.trash; if(l.endsWith('.pdf')) return FILE_ICON_IMG.pdf; if(l.endsWith('.md')) return FILE_ICON_IMG.md; if(l.endsWith('.json')) return FILE_ICON_IMG.json; if(l.endsWith('.txt')||l.endsWith('.log')) return FILE_ICON_IMG.txt; return null; }
+function fileGridIcon(name, isDir){ const img=fileIconImg(name, isDir); return img?'<img class="file-ico-img" src="'+img+'" alt="" draggable="false">':null; }
+function deskIconHTML(name, isDir){ const img=fileIconImg(name, isDir); if(img) return '<span class="dicon-sym"><img src="'+img+'" alt="" draggable="false"></span>'; const spec=DESK_ICONS[name]||(isDir?'folder':'doc'); return spec==='folder'?'<span class="dicon-sym">'+icon('folder')+'</span>':aeroIcon(spec); }
 const DESK_ICONS={'README.md':'doc','Projects':'folder','Resume.pdf':'doc','guestbook.log':'notes','Trash':'trash'};
 function renderDesktopIcons(){
   const el=document.getElementById('desktop-icons'); if(!el) return;
   const items=deskList('/home/anuj/Desktop');
   el.innerHTML=items.map((name,i)=>{
     const p='/home/anuj/Desktop/'+name; const isDir=!!DESK.dirs[p];
-    const spec=DESK_ICONS[name]||(isDir?'folder':'doc');
-    const ico=spec==='folder'?'<span class="dicon-sym">'+icon('folder')+'</span>':aeroIcon(spec);
+    const ico=deskIconHTML(name, isDir);
     const pos0=(DESK.pos&&DESK.pos[p])||{x:14,y:8+i*104};
     const ch=el.getBoundingClientRect().height>200?el.getBoundingClientRect().height:innerHeight-170;
     const pos={x:Math.max(0,Math.min(innerWidth-110,pos0.x)), y:Math.max(0,Math.min(ch-110,pos0.y))};
@@ -556,6 +569,30 @@ function renderDesktopIcons(){
       document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
     });
   });
+  renderSideDock();
+}
+function renderSideDock(){
+  const dock=document.getElementById('side-dock-items'); if(!dock) return;
+  const items=deskList('/home/anuj/Desktop');
+  dock.innerHTML=items.map(name=>{
+    const p='/home/anuj/Desktop/'+name; const isDir=!!DESK.dirs[p];
+    return '<button class="sd-item" data-path="'+esc(p)+'" role="listitem" aria-label="'+esc(name)+'"><span class="sd-ico">'+deskIconHTML(name, isDir)+'</span><span class="sd-label">'+esc(name)+'</span></button>';
+  }).join('');
+  dock.querySelectorAll('.sd-item').forEach(b=>{
+    const path=b.dataset.path;
+    b.addEventListener('click',()=>{ openDesktopItem(path); });
+    b.addEventListener('contextmenu',e=>{ e.preventDefault(); e.stopPropagation(); openIconMenu(path, e.clientX, e.clientY); });
+  });
+  const sd=document.getElementById('side-dock');
+  if(sd && !sd._wired){
+    sd._wired=true;
+    sd.addEventListener('mouseenter',()=>sd.classList.add('open'));
+    sd.addEventListener('mouseleave',()=>{ sd.classList.remove('open'); dock.querySelectorAll('.sd-ico').forEach(x=>x.style.transform=''); });
+    sd.addEventListener('click',e=>{ if(!e.target.closest('.sd-item')) sd.classList.toggle('open'); });
+    dock.addEventListener('mousemove',e=>{
+      dock.querySelectorAll('.sd-ico').forEach(x=>{ const r=x.getBoundingClientRect(); const d=Math.abs((r.top+r.height/2)-e.clientY); const sc=1+0.55*Math.max(0,1-d/110); x.style.transform='scale('+sc.toFixed(2)+')'; });
+    });
+  }
 }
 function iconMenuEl(){ return document.getElementById('icon-menu'); }
 function hideIconMenu(){ const m=iconMenuEl(); if(m) m.classList.remove('open'); }
@@ -669,7 +706,7 @@ function openWindow(id,title,html,w,h){
   if(windows[id]){ const el=windows[id]; if(el.classList.contains('closing')){ el.remove(); delete windows[id]; } else { el.classList.remove('genie'); el.style.display='flex'; el.style.animation='none'; void el.offsetWidth; el.style.animation=''; focusWin(id); return el; } }
   const el=document.createElement('div'); el.className='window'; el.id='win-'+id;
   const smallWin=['calc','keyboard'].includes(id);
-  const widgetsRail=(typeof conkyOn==='function' && innerWidth>700 && conkyOn())?270:0; /* keep centred windows clear of the desktop widgets rail */
+  const widgetsRail=0; /* Repair 6 (user, 2026-12-03): desktop widgets removed — centred windows use the full viewport */
   const frameW=(innerWidth>=1920?1440:innerWidth)-widgetsRail;
   const dual=viewportIsDual();
   const availH=innerHeight-60; /* Aero: no top bar, only the 60px taskbar below */
@@ -1003,7 +1040,7 @@ function renderPreview(win, name, path){
   const openLabel=isProjMd?'Open Project':isResume?'View PDF':'Open in VS Code';
   const rows=[['Type',meta.type],['Size',meta.size],['Created',meta.created],['Modified',meta.modified],['Last Opened',meta.opened],['Git Status','<span class="pv-gitdot"></span> '+esc(meta.git)],['Permissions',meta.perms]];
   pane.innerHTML='<div class="pv-codebox"><pre>'+highlightCode(content, name)+'</pre></div>'
-    +'<div class="pv-head"><span class="pv-ico">'+(isDir?icon('folder'):icon('file'))+'</span><div><b>'+esc(name)+'</b><span>'+esc(meta.type)+' — '+esc(meta.size)+'</span></div></div>'
+    +'<div class="pv-head"><span class="pv-ico">'+(fileGridIcon(name, isDir)||(isDir?icon('folder'):icon('file')))+'</span><div><b>'+esc(name)+'</b><span>'+esc(meta.type)+' — '+esc(meta.size)+'</span></div></div>'
     +'<h3>Information</h3><div class="pv-info">'+rows.map(([k,v])=>'<div class="pv-row"><span>'+k+'</span><span>'+v+'</span></div>').join('')+'</div>'
     +'<h3>Quick Actions</h3><div class="pv-actions"><button class="btn small" data-act="vscode">'+openLabel+'</button><button class="btn small" data-act="term">Run in Terminal</button><button class="btn small" data-act="share">Share</button><button class="btn small" data-act="more">More</button></div>'
     +'<p class="pv-hint">Press Space to Quick Look fullscreen</p>';
@@ -1050,10 +1087,10 @@ function renderFilesBody(win, path){
   if(isThisPC) addr='<span>This PC</span>';
   else if(rel===null) addr='<button data-addr="thispc">This PC</button>' + segs.map((sg,i)=>'<span class="fe-sep">›</span><button data-addr="'+esc('/'+segs.slice(0,i+1).join('/'))+'">'+esc(sg)+'</button>').join('');
   else addr='<button data-addr="/home/anuj">Home</button>' + segs.map((sg,i)=>'<span class="fe-sep">›</span><button data-addr="'+esc('/home/anuj/'+segs.slice(0,i+1).join('/'))+'">'+esc(sg)+'</button>').join('');
-  const gridItems = items.map(f=>{ const isDir=isDirItem(f, path); return '<button class="file-item" data-f="'+esc(f)+'"><span class="ico">'+(isDir?icon('folder'):(f.endsWith('.pdf')?icon('doc'):icon('file')))+'</span><span class="nm">'+esc(f)+(f.startsWith('.')?' (hidden)':'')+'</span></button>'; }).join('');
-  const thispc = '<div class="fe-sec"><div class="fe-sec-h">Devices and Drives</div><div class="fe-drive"><span class="fe-drive-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><line x1="10" y1="12" x2="19" y2="12"/></svg></span><span class="fe-drive-txt"><b>Browser storage</b><i class="fe-drive-bar"><i data-storage-bar style="width:0%"></i></i><em data-storage>Checking storage…</em></span></div></div>'
+  const gridItems = items.map(f=>{ const isDir=isDirItem(f, path); const gi=fileGridIcon(f, isDir); return '<button class="file-item" data-f="'+esc(f)+'"><span class="ico">'+(gi||(isDir?icon('folder'):(f.endsWith('.pdf')?icon('doc'):icon('file'))))+'</span><span class="nm">'+esc(f)+(f.startsWith('.')?' (hidden)':'')+'</span></button>'; }).join('');
+  const thispc = '<div class="fe-sec"><div class="fe-sec-h">Devices and Drives</div><div class="fe-drive"><span class="fe-drive-ico"><img src="icons/win/drive.png" alt="" draggable="false"></span><span class="fe-drive-txt"><b>Browser storage</b><i class="fe-drive-bar"><i data-storage-bar style="width:0%"></i></i><em data-storage>Checking storage…</em></span></div></div>'
     +'<div class="fe-sec"><div class="fe-sec-h">User Folders</div><div class="file-grid fe-userfolders">'
-    +[['Home','/home/anuj'],['Projects','/home/anuj/projects'],['Desktop','/home/anuj/Desktop'],['Experience','/home/anuj/experience'],['Skills','/home/anuj/skills']].map(([l,p])=>'<button class="file-item" data-nav-p="'+esc(p)+'"><span class="ico">'+icon('folder')+'</span><span class="nm">'+l+'</span></button>').join('')
+    +[['Home','/home/anuj'],['Projects','/home/anuj/projects'],['Desktop','/home/anuj/Desktop'],['Experience','/home/anuj/experience'],['Skills','/home/anuj/skills']].map(([l,p])=>'<button class="file-item" data-nav-p="'+esc(p)+'"><span class="ico">'+(fileGridIcon(l, true)||icon('folder'))+'</span><span class="nm">'+l+'</span></button>').join('')
     +'<button class="file-item" data-nav-resume="1"><span class="ico">'+icon('doc')+'</span><span class="nm">Anuj_Resume.pdf</span></button></div></div>';
   body.innerHTML = '<div class="file-layout"><nav class="sidebar" aria-label="File locations"><div class="sb-h">Quick Access</div>'
     +'<button data-p="/home/anuj">'+icon('home')+' Home</button><button data-p="/home/anuj/Desktop">'+icon('folder')+' Desktop</button><button data-p="/home/anuj">'+icon('doc')+' Documents</button><button data-p="/home/anuj/projects">'+icon('folder')+' Projects</button>'
@@ -1230,7 +1267,7 @@ function openSettings(){ const win=openWindow('settings','Settings',
   +'<label id="set-bg-url-row" style="display:none">Video URL <input id="set-bg-url" type="url" placeholder="https://…/loop.mp4 or .webm" style="width:100%"></label>'
   +'<label>'+icon('grid')+' <input type="checkbox" id="set-scan" style="width:auto"> Scanlines + glow</label></section>'
   +'<section data-sec="system" hidden><h2>System</h2><p class="muted">Desktop behaviour.</p>'
-  +'<button class="btn" id="set-keyboard">'+icon('keyboard')+' On-screen Keyboard: Off</button> <button class="btn" id="set-widget">'+icon('gauge')+' Desktop Widget: On</button> <button class="btn" id="set-layout">'+icon('refresh')+' Reset Layout — minimize all windows</button></section>'
+  +'<button class="btn" id="set-keyboard">'+icon('keyboard')+' On-screen Keyboard: Off</button> <button class="btn" id="set-layout">'+icon('refresh')+' Reset Layout — minimize all windows</button></section>'
   +'<section data-sec="apps" hidden><h2>Applications</h2><p class="muted">Per-app preferences live here now (they used to be in the top-bar app menus).</p>'
   +'<label>'+icon('terminal')+' Terminal theme</label><select id="set-term-theme"><option value="kali">Kali Dark</option><option value="adwaita">Adwaita Dark</option></select>'
   +'<label>'+icon('music')+' Music volume</label><input id="set-volume" type="range" min="0" max="100" value="80" style="width:100%"></section>'
@@ -1246,11 +1283,10 @@ function openSettings(){ const win=openWindow('settings','Settings',
   syncBgUrlRow();
   bgStyle.onchange=()=>{ setWallpaper(bgStyle.value); syncBgUrlRow(); };
   win.querySelector('#set-scan').onchange=e=>document.body.classList.toggle('scanlines', e.target.checked);
-  const kbBtn=win.querySelector('#set-keyboard'), wgBtn=win.querySelector('#set-widget');
-  const syncSetBtns=()=>{ kbBtn.innerHTML=icon('keyboard')+' On-screen Keyboard: '+(kbIsOpen()?'On':'Off'); wgBtn.innerHTML=icon('gauge')+' Desktop Widget: '+(conkyOn()?'On':'Off'); };
+  const kbBtn=win.querySelector('#set-keyboard');
+  const syncSetBtns=()=>{ kbBtn.innerHTML=icon('keyboard')+' On-screen Keyboard: '+(kbIsOpen()?'On':'Off'); };
   syncSetBtns();
   kbBtn.onclick=()=>{ if(kbIsOpen()){ const w=windows['keyboard']; if(w){ w.style.display='none'; updateTaskbar(); } } else { openKeyboard(); } syncSetBtns(); };
-  wgBtn.onclick=()=>{ try{ localStorage.setItem('ciago_conky_user','1'); }catch(e){} setConky(!conkyOn()); syncSetBtns(); };
   const ttSel=win.querySelector('#set-term-theme'); if(ttSel){ ttSel.value=termTheme; ttSel.onchange=()=>{ termTheme=ttSel.value; localStorage.setItem('ciago_term_theme',termTheme); applyTermTheme(); }; }
   const vol=win.querySelector('#set-volume'); if(vol){ vol.value=cc.volume; vol.oninput=()=>{ cc.volume=+vol.value; saveCc(); applyVolume(); }; }
   win.querySelector('#set-layout').onclick=()=>{ Object.values(windows).forEach(w=>w.style.display='none'); updateTaskbar(); toast('Window layout reset — all windows minimized.'); };
