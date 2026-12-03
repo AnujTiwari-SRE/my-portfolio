@@ -67,7 +67,7 @@
   <div id="main">
     <div id="bg-emblem" aria-hidden="true">&gt;_</div>
     <div id="desktop-icons" aria-label="Desktop icons"></div>
-    <div id="side-dock" aria-label="Applications dock"><div id="side-dock-items" role="list"></div><div id="side-dock-handle" aria-hidden="true">›</div></div>
+    <div id="side-dock" aria-label="Applications dock"><div id="side-dock-items" role="list"></div><div id="side-dock-handle" aria-hidden="true"><svg viewBox="0 0 10 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l5 5-5 5"/></svg></div></div>
     <div id="whatsnew" style="display:none" aria-label="What is new"></div>
     <div id="ctx-menu" role="menu" aria-label="Desktop menu"></div>
   <div id="icon-menu" role="menu" aria-label="Icon menu"></div>
@@ -77,9 +77,14 @@
     <div id="dock-tip" role="tooltip"></div>
     <div id="windows"></div>
   </div>
+  <div id="overview" style="display:none" role="dialog" aria-label="Overview — all windows">
+    <div class="ov-top"><input id="ov-search" placeholder="Type to search windows…" aria-label="Search windows"><span class="ov-hint">Click a window to switch · Esc to close</span></div>
+    <div id="ov-labels"></div>
+  </div>
   <footer id="taskbar">
     <button id="task-start" title="Start — applications"><img src="icons/ciago-os-logo.png" alt="Ciago OS"></button>
     <button id="task-search" title="Search (Ctrl+K)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="width:15px;height:15px;flex-shrink:0"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg><span class="task-search-txt">Search apps, files, commands…</span></button>
+    <button id="task-overview" class="task-ov-btn" title="Overview — switch windows"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></button>
     <button id="task-copilot" title="Copilot — AI help about this portfolio"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="width:14px;height:14px;flex-shrink:0"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9z"/></svg><span class="task-search-txt">Copilot</span></button>
     <span id="taskbar-apps" aria-label="Applications"></span>
     <span id="taskbar-right">

@@ -474,7 +474,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Tray click toggles the panel; outside click and Esc close it', () => {
     const js = read('js/app.js');
-    for (const needle of ["tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); }"]) {
+    for (const needle of ["tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); }"]) {
       assert.ok(js.includes(needle), `panel open/close wiring missing: ${needle}`);
     }
     // Volume button clicks must NOT toggle the panel
@@ -1442,11 +1442,12 @@ describe('Step 2 — macOS spring animations + optional macOS theme', () => {
     assert.ok(!css.includes('1250px'), 'no stale 1250px breakpoint remains');
     assert.ok(!css.includes('.tb-left.tb-label'), 'no broken combined-class selector remains');
   });
-  test('window open/close use the macOS spring curve, transform/opacity only (web-perf CLS)', () => {
-    const css = read('css/styles.css');
-    assert.ok(css.includes('cubic-bezier(0.22,1,0.36,1)'), 'spring curve present');
-    assert.ok(css.includes('@keyframes winIn{from{opacity:0;transform:scale(.96) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}'), 'winIn animates transform/opacity only');
-    assert.ok(css.includes('.window.closing{animation:winOut .18s cubic-bezier(0.22,1,0.36,1) forwards}'), 'close animates out');
+  test('window open/close use the spring curve, transform/opacity only (web-perf CLS)', () => {
+    const js = read('js/app.js'); const css = read('css/styles.css');
+    assert.ok(js.includes("easing:'cubic-bezier(0.22,1,0.36,1)'"), 'spring curve present (now in the JS animation calls)');
+    assert.ok(js.includes('function animWinIn(el)'), 'open is a scale+fade through the animation API');
+    assert.ok(js.includes("duration:220") && js.includes("duration:180"), 'open ~220ms, close ~180ms');
+    assert.ok(!css.includes('@keyframes winIn') && !css.includes('@keyframes winOut'), 'no CSS winIn/winOut keyframes any more (Repair 8 drives open/close from JS so they stay interruptible)');
     assert.ok(!css.includes('@import'), 'no CSS @import (render-blocking)');
   });
   test('close waits for the spring-out, guarded against double-close', () => {
@@ -1455,22 +1456,22 @@ describe('Step 2 — macOS spring animations + optional macOS theme', () => {
     assert.ok(js.includes("if(el.classList.contains('closing')) return;"), 'double-close guarded');
     assert.ok(js.includes("},180);"), 'window removed 180ms after close starts');
   });
-  test('minimize is a genie shrink toward the dock; restore replays the spring-in', () => {
+  test('minimize is a real genie funnel toward the dock icon; restore runs it in reverse', () => {
     const js = read('js/app.js');
-    const css = read('css/styles.css');
-    assert.ok(js.includes("el.classList.add('genie')"), 'minimize adds .genie');
-    assert.ok(css.includes('.window.genie{transition:transform .45s cubic-bezier(0.22,1,0.36,1),opacity .45s;transform:translateY(38vh) scale(.06);opacity:0;transform-origin:50% 100%}'), 'genie shrinks to the dock');
-    assert.ok(js.includes("el.style.animation='none'; void el.offsetWidth; el.style.animation='';"), 'restore replays the spring-in');
+    assert.ok(js.includes('function genieMinimize(id)') && js.includes('function genieRestore(id)'), 'minimize and restore both run the genie');
+    assert.ok(js.includes('function geniePoly(r, tx, ty, p)'), 'the funnel is a clip-path polygon, not a plain shrink');
+    assert.ok(!js.includes("el.classList.add('genie')"), 'the old fake genie class is gone');
+    assert.ok(js.includes("if(el.style.display==='none'){ genieRestore(id); return el; }"), 're-opening a minimized window runs the reverse funnel');
   });
-  test('drag is mac-like: level 1:1 translate3d, no tilt or scale, position committed on drop', () => {
+  test('drag is wobbly (GNOME, user 2026-12-03): spring lag + velocity tilt, settles flat, position committed on drop', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
     assert.ok(js.includes("el.classList.add('dragging')"), 'drag adds .dragging');
-    assert.ok(!js.includes('scale(1.012)'), 'no scale-up while dragging (macOS windows stay the same size)');
-    assert.ok(!js.includes('tilt'), 'no velocity tilt (macOS windows stay level)');
-    assert.ok(js.includes("el.style.transform='translate3d('+dx+'px,'+dy+'px,0)'"), 'drag moves with a compositor translate3d, not left/top');
-    assert.ok(js.includes('requestAnimationFrame(()=>{ rafId=0;'), 'drag updates are coalesced into one rAF per frame');
-    assert.ok(js.includes("el.style.left=Math.max(0,ox+dx)+'px'; el.style.top=Math.max(0,oy+dy)+'px'; el.style.transform='';"), 'the dragged offset is committed to left/top on drop');
+    assert.ok(!js.includes('scale(1.012)'), 'no scale-up while dragging (windows stay the same size)');
+    assert.ok(js.includes('function wobbleLoop(el,w)'), 'the drag runs on a spring loop, not a direct translate');
+    assert.ok(js.includes("rotate('+rot.toFixed(2)+'deg) skewX('+sk.toFixed(2)+'deg)"), 'the window tilts and shears with its velocity while dragging');
+    assert.ok(js.includes('const k=200, c=28'), 'the spring is critically damped so it settles flat with no bounce');
+    assert.ok(js.includes("el.style.left=Math.max(0,ox+dx)+'px'; el.style.top=Math.max(0,oy+dy)+'px'; el.style.transform='';"), 'the dragged offset is committed to left/top once the spring settles');
     assert.ok(css.includes('.window.dragging{box-shadow:0 60px 130px rgba(0,0,0,.85);'), 'drag shadow is clearly deeper than rest (0 20px 50px / .65): 0 60px 130px / .85 — pixel-measured as applying but too subtle at 0 40px 100px / .8');
     assert.ok(css.includes('will-change:transform'), 'the dragging window is promoted to its own compositor layer');
   });
@@ -2345,7 +2346,7 @@ describe('Repair round 6 (user, 2026-12-03 20:10 IST): Windows tray, no widgets,
   test('hidden left RocketDock: sliver, slide-out, magnification, desktop items, desktop icons hidden', () => {
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
     assert.ok(html.includes('id="side-dock"'), 'the dock container exists');
-    assert.ok(css.includes('#side-dock{position:fixed;left:0;top:50%;transform:translate(calc(-100% + 12px),-50%)'), 'the dock hides at the left edge showing a visible 12px tab (Repair 7b)');
+    assert.ok(css.includes('#side-dock{position:fixed;left:0;top:50%;transform:translate(calc(-100% + 16px),-50%)'), 'the dock hides at the left edge showing a visible 16px tab (Repair 8 redesign)');
     assert.ok(css.includes('#side-dock.open{transform:translate(0,-50%)}'), 'hover slides the dock out');
     assert.ok(js.includes('function renderSideDock()'), 'the dock renders from the desktop items');
     assert.ok(js.includes('renderSideDock();'), 'desktop changes re-render the dock');
@@ -2382,7 +2383,7 @@ describe('Repair round 6 (user, 2026-12-03 20:10 IST): Windows tray, no widgets,
 describe('Repair round 7 (user, 2026-12-03 20:54 IST): dock polish, Start menu, Files alignment, tray split, /etc + /var, image caching', () => {
   test('dock: visible handle, capped magnification, roomier items', () => {
     const css = read('css/styles.css'); const js = read('js/app.js'); const html = read('index.html');
-    assert.ok(css.includes('translate(calc(-100% + 12px),-50%)'), 'the collapsed dock shows a 12px sliver (Repair 7b)');
+    assert.ok(css.includes('translate(calc(-100% + 16px),-50%)'), 'the collapsed dock shows a 16px sliver (Repair 8 redesign)');
     assert.ok(html.includes('id="side-dock-handle"') && css.includes('#side-dock-handle{'), 'a real handle element (not a pseudo-element) marks the hidden dock — the ::before tab never showed (Repair 7b)');
     assert.ok(css.includes('#side-dock::after'), 'an invisible hover catcher makes the thin edge easy to hit');
     assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'magnification is capped at 1.28x so a hovered icon cannot cover its neighbours');
@@ -2451,5 +2452,68 @@ describe('Repair round 7b (user, 2026-12-03 21:21 IST): visible dock handle, ter
     assert.ok(js.includes('function runCmdOne(out, raw)'), 'the single-command runner keeps its old name');
     assert.ok(js.includes('parts.forEach(p=>runCmdOne(out,p))'), 'chained parts run in order');
     assert.ok(js.includes('Chain commands with && or ;'), 'help documents chaining');
+  });
+});
+
+describe('Repair round 8 (user, 2026-12-03 21:53 IST): GNOME/Fedora window animations + dock redesign + stale-chunk fix', () => {
+  test('genie minimize/restore funnels to the window\u2019s own dock icon', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('function geniePoly(r, tx, ty, p)'), 'a funnel polygon builder exists');
+    assert.ok(js.includes('function genieMinimize(id)') && js.includes('function genieRestore(id)'), 'minimize and restore both run the genie');
+    assert.ok(js.includes('function dockIconCenterFor(id)'), 'the funnel targets the window\u2019s own taskbar icon');
+    assert.ok(js.includes("el.style.clipPath=geniePoly(r,t.x,t.y,cur)"), 'the funnel is a clip-path, not a plain scale');
+    assert.ok(js.includes("el.querySelector('[data-a=\"min\"]').onclick=()=>genieMinimize(id)"), 'the minimize button runs the genie');
+    assert.ok(!js.includes("el.classList.add('genie')"), 'the old fake genie class (plain shrink) is gone');
+    assert.ok(js.includes(', DUR=800'), 'the genie takes ~800ms like the recording, not a snap');
+  });
+  test('wobbly drag lags the pointer on a spring and settles flat, no bounce', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('function wobbleState()') && js.includes('function wobbleLoop(el,w)'), 'a wobble spring exists');
+    assert.ok(js.includes('const k=200, c=28'), 'the spring is critically damped (no bounce, like the video)');
+    assert.ok(js.includes("rotate('+rot.toFixed(2)+'deg) skewX('+sk.toFixed(2)+'deg)"), 'the window shears and tilts with its velocity');
+    assert.ok(js.includes('function wobbleCommitTop(el, ox, oy)'), 'a mid-settle drag commits the visual offset first, so it never jumps');
+    assert.ok(js.includes("el.style.transformOrigin=(((sx-r.left)/r.width*100).toFixed(1))+'% '"), 'the wobble pivots around the grab point');
+  });
+  test('maximize / unmaximize is a FLIP spring with a slight wobble', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('function toggleMaxSpring(id)'), 'a spring maximize helper exists');
+    assert.ok(js.includes("el.querySelector('[data-a=\"max\"]').onclick=()=>toggleMaxSpring(id)"), 'the maximize button uses it');
+    assert.ok(js.includes("rotate(-0.5deg)") && js.includes("rotate(0.3deg)"), 'the maximize overshoots with a slight wobble');
+    assert.ok(js.includes("easing:'cubic-bezier(0.34,1.35,0.64,1)'"), 'the spring ease overshoots a touch');
+  });
+  test('open / close are quick scale + fade through the animation API, interruptible', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('function animWinIn(el)'), 'open is a WAAPI scale+fade');
+    assert.ok(js.includes("duration:220") && js.includes("duration:180"), 'open ~220ms, close ~180ms (quick, like the video)');
+    assert.ok(js.includes('el._closeTimer=setTimeout'), 'close keeps a timer that a re-open can cancel');
+    assert.ok(js.includes("if(el._closeTimer) clearTimeout(el._closeTimer)"), 're-opening mid-close cancels the removal and revives the window');
+    assert.ok(!js.includes('@keyframes winIn') && !js.includes('.window.genie{'), 'the old CSS winIn/winOut/genie animations are gone');
+  });
+  test('overview: windows fly into a flat grid, tilting only mid-transition', () => {
+    const js = read('js/app.js'); const html = read('index.html'); const css = read('css/styles.css');
+    assert.ok(js.includes('function openOverview()') && js.includes('function closeOverview(focusId)') && js.includes('function toggleOverview()'), 'the overview opens, closes and toggles');
+    assert.ok(html.includes('id="task-overview"') && html.includes('id="overview"') && html.includes('id="ov-search"'), 'the taskbar button, overlay and search exist');
+    assert.ok(js.includes("rotateY('+tilt+'deg) rotateX(4deg)"), 'windows tilt in 3D during the transition');
+    assert.ok(js.includes("{transform:'translate('+tx.toFixed(1)+'px,'+ty.toFixed(1)+'px) scale('+sc.toFixed(3)+')',offset:1}"), 'the final overview state is flat (no tilt), like the recording');
+    assert.ok(js.includes("if(id==='overview') return toggleOverview();"), 'route() opens the overview');
+    assert.ok(css.includes('#windows{perspective:1400px}'), 'the window layer has perspective for the 3D tilt');
+    assert.ok(js.includes("if(e.key==='Escape')") && js.includes('closeOverview()'), 'Esc closes the overview');
+  });
+  test('dock redesign: frosted-glass handle with a thin accent line and a chevron that flips', () => {
+    const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
+    assert.ok(html.includes('<svg viewBox="0 0 10 14"'), 'the handle chevron is a crisp SVG, not a text character');
+    assert.ok(!html.includes('aria-hidden="true">›</div>'), 'the old text-chevron handle is gone');
+    assert.ok(css.includes('#side-dock-handle{position:absolute;right:0;top:50%;transform:translateY(-50%);width:16px;height:76px;display:flex;align-items:center;justify-content:center;background:rgba(35,38,51,.72)'), 'the handle is frosted glass, the same material as the panel');
+    assert.ok(css.includes('#side-dock-handle::before') && css.includes('width:2px'), 'only a thin 2px gradient accent line remains');
+    assert.ok(css.includes('#side-dock.open #side-dock-handle svg{transform:rotate(180deg)}'), 'the chevron flips to point left when the dock is open');
+    assert.ok(css.includes('.sd-cap{') && js.includes('<div class="sd-cap">Applications</div>'), 'the open dock has an Applications caption');
+    assert.ok(css.includes('transition:transform .38s cubic-bezier(.34,1.25,.64,1)'), 'the dock slides out with a slight spring');
+  });
+  test('uploader deletes stale trailing chunks when a file shrinks', () => {
+    const py = read('scripts/kv_upload.py');
+    assert.ok(py.includes('def delete_stale_chunks(token, account, base, new_count)'), 'a stale-chunk deleter exists');
+    assert.ok(py.includes('def delete_value(token, account, key)'), 'a KV DELETE helper exists');
+    assert.ok(py.includes('gone = delete_stale_chunks(token, account, base, len(g))'), 'every changed chunked file is checked after upload');
+    assert.ok(py.includes('if tail.isdigit() and int(tail) >= new_count'), 'only chunks at or past the new count are deleted');
   });
 });
