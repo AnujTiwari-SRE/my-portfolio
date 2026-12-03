@@ -39,13 +39,12 @@ function showToastEl(n){
 }
 function toast(m){ showToastEl({title:m, body:'', icon:'bell', category:'system'}); }
 function clearNotifs(){ NOTIFS=[]; saveNotifs(); updateBellBadge(); if(notifBarOpen()) renderNotifs(); }
-function notifBarEl(){ return document.getElementById('notif-bar'); }
+function notifBarEl(){ return document.getElementById('action-center'); }
 function notifBarOpen(){ const b=notifBarEl(); return !!b && b.style.display!=='none'; }
 function updateBellBadge(){ const b=document.getElementById('tray-bell-badge'); if(!b) return; b.textContent=String(NOTIFS.length); b.style.display=NOTIFS.length?'':'none'; }
-function toggleNotifBar(){ const b=notifBarEl(); if(!b) return; if(notifBarOpen()){ hideNotifBar(); } else { hideCcPanel(); renderNotifs(); b.style.display='block'; } }
+function toggleNotifBar(){ const b=notifBarEl(); if(!b) return; if(notifBarOpen()){ hideNotifBar(); } else { renderNotifs(); b.style.display='block'; } }
 function hideNotifBar(){ const b=notifBarEl(); if(b) b.style.display='none'; }
-function renderNotifs(){
-  const b=notifBarEl(); if(!b) return;
+function notifsHTML(){
   const notifs=NOTIFS.slice(0,20);
   const list=(notifs.length
     ? '<div class="notif-list">'+notifs.map((n,i)=>{
@@ -53,11 +52,9 @@ function renderNotifs(){
         return '<div class="notif-card"><div class="notif-head"><span class="notif-app-ico">'+icon(n.icon||'bell')+'</span><b>'+esc(app)+'</b><span class="notif-time">'+esc(timeAgo(n.t))+'</span><button class="notif-x" data-i="'+i+'" aria-label="Dismiss notification">\u00d7</button></div><div class="notif-title">'+esc(n.title)+'</div>'+(n.body?'<div class="notif-body">'+esc(n.body)+'</div>':'')+'</div>';
       }).join('')+'</div>'
     : '<div class="cal-empty">'+icon('bell')+'<h4>No Notifications</h4><p>Notifications from Ciago OS appear here.</p></div>');
-  b.innerHTML='<div class="notif-bar-head"><h3>Notifications</h3>'+(notifs.length?'<button class="cal-clear" id="notif-clear">Clear all</button>':'')+'</div>'+list;
-  const cl=b.querySelector('#notif-clear');
-  if(cl) cl.onclick=()=>{ clearNotifs(); };
-  b.querySelectorAll('.notif-x').forEach(x=>x.onclick=()=>{ NOTIFS.splice(+x.dataset.i,1); saveNotifs(); updateBellBadge(); renderNotifs(); });
+  return '<div class="notif-bar-head"><h3>Notifications</h3>'+(notifs.length?'<button class="cal-clear" id="notif-clear">Clear all</button>':'')+'</div>'+list;
 }
+function renderNotifs(){ renderCcPanel(); }
 document.addEventListener('click', e=>{ const b=notifBarEl(); if(b && b.style.display!=='none' && !b.contains(e.target) && !e.target.closest('#tray-bell')) hideNotifBar(); });
 /* ---------- Edge telemetry, wall, Conky widget ---------- */
 let SYSINFO=null, SYSINFO_T=0;
@@ -465,7 +462,7 @@ let __hotTimer=null;
 const __hot=document.getElementById('hot-corner');
 if(__hot){ __hot.addEventListener('mouseenter',()=>{ __hotTimer=setTimeout(()=>{ const desk=document.getElementById('desktop'); if(desk&&desk.classList.contains('on')) toggleAppGrid(); },350); }); __hot.addEventListener('mouseleave',()=>{ if(__hotTimer){ clearTimeout(__hotTimer); __hotTimer=null; } }); }
 document.addEventListener('keydown', e=>{ if($('#lock').style.display!=='none' && e.key==='Enter') enterOS('recruiter'); });
-document.addEventListener('click', e=>{ const cp=document.getElementById('copilot-popover'); if(cp && cp.style.display==='block' && !cp.contains(e.target) && !e.target.closest('#task-copilot')) cp.style.display='none'; });
+document.addEventListener('click', e=>{ const cp=document.getElementById('copilot-popover'); if(cp && cp.style.display==='flex' && !cp.contains(e.target) && !e.target.closest('#task-copilot')) cp.style.display='none'; });
 
 /* ---------- Persistent ~/Desktop store (synced with Files + Terminal) ---------- */
 const DESK_KEY='ciago_desktop';
@@ -637,7 +634,7 @@ function ctxMenuAction(a){
 document.addEventListener('contextmenu', e=>{
   const main=document.getElementById('main');
   if(!main||!main.contains(e.target)) return;
-  if(e.target.closest('.window')||e.target.closest('#dock')||e.target.closest('#topbar')||e.target.closest('#cc-panel')||e.target.closest('#app-grid')||e.target.closest('#desktop-icons')) return;
+  if(e.target.closest('.window')||e.target.closest('#dock')||e.target.closest('#topbar')||e.target.closest('#action-center')||e.target.closest('#app-grid')||e.target.closest('#desktop-icons')) return;
   e.preventDefault(); hideCcPanel(); openCtxMenu(e.clientX, e.clientY);
 });
 document.addEventListener('click', e=>{ const m=ctxMenuEl(); if(m&&m.classList.contains('open')&&!m.contains(e.target)) hideCtxMenu(); const im=iconMenuEl(); if(im&&im.classList.contains('open')&&!im.contains(e.target)) hideIconMenu(); if(!e.target.closest('.dicon')) document.querySelectorAll('.dicon.sel').forEach(x=>x.classList.remove('sel')); });
@@ -800,12 +797,12 @@ $('#search-overlay').addEventListener('click', e=>{ if(e.target.id==='search-ove
 /* Clicking anywhere outside the quick-settings panel closes it (tray clicks toggle it instead).
    Clicks inside an open window (e.g. tapping the Terminal to type `control`) do NOT close it,
    or the toggle command would re-open a panel the tap just closed. */
-document.addEventListener('click', e=>{ const p=document.getElementById('cc-panel'); if(p && p.style.display!=='none' && !p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')) hideCcPanel(); });
+document.addEventListener('click', e=>{ const p=document.getElementById('action-center'); if(p && p.style.display!=='none' && !p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')) hideCcPanel(); });
 let spotSel=0, spotItems=[];
 function openSpotlight(){ const inp=$('#search-input'); if(inp){ inp.value=''; } spotItems=[]; spotSel=0; const r=$('#search-results'); if(r) r.innerHTML=''; $('#search-overlay').classList.add('on'); if(inp) inp.focus(); }
 function spotlightGroups(q){
   const groups=[];
-  const apps=[]; [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Control Center','control'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>{ if(l.toLowerCase().includes(q)) apps.push(['App: '+l, ()=>route(id)]); });
+  const apps=[]; [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Action Center','control'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>{ if(l.toLowerCase().includes(q)) apps.push(['App: '+l, ()=>route(id)]); });
   if(apps.length) groups.push(['Apps', apps]);
   const projs=[]; D.projects.forEach(p=>{ if((p.name+' '+p.tagline+' '+p.tags.join(' ')).toLowerCase().includes(q)) projs.push(['Project: '+p.name, ()=>openProject(p.slug)]); });
   if(projs.length) groups.push(['Projects', projs]);
@@ -911,9 +908,9 @@ demos. No fake live claims. Private repos are labelled Private.
    System Monitor — monitor — live demo CPU/RAM bars + open windows.
    File Search — search linux — files, projects, skills, commands.
    Music Player — music — 3 demo synth tracks made in your browser.
-   Control Center — control — Fedora-style quick settings that drop
-   down from the top-right corner: click the Wi-Fi / battery / volume
-   icons in the top bar (or type: control). Battery, volume +
+   Action Center — control — Windows-style notifications + quick settings
+   that opens from the taskbar: click the Wi-Fi / battery / volume
+   icons or the bell in the taskbar (or type: control). Battery, volume +
    brightness sliders, Wi-Fi, Bluetooth, Power Mode, Night Light,
    Dark Style, Do Not Disturb, Keyboard, Airplane Mode — all working,
    all saved in this browser. The camera button takes a real screenshot
@@ -1555,7 +1552,7 @@ function searchItems(){
   D.projects.forEach(p=>items.push({label:'Project: '+p.name, hint:p.tagline, run:()=>openProject(p.slug)}));
   Object.entries(D.skills).forEach(([k,v])=>v.forEach(s=>items.push({label:'Skill: '+s, hint:k, run:()=>openWindow('about','About — Anuj Kumar Tiwari', aboutHTML())})));
   COMMANDS.forEach(c=>items.push({label:'Command: '+c, hint:'type in Terminal', run:()=>openTerminal()}));
-  [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Control Center','control'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>items.push({label:'App: '+l, hint:'open the app', run:()=>route(id)}));
+  [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Action Center','control'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>items.push({label:'App: '+l, hint:'open the app', run:()=>route(id)}));
   return items;
 }
 function openFileSearch(q){
@@ -1630,7 +1627,7 @@ function openMusic(){
 /* --- Control Center: Fedora GNOME-style quick settings dropdown (top-right) --- */
 /* Not a window: a panel that drops down from the top-right tray area, like GNOME. */
 const CC_POWERS=['Performance','Balanced','Power Saver'];
-function ccPanelEl(){ return document.getElementById('cc-panel'); }
+function ccPanelEl(){ return document.getElementById('action-center'); }
 function ccPanelOpen(){ const p=ccPanelEl(); return !!p && (p.classList.contains('open') || p.style.display==='block'); }
 function toggleCcPanel(){ const p=ccPanelEl(); if(!p) return; if(ccPanelOpen()){ hideCcPanel(); } else { renderCcPanel(); p.style.display='block'; p.classList.add('open'); } }
 function hideCcPanel(){ const p=ccPanelEl(); if(p){ p.style.display='none'; p.classList.remove('open'); } }
@@ -1639,7 +1636,7 @@ function renderCcPanel(){
   const tile=(id,ico,label,sub,on)=>'<button class="qs-tile'+(on?' on':'')+'" data-cc="'+id+'"><span class="qs-tile-ico">'+ico+'</span><span class="qs-tile-txt"><b>'+label+'</b><i>'+esc(sub)+'</i></span></button>';
   const row=(id,ico,label,sub,on)=>'<button class="qs-more-row'+(on?' on':'')+'" data-cc="'+id+'"><span class="qs-tile-ico">'+ico+'</span><span class="qs-tile-txt"><b>'+label+'</b><i>'+esc(sub)+'</i></span><span class="qs-state">'+(on?'On':'Off')+'</span></button>';
   const tr=MUSIC_TRACKS[musicTrack];
-  b.innerHTML='<div class="cc-slider-row"><span>'+icon('volume')+'</span><input type="range" id="cc-vol" min="0" max="100" value="'+cc.volume+'" aria-label="Volume"><span>'+icon('volume')+'</span></div>'
+  b.innerHTML='<div class="ac-sec">'+notifsHTML()+'</div><div class="ac-sec"><div class="ac-sec-h">Quick settings</div><div class="cc-slider-row"><span>'+icon('volume')+'</span><input type="range" id="cc-vol" min="0" max="100" value="'+cc.volume+'" aria-label="Volume"><span>'+icon('volume')+'</span></div>'
     +'<div class="cc-slider-row"><span>'+icon('sun')+'</span><input type="range" id="cc-bright" min="40" max="100" value="'+cc.brightness+'" aria-label="Display brightness"><span>'+icon('sun')+'</span></div>'
     +'<div class="qs-grid">'
     +tile('wifi',icon('wifi'),'Wi-Fi',cc.airplane?'Off \u2014 Airplane Mode':(cc.wifi?"Anuj's S24":'Off'),cc.wifi&&!cc.airplane)
@@ -1661,7 +1658,7 @@ function renderCcPanel(){
     +'<span class="cc-top-btns"><button class="cc-round" id="cc-shot" title="Take screenshot">'+icon('camera')+'</button><button class="cc-round" id="cc-gear" title="Open Settings">'+icon('gear')+'</button>'
     +'<button class="cc-round" id="cc-lock" title="Lock screen">'+icon('lock')+'</button>'
     +'<button class="cc-round" id="cc-power" title="Power options">'+icon('power')+'</button></span></div>'
-    +'<div class="cc-power-menu" id="cc-power-menu" style="display:none"><button class="btn small" id="cc-restart">\u21bb Restart</button> <button class="btn small ghost" id="cc-shutdown">\u23fb Shut down</button></div>';
+    +'<div class="cc-power-menu" id="cc-power-menu" style="display:none"><button class="btn small" id="cc-restart">\u21bb Restart</button> <button class="btn small ghost" id="cc-shutdown">\u23fb Shut down</button></div></div>';
   b.querySelector('#cc-shot').onclick=async()=>{ if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){ toast('Screenshots are not supported in this browser.'); return; } try{ const stream=await navigator.mediaDevices.getDisplayMedia({video:true}); const v=document.createElement('video'); v.srcObject=stream; await v.play(); const c=document.createElement('canvas'); c.width=v.videoWidth||1280; c.height=v.videoHeight||720; c.getContext('2d').drawImage(v,0,0); stream.getTracks().forEach(t=>t.stop()); c.toBlob(bl=>{ if(!bl){ toast('Screenshot failed.'); return; } const a=document.createElement('a'); a.href=URL.createObjectURL(bl); a.download='ciago-os-screenshot.png'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); toast('Screenshot saved.'); }); }catch(e){ toast('Screenshot needs screen-share permission.'); } };
   b.querySelector('#cc-gear').onclick=()=>{ hideCcPanel(); route('settings'); };
   b.querySelector('#cc-lock').onclick=()=>lockOS();
@@ -1695,6 +1692,9 @@ function renderCcPanel(){
     else if(k==='mode'){ hideCcPanel(); setMode(mode==='hacker'?'recruiter':'hacker'); }
     saveCc(); applyCc(); renderCcPanel();
   });
+  const cl=b.querySelector('#notif-clear');
+  if(cl) cl.onclick=()=>{ clearNotifs(); };
+  b.querySelectorAll('.notif-x').forEach(x=>x.onclick=()=>{ NOTIFS.splice(+x.dataset.i,1); saveNotifs(); updateBellBadge(); renderNotifs(); });
 }
 
 /* ---------- On-screen keyboard (toggled by the Keyboard pill) ---------- */
@@ -1933,20 +1933,146 @@ async function renderWhatsNew(){
     el.innerHTML='<h3>What\'s New</h3><div class="wn-sub">Latest commits + edge health</div>'+items+(health?'<div class="wn-sub" style="margin-top:8px">Services</div>'+health:'');
   }catch(e){ el.innerHTML='<h3>What\'s New</h3><div class="wn-sub">Could not load the feed.</div>'; }
 }
-function toggleCopilot(){ const p=document.getElementById('copilot-popover'); if(!p) return; if(p.style.display==='block'){ p.style.display='none'; return; } renderCopilot(); p.style.display='block'; const inp=p.querySelector('#co-input'); if(inp) inp.focus(); }
+function toggleCopilot(){ const p=document.getElementById('copilot-popover'); if(!p) return; if(p.style.display==='flex'){ p.style.display='none'; return; } renderCopilot(); p.style.display='flex'; const inp=p.querySelector('#co-input'); if(inp) inp.focus(); }
+const CO_CMD_DOCS={
+  help:'help — lists every terminal command. Type it any time you are lost.',
+  open:'open <id|name> — opens an app or a project window. Try: open files, open monitor, open 2.',
+  ls:'ls — lists files in the current folder. ls -a shows hidden files too (try it in ~).',
+  cd:'cd <folder> — moves into a folder. cd .. goes back up.',
+  cat:'cat <file> — shows a file. Try: cat about.txt, cat .flag.txt (after ls -a).',
+  pwd:'pwd — prints the folder you are in.',
+  tree:'tree — shows the folder structure.',
+  dnf:'dnf list | search <word> | info <repo> | install <repo> — the package manager for Anuj\u2019s projects. dnf install <name> puts a shortcut on the Desktop.',
+  ask:'ask "<question>" — asks Copilot about Anuj\u2019s projects, experience and skills. Answers come only from the portfolio data.',
+  explain:'explain "<command>" — explains what a terminal command does in Ciago OS.',
+  secaudit:'secaudit <domain> — audits a site\u2019s security headers and TLS, then grades it.',
+  'ssh-keygen':'ssh-keygen -t ed25519 — creates a real Ed25519 key pair in ~/.ssh using Web Crypto.',
+  jwt:'jwt decode <token> — decodes a JWT header and payload in the browser.',
+  sha256sum:'sha256sum <file|string> — hashes a file or a string with SHA-256.',
+  journalctl:'journalctl [-n N] [-r] — reads the Ciago OS journal log.',
+  session:'session share — copies a link that reopens this desktop session.',
+  btop:'btop — the real system monitor inside the terminal. Press q to quit.',
+  scheduler:'scheduler — the hybrid local+cloud scheduler playground. Fill local first, burst the rest.',
+  git:'git log --career — shows Anuj\u2019s career as a git log.',
+  sudo:'sudo — the first Hacker Mode step is to run it. (It is a game, not real root.)',
+  nmap:'nmap <host> — scans a host\u2019s common ports (simulated).',
+  dig:'dig <domain> — looks up a domain\u2019s DNS records.',
+  curl:'curl ifconfig.me — shows your public IP. curl -I <url> shows headers.',
+  systemctl:'systemctl status — shows which Ciago OS services are up.',
+  sendmail:'sendmail <to> \'<subject>\' \'<message>\' — sends a mail from the terminal.',
+  mail:'mail — reads your mail.',
+  wall:'wall \'<message>\' — writes a message on the desktop wall.',
+  matrix:'matrix — the Matrix rain effect in the terminal.',
+  hack:'hack — starts the defend-the-system game.',
+  defend:'defend — the defence game: block the attacking IP.',
+  idor:'idor — the campus-meet IDOR lab (try /order/B-2002 as A).',
+  calc:'calc — the Calculator app. Also: open calc.',
+  notes:'notes — the Notes app, saved in this browser.',
+  calendar:'calendar — the Calendar app (real date, IST).',
+  monitor:'monitor — the System Monitor app (Task Manager style).',
+  search:'search <text> — searches files, projects, skills and commands.',
+  music:'music — the Music Player app (3 demo synth tracks).',
+  control:'control — opens the Action Center: quick settings + notifications.',
+  whoami:'whoami — prints who you are logged in as (anuj).',
+  neofetch:'neofetch — the Ciago OS system summary.',
+  clear:'clear — clears the terminal.',
+  date:'date — the current date and time.',
+  echo:'echo <text> — prints text back.',
+  exit:'exit — closes the terminal window.',
+  projects:'projects — lists all 8 projects.',
+  experience:'experience — shows Anuj\u2019s work history.',
+  skills:'skills — shows Anuj\u2019s skills.',
+  education:'education — shows Anuj\u2019s education.',
+  contact:'contact — shows how to reach Anuj.',
+  resume:'resume — opens Anuj\u2019s resume PDF.',
+  touch:'touch <file> — creates an empty file on the Desktop.',
+  mkdir:'mkdir <folder> — creates a folder on the Desktop.',
+  rm:'rm <file> — deletes a file from the Desktop.',
+  dmesg:'dmesg — the kernel ring buffer (simulated).'
+};
+function copilotAnswer(q, mode){
+  const s=String(q||'').toLowerCase().trim();
+  if(mode==='explain'){
+    const word=s.replace(/["']/g,'').trim().split(/\s+/).pop();
+    for(const k of Object.keys(CO_CMD_DOCS)){ if(word===k||s.indexOf(k)!==-1) return CO_CMD_DOCS[k]; }
+    return "No doc for '"+word+"'. Try: explain \"dnf install\", explain \"secaudit\", explain \"ssh-keygen\" — or type help for the full list.";
+  }
+  const projs=D.projects||[];
+  const projLine=p=>'• '+p.name+' — '+(p.tagline||p.description||'');
+  const techs=['rust','go','typescript','javascript','python','react','next.js','node','postgresql','mongo','redis','kubernetes','docker','linux','tailwind'];
+  const tech=techs.find(t=>s.indexOf(t)!==-1);
+  if(tech && /(project|use|built|made|stack)/.test(s)){
+    const hits=projs.filter(p=>((p.name||'')+' '+(p.description||'')+' '+((p.stack||[]).join(' '))+' '+((p.tags||[]).join(' '))).toLowerCase().indexOf(tech)!==-1);
+    if(hits.length) return 'Projects using '+tech+':\n'+hits.map(projLine).join('\n');
+    return 'No project here mentions '+tech+'.\nAll projects:\n'+projs.map(p=>'• '+p.name).join('\n');
+  }
+  if(/(project|built|portfolio)/.test(s)){
+    const hit=projs.find(p=>s.indexOf((p.name||'').toLowerCase())!==-1||(p.slug&&s.indexOf(p.slug)!==-1));
+    if(hit) return hit.name+' — '+(hit.description||hit.tagline||'')+'\nStack: '+((hit.stack||[]).join(', ')||'—')+(hit.liveUrl?'\nLive: '+hit.liveUrl:'')+(hit.githubUrl?'\nCode: '+hit.githubUrl:'');
+    return "Anuj's projects:\n"+projs.map(projLine).join('\n')+'\nOpen one with: open <name>';
+  }
+  if(/(experience|job|career|work history|jio|microtex|synapse)/.test(s)){
+    return 'Experience:\n'+(D.experience||[]).map(e=>'• '+e.company+' ('+e.period+')'+(e.points&&e.points[0]?'\n  '+e.points[0]:'')).join('\n');
+  }
+  if(/(skill|stack|tech|language)/.test(s)){
+    const sk=D.skills||{};
+    return 'Skills:\n'+Object.keys(sk).map(k=>'• '+k+': '+[].concat(sk[k]).join(', ')).join('\n');
+  }
+  if(/(education|degree|college|cdac|study|studied)/.test(s)){
+    return 'Education:\n'+(D.education||[]).map(e=>'• '+e.course+' — '+e.institution+' ('+e.period+')').join('\n');
+  }
+  if(/(contact|email|hire|phone|linkedin|reach)/.test(s)){
+    const p=D.profile||{};
+    const li=(D.socials||[]).find(x=>/linkedin/i.test(x.label||''));
+    return 'Hire Anuj:\n• Email: '+(p.email||'—')+'\n• Phone: '+(p.phone||'—')+'\n• LinkedIn: '+(li?li.url:'—')+'\n• Location: '+(p.location||'Bangalore, India');
+  }
+  if(/(github|open source|contribut|pull request)/.test(s)){
+    const o=D.opensource||{};
+    return 'Open source: '+(o.opened||0)+' PRs opened, '+(o.merged||0)+' merged, goal '+(o.goalMerged||100)+' merged.'+(o.summary?'\n'+o.summary:'');
+  }
+  if(/(ciago|company|founder|startup)/.test(s)){
+    const c=D.company||{};
+    return (c.name||'Ciago Technologies')+' — founded '+(c.founded||2026)+' by '+(c.founder||'Anuj Kumar Tiwari')+'. Products: '+((c.products||[]).map(x=>x.name||x.title||'').filter(Boolean).join(', ')||'local-ci, CoveStack, CNCP');
+  }
+  if(/(scheduler|hybrid|local.*cloud|burst)/.test(s)){
+    return 'Hybrid scheduler: fills cheap local compute first, splits splittable jobs, bursts only the overflow to cloud. Verified run: 16 local cores, 4 jobs totalling 44 cores — $4.40 hybrid vs $7.20 all-cloud (38.9% saving). Built in Rust and Go. Try the playground: open scheduler';
+  }
+  if(/(cncp|any device|cloud os)/.test(s)){
+    return 'Ciago CNCP (Cloud Native Computing Platform): “any device becomes any computer” — Cloud OS + hybrid local/cloud execution. Phase 0 MVP: one Windows user, one cloud GPU workspace, Blender viewport-only, checkpoint/resume, per-second billing.';
+  }
+  if(/(who are you|about|yourself|introduce|who is anuj)/.test(s)){
+    const p=D.profile||{};
+    return 'I am Copilot inside Ciago OS — the portfolio desktop of '+(p.name||'Anuj Kumar Tiwari')+', '+(p.summary||'Software Engineer in Bangalore and Founder of Ciago Technologies (2026–)')+'. Ask me about projects, experience, skills, or type help for terminal commands.';
+  }
+  if(/^(hi|hello|hey)\b/.test(s)) return 'Hello! Ask me about Anuj\u2019s projects, experience, skills, the hybrid scheduler, or how to use a terminal command — e.g. “what projects use Rust?”';
+  return 'I only know about Anuj\u2019s projects, experience, skills, education and open source — everything comes from his portfolio data, not the web. Try: “what projects use Rust?”, “show Anuj\u2019s experience”, or “how do I hire Anuj?”';
+}
 function renderCopilot(){
   const p=document.getElementById('copilot-popover'); if(!p) return;
-  p.innerHTML='<h3>Copilot — ask about this portfolio</h3><div class="co-row"><input id="co-input" placeholder="Ask about projects, skills, commands…" aria-label="Ask Copilot"><button class="btn" id="co-ask">Ask</button></div><div class="co-ans" id="co-ans"></div><div class="co-hint">Try: “what projects use Rust?” · “explain dnf install” · “how do I hire Anuj?”</div>';
-  const go=async()=>{
-    const inp=p.querySelector('#co-input'), ans=p.querySelector('#co-ans');
-    const q=(inp.value||'').trim(); if(!q) return;
-    ans.textContent='Thinking…';
-    try{ const r=await fetch('/api/os/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:q})}); const d=await r.json();
-      ans.textContent=d.ok?d.answer:('Copilot error: '+(d.error||'unknown'));
-    }catch(e){ ans.textContent='Copilot is unreachable right now.'; }
+  p.innerHTML='<div class="co-head"><span class="co-logo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2zM19 14l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6z" fill="#fff"/></svg></span><div><b>Copilot</b><i>Anuj\u2019s projects only — no web, no guessing</i></div><button class="co-x" id="co-close" aria-label="Close Copilot">\u00d7</button></div>'
+    +'<div class="co-greet">Hi, I\u2019m Copilot. Ask me anything about Anuj\u2019s work — projects, experience, skills, open source.</div>'
+    +'<div class="co-log" id="co-log"></div>'
+    +'<div class="co-chips">'
+    +'<button class="co-chip" data-q="What projects use Rust?">What projects use Rust?</button>'
+    +'<button class="co-chip" data-q="Show Anuj\u2019s experience">Show Anuj\u2019s experience</button>'
+    +'<button class="co-chip" data-q="What skills does Anuj have?">What skills does Anuj have?</button>'
+    +'<button class="co-chip" data-q="How do I hire Anuj?">How do I hire Anuj?</button>'
+    +'</div>'
+    +'<div class="co-row"><input id="co-input" placeholder="Ask Copilot…" aria-label="Ask Copilot"><button class="btn co-send" id="co-ask" aria-label="Send">\u2191</button></div>';
+  const log=p.querySelector('#co-log');
+  const addMsg=(txt,who)=>{ const d=document.createElement('div'); d.className='co-msg co-'+who; d.textContent=txt; log.appendChild(d); log.scrollTop=log.scrollHeight; };
+  const go=(preset)=>{
+    const inp=p.querySelector('#co-input');
+    const q=(preset||inp.value||'').trim(); if(!q) return;
+    inp.value='';
+    addMsg(q,'user');
+    const thinking=document.createElement('div'); thinking.className='co-msg co-ai'; thinking.textContent='Thinking…'; log.appendChild(thinking); log.scrollTop=log.scrollHeight;
+    setTimeout(()=>{ thinking.textContent=copilotAnswer(q,'ask'); log.scrollTop=log.scrollHeight; }, 120);
   };
-  p.querySelector('#co-ask').onclick=go;
+  p.querySelector('#co-ask').onclick=()=>go();
+  p.querySelector('#co-close').onclick=()=>{ p.style.display='none'; };
   p.querySelector('#co-input').addEventListener('keydown',e=>{ if(e.key==='Enter') go(); e.stopPropagation(); });
+  p.querySelectorAll('.co-chip').forEach(c=>c.onclick=()=>go(c.dataset.q));
 }
 async function pkgFetch(q){
   if(window.__pkgCache && Date.now()-window.__pkgCache.t < 15*60*1000 && !q) return window.__pkgCache.data;
@@ -2007,10 +2133,7 @@ async function dnfCmd(out, args){
 async function askCmd(out, raw, mode){
   const q=splitQuoted(raw.slice(mode==='ask'?4:8)).join(' ').trim();
   if(!q){ print(out, mode==='ask'?'usage: ask "<question>"\n':'usage: explain "<command>"\n'); return; }
-  if(mode==='ask') print(out, 'Copilot is thinking…\n');
-  try{ const r=await fetch('/api/os/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:q,mode})}); const d=await r.json();
-    print(out, d.ok?esc(d.answer).replace(/\n/g,'<br>')+'\n':'<span class="err">'+mode+': '+(d.error||'failed')+'</span>\n');
-  }catch(e){ print(out,'<span class="err">'+mode+': copilot unreachable</span>\n'); }
+  print(out, esc(copilotAnswer(q, mode)).replace(/\n/g,'<br>')+'\n');
 }
 async function secauditCmd(out, target){
   print(out, 'Auditing '+esc(target)+'…\n');
@@ -2162,7 +2285,7 @@ function runCmd(out, raw){
     case 'btop': openBtop(out); break;
     case 'search': openFileSearch(arg); print(out,'Opened File Search.\n'); break;
     case 'music': openMusic(); print(out,'Opened Music Player.\n'); break;
-    case 'control': toggleCcPanel(); print(out,'Control Center '+(ccPanelOpen()?'opened':'closed')+' — click the Wi-Fi / battery / volume icons in the top-right corner to toggle it.\n'); break;
+    case 'control': toggleCcPanel(); print(out,'Action Center '+(ccPanelOpen()?'opened':'closed')+' — click the Wi-Fi / battery / volume icons or the bell in the taskbar to toggle it.\n'); break;
     case 'scheduler': openScheduler(); print(out,'Opened Scheduler Playground.\n'); break;
     case 'clear': out.innerHTML=''; break;
     case 'date': print(out, new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST\n'); break;

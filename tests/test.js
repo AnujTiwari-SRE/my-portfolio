@@ -395,15 +395,18 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
       assert.ok(js.includes(needle), `Settings form missing: ${needle}`);
     }
     // Panel element exists in the HTML, top-right, fixed, hidden by default
-    assert.ok(html.includes('id="cc-panel"'), 'index.html must have the #cc-panel element');
-    assert.ok(html.includes('style="display:none"'), '#cc-panel must be hidden by default');
-    assert.ok(css.includes('#cc-panel{') && css.includes('position:fixed') && css.includes('bottom:68px') && css.includes('right:8px'), '#cc-panel must be a fixed bottom-right dropdown above the 60px taskbar');
-    assert.ok(css.includes('#cc-panel.open{display:block}'), '#cc-panel.open must show it');
+    assert.ok(html.includes('id="action-center"'), 'index.html must have the #action-center element');
+    assert.ok(html.includes('style="display:none"'), '#action-center must be hidden by default');
+    assert.ok(css.includes('#action-center{') && css.includes('position:fixed') && css.includes('bottom:68px') && css.includes('right:8px'), '#action-center must be a fixed bottom-right dropdown above the 60px taskbar');
+    assert.ok(!html.includes('id="cc-panel"') && !html.includes('id="notif-bar"'), 'the old Quick Settings flyout and side notification bar are gone');
+    assert.ok(js.includes('function notifsHTML()'), 'notifications render from a shared builder');
+    assert.ok(js.includes("notifsHTML()+'</div><div class=\"ac-sec\"><div class=\"ac-sec-h\">Quick settings"), 'the action center stacks notifications above quick settings');
+    assert.ok(css.includes('#action-center.open{display:block}'), '#action-center.open must show it');
     // Control Center is in NO menu — there are no menus in Aero; the tray is the only entry point
     assert.ok(!js.includes('function buildMenus()'), 'no top-bar menus in Aero');
     assert.ok(js.includes("tray.addEventListener('click'"), 'the tray opens the Control Center panel');
     // ...but Ctrl+K search can still find it
-    assert.ok(js.includes("['Control Center','control']"), 'Ctrl+K search must still find Control Center');
+    assert.ok(js.includes("['Action Center','control']"), 'Ctrl+K search must still find the Action Center');
   });
 
   test('Window buttons: Aero traffic lights on the left, glass window, centred title', () => {
@@ -493,7 +496,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(!js.includes("openWindow('control'"), 'panel must never be created via openWindow');
     assert.ok(!js.includes("windows['control']"), 'panel must not be in the windows registry');
     assert.ok(!html.includes('id="win-control"'), 'no window element for the panel');
-    assert.ok(html.indexOf('id="cc-panel"') < html.indexOf('id="main"'), '#cc-panel must sit outside #main (not inside the windows area)');
+    assert.ok(html.indexOf('id="action-center"') < html.indexOf('id="main"'), '#action-center must sit outside #main (not inside the windows area)');
     assert.ok(js.includes("if(id==='control') return toggleCcPanel();"), 'route(control) must toggle the panel');
   });
 
@@ -636,7 +639,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(css.includes('.cc-pill{') && /\.cc-pill\{[^}]*min-width:0/.test(css), 'pills must be allowed to shrink (min-width:0)');
     assert.ok(css.includes('.cc-pill-txt b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'), 'pill labels ellipsize only as a last resort');
     assert.ok(/\.cc-pill-chev\{[^}]*border-left:1px solid/.test(css), 'pill chevron has the reference-style divider line');
-    assert.ok(css.includes('@media (max-width:400px){#cc-panel{padding:12px'), 'very narrow screens get tighter panel padding');
+    assert.ok(css.includes('@media (max-width:400px){#action-center{padding:12px'), 'very narrow screens get tighter panel padding');
     // Exactly Fedora's contents: 8 pills incl Keyboard, 4 top buttons incl Screenshot, no title, no app launcher
     assert.ok(js.includes('id="set-keyboard"'), 'On-screen Keyboard control lives in Settings now');
     assert.ok(js.includes('id="cc-shot"'), 'screenshot round button must exist (Fedora has 4 top buttons)');
@@ -1043,7 +1046,8 @@ describe('v19: draggable desktop icons, icon menu, Fedora notifications, centred
     assert.ok(html.includes('id="copilot-popover"'), 'Copilot popover exists');
     assert.ok(html.includes('id="whatsnew"'), 'Whats New card exists');
     const js = read('js/app.js');
-    for (const n of ['function toggleCopilot(', 'function renderCopilot(', 'function renderWhatsNew(', 'function whatsnewOn(', "row('whatsnew'", "row('share'"]) assert.ok(js.includes(n), 'missing: ' + n);
+    for (const n of ['function toggleCopilot(', 'function renderCopilot(', 'function copilotAnswer(', 'const CO_CMD_DOCS=', 'function renderWhatsNew(', 'function whatsnewOn(', "row('whatsnew'", "row('share'"]) assert.ok(js.includes(n), 'missing: ' + n);
+    assert.ok(!js.includes("fetch('/api/os/ai'"), 'Copilot and ask/explain never call the AI endpoint — answers come only from the local portfolio data');
   });
 });
 
@@ -1226,10 +1230,17 @@ describe('v23: wallpapers, vertical centring, Copilot alignment, Conky polish, T
     assert.ok(!js.includes('(36+(innerHeight-90)-H)/2'), 'the v24 viewport-relative formula is gone: it rendered 36px too low');
     assert.ok(!js.includes("Math.max(0,(innerHeight-H)/2))+'px'"), 'full-viewport centring is gone: it left the window sitting on the dock');
   });
-  test('Copilot input and Ask button share one line at the same height', () => {
+  test('Copilot is a chat panel: bubbles, chips, round send button', () => {
     const css = read('css/styles.css');
+    const js = read('js/app.js');
     assert.ok(css.includes('#copilot-popover .co-row{align-items:center}'), 'input and button are vertically centred on one line');
-    assert.ok(css.includes('#copilot-popover .co-row .btn{margin-top:0;padding:9px 16px;font-size:13.5px}'), 'Ask button drops the .btn top margin and matches the input height');
+    assert.ok(css.includes('.co-send{margin-top:0;width:36px;height:36px'), 'the send button is a round 36px button, not the old Ask button');
+    assert.ok(css.includes('.co-log{'), 'a scrolling chat log holds the bubbles');
+    assert.ok(css.includes('.co-user{'), 'user messages get their own bubble');
+    assert.ok(css.includes('.co-ai{'), 'Copilot answers get their own bubble');
+    assert.ok(css.includes('.co-chip{'), 'suggestion chips sit above the input');
+    assert.ok(js.includes('data-q="What projects use Rust?"'), 'the Rust chip asks the first question');
+    assert.ok(js.includes('copilotAnswer(q,\'ask\')'), 'chip and typed questions both go through the local engine');
   });
   test('Conky polish keeps the blurry background', () => {
     const css = read('css/styles.css');
@@ -2034,8 +2045,9 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     const html = read('index.html');
     const css = read('css/styles.css');
     assert.ok(html.includes('id="widgets"'), 'a widgets column sits on the desktop');
-    assert.ok(html.includes('id="widget-cal"'), 'a calendar widget exists');
-    assert.ok(html.includes('id="widget-music"'), 'a music widget exists');
+    assert.ok(!html.includes('id="widget-cal"'), 'the calendar widget is removed (user, 2026-12-03)');
+    assert.ok(!html.includes('id="widget-music"'), 'the music widget is removed (user, 2026-12-03)');
+    for (const w of ['id="conky"', 'id="wg-mem"', 'id="wg-net"', 'id="wg-gpu"']) assert.ok(html.includes(w), 'widget stays: ' + w);
     assert.ok(js.includes('function renderWidgetCal()'), 'the calendar widget renders the real date');
     assert.ok(js.includes('function renderWidgetMusic()'), 'the music widget renders the real track');
     assert.ok(js.includes('function tickWidgets()'), 'the monitor card ticks live every 2s');
@@ -2052,16 +2064,17 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     const js = read('js/app.js');
     const html = read('index.html');
     const css = read('css/styles.css');
-    assert.ok(html.includes('id="notif-bar"'), 'a side notification bar element exists');
+    assert.ok(html.includes('id="action-center"'), 'a Windows-style Action Center element exists');
+    assert.ok(!html.includes('id="notif-bar"'), 'the old side notification bar is gone');
     assert.ok(html.includes('id="tray-bell"'), 'a bell button sits in the taskbar');
-    assert.ok(js.includes('function renderNotifs()'), 'notifications render into the side bar');
-    assert.ok(js.includes('function toggleNotifBar()'), 'the bell toggles the side bar');
+    assert.ok(js.includes('function renderNotifs()'), 'notifications render into the action center');
+    assert.ok(js.includes('function toggleNotifBar()'), 'the bell toggles the action center');
     assert.ok(js.includes('function updateBellBadge()'), 'the bell shows an unread count badge');
-    assert.ok(js.includes("hideNotifBar()"), 'Escape closes the notification bar');
+    assert.ok(js.includes("hideNotifBar()"), 'Escape closes the action center');
     assert.ok(!js.includes("'<div class=\"cal-left\">'"), 'the calendar popover has no notifications column left');
     assert.ok(!js.includes("id=\"cal-clear\""), 'no Clear button in the calendar popover any more');
     assert.ok(html.includes('title="Calendar"'), 'the clock button opens the Calendar app');
-    assert.ok(css.includes('#notif-bar{position:fixed;top:0;right:0;bottom:60px'), 'the bar slides in from the right, above the taskbar');
+    assert.ok(css.includes('#action-center{') && css.includes('bottom:68px') && css.includes('right:8px'), 'the action center is a bottom-right panel above the taskbar');
     assert.ok(css.includes('.bell-badge{'), 'the bell badge is styled');
   });
   test('Phase 4 Start launcher: avatar, Pinned Apps, Recent Files & Projects, power row', () => {
@@ -2241,9 +2254,9 @@ describe('Repair round 3 (user, 2026-12-03 15:00 IST): Launchpad, monitor fill, 
     assert.ok(css.includes('#tray>span:hover,#tray>button:hover{background:rgba(255,255,255,.14)}'), 'each tray icon gets its own hover highlight');
     assert.ok(!css.includes('#tray-vol:hover{color:var(--green2)}'), 'the green volume hover is gone');
   });
-  test('This PC: User Folders in a 3-column grid; single click selects + previews, double-click opens', () => {
+  test('This PC: User Folders in an auto-fill grid; single click selects + previews, double-click opens', () => {
     const js = read('js/app.js'); const css = read('css/styles.css');
-    assert.ok(css.includes('.fe-userfolders{display:grid;grid-template-columns:repeat(3,1fr);'), 'User Folders are a 3-column grid like the reference');
+    assert.ok(css.includes('.fe-userfolders{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));'), 'User Folders pack from the left and fit the window width (user, 2026-12-03 — the fixed 3-column grid centred them)');
     assert.ok(js.includes('function previewFolder(win, label, path){'), 'a folder preview fills the pane with Information + Quick Actions');
     assert.ok(js.includes("b.ondblclick=()=>renderFiles(win, b.dataset.navP);"), 'double-click on a This PC folder navigates');
     assert.ok(js.includes("b.ondblclick=()=>openResume();"), 'double-click on the This PC resume opens it');
@@ -2256,5 +2269,43 @@ describe('Repair round 3 (user, 2026-12-03 15:00 IST): Launchpad, monitor fill, 
     assert.ok(!js.includes('Local Disk (Aero OS)'), 'no invented local disk');
     assert.ok(!js.includes('Developer NVMe'), 'no invented second disk');
     assert.ok(js.includes('Browser storage'), 'the one real drive is the browser storage estimate');
+  });
+});
+
+describe('Repair round 5 (user screenshots, 2026-12-03)', () => {
+  test('Start menu Contact avatar no longer overflows its row', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('.ag-az-row .ag-az-av{width:28px;height:28px;border-radius:50%;margin:0;flex:none}'), 'the row avatar drops the .ag-avatar auto margin that shoved it to the middle');
+  });
+  test('Start menu glass matches the windows', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('.ag-panel{width:min(640px,94vw);max-height:calc(100vh - 140px);overflow-y:auto;background:rgba(35,38,51,.78);'), 'the panel is .78 alpha like .window, not .92');
+  });
+  test('Monitor search input and End task button share one height', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('.tm-toolbar{display:flex;gap:8px;margin-bottom:10px;align-items:center}'), 'the toolbar centres its row');
+    assert.ok(css.includes('.tm-toolbar input{flex:1;height:38px;box-sizing:border-box}'), 'the search input is 38px');
+    assert.ok(css.includes('.tm-toolbar .tm-end{height:38px;margin-top:0;padding:0 18px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none}'), 'End task is 38px, drops the .btn top margin, and centres its label');
+  });
+  test('This PC folders pack from the left and fit the window width', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('.fe-userfolders{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}'), 'no fixed 3-column grid — auto-fill fits the folders to the window');
+    assert.ok(!css.includes('.fe-userfolders{display:grid;grid-template-columns:repeat(3,1fr)'), 'no 3-column override left on the User Folders grid');
+  });
+  test('Copilot answers only from the portfolio data', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('I only know about Anuj'), 'the fallback states the boundary honestly');
+    assert.ok(js.includes('everything comes from his portfolio data, not the web'), 'the fallback names the portfolio data as the only source');
+    assert.ok(js.includes("Projects using '+tech+':"), 'tech questions filter the real project list');
+    assert.ok(js.includes("Hire Anuj:"), 'hire questions answer from the real profile and socials');
+    assert.ok(js.includes("copilotAnswer(q, mode)"), 'the terminal ask/explain commands use the same local engine');
+    assert.ok(!js.includes("'/api/os/ai'"), 'no client code calls the AI endpoint any more');
+  });
+  test('Action Center keeps both sections and the bell badge', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes("getElementById('action-center')"), 'both getters point at the one panel');
+    assert.ok(css.includes('.ac-sec-h{'), 'each section has a Windows-style heading');
+    assert.ok(js.includes('function updateBellBadge()'), 'the bell badge still counts unread notifications');
   });
 });
