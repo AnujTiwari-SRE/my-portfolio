@@ -772,7 +772,7 @@ describe('GNOME Shell top bar (v15)', () => {
     assert.ok(html.indexOf('id="tray"') < html.indexOf('id="tray-bell"') && html.indexOf('id="tray-bell"') < html.indexOf('id="clock"'), 'the bell is grouped inside the tray pill, before the clock (user, 2026-12-03)');
     assert.ok(html.includes('id="clock-time"') && html.includes('id="clock-date"'), 'the clock shows time over date, like Windows');
     assert.ok(html.includes('id="task-search"'), 'search pill lives in the taskbar');
-    assert.ok(js.includes("['Copilot','copilot']"), 'Copilot lives in the taskbar dock as a normal app icon');
+    assert.ok(js.includes("['ChatGPT','copilot']"), 'ChatGPT lives in the taskbar dock as a normal app icon');
     assert.ok(js.includes('icons/ciago-os-logo.png'), 'Start button uses the real Ciago OS logo PNG');
     assert.ok(!js.includes("icon('panDown')"), 'no menu carets left — the top-bar menus are gone');
   });
@@ -1468,9 +1468,9 @@ describe('Step 2 — macOS spring animations + optional macOS theme', () => {
     const css = read('css/styles.css');
     assert.ok(js.includes("el.classList.add('dragging')"), 'drag adds .dragging');
     assert.ok(!js.includes('scale(1.012)'), 'no scale-up while dragging (windows stay the same size)');
-    assert.ok(js.includes('function wobbleStep(m, dt)'), 'the drag runs on a Compiz spring grid, not a direct translate');
-    assert.ok(js.includes('function wobbleBuildTiles(el)'), 'the window renders as tiles that bend with the springs while dragging');
-    assert.ok(js.includes('const WOB_GRID = 4, WOB_MASS = 15, WOB_FRICTION = 3, WOB_K = 8'), 'the Compiz spring constants (MASS 15, friction 3, spring_k 8) settle it flat');
+    assert.ok(js.includes('function wobbleFrame(el)') && js.includes('function wobbleStartDrag(el, sx, sy, ox, oy)'), 'the drag runs on a velocity-driven tilt, not a direct translate');
+    assert.ok(js.includes("el.style.transform = 'translate3d(' + w.totalDx.toFixed(1) + 'px,' + w.totalDy.toFixed(1) + 'px,0) rotate('"), 'the window tilts and skews as one layer while dragging — no tiles, no blocks');
+    assert.ok(js.includes('const WOB_MAX_ROT = 6, WOB_MAX_SKEW = 3'), 'the tilt is capped (6 deg rotate, 3 deg skew) so it never looks broken');
     assert.ok(js.includes("el.style.left = Math.max(0, w.origin.x + w.totalDx) + 'px'"), 'the dragged offset is committed to left/top once the springs settle');
     assert.ok(css.includes('.window.dragging{box-shadow:0 60px 130px rgba(0,0,0,.85);'), 'drag shadow is clearly deeper than rest (0 20px 50px / .65): 0 60px 130px / .85 — pixel-measured as applying but too subtle at 0 40px 100px / .8');
     assert.ok(css.includes('will-change:transform'), 'the dragging window is promoted to its own compositor layer');
@@ -2083,7 +2083,7 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
   test('Phase 4 Start launcher: avatar, Pinned Apps, Recent Files & Projects, power row', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
-    assert.ok(js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music','copilot']"), 'nine pinned apps (Copilot joined)');
+    assert.ok(js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music']"), 'eight pinned apps — ChatGPT is not pinned (user, 2026-12-04)');
     assert.ok(js.includes("localStorage.getItem('ciago_recent')"), 'recent items persist in this browser');
     assert.ok(js.includes("function pushRecent(kind, label, slug)"), 'opening a project or file records it as recent');
     assert.ok(js.includes("pushRecent('project', p.name, slug)"), 'opening a project records it');
@@ -2346,7 +2346,7 @@ describe('Repair round 6 (user, 2026-12-03 20:10 IST): Windows tray, no widgets,
   test('hidden left RocketDock: sliver, slide-out, magnification, desktop items, desktop icons hidden', () => {
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
     assert.ok(html.includes('id="side-dock"'), 'the dock container exists');
-    assert.ok(css.includes('#side-dock{position:fixed;left:0;top:50%;transform:translate(calc(-100% + 18px),-50%)'), 'the dock hides at the left edge showing a visible 18px tab (Repair 9 refinement)');
+    assert.ok(css.includes('#side-dock{position:fixed;left:0;top:50%;transform:translate(calc(-100% + 24px),-50%)'), 'the dock hides at the left edge showing a visible 24px tab (Repair 11 minimal handle)');
     assert.ok(css.includes('#side-dock.open{transform:translate(0,-50%)}'), 'hover slides the dock out');
     assert.ok(js.includes('function renderSideDock()'), 'the dock renders from the desktop items');
     assert.ok(js.includes('renderSideDock();'), 'desktop changes re-render the dock');
@@ -2383,11 +2383,11 @@ describe('Repair round 6 (user, 2026-12-03 20:10 IST): Windows tray, no widgets,
 describe('Repair round 7 (user, 2026-12-03 20:54 IST): dock polish, Start menu, Files alignment, tray split, /etc + /var, image caching', () => {
   test('dock: visible handle, capped magnification, roomier items', () => {
     const css = read('css/styles.css'); const js = read('js/app.js'); const html = read('index.html');
-    assert.ok(css.includes('translate(calc(-100% + 18px),-50%)'), 'the collapsed dock shows an 18px sliver (Repair 9 refinement)');
+    assert.ok(css.includes('translate(calc(-100% + 24px),-50%)'), 'the collapsed dock shows a 24px sliver (Repair 11 minimal handle)');
     assert.ok(html.includes('id="side-dock-handle"') && css.includes('#side-dock-handle{'), 'a real handle element (not a pseudo-element) marks the hidden dock — the ::before tab never showed (Repair 7b)');
     assert.ok(css.includes('#side-dock::after'), 'an invisible hover catcher makes the thin edge easy to hit');
     assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'magnification is capped at 1.28x so a hovered icon cannot cover its neighbours');
-    assert.ok(css.includes('#side-dock-items{display:flex;flex-direction:column;gap:10px'), 'dock items have room between them');
+    assert.ok(css.includes('#side-dock-items{display:flex;flex-direction:column;gap:2px'), 'dock rows are packed tight (Repair 11 row layout)');
     assert.ok(css.includes('.sd-item:hover{background:rgba(255,255,255,.08)'), 'docked items highlight on hover');
   });
   test('Start menu: full-width search, Pinned Apps below it, smaller equal tiles, 6 across', () => {
@@ -2440,7 +2440,8 @@ describe('Repair round 7b (user, 2026-12-03 21:21 IST): visible dock handle, ter
     const html = read('index.html'); const css = read('css/styles.css');
     assert.ok(html.includes('id="side-dock-handle"'), 'the handle element exists in the markup');
     assert.ok(css.includes('#side-dock-handle{position:absolute;right:0;top:50%'), 'the handle sits at the dock right edge, vertically centred');
-    assert.ok(css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'the handle is rimmed in a blue-purple gradient border over glass (Repair 9)');
+    assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'the loud gradient border is gone — the handle is a minimal glass pill (Repair 11)');
+    assert.ok(css.includes('width:24px;height:72px'), 'the handle is a slim floating tab (Repair 11)');
     assert.ok(css.includes('z-index:2'), 'the handle paints above the panel');
     assert.ok(!css.includes('#side-dock::before'), 'the invisible ::before tab is gone');
   });
@@ -2461,17 +2462,17 @@ describe('Repair round 8 (user, 2026-12-03 21:53 IST): GNOME/Fedora window anima
     assert.ok(js.includes('function genieRowGeom(g, rect, icon, gridY, p)'), 'each mesh row is computed from the Compiz model');
     assert.ok(js.includes('function genieMinimize(id)') && js.includes('function genieRestore(id)'), 'minimize and restore both run the genie');
     assert.ok(js.includes('function dockIconRectFor(id)'), 'the funnel targets the window\u2019s own taskbar icon rect');
-    assert.ok(js.includes('function genieBuildStrips(el)') && js.includes('function genieApplyStrips(built, g, rect, icon, p)'), 'the mesh renders as strips (transform-only), not a repainted clip-path');
-    assert.ok(!js.includes('geniePoly') && !js.includes('clipPath=genie'), 'the Repair 8 clip-path genie is gone');
+    assert.ok(js.includes('function genieClipPoly(g, rect, icon, p)') && js.includes('function genieRun(id, toMin)'), 'the funnel is a clip-path polygon on the window itself — one layer, no strips, no tearing (Repair 11)');
+    assert.ok(!js.includes('geniePoly') && !js.includes('genieBuildStrips'), 'the Repair 8 clip-path genie and the Repair 9 strip genie are both gone');
     assert.ok(js.includes("el.querySelector('[data-a=\"min\"]').onclick=()=>genieMinimize(id)"), 'the minimize button runs the genie');
     assert.ok(js.includes(', DUR=800'), 'the genie takes ~800ms like the recording, not a snap');
   });
   test('wobbly drag lags the pointer on a spring grid and settles flat, no bounce', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes('function wobbleModel(rect)') && js.includes('function wobbleStep(m, dt)'), 'a 4x4 spring-grid model exists');
-    assert.ok(js.includes('const WOB_GRID = 4, WOB_MASS = 15, WOB_FRICTION = 3, WOB_K = 8'), 'the Compiz constants (MASS 15, friction 3, spring_k 8)');
-    assert.ok(js.includes('w.model.anchor.x += w.pendX'), 'only the anchor moves with the pointer; the springs drag the rest after it');
-    assert.ok(js.includes('function wobbleBuildTiles(el)') && js.includes("transform = 'matrix('"), 'the window renders as tiles with an affine fit, transform-only');
+    assert.ok(js.includes('function wobbleStartDrag(el, sx, sy, ox, oy)') && js.includes('function wobbleFrame(el)'), 'a velocity-driven tilt exists (Repair 11 — the spring grid read as blocks on the phone)');
+    assert.ok(js.includes('const WOB_MAX_ROT = 6, WOB_MAX_SKEW = 3'), 'the tilt is capped so it never looks broken');
+    assert.ok(js.includes('w.vx=(e.clientX - w.lastX)/dt'), 'the tilt is driven by the drag velocity');
+    assert.ok(js.includes("el.style.transform = 'translate3d(' + w.totalDx.toFixed(1)"), 'the window moves as one layer with a tilt+skew, transform-only');
     assert.ok(!js.includes('function wobbleState()') && !js.includes('function wobbleLoop') && !js.includes('const k=200, c=28'), 'the Repair 8 whole-window spring is gone');
     assert.ok(js.includes('function wobbleTeardown(el, commit)'), 'a mid-settle drag tears the tiles down and commits first, so it never jumps');
   });
@@ -2502,13 +2503,14 @@ describe('Repair round 8 (user, 2026-12-03 21:53 IST): GNOME/Fedora window anima
   });
   test('dock redesign: frosted-glass handle with a thin accent line and a chevron that flips', () => {
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
-    assert.ok(html.includes('<svg viewBox="0 0 14 14"'), 'the handle chevron is a crisp double-chevron SVG, not a text character');
+    assert.ok(html.includes('<svg viewBox="0 0 10 14"'), 'the handle chevron is a single crisp chevron SVG, not a text character (Repair 11)');
     assert.ok(!html.includes('aria-hidden="true">›</div>'), 'the old text-chevron handle is gone');
-    assert.ok(css.includes('width:18px;height:88px'), 'the handle is a larger, easier-to-hit capsule (Repair 9)');
-    assert.ok(css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'the handle is rimmed in a blue->purple gradient border');
-    assert.ok(css.includes('@keyframes dockGlow'), 'the handle glow breathes gently');
+    assert.ok(css.includes('width:24px;height:72px'), 'the handle is a slim floating tab (Repair 11)');
+    assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'no gradient border on the handle any more');
+    assert.ok(!css.includes('@keyframes dockGlow'), 'no breathing glow any more — the handle is minimal');
     assert.ok(css.includes('#side-dock.open #side-dock-handle svg{transform:rotate(180deg)}'), 'the chevron flips to point left when the dock is open');
-    assert.ok(css.includes('.sd-cap{') && js.includes('<div class="sd-cap">Applications</div>'), 'the open dock has an Applications caption');
+    assert.ok(css.includes('#side-dock-panel{') && html.includes('id="side-dock-panel"'), 'the dock is a floating glass card (Repair 11)');
+    assert.ok(css.includes('.sd-head{') && html.includes('class="sd-head"'), 'the panel has a header with the logo and a Desktop title');
     assert.ok(css.includes('transition:transform .38s cubic-bezier(.34,1.25,.64,1)'), 'the dock slides out with a slight spring');
   });
   test('uploader deletes stale trailing chunks when a file shrinks', () => {
@@ -2535,44 +2537,37 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
     assert.ok(js.includes('function genieGeom(rect, icon)'), 'the phase geometry is computed from the window and icon rects');
     assert.ok(js.includes('const stretchedPos = (1 - gridY) * origy + gridY * icony'), 'rows slide toward the icon in proportion to their height (magiclamp.c)');
     assert.ok(js.includes('const fy = (compizSigmoid(fx) - compizSigmoid(0)) / (compizSigmoid(1) - compizSigmoid(0))'), 'the x pull is the normalized sigmoid (magiclamp.c)');
-    assert.ok(js.includes('const GENIE_ROWS = 11'), '10 mesh strips (Compiz default is 100; 10 is smooth in a browser and a third fewer layers)');
-    assert.ok(css.includes('.genie-layer{position:fixed;inset:0;pointer-events:none;z-index:6000}'), 'the strips live in a fixed overlay layer');
-    assert.ok(css.includes('.genie-strip{position:absolute;overflow:hidden;will-change:transform;transform-origin:top left;contain:paint}'), 'each strip is transform-only (compositor, 60fps)');
-    assert.ok(!js.includes('clipPath'), 'no clip-path anywhere in the genie path any more');
+    assert.ok(js.includes('const GENIE_CLIP_ROWS = 20'), 'the funnel outline is sampled at 20 points per side — a fine, smooth curve (Repair 11)');
+    assert.ok(js.includes('function genieClipPoly(g, rect, icon, p)'), 'the funnel is a clip-path polygon on the window itself');
+    assert.ok(!js.includes('genieBuildStrips') && !css.includes('.genie-strip{'), 'no strips any more — the layers were what tore on the phone');
+    assert.ok(js.includes("el.style.clipPath = genieClipPoly(g, rect, icon, cur)"), 'the clip-path is updated every frame from the Compiz geometry');
+    assert.ok(js.includes("el.style.backdropFilter = 'none'"), 'the backdrop blur is off while the genie runs (it was re-rendered on every clip change)');
   });
   test('wobble: Compiz spring grid, anchor-only motion, tile render, settle to rest', () => {
     const js = read('js/app.js'); const css = read('css/styles.css');
-    assert.ok(js.includes('const at = (gx, gy) => pts[gy * WOB_GRID + gx]'), 'the 4x4 grid is indexed like Compiz (wobbly.c)');
-    assert.ok(js.includes('springs.push({a: at(gx - 1, gy), b: at(gx, gy), ox: cw, oy: 0})'), 'horizontal springs (modelInitSprings)');
-    assert.ok(js.includes('springs.push({a: at(gx, gy - 1), b: at(gx, gy), ox: 0, oy: ch})'), 'vertical springs (modelInitSprings, no diagonals)');
-    assert.ok(js.includes('const anchor = at(1, 0)'), 'the anchor is the top-middle point (modelSetTopAnchor, titlebar grab)');
-    assert.ok(js.includes('m.steps += dt / 15'), 'substeps of 15ms (modelStep)');
-    assert.ok(js.includes('p.fx -= WOB_FRICTION * p.vx'), 'friction damps the velocity (modelStepObject)');
-    assert.ok(js.includes('p.vx += p.fx / WOB_MASS'), 'velocity integrates force / MASS (modelStepObject)');
-    assert.ok(js.includes('function wobbleRestError(m)'), 'the settle waits until the grid is back at rest');
-    assert.ok(css.includes('.wob-layer{position:fixed;inset:0;pointer-events:none;z-index:6000}'), 'the tiles live in a fixed overlay layer');
-    assert.ok(css.includes('.wob-tile{position:absolute;overflow:hidden;will-change:transform;transform-origin:top left;contain:paint}'), 'each tile is transform-only');
+    assert.ok(js.includes('function wobbleStartDrag(el, sx, sy, ox, oy)') && js.includes('function wobbleFrame(el)'), 'the wobble is a velocity-driven tilt on one layer (Repair 11 — the grid read as blocks on the phone)');
+    assert.ok(js.includes('w.vx *= 0.82; w.vy *= 0.82'), 'the velocity decays when the pointer stops, so the tilt eases back to flat');
+    assert.ok(js.includes('const targetRot = clampN(w.vx * 5, -WOB_MAX_ROT, WOB_MAX_ROT)'), 'the rotation follows the horizontal velocity, capped');
+    assert.ok(js.includes('const targetSk = clampN(w.vy * 2.5, -WOB_MAX_SKEW, WOB_MAX_SKEW)'), 'the skew follows the vertical velocity, capped');
+    assert.ok(!js.includes('wobbleBuildTiles') && !css.includes('.wob-tile{'), 'no tiles any more — the layers were what tore on the phone');
+    assert.ok(js.includes('function wobbleTeardown(el, commit)'), 'a mid-settle drag tears the tilt down and commits first, so it never jumps');
   });
   test('smoothness: animation clones carry no backdrop blur, fewer layers', () => {
     const css = read('css/styles.css'); const js = read('js/app.js');
-    assert.ok(css.includes('.genie-strip .window,.wob-tile .window{backdrop-filter:none !important'), 'the clones drop the live backdrop blur (one blur per strip/tile, re-rendered every frame, is what stuttered the OS)');
-    assert.ok(css.includes('background:rgba(35,38,51,.94) !important'), 'the clones use a solid glass background instead');
-    assert.ok(css.includes('.genie-strip{position:absolute;overflow:hidden;will-change:transform;transform-origin:top left;contain:paint}'), 'strips are contained so the browser skips work outside the clip');
-    assert.ok(css.includes('.wob-tile{position:absolute;overflow:hidden;will-change:transform;transform-origin:top left;contain:paint}'), 'tiles are contained the same way');
-    assert.ok(js.includes('const GENIE_ROWS = 11'), 'fewer genie strips (10 instead of 15)');
+    assert.ok(js.includes("el.style.backdropFilter = 'none'"), 'the genie turns the live backdrop blur off while it runs (one blur, re-rendered every frame, is what stuttered the OS)');
+    assert.ok(!js.includes('genieBuildStrips') && !js.includes('wobbleBuildTiles'), 'there are no clones at all any more — one layer per animation (Repair 11)');
+    assert.ok(js.includes('const GENIE_CLIP_ROWS = 20'), 'the funnel outline is a fine 20-point polygon, not 10 coarse strips');
+    assert.ok(js.includes("el.style.willChange = 'transform, clip-path'"), 'the genie window is promoted to its own layer');
   });
   test('no tearing: genie strips and wobble tiles overlap by 2px', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes("s.style.height = (stripH + 2) + 'px'"), 'each genie strip is 2px taller than its slice (1px overhang each side)');
-    assert.ok(js.includes("s.style.top = (r.top + i * stripH - 1) + 'px'"), 'each strip starts 1px above its slice');
-    assert.ok(js.includes("clip.style.marginTop = (-i * stripH + 1) + 'px'"), 'the strip clip is shifted back so the content stays aligned');
-    assert.ok(js.includes("t.style.width = (tw + 2) + 'px'"), 'each wobble tile is 2px wider than its cell');
-    assert.ok(js.includes("t.style.height = (th + 2) + 'px'"), 'each wobble tile is 2px taller than its cell');
-    assert.ok(js.includes("clip.style.marginLeft = (-gx * tw + 1) + 'px'"), 'the tile clip is shifted back horizontally');
+    assert.ok(!js.includes('genieBuildStrips') && !js.includes('wobbleBuildTiles'), 'there are no strips or tiles left to tear — each animation is one layer (Repair 11)');
+    assert.ok(js.includes('function genieClipPoly(g, rect, icon, p)'), 'the genie funnel is a single clip-path polygon, so there is no seam to open');
+    assert.ok(js.includes("rotate(' + w.rot.toFixed(2) + 'deg) skewX('"), 'the wobble is a single transform, so there is no seam to open');
   });
   test('maximize is compositor-only: no rotation, promoted layer, 300ms, no overshoot', () => {
     const js = read('js/app.js');
-    const fn = js.slice(js.indexOf('function toggleMaxSpring'));
+    const fn = js.slice(js.indexOf('function toggleMaxSpring'), js.indexOf('function toggleMaxSpring') + js.slice(js.indexOf('function toggleMaxSpring')).indexOf('\nfunction ', 1));
     assert.ok(!fn.includes('rotate('), 'no rotation in the maximize keyframes (a rotated layer is re-rasterized every frame)');
     assert.ok(fn.includes("el.style.willChange='transform'"), 'the window is promoted to its own layer before the animation');
     assert.ok(fn.includes("el.style.willChange=''"), 'will-change is cleared when the animation ends');
@@ -2587,21 +2582,87 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
     assert.ok(css.includes('#taskbar-apps{display:flex;gap:4px;align-items:center;justify-content:center;justify-self:center'), 'the app row is centered in its column');
     assert.ok(css.includes('#taskbar-right{display:flex;align-items:center;gap:10px;justify-self:end'), 'the tray + clock sit at the right edge');
     assert.ok(!css.includes('#task-copilot{'), 'no Copilot button styles left');
-    assert.ok(js.includes("copilot:'copilot'"), 'the dock icon map has Copilot');
-    assert.ok(js.includes("['Copilot','copilot']"), 'Copilot is in the taskbar dock');
-    assert.ok(js.includes("['Copilot','copilot','copilot']"), 'Copilot is in the app list (app grid + Ctrl+K)');
-    assert.ok(js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music','copilot']"), 'Copilot is pinned in Start');
-    assert.ok(js.includes("if(id==='copilot'){ hideCcPanel(); return toggleCopilot(); }"), 'route(copilot) opens the Copilot popover');
+    assert.ok(js.includes("copilot:'copilot'"), 'the dock icon map has ChatGPT');
+    assert.ok(js.includes("['ChatGPT','copilot']"), 'ChatGPT is in the taskbar dock');
+    assert.ok(!js.includes("['ChatGPT','copilot','copilot']"), 'ChatGPT is NOT in the Start menu app list any more (user, 2026-12-04)');
+    assert.ok(js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music']"), 'ChatGPT is NOT pinned in Start (user, 2026-12-04)');
+    assert.ok(js.includes("if(id==='copilot'){ hideCcPanel(); return toggleCopilot(); }"), 'route(copilot) still opens the ChatGPT popover from the dock');
     assert.ok(js.includes("!e.target.closest('[data-open=\"copilot\"]')"), 'clicking the dock Copilot icon does not instantly close the popover it just opened');
     assert.ok(!js.includes("$('#task-copilot')"), 'no wiring to the removed button remains');
   });
   test('dock refinement: gradient border, double chevron, breathing glow, 18px tab', () => {
     const html = read('index.html'); const css = read('css/styles.css');
-    assert.ok(css.includes('translate(calc(-100% + 18px),-50%)'), 'the collapsed dock shows an 18px tab');
-    assert.ok(css.includes('linear-gradient(rgba(35,38,51,.78),rgba(35,38,51,.78)) padding-box'), 'the handle fill is glass (padding-box) under the gradient border');
-    assert.ok(html.includes('<path d="M3 2l4 5-4 5"/><path d="M8 2l4 5-4 5"/>'), 'the chevron is a double chevron');
-    assert.ok(css.includes('animation:dockGlow 3.2s ease-in-out infinite'), 'the glow breathes slowly');
+    assert.ok(css.includes('translate(calc(-100% + 24px),-50%)'), 'the collapsed dock shows a 24px tab (Repair 11)');
+    assert.ok(!css.includes('linear-gradient(rgba(35,38,51,.78),rgba(35,38,51,.78)) padding-box'), 'no gradient-border fill any more — the handle is a minimal glass pill');
+    assert.ok(html.includes('<path d="M2 2l5 5-5 5"/>'), 'the chevron is a single chevron (Repair 11)');
+    assert.ok(!css.includes('animation:dockGlow'), 'no breathing glow any more');
     assert.ok(css.includes('inset 0 1px 0 rgba(255,255,255,.1)'), 'the open panel has a soft top highlight');
-    assert.ok(!css.includes('#side-dock-handle::before'), 'the old 2px accent line is gone (the gradient border replaces it)');
+    assert.ok(!css.includes('#side-dock-handle::before'), 'the old 2px accent line is gone');
+  });
+});
+
+describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGPT, single-layer genie/wobble, maximize skip, dock refactor', () => {
+  test('ChatGPT is the name everywhere the user sees it, and it is out of the Start menu only', () => {
+    const js = read('js/app.js'); const html = read('index.html');
+    assert.ok(js.includes("['ChatGPT','copilot']"), 'the taskbar dock shows ChatGPT (the icon is the ChatGPT icon)');
+    assert.ok(js.includes("['ChatGPT','copilot'],['Action Center','control']"), 'Ctrl+K Spotlight still lists ChatGPT');
+    assert.ok(js.includes('<b>ChatGPT</b>'), 'the chat panel header says ChatGPT');
+    assert.ok(js.includes("Hi, I\\u2019m ChatGPT."), 'the chat greeting says ChatGPT');
+    assert.ok(js.includes('placeholder="Ask ChatGPT…'), 'the chat input says Ask ChatGPT');
+    assert.ok(js.includes("return 'I am ChatGPT inside Ciago OS"), 'the "who are you" answer says ChatGPT');
+    assert.ok(js.includes('asks ChatGPT about Anuj'), 'the terminal ask help says ChatGPT');
+    assert.ok(!js.includes("['ChatGPT','copilot','copilot']"), 'ChatGPT is NOT in the Start menu app list (user, 2026-12-04)');
+    assert.ok(!js.includes("AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music','copilot']"), 'ChatGPT is NOT pinned in Start (user, 2026-12-04)');
+    assert.ok(js.includes("if(id==='copilot'){ hideCcPanel(); return toggleCopilot(); }"), 'the dock icon still opens the ChatGPT panel via route(copilot)');
+    assert.ok(js.includes("copilot:'copilot'"), 'the dock icon map still maps the copilot id (internal id unchanged)');
+  });
+  test('genie: one layer — a clip-path funnel from the Compiz geometry, carried to the icon by a transform', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('function genieClipPoly(g, rect, icon, p)'), 'a clip-path polygon builder exists');
+    assert.ok(js.includes('const GENIE_CLIP_ROWS = 20'), 'the outline is sampled at 20 points per side');
+    assert.ok(js.includes('const y = Math.max(0, Math.min(rect.h, r.y - rect.y))'), 'rows are clamped to the window box (the clip cannot show content outside it)');
+    assert.ok(js.includes("el.style.clipPath = genieClipPoly(g, rect, icon, cur)"), 'the clip-path is updated every frame from the Compiz rows');
+    assert.ok(js.includes("const s = 1 - cur * (1 - Math.min(1, icon.w / rect.w))"), 'the window shrinks toward the icon width as the funnel closes');
+    assert.ok(js.includes("const tx = (icx - cx) * cur - rect.w * (s - 1) / 2"), 'the transform carries the window centre onto the icon centre (verified numerically: p=1 lands exactly on the icon)');
+    assert.ok(js.includes("el.style.backdropFilter = 'none'"), 'the blur is off while the genie runs');
+    assert.ok(js.includes('if (el._genieBlur !== undefined)'), 'the blur is restored when the genie ends');
+    assert.ok(!js.includes('genieBuildStrips') && !js.includes('genieApplyStrips') && !js.includes('const GENIE_ROWS'), 'no strips, no strip layer, no strip row count');
+    assert.ok(js.includes(', DUR=800'), 'the genie still takes ~800ms like the recording');
+  });
+  test('wobble: one layer — a velocity tilt + skew that pivots around the grab point and settles flat', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('function wobbleStartDrag(el, sx, sy, ox, oy)') && js.includes('function wobbleFrame(el)') && js.includes('function wobbleTeardown(el, commit)'), 'the wobble entry points exist');
+    assert.ok(js.includes('const WOB_MAX_ROT = 6, WOB_MAX_SKEW = 3'), 'the tilt is capped');
+    assert.ok(js.includes('el.style.transformOrigin = ((sx - r.left) / r.width * 100).toFixed(1)'), 'the tilt pivots around the grab point, like holding a sheet');
+    assert.ok(js.includes('w.vx=(e.clientX - w.lastX)/dt'), 'the velocity is measured from the pointer');
+    assert.ok(js.includes('w.vx *= 0.82; w.vy *= 0.82'), 'the velocity decays when the pointer stops');
+    assert.ok(js.includes('w.rot += (targetRot - w.rot) * 0.3'), 'the tilt is smoothed toward its target, not snapped');
+    assert.ok(js.includes('if (Math.abs(w.rot) < 0.05 && Math.abs(w.sk) < 0.05'), 'the settle waits until the tilt is flat');
+    assert.ok(!js.includes('wobbleModel') && !js.includes('wobbleBuildTiles') && !js.includes('wobbleRenderTiles') && !js.includes('pendX'), 'no spring grid, no tiles, no pointer-delta accumulator');
+    assert.ok(js.includes("el.style.left = Math.max(0, w.origin.x + w.totalDx) + 'px'"), 'the dragged offset is committed to left/top on settle');
+  });
+  test('maximize skips the animation when the window is already full-screen (the phone lag)', () => {
+    const js = read('js/app.js');
+    const fn = js.slice(js.indexOf('function toggleMaxSpring'), js.indexOf('function toggleMaxSpring') + js.slice(js.indexOf('function toggleMaxSpring')).indexOf('\nfunction ', 1));
+    assert.ok(fn.includes('if(Math.abs(r0.width-r1.width)<2'), 'the before/after rects are compared');
+    assert.ok(fn.includes('return;'), 'nothing changes, so it returns before the FLIP runs');
+    assert.ok(!fn.includes('rotate('), 'still no rotation in the maximize keyframes');
+    assert.ok(fn.includes('duration:300'), 'still 300ms on desktop');
+  });
+  test('dock: modern floating card — header, search, rows with name + type, minimal handle', () => {
+    const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
+    assert.ok(html.includes('id="side-dock-panel"'), 'the panel exists');
+    assert.ok(html.includes('class="sd-head"') && html.includes('id="sd-count"'), 'the header has the logo, a Desktop title and an item count');
+    assert.ok(html.includes('id="sd-search"'), 'the panel has a search box');
+    assert.ok(html.includes('class="sd-foot"'), 'the panel has a footer hint');
+    assert.ok(css.includes('#side-dock-panel{width:284px'), 'the panel is a floating card (284px, fully rounded)');
+    assert.ok(css.includes('border-radius:22px'), 'the panel is fully rounded, not attached to the edge');
+    assert.ok(css.includes('.sd-item{background:transparent;border:0;padding:7px 8px;cursor:pointer;display:flex;align-items:center;gap:11px'), 'items are rows (icon + name + type), not bare icons');
+    assert.ok(js.includes('function sdTypeLabel(name, isDir)'), 'each row shows a file type (Folder, PDF document, Markdown, Text file…)');
+    assert.ok(js.includes("sq.addEventListener('input'"), 'typing in the search filters the rows');
+    assert.ok(css.includes('width:24px;height:72px'), 'the handle is a slim minimal tab');
+    assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box') && !css.includes('@keyframes dockGlow'), 'no gradient border, no breathing glow');
+    assert.ok(!js.includes('<div class="sd-cap">Applications</div>'), 'the old Applications caption is gone (the header replaces it)');
+    assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'the RocketDock magnification is kept (same idea, modern look)');
   });
 });

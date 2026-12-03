@@ -570,12 +570,18 @@ function renderDesktopIcons(){
   });
   renderSideDock();
 }
+function sdTypeLabel(name, isDir){
+  if(isDir) return name==='Trash' ? 'Trash' : 'Folder';
+  const ext=name.includes('.')?name.slice(name.lastIndexOf('.')).toLowerCase():'';
+  return {'.pdf':'PDF document','.md':'Markdown','.txt':'Text file','.log':'Log file','.json':'JSON file'}[ext]||'File';
+}
 function renderSideDock(){
   const dock=document.getElementById('side-dock-items'); if(!dock) return;
   const items=deskList('/home/anuj/Desktop');
-  dock.innerHTML='<div class="sd-cap">Applications</div><div class="sd-cap-sep"></div>'+items.map(name=>{
+  const cnt=document.getElementById('sd-count'); if(cnt) cnt.textContent=items.length+' item'+(items.length===1?'':'s');
+  dock.innerHTML=items.map(name=>{
     const p='/home/anuj/Desktop/'+name; const isDir=!!DESK.dirs[p];
-    return '<button class="sd-item" data-path="'+esc(p)+'" role="listitem" aria-label="'+esc(name)+'"><span class="sd-ico">'+deskIconHTML(name, isDir)+'</span><span class="sd-label">'+esc(name)+'</span></button>';
+    return '<button class="sd-item" data-path="'+esc(p)+'" data-name="'+esc(name.toLowerCase())+'" role="listitem" aria-label="'+esc(name)+'"><span class="sd-ico">'+deskIconHTML(name, isDir)+'</span><span class="sd-meta"><span class="sd-name">'+esc(name)+'</span><span class="sd-sub">'+esc(sdTypeLabel(name, isDir))+'</span></span></button>';
   }).join('');
   dock.querySelectorAll('.sd-item').forEach(b=>{
     const path=b.dataset.path;
@@ -590,6 +596,11 @@ function renderSideDock(){
     sd.addEventListener('click',e=>{ if(!e.target.closest('.sd-item')) sd.classList.toggle('open'); });
     dock.addEventListener('mousemove',e=>{
       dock.querySelectorAll('.sd-ico').forEach(x=>{ const r=x.getBoundingClientRect(); const d=Math.abs((r.top+r.height/2)-e.clientY); const sc=1+0.28*Math.max(0,1-d/90); /* Repair 7: 1.55x covered the neighbours and the label — 1.28x max fits the item pitch */ x.style.transform='scale('+sc.toFixed(2)+')'; });
+    });
+    const sq=document.getElementById('sd-search');
+    if(sq) sq.addEventListener('input',()=>{
+      const q=sq.value.trim().toLowerCase();
+      dock.querySelectorAll('.sd-item').forEach(b=>{ b.style.display=(!q || b.dataset.name.includes(q))?'':'none'; });
     });
   }
 }
@@ -710,13 +721,12 @@ const REDUCED_MOTION = typeof matchMedia==='function' && matchMedia('(prefers-re
 const easeInOutCubic = p => p<0.5 ? 4*p*p*p : 1-Math.pow(-2*p+2,3)/2;
 const clampN = (v,a,b) => Math.max(a,Math.min(b,v));
 /* ---------- Repair 9: Magic Lamp, ported from Compiz (magiclamp.c) ----------
-   The window is a mesh (2 cols x GENIE_ROWS rows). Three phases: preShape
-   (p<0.22, shapes into the funnel, decelerated), stretch (rows slide toward
-   the icon), postStretch (the stretched shape slides the last bit in). Each
-   row's x is pulled toward the icon's x by a normalized sigmoid of its
-   distance from the icon. Rendered as horizontal strips (clones of the
-   window, transform-only) so it stays on the compositor at 60fps. */
-const GENIE_ROWS = 11; /* Compiz default grid res is 100; 10 strips is smooth in a browser and a third fewer layers (Repair 9b) */
+   Three phases: preShape (p<0.22, shapes into the funnel, decelerated),
+   stretch (rows slide toward the icon), postStretch (the stretched shape
+   slides the last bit in). Each row's x is pulled toward the icon's x by
+   a normalized sigmoid of its distance from the icon. Repair 11 renders
+   the outline as a clip-path polygon on the window itself (one layer, no
+   strips, no tearing). */
 const compizSigmoid = x => 1 / (1 + Math.exp(-10 * (x - 0.5)));
 const compizSigmoid2 = (x, s) => 1 / (1 + Math.exp(-s * 2 * (x - 0.5)));
 const compizDecelerate = p => { const x = 1 - p; return 1 - ((compizSigmoid2(0.5 + x * 0.25, 8) - compizSigmoid2(0.5, 8)) / (compizSigmoid2(0.75, 8) - compizSigmoid2(0.5, 8))); };
@@ -775,60 +785,36 @@ function genieRowGeom(g, rect, icon, gridY, p){
   if (y > iconFarEndY) y = iconFarEndY;
   return {y, xl, xr};
 }
-function genieBuildStrips(el){
-  const r = el.getBoundingClientRect();
-  const layer = document.createElement('div');
-  layer.className = 'genie-layer';
-  const rows = GENIE_ROWS, strips = [];
-  const stripH = r.height / (rows - 1);
-  for (let i = 0; i < rows - 1; i++){
-    const tpl = el.cloneNode(true);
-    tpl.removeAttribute('id');
-    tpl.style.cssText = '';
-    tpl.style.position = 'static';
-    tpl.style.margin = '0';
-    tpl.style.width = r.width + 'px';
-    tpl.style.height = r.height + 'px';
-    tpl.style.transform = 'none';
-    tpl.style.visibility = 'visible';
-    tpl.style.display = 'flex';
-    tpl.style.zIndex = 'auto';
-    const s = document.createElement('div');
-    s.className = 'genie-strip';
-    s.style.width = r.width + 'px';
-    s.style.height = (stripH + 2) + 'px'; /* Repair 10: 1px overhang each side — adjacent strips overlap instead of gapping (tearing) */
-    s.style.left = r.left + 'px';
-    s.style.top = (r.top + i * stripH - 1) + 'px';
-    const clip = document.createElement('div');
-    clip.className = 'genie-clip';
-    clip.style.width = r.width + 'px';
-    clip.style.height = r.height + 'px';
-    clip.style.marginTop = (-i * stripH + 1) + 'px';
-    clip.appendChild(tpl);
-    s.appendChild(clip);
-    layer.appendChild(s);
-    strips.push(s);
+/* ---------- Repair 11: Magic Lamp, single element ----------
+   Re-watched the reference video: the genie is one smooth, continuous
+   funnel — no visible blocks. The strip approach cut the window into
+   separate layers that rasterize out of sync on the phone, so the
+   funnel read as blocks with tearing. Now the funnel is a clip-path
+   polygon sampled from the same Compiz geometry, plus a
+   translate+scale that carries it to the dock icon. One layer, no
+   seams; the backdrop blur is off while it runs. */
+const GENIE_CLIP_ROWS = 20; /* polygon points per side — a fine, smooth funnel outline */
+function genieClipPoly(g, rect, icon, p){
+  const left = [], right = [];
+  for (let i = 0; i <= GENIE_CLIP_ROWS; i++){
+    const r = genieRowGeom(g, rect, icon, i / GENIE_CLIP_ROWS, p);
+    const y = Math.max(0, Math.min(rect.h, r.y - rect.y));
+    left.push((r.xl - rect.x).toFixed(1) + 'px ' + y.toFixed(1) + 'px');
+    right.push((r.xr - rect.x).toFixed(1) + 'px ' + y.toFixed(1) + 'px');
   }
-  document.body.appendChild(layer);
-  return {layer, strips, rect: {x: r.left, y: r.top, w: r.width, h: r.height}, stripH};
-}
-function genieApplyStrips(built, g, rect, icon, p){
-  const rows = GENIE_ROWS;
-  const rowAt = gy => genieRowGeom(g, rect, icon, gy, p);
-  for (let i = 0; i < built.strips.length; i++){
-    const top = rowAt(i / (rows - 1));
-    const bot = rowAt((i + 1) / (rows - 1));
-    const mid = rowAt((i + 0.5) / (rows - 1));
-    const sx = Math.max(0.001, (mid.xr - mid.xl) / rect.w);
-    const sy = Math.max(0.001, (bot.y - top.y) / built.stripH);
-    const dx = mid.xl - rect.x;
-    const dy = top.y - (rect.y + i * built.stripH);
-    built.strips[i].style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')';
-  }
+  return 'polygon(' + left.join(',') + ',' + right.reverse().join(',') + ')';
 }
 function genieTeardown(el){
   if (el._genieRaf){ cancelAnimationFrame(el._genieRaf); el._genieRaf = 0; }
-  if (el._genieLayer){ el._genieLayer.remove(); el._genieLayer = null; }
+  el.style.clipPath = '';
+  el.style.transform = '';
+  el.style.transformOrigin = '';
+  el.style.willChange = '';
+  if (el._genieBlur !== undefined){
+    el.style.backdropFilter = el._genieBlur;
+    el.style.webkitBackdropFilter = el._genieBlurW;
+    el._genieBlur = undefined;
+  }
   el.style.visibility = '';
 }
 function genieRun(id, toMin){
@@ -839,17 +825,27 @@ function genieRun(id, toMin){
   const rect = {x: rect0.left, y: rect0.top, w: rect0.width, h: rect0.height};
   const icon = dockIconRectFor(id);
   const g = genieGeom(rect, icon);
-  const built = genieBuildStrips(el);
-  el._genieLayer = built.layer;
-  el.style.visibility = 'hidden';
+  /* Blur off while animating: it is re-rendered on every clip change. */
+  el._genieBlur = el.style.backdropFilter; el._genieBlurW = el.style.webkitBackdropFilter;
+  el.style.backdropFilter = 'none'; el.style.webkitBackdropFilter = 'none';
+  el.style.willChange = 'transform, clip-path';
+  el.style.transformOrigin = 'top left';
   const from=(typeof el._genieP==='number')?el._genieP:(toMin?0:1);
   const to=toMin?1:0;
   const start=performance.now(), DUR=800;
+  const cx = rect.x + rect.w / 2, cy = rect.y + rect.h / 2;
+  const icx = icon.x + icon.w / 2, icy = icon.y + icon.h / 2;
   const step=now=>{
     const p=clampN((now-start)/DUR,0,1);
     const cur=from+(to-from)*p;
     el._genieP=cur;
-    genieApplyStrips(built, g, rect, icon, cur);
+    el.style.clipPath = genieClipPoly(g, rect, icon, cur);
+    /* Carry the funnel to the icon: shrink toward the icon's size and
+       move the window's centre onto the icon's centre. */
+    const s = 1 - cur * (1 - Math.min(1, icon.w / rect.w));
+    const tx = (icx - cx) * cur - rect.w * (s - 1) / 2;
+    const ty = (icy - cy) * cur - rect.h * (s - 1) / 2;
+    el.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + s.toFixed(3) + ')';
     if(p<1){ el._genieRaf=requestAnimationFrame(step); return; }
     el._genieRaf=0;
     genieTeardown(el);
@@ -860,135 +856,40 @@ function genieRun(id, toMin){
 }
 function genieMinimize(id){ const el=windows[id]; if(!el||el.style.display==='none') return; genieRun(id,true); }
 function genieRestore(id){ const el=windows[id]; if(!el) return; el.style.display='flex'; genieRun(id,false); }
-/* ---------- Repair 9: Wobbly Windows, ported from Compiz (wobbly.c) ----------
-   4x4 spring grid, MASS 15, friction 3, spring_k 8, 15ms substeps; the
-   top-middle point is the anchor for a titlebar grab (modelSetTopAnchor)
-   and stays put while the springs pull the rest of the grid. The window
-   is translated by the pointer delta (modelMove) and the far parts lag.
-   Rendered as 3x3 tiles, each a clone of the window, with a CSS matrix()
-   from the affine fit of its three corners. */
+/* ---------- Repair 9: Wobbly Windows (Compiz wobbly.c) ----------
+   The Compiz model (4x4 spring grid, MASS 15, friction 3, spring_k 8,
+   anchor-only pointer follow) is documented in ~/workspace/compiz-src/.
+   Repair 11 renders it as a single tilt+skew transform on the window
+   itself — the 3x3 tile grid read as blocks with tearing on the phone. */
 const WOB_GRID = 4, WOB_MASS = 15, WOB_FRICTION = 3, WOB_K = 8;
-function wobbleModel(rect){
-  const cw = rect.w / (WOB_GRID - 1), ch = rect.h / (WOB_GRID - 1);
-  const pts = [];
-  for (let gy = 0; gy < WOB_GRID; gy++) for (let gx = 0; gx < WOB_GRID; gx++)
-    pts.push({x: rect.x + gx * cw, y: rect.y + gy * ch, vx: 0, vy: 0, fx: 0, fy: 0, immobile: false, rx: gx * cw, ry: gy * ch});
-  const springs = [];
-  const at = (gx, gy) => pts[gy * WOB_GRID + gx];
-  for (let gy = 0; gy < WOB_GRID; gy++) for (let gx = 0; gx < WOB_GRID; gx++){
-    if (gx > 0) springs.push({a: at(gx - 1, gy), b: at(gx, gy), ox: cw, oy: 0});
-    if (gy > 0) springs.push({a: at(gx, gy - 1), b: at(gx, gy), ox: 0, oy: ch});
-  }
-  const anchor = at(1, 0); /* top-middle point: the titlebar grab (modelSetTopAnchor) */
-  anchor.immobile = true;
-  return {pts, springs, anchor, steps: 0, cw, ch};
-}
-function wobbleStep(m, dt){
-  m.steps += dt / 15;
-  let steps = Math.floor(m.steps); m.steps -= steps;
-  if (!steps) return 0;
-  let velSum = 0;
-  for (let s = 0; s < steps; s++){
-    for (const sp of m.springs){
-      const dax = 0.5 * (sp.b.x - sp.a.x - sp.ox), day = 0.5 * (sp.b.y - sp.a.y - sp.oy);
-      const dbx = 0.5 * (sp.a.x - sp.b.x + sp.ox), dby = 0.5 * (sp.a.y - sp.b.y + sp.oy);
-      sp.a.fx += WOB_K * dax; sp.a.fy += WOB_K * day;
-      sp.b.fx += WOB_K * dbx; sp.b.fy += WOB_K * dby;
-    }
-    for (const p of m.pts){
-      if (p.immobile){ p.vx = p.vy = 0; p.fx = p.fy = 0; continue; }
-      p.fx -= WOB_FRICTION * p.vx; p.fy -= WOB_FRICTION * p.vy;
-      p.vx += p.fx / WOB_MASS; p.vy += p.fy / WOB_MASS;
-      p.x += p.vx; p.y += p.vy;
-      p.fx = p.fy = 0;
-      velSum += Math.abs(p.vx) + Math.abs(p.vy);
-    }
-  }
-  return velSum;
-}
-function wobbleBuildTiles(el){
+/* ---------- Repair 11: Wobbly Windows, single element ----------
+   Re-watched the reference video: the wobble is one smooth, continuous
+   bend — no visible blocks. The 3x3 tile grid cut the window into 9
+   layers that rasterize out of sync on the phone, so the bend read as
+   blocks with tearing. Now the bend is a single transform on the window
+   itself: a tilt + skew driven by the drag velocity, pivoting around
+   the grab point, easing back to flat on release with no overshoot
+   (the video settles flat). One layer, compositor-only, no seams. */
+const WOB_MAX_ROT = 6, WOB_MAX_SKEW = 3;
+function wobbleStartDrag(el, sx, sy, ox, oy){
   const r = el.getBoundingClientRect();
-  const layer = document.createElement('div');
-  layer.className = 'wob-layer';
-  const tw = r.width / 3, th = r.height / 3, tiles = [];
-  for (let gy = 0; gy < 3; gy++) for (let gx = 0; gx < 3; gx++){
-    const tpl = el.cloneNode(true);
-    tpl.removeAttribute('id');
-    tpl.style.cssText = '';
-    tpl.style.position = 'static';
-    tpl.style.margin = '0';
-    tpl.style.width = r.width + 'px';
-    tpl.style.height = r.height + 'px';
-    tpl.style.transform = 'none';
-    tpl.style.visibility = 'visible';
-    tpl.style.display = 'flex';
-    tpl.style.zIndex = 'auto';
-    const t = document.createElement('div');
-    t.className = 'wob-tile';
-    t.style.width = (tw + 2) + 'px'; /* Repair 10: 1px overhang each side, same tearing fix as the genie strips */
-    t.style.height = (th + 2) + 'px';
-    t.style.left = (r.left + gx * tw - 1) + 'px';
-    t.style.top = (r.top + gy * th - 1) + 'px';
-    const clip = document.createElement('div');
-    clip.className = 'wob-clip';
-    clip.style.width = r.width + 'px';
-    clip.style.height = r.height + 'px';
-    clip.style.marginLeft = (-gx * tw + 1) + 'px';
-    clip.style.marginTop = (-gy * th + 1) + 'px';
-    clip.appendChild(tpl);
-    t.appendChild(clip);
-    layer.appendChild(t);
-    tiles.push({el: t, gx, gy, tw, th, left: r.left + gx * tw, top: r.top + gy * th});
-  }
-  document.body.appendChild(layer);
-  return {layer, tiles, rect: {x: r.left, y: r.top, w: r.width, h: r.height}};
-}
-function wobbleRenderTiles(built, m){
-  const at = (gx, gy) => m.pts[gy * WOB_GRID + gx];
-  for (const t of built.tiles){
-    const A = at(t.gx, t.gy), B = at(t.gx + 1, t.gy), C = at(t.gx, t.gy + 1);
-    const a = (B.x - A.x) / t.tw, b = (B.y - A.y) / t.tw;
-    const c = (C.x - A.x) / t.th, d = (C.y - A.y) / t.th;
-    const e = A.x - t.left, f = A.y - t.top;
-    t.el.style.transform = 'matrix(' + a.toFixed(4) + ',' + b.toFixed(4) + ',' + c.toFixed(4) + ',' + d.toFixed(4) + ',' + e.toFixed(1) + ',' + f.toFixed(1) + ')';
-  }
-}
-/* How far the grid is from its rest shape (relative to the anchor). */
-function wobbleRestError(m){
-  let err = 0;
-  for (const p of m.pts){
-    const rx = m.anchor.x + (p.rx - m.anchor.rx), ry = m.anchor.y + (p.ry - m.anchor.ry);
-    err = Math.max(err, Math.abs(p.x - rx), Math.abs(p.y - ry), Math.abs(p.vx), Math.abs(p.vy));
-  }
-  return err;
-}
-function wobbleTeardown(el, commit){
-  const w = el._wob; if (!w) return;
-  if (w.raf){ cancelAnimationFrame(w.raf); w.raf = 0; }
-  if (w.layer){ w.layer.remove(); w.layer = null; }
-  el.style.visibility = '';
-  el.style.transform = '';
-  if (commit && w.origin){
-    el.style.left = Math.max(0, w.origin.x + w.totalDx) + 'px';
-    el.style.top = Math.max(0, w.origin.y + w.totalDy) + 'px';
-  }
-  el._wob = null; el._wobOrigin = null;
+  el._wob = {dragging: true, origin: {x: ox, y: oy}, lastX: sx, lastY: sy, last: performance.now(), vx: 0, vy: 0, rot: 0, sk: 0, totalDx: 0, totalDy: 0, raf: 0, onSettle: null};
+  el.style.willChange = 'transform';
+  /* Pivot around the grab point, like holding a sheet of rubber. */
+  el.style.transformOrigin = ((sx - r.left) / r.width * 100).toFixed(1) + '% ' + ((sy - r.top) / r.height * 100).toFixed(1) + '%';
+  el._wob.raf = requestAnimationFrame(() => wobbleFrame(el));
 }
 function wobbleFrame(el){
   const w = el._wob; if (!w) return;
-  const now = performance.now();
-  const dt = clampN(now - (w.last || now), 0.1, 50); w.last = now;
-  if (w.pendX || w.pendY){
-    /* wobblyWindowMoveNotify: while grabbed, ONLY the anchor moves with the
-       pointer; the springs drag the rest of the grid after it (the lag). */
-    w.model.anchor.x += w.pendX; w.model.anchor.y += w.pendY;
-    w.totalDx += w.pendX; w.totalDy += w.pendY;
-    w.pendX = 0; w.pendY = 0;
-  }
-  const vel = wobbleStep(w.model, dt);
-  wobbleRenderTiles(w.built, w.model);
+  /* Velocity decays when the pointer stops, so the tilt eases back. */
+  w.vx *= 0.82; w.vy *= 0.82;
+  const targetRot = clampN(w.vx * 5, -WOB_MAX_ROT, WOB_MAX_ROT);
+  const targetSk = clampN(w.vy * 2.5, -WOB_MAX_SKEW, WOB_MAX_SKEW);
+  w.rot += (targetRot - w.rot) * 0.3;
+  w.sk += (targetSk - w.sk) * 0.3;
+  el.style.transform = 'translate3d(' + w.totalDx.toFixed(1) + 'px,' + w.totalDy.toFixed(1) + 'px,0) rotate(' + w.rot.toFixed(2) + 'deg) skewX(' + w.sk.toFixed(2) + 'deg)';
   if (!w.dragging){
-    if (vel < 0.5 && wobbleRestError(w.model) < 0.6){
+    if (Math.abs(w.rot) < 0.05 && Math.abs(w.sk) < 0.05 && Math.abs(w.vx) < 0.01 && Math.abs(w.vy) < 0.01){
       const done = w.onSettle; w.onSettle = null;
       wobbleTeardown(el, true);
       if (done) done();
@@ -997,14 +898,17 @@ function wobbleFrame(el){
   }
   w.raf = requestAnimationFrame(() => wobbleFrame(el));
 }
-function wobbleStartDrag(el, sx, sy, ox, oy){
-  const r = el.getBoundingClientRect();
-  const model = wobbleModel({x: r.left, y: r.top, w: r.width, h: r.height});
-  const built = wobbleBuildTiles(el);
-  el.style.visibility = 'hidden';
-  el._wob = {model, built, layer: built.layer, raf: 0, pendX: 0, pendY: 0, totalDx: 0, totalDy: 0, last: 0, lastX: sx, lastY: sy, dragging: true, origin: {x: ox, y: oy}, onSettle: null};
-  wobbleRenderTiles(built, model);
-  el._wob.raf = requestAnimationFrame(() => wobbleFrame(el));
+function wobbleTeardown(el, commit){
+  const w = el._wob; if (!w) return;
+  if (w.raf){ cancelAnimationFrame(w.raf); w.raf = 0; }
+  el.style.transform = '';
+  el.style.transformOrigin = '';
+  el.style.willChange = '';
+  if (commit && w.origin){
+    el.style.left = Math.max(0, w.origin.x + w.totalDx) + 'px';
+    el.style.top = Math.max(0, w.origin.y + w.totalDy) + 'px';
+  }
+  el._wob = null; el._wobOrigin = null;
 }
 /* Maximize / unmaximize: FLIP. Repair 10: no rotation (a rotated layer
    is re-rasterized every frame — the maximize lag on the phone), the
@@ -1017,6 +921,11 @@ function toggleMaxSpring(id){
   const r0=el.getBoundingClientRect();
   el.classList.toggle('max');
   const r1=el.getBoundingClientRect();
+  /* Repair 11: on the phone the window is already full-screen, so .max
+     changes nothing — but the FLIP still ran (a layout + layer promotion
+     for a transform that goes nowhere), which is the hitch felt as lag.
+     If the rect barely moved, just toggle the class and stop. */
+  if(Math.abs(r0.width-r1.width)<2 && Math.abs(r0.height-r1.height)<2 && Math.abs(r0.left-r1.left)<2 && Math.abs(r0.top-r1.top)<2) return;
   const dx=r0.left-r1.left, dy=r0.top-r1.top, sx=r0.width/r1.width, sy=r0.height/r1.height;
   el.style.transformOrigin='top left';
   el.style.willChange='transform';
@@ -1161,7 +1070,7 @@ function openWindow(id,title,html,w,h){
       if(!REDUCED_MOTION) wobbleStartDrag(el,sx,sy,ox,oy); }
     if(!drag)return; dx=Math.max(-ox,e.clientX-sx); dy=Math.max(-oy,e.clientY-sy);
     if(REDUCED_MOTION){ el.style.transform='translate3d('+dx+'px,'+dy+'px,0)'; }
-    else if(el._wob){ const w=el._wob; w.pendX += e.clientX - w.lastX; w.pendY += e.clientY - w.lastY; w.lastX = e.clientX; w.lastY = e.clientY; }
+    else if(el._wob){ const w=el._wob; const now=performance.now(); const dt=Math.max(1, now - w.last); w.vx=(e.clientX - w.lastX)/dt; w.vy=(e.clientY - w.lastY)/dt; w.last=now; w.lastX=e.clientX; w.lastY=e.clientY; w.totalDx=dx; w.totalDy=dy; }
     if(e.clientX<=4) showSnap('left'); else if(e.clientX>=innerWidth-4) showSnap('right'); else if(innerWidth>=1920 && e.clientY<=4) showSnap('center'); else showSnap(null); });
   document.addEventListener('mouseup',()=>{ if(!dragArmed && !drag) return; dragArmed=false; if(!drag) return; drag=false; el.classList.remove('dragging');
     if(snapSide){ if(el._wob) wobbleTeardown(el,false);
@@ -1203,7 +1112,7 @@ function showPowerSplash(){ const s=document.getElementById('power-splash'); if(
   setTimeout(()=>{ if(s.style.display==='none') return; s.innerHTML='<div class="pw-inner"><img src="icons/ciago-os-logo.png" alt="Ciago OS"><h2>Ciago OS is off.</h2><p>Your progress is saved on this device.</p><button class="btn" onclick="location.reload()">Power on again</button> <button class="btn ghost" id="pw-back">Back to desktop</button></div>'; const b=s.querySelector('#pw-back'); if(b) b.onclick=()=>{ s.style.display='none'; }; }, 1400); }
 const DOCK_ICONS={home:'files',terminal:'terminal',calc:'calc',notes:'notes',calendar:'calendar',monitor:'monitor',music:'music',contact:'avatar',copilot:'copilot'};
 function buildDock(){
-  const items=[['Home','home'],['Terminal','terminal'],['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['Monitor','monitor'],['Music','music'],['Contact','contact'],['Copilot','copilot']];
+  const items=[['Home','home'],['Terminal','terminal'],['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['Monitor','monitor'],['Music','music'],['Contact','contact'],['ChatGPT','copilot']];
   $('#taskbar-apps').innerHTML = items.map(([l,id])=>{ const k=DOCK_ICONS[id]; const ico=k==='avatar'?'<img class="dock-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="'+l+'" draggable="false">':aeroIcon(k); return '<button class="dock-item" data-open="'+id+'" aria-label="'+l+'"><span class="ico">'+ico+'</span></button>'; }).join('');
   const dock=$('#taskbar-apps'), tip=$('#dock-tip');
   dock.onmouseover=(e)=>{ const b=e.target.closest('.dock-item'); if(!b||!tip) return; const r=b.getBoundingClientRect(); tip.textContent=b.getAttribute('aria-label')||''; tip.style.top=(r.top-8)+'px'; tip.classList.add('show'); const hw=tip.offsetWidth/2; tip.style.left=Math.max(hw+8,Math.min(innerWidth-hw-8,r.left+r.width/2))+'px'; };
@@ -1211,8 +1120,8 @@ function buildDock(){
   document.querySelectorAll('#taskbar-apps [data-open]').forEach(b=>b.onclick=()=>route(b.dataset.open));
 }
 /* ---------- Activities overview / App Grid ---------- */
-const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','doc'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings'],['Copilot','copilot','copilot']];
-const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music','copilot'];
+const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','doc'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings']];
+const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music'];
 let RECENT=[];
 try{ RECENT=JSON.parse(localStorage.getItem('ciago_recent')||'[]'); }catch(e){ RECENT=[]; }
 function pushRecent(kind, label, slug){ RECENT=RECENT.filter(r=>!(r.kind===kind&&r.label===label)); RECENT.unshift({kind:kind,label:label,slug:slug}); RECENT=RECENT.slice(0,6); try{ localStorage.setItem('ciago_recent', JSON.stringify(RECENT)); }catch(e){} }
@@ -2084,7 +1993,7 @@ function searchItems(){
   D.projects.forEach(p=>items.push({label:'Project: '+p.name, hint:p.tagline, run:()=>openProject(p.slug)}));
   Object.entries(D.skills).forEach(([k,v])=>v.forEach(s=>items.push({label:'Skill: '+s, hint:k, run:()=>openWindow('about','About — Anuj Kumar Tiwari', aboutHTML())})));
   COMMANDS.forEach(c=>items.push({label:'Command: '+c, hint:'type in Terminal', run:()=>openTerminal()}));
-  [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['Copilot','copilot'],['Action Center','control'],['Overview','overview'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>items.push({label:'App: '+l, hint:'open the app', run:()=>route(id)}));
+  [['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['System Monitor','monitor'],['File Search','search'],['Music Player','music'],['ChatGPT','copilot'],['Action Center','control'],['Overview','overview'],['Settings','settings'],['Scheduler Playground','scheduler']].forEach(([l,id])=>items.push({label:'App: '+l, hint:'open the app', run:()=>route(id)}));
   return items;
 }
 function openFileSearch(q){
@@ -2471,7 +2380,7 @@ const CO_CMD_DOCS={
   pwd:'pwd — prints the folder you are in.',
   tree:'tree — shows the folder structure.',
   dnf:'dnf list | search <word> | info <repo> | install <repo> — the package manager for Anuj\u2019s projects. dnf install <name> puts a shortcut on the Desktop.',
-  ask:'ask "<question>" — asks Copilot about Anuj\u2019s projects, experience and skills. Answers come only from the portfolio data.',
+  ask:'ask "<question>" — asks ChatGPT about Anuj\u2019s projects, experience and skills. Answers come only from the portfolio data.',
   explain:'explain "<command>" — explains what a terminal command does in Ciago OS.',
   secaudit:'secaudit <domain> — audits a site\u2019s security headers and TLS, then grades it.',
   'ssh-keygen':'ssh-keygen -t ed25519 — creates a real Ed25519 key pair in ~/.ssh using Web Crypto.',
@@ -2570,15 +2479,15 @@ function copilotAnswer(q, mode){
   }
   if(/(who are you|about|yourself|introduce|who is anuj)/.test(s)){
     const p=D.profile||{};
-    return 'I am Copilot inside Ciago OS — the portfolio desktop of '+(p.name||'Anuj Kumar Tiwari')+', '+(p.summary||'Software Engineer in Bangalore and Founder of Ciago Technologies (2026–)')+'. Ask me about projects, experience, skills, or type help for terminal commands.';
+    return 'I am ChatGPT inside Ciago OS — the portfolio desktop of '+(p.name||'Anuj Kumar Tiwari')+', '+(p.summary||'Software Engineer in Bangalore and Founder of Ciago Technologies (2026–)')+'. Ask me about projects, experience, skills, or type help for terminal commands.';
   }
   if(/^(hi|hello|hey)\b/.test(s)) return 'Hello! Ask me about Anuj\u2019s projects, experience, skills, the hybrid scheduler, or how to use a terminal command — e.g. “what projects use Rust?”';
   return 'I only know about Anuj\u2019s projects, experience, skills, education and open source — everything comes from his portfolio data, not the web. Try: “what projects use Rust?”, “show Anuj\u2019s experience”, or “how do I hire Anuj?”';
 }
 function renderCopilot(){
   const p=document.getElementById('copilot-popover'); if(!p) return;
-  p.innerHTML='<div class="co-head"><span class="co-logo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2zM19 14l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6z" fill="#fff"/></svg></span><div><b>Copilot</b><i>Anuj\u2019s projects only — no web, no guessing</i></div><button class="co-x" id="co-close" aria-label="Close Copilot">\u00d7</button></div>'
-    +'<div class="co-greet">Hi, I\u2019m Copilot. Ask me anything about Anuj\u2019s work — projects, experience, skills, open source.</div>'
+  p.innerHTML='<div class="co-head"><span class="co-logo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2zM19 14l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6z" fill="#fff"/></svg></span><div><b>ChatGPT</b><i>Anuj\u2019s projects only — no web, no guessing</i></div><button class="co-x" id="co-close" aria-label="Close ChatGPT">\u00d7</button></div>'
+    +'<div class="co-greet">Hi, I\u2019m ChatGPT. Ask me anything about Anuj\u2019s work — projects, experience, skills, open source.</div>'
     +'<div class="co-log" id="co-log"></div>'
     +'<div class="co-chips">'
     +'<button class="co-chip" data-q="What projects use Rust?">What projects use Rust?</button>'
@@ -2586,7 +2495,7 @@ function renderCopilot(){
     +'<button class="co-chip" data-q="What skills does Anuj have?">What skills does Anuj have?</button>'
     +'<button class="co-chip" data-q="How do I hire Anuj?">How do I hire Anuj?</button>'
     +'</div>'
-    +'<div class="co-row"><input id="co-input" placeholder="Ask Copilot…" aria-label="Ask Copilot"><button class="btn co-send" id="co-ask" aria-label="Send">\u2191</button></div>';
+    +'<div class="co-row"><input id="co-input" placeholder="Ask ChatGPT…" aria-label="Ask ChatGPT"><button class="btn co-send" id="co-ask" aria-label="Send">\u2191</button></div>';
   const log=p.querySelector('#co-log');
   const addMsg=(txt,who)=>{ const d=document.createElement('div'); d.className='co-msg co-'+who; d.textContent=txt; log.appendChild(d); log.scrollTop=log.scrollHeight; };
   const go=(preset)=>{
