@@ -171,7 +171,7 @@ button{font:inherit;cursor:pointer}
 input,select,textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);padding:8px;border-radius:4px;font:inherit;width:100%}
 select:disabled{opacity:.45;cursor:not-allowed}
 label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
-#taskbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);height:60px;background:var(--aero-taskbar,#1a2430);background:color-mix(in srgb,var(--aero-taskbar,#1a2430) 88%,transparent);border-top:1px solid rgba(255,255,255,.12);align-items:center;padding:0 12px;z-index:60;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 -8px 32px rgba(0,0,0,.35)}
+#taskbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);height:calc(60px + env(safe-area-inset-bottom, 0px));background:var(--aero-taskbar,#1a2430);background:color-mix(in srgb,var(--aero-taskbar,#1a2430) 88%,transparent);border-top:1px solid rgba(255,255,255,.12);align-items:center;padding:0 12px;z-index:60;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 -8px 32px rgba(0,0,0,.35)}
 #taskbar-left{display:flex;align-items:center;gap:10px;justify-self:start;min-width:0}
 #taskbar-apps{display:flex;gap:4px;align-items:center;justify-content:center;justify-self:center;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
 #taskbar-apps::-webkit-scrollbar{display:none}
@@ -250,7 +250,7 @@ td,th{border-bottom:1px solid var(--border);padding:7px 6px;text-align:left;vert
 .city{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;max-width:420px}
 .city i{height:22px;background:#0d3d26;border-radius:2px;display:block}
 .city i.b1{height:12px;background:var(--green);opacity:.45}.city i.b2{height:20px;background:var(--green);opacity:.7}.city i.b3{height:32px;background:var(--green)}.city i.hot{height:40px;background:#ff5f56}
-@media (max-width:700px){#main{flex-direction:column}#taskbar{height:54px;gap:6px;padding:0 8px}#task-search .task-search-txt{display:none}.dock-item{width:44px}.dock-item .ico svg,.dock-item .ico img{width:34px;height:34px}.dock-item .ico .aero-ico,.dock-avatar{width:34px;height:34px;border-radius:9px}.window{left:0!important;top:0!important;width:100%!important;height:100%!important;min-width:0}#bg-emblem{font-size:48vw}.tb-pill{padding:3px 6px}#tray{gap:7px;padding:3px 8px}.tb-label{display:none}}
+@media (max-width:700px){#main{flex-direction:column}#taskbar{height:calc(54px + env(safe-area-inset-bottom, 0px));gap:6px;padding:0 8px}#task-search .task-search-txt{display:none}.dock-item{width:44px}.dock-item .ico svg,.dock-item .ico img{width:34px;height:34px}.dock-item .ico .aero-ico,.dock-avatar{width:34px;height:34px;border-radius:9px}.window{left:0!important;top:0!important;width:100%!important;height:100%!important;min-width:0}#bg-emblem{font-size:48vw}.tb-pill{padding:3px 6px}#tray{gap:7px;padding:3px 8px}.tb-label{display:none}}
 /* --- new apps --- */
 .calc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .calc-grid button{background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:14px 0;font-size:16px;border-radius:6px;cursor:pointer}
@@ -485,7 +485,7 @@ input[type=range]{padding:0;height:24px;accent-color:var(--green);cursor:pointer
 /* ============ Step 1: viewport profiles (responsive layout engine) ============ */
 html,body{height:100vh;height:100dvh}
 #desktop{height:100vh;height:100dvh}
-#taskbar{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));padding-bottom:max(0px,env(safe-area-inset-bottom))}
+#taskbar{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
 #taskbar-apps{scrollbar-width:none}
 #dock::-webkit-scrollbar{display:none}
 .win-resize{position:absolute;right:0;bottom:0;width:20px;height:20px;cursor:nwse-resize;z-index:5;touch-action:none}

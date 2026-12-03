@@ -541,7 +541,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     const barRule = css.match(/#taskbar\{[^}]*\}/)[0];
     assert.ok(/display:grid/.test(barRule), 'the taskbar is a grid bar, not a hidden strip');
     assert.ok(!/display:none/.test(barRule), 'the taskbar is visible in Aero (the old display:none strip is gone)');
-    assert.ok(/height:60px/.test(barRule), 'the taskbar is 60px tall');
+    assert.ok(/height:calc\(60px \+ env\(safe-area-inset-bottom, 0px\)\)/.test(barRule), 'the taskbar is 60px tall plus the bottom safe-area inset, so its items centre on the full bar (Repair 11b)');
     assert.ok(/backdrop-filter:blur\(20px\)/.test(barRule), 'the taskbar blurs the wallpaper behind it (glass)');
     assert.ok(html.includes('id="taskbar-apps"'), 'the taskbar has a centred app-icon row');
     assert.ok(html.includes('id="task-start"'), 'Start button (Ciago logo) is on the left');
@@ -572,7 +572,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes("aria-label=\"'+l+'\""), 'dock items carry aria-labels (the custom tip shows them; the native title tooltip no longer doubles them)');
     assert.ok(css.includes('#taskbar{display:none'), 'the old bottom taskbar strip is gone — the dock + top-bar clock replace it');
     assert.ok(js.includes("$('#clock')"), 'top-bar clock still shows the date');
-    assert.ok(css.includes('#taskbar{height:54px;gap:6px;padding:0 8px}'), 'small screens keep the bottom taskbar with smaller icons');
+    assert.ok(css.includes('#taskbar{height:calc(54px + env(safe-area-inset-bottom, 0px));gap:6px;padding:0 8px}'), 'small screens keep the bottom taskbar with smaller icons (height folds the safe-area inset in, Repair 11b)');
   });
 
   test('Dock has a custom hover tooltip (no native title — it doubled the tip)', () => {
@@ -1369,7 +1369,7 @@ describe('Step 1: viewport profiles — responsive layout engine (2026-11-29)', 
     assert.ok(css.includes('height:calc(100dvh - 60px)!important'), 'cover sheet: bottom 60px (taskbar only)');
     assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:0!important;'), 'phone sheet: top 0 (no top bar)');
     assert.ok(css.includes('height:calc(100dvh - 66px)!important'), 'phone sheet: bottom 66px');
-    assert.ok(css.includes('env(safe-area-inset-left)') && css.includes('env(safe-area-inset-bottom)'), 'safe-area insets respected');
+    assert.ok(css.includes('env(safe-area-inset-left)') && css.includes('env(safe-area-inset-bottom, 0px)'), 'safe-area insets respected (the bottom inset is folded into the taskbar height, Repair 11b)');
     assert.ok(css.includes('#taskbar-apps{scrollbar-width:none}'), 'taskbar app row scrollbar hidden on touch scroll');
   });
   test('cover top bar is minimal and desktop icons grid (2 cols cover, 3-4 phone)', () => {
@@ -1469,8 +1469,9 @@ describe('Step 2 — macOS spring animations + optional macOS theme', () => {
     assert.ok(js.includes("el.classList.add('dragging')"), 'drag adds .dragging');
     assert.ok(!js.includes('scale(1.012)'), 'no scale-up while dragging (windows stay the same size)');
     assert.ok(js.includes('function wobbleFrame(el)') && js.includes('function wobbleStartDrag(el, sx, sy, ox, oy)'), 'the drag runs on a velocity-driven tilt, not a direct translate');
-    assert.ok(js.includes("el.style.transform = 'translate3d(' + w.totalDx.toFixed(1) + 'px,' + w.totalDy.toFixed(1) + 'px,0) rotate('"), 'the window tilts and skews as one layer while dragging — no tiles, no blocks');
-    assert.ok(js.includes('const WOB_MAX_ROT = 6, WOB_MAX_SKEW = 3'), 'the tilt is capped (6 deg rotate, 3 deg skew) so it never looks broken');
+    assert.ok(js.includes("el.style.transform = 'translate3d(' + w.totalDx.toFixed(1) + 'px,' + w.totalDy.toFixed(1) + 'px,0)'"), 'the window moves as one layer while dragging — no tiles, no blocks');
+    assert.ok(js.includes('const WOB_MAX_ROT = 3'), 'the tilt is capped at a gentle 3 deg so it never looks broken (Repair 11b)');
+    assert.ok(!js.includes('skewX'), 'no skew — a shear reads as broken, not wobbly (Repair 11b)');
     assert.ok(js.includes("el.style.left = Math.max(0, w.origin.x + w.totalDx) + 'px'"), 'the dragged offset is committed to left/top once the springs settle');
     assert.ok(css.includes('.window.dragging{box-shadow:0 60px 130px rgba(0,0,0,.85);'), 'drag shadow is clearly deeper than rest (0 20px 50px / .65): 0 60px 130px / .85 — pixel-measured as applying but too subtle at 0 40px 100px / .8');
     assert.ok(css.includes('will-change:transform'), 'the dragging window is promoted to its own compositor layer');
@@ -1739,7 +1740,7 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
   test('7. Aero taskbar is a flex bar — Start/search left, app icons centred, tray/clock right', () => {
     const css = read('css/styles.css');
     const html = read('index.html');
-    assert.ok(css.includes('#taskbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);height:60px;'), 'the taskbar is a 60px grid bar with a truly centered app column');
+    assert.ok(css.includes('#taskbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);height:calc(60px + env(safe-area-inset-bottom, 0px));'), 'the taskbar is a 60px grid bar (plus the bottom safe-area inset) with a truly centered app column');
     assert.ok(css.includes('#taskbar-apps{display:flex;gap:4px;align-items:center;justify-content:center;justify-self:center;'), 'the app-icon row is centred in its column');
     assert.ok(css.includes('#taskbar-right{display:flex;align-items:center;gap:10px;justify-self:end;'), 'the tray/clock section is pinned to the right');
     assert.ok(html.includes('id="task-start"'), 'Start is the leftmost taskbar item');
@@ -2470,8 +2471,9 @@ describe('Repair round 8 (user, 2026-12-03 21:53 IST): GNOME/Fedora window anima
   test('wobbly drag lags the pointer on a spring grid and settles flat, no bounce', () => {
     const js = read('js/app.js');
     assert.ok(js.includes('function wobbleStartDrag(el, sx, sy, ox, oy)') && js.includes('function wobbleFrame(el)'), 'a velocity-driven tilt exists (Repair 11 — the spring grid read as blocks on the phone)');
-    assert.ok(js.includes('const WOB_MAX_ROT = 6, WOB_MAX_SKEW = 3'), 'the tilt is capped so it never looks broken');
-    assert.ok(js.includes('w.vx=(e.clientX - w.lastX)/dt'), 'the tilt is driven by the drag velocity');
+    assert.ok(js.includes('const WOB_MAX_ROT = 3'), 'the tilt is capped at a gentle 3 deg so it never looks broken (Repair 11b)');
+    assert.ok(!js.includes('WOB_MAX_SKEW') && !js.includes('skewX'), 'no skew at all — it sheared the window into a parallelogram');
+    assert.ok(js.includes('const ivx=(e.clientX - w.lastX)/dt'), 'the tilt is driven by the drag velocity (smoothed with an exponential moving average, Repair 11b)');
     assert.ok(js.includes("el.style.transform = 'translate3d(' + w.totalDx.toFixed(1)"), 'the window moves as one layer with a tilt+skew, transform-only');
     assert.ok(!js.includes('function wobbleState()') && !js.includes('function wobbleLoop') && !js.includes('const k=200, c=28'), 'the Repair 8 whole-window spring is gone');
     assert.ok(js.includes('function wobbleTeardown(el, commit)'), 'a mid-settle drag tears the tiles down and commits first, so it never jumps');
@@ -2547,8 +2549,8 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
     const js = read('js/app.js'); const css = read('css/styles.css');
     assert.ok(js.includes('function wobbleStartDrag(el, sx, sy, ox, oy)') && js.includes('function wobbleFrame(el)'), 'the wobble is a velocity-driven tilt on one layer (Repair 11 — the grid read as blocks on the phone)');
     assert.ok(js.includes('w.vx *= 0.82; w.vy *= 0.82'), 'the velocity decays when the pointer stops, so the tilt eases back to flat');
-    assert.ok(js.includes('const targetRot = clampN(w.vx * 5, -WOB_MAX_ROT, WOB_MAX_ROT)'), 'the rotation follows the horizontal velocity, capped');
-    assert.ok(js.includes('const targetSk = clampN(w.vy * 2.5, -WOB_MAX_SKEW, WOB_MAX_SKEW)'), 'the skew follows the vertical velocity, capped');
+    assert.ok(js.includes('const targetRot = w.flat ? 0 : clampN(w.vx * 2.5, -WOB_MAX_ROT, WOB_MAX_ROT)'), 'the rotation follows the horizontal velocity, capped at 3 deg — and is 0 for a full-screen window');
+    assert.ok(js.includes('w.vx=w.vx*0.6+ivx*0.4'), 'the velocity is smoothed (exponential moving average) so the tilt does not jump');
     assert.ok(!js.includes('wobbleBuildTiles') && !css.includes('.wob-tile{'), 'no tiles any more — the layers were what tore on the phone');
     assert.ok(js.includes('function wobbleTeardown(el, commit)'), 'a mid-settle drag tears the tilt down and commits first, so it never jumps');
   });
@@ -2563,7 +2565,7 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
     const js = read('js/app.js');
     assert.ok(!js.includes('genieBuildStrips') && !js.includes('wobbleBuildTiles'), 'there are no strips or tiles left to tear — each animation is one layer (Repair 11)');
     assert.ok(js.includes('function genieClipPoly(g, rect, icon, p)'), 'the genie funnel is a single clip-path polygon, so there is no seam to open');
-    assert.ok(js.includes("rotate(' + w.rot.toFixed(2) + 'deg) skewX('"), 'the wobble is a single transform, so there is no seam to open');
+    assert.ok(js.includes("rotate(' + w.rot.toFixed(2) + 'deg)')"), 'the wobble is a single transform (tilt only, no skew), so there is no seam to open');
   });
   test('maximize is compositor-only: no rotation, promoted layer, 300ms, no overshoot', () => {
     const js = read('js/app.js');
@@ -2632,12 +2634,13 @@ describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGP
   test('wobble: one layer — a velocity tilt + skew that pivots around the grab point and settles flat', () => {
     const js = read('js/app.js');
     assert.ok(js.includes('function wobbleStartDrag(el, sx, sy, ox, oy)') && js.includes('function wobbleFrame(el)') && js.includes('function wobbleTeardown(el, commit)'), 'the wobble entry points exist');
-    assert.ok(js.includes('const WOB_MAX_ROT = 6, WOB_MAX_SKEW = 3'), 'the tilt is capped');
+    assert.ok(js.includes('const WOB_MAX_ROT = 3'), 'the tilt is capped at a gentle 3 deg (Repair 11b)');
+    assert.ok(js.includes('const flat = r.width >= innerWidth - 4'), 'a full-screen window drags flat — tilting the whole screen looks broken');
     assert.ok(js.includes('el.style.transformOrigin = ((sx - r.left) / r.width * 100).toFixed(1)'), 'the tilt pivots around the grab point, like holding a sheet');
-    assert.ok(js.includes('w.vx=(e.clientX - w.lastX)/dt'), 'the velocity is measured from the pointer');
+    assert.ok(js.includes('const ivx=(e.clientX - w.lastX)/dt'), 'the velocity is measured from the pointer (smoothed, Repair 11b)');
     assert.ok(js.includes('w.vx *= 0.82; w.vy *= 0.82'), 'the velocity decays when the pointer stops');
-    assert.ok(js.includes('w.rot += (targetRot - w.rot) * 0.3'), 'the tilt is smoothed toward its target, not snapped');
-    assert.ok(js.includes('if (Math.abs(w.rot) < 0.05 && Math.abs(w.sk) < 0.05'), 'the settle waits until the tilt is flat');
+    assert.ok(js.includes('w.rot += (targetRot - w.rot) * 0.2'), 'the tilt is smoothed toward its target, not snapped (gentler in Repair 11b)');
+    assert.ok(js.includes('if (Math.abs(w.rot) < 0.05 && Math.abs(w.vx) < 0.01 && Math.abs(w.vy) < 0.01)'), 'the settle waits until the tilt is flat');
     assert.ok(!js.includes('wobbleModel') && !js.includes('wobbleBuildTiles') && !js.includes('wobbleRenderTiles') && !js.includes('pendX'), 'no spring grid, no tiles, no pointer-delta accumulator');
     assert.ok(js.includes("el.style.left = Math.max(0, w.origin.x + w.totalDx) + 'px'"), 'the dragged offset is committed to left/top on settle');
   });
@@ -2664,5 +2667,31 @@ describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGP
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box') && !css.includes('@keyframes dockGlow'), 'no gradient border, no breathing glow');
     assert.ok(!js.includes('<div class="sd-cap">Applications</div>'), 'the old Applications caption is gone (the header replaces it)');
     assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'the RocketDock magnification is kept (same idea, modern look)');
+  });
+});
+
+describe('Repair round 11b (user, 2026-12-04 00:24/00:26 IST): dock header overlap, dragging looks broken, taskbar Y-centering', () => {
+  test('dock header does not overlap: the search box sits below the header, not inside it', () => {
+    const html = read('index.html'); const css = read('css/styles.css');
+    assert.ok(html.includes('</div></div><input id="sd-search"'), 'the search input follows the closed header, it is not a flex item inside it');
+    assert.ok(!html.includes('<div class="sd-head-t"><b>Desktop</b><span id="sd-count"></span></div><input id="sd-search"'), 'the search is no longer squeezed into the header flex row (it painted over "Desktop" / "5 items")');
+    assert.ok(css.includes('.sd-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}'), 'the header is a clean row: logo + title + count');
+    assert.ok(css.includes('#sd-search{width:100%'), 'the search is a full-width block below the header');
+  });
+  test('dragging is a gentle tilt only: no skew, smoothed velocity, full-screen windows drag flat', () => {
+    const js = read('js/app.js');
+    assert.ok(!js.includes('skewX'), 'no skew anywhere in the drag path');
+    assert.ok(js.includes('const WOB_MAX_ROT = 3'), 'the tilt cap is 3 deg');
+    assert.ok(js.includes('w.vx=w.vx*0.6+ivx*0.4'), 'the velocity is an exponential moving average');
+    assert.ok(js.includes('const flat = r.width >= innerWidth - 4 && r.height >= innerHeight - 100'), 'full-screen windows are detected');
+    assert.ok(js.includes('const targetRot = w.flat ? 0 : clampN(w.vx * 2.5, -WOB_MAX_ROT, WOB_MAX_ROT)'), 'a full-screen window gets no tilt at all');
+    assert.ok(js.includes("w.rot += (targetRot - w.rot) * 0.2"), 'the tilt eases toward its target more gently');
+  });
+  test('taskbar items are centred on the Y axis of the whole bar, safe-area included', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('#taskbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);height:calc(60px + env(safe-area-inset-bottom, 0px));'), 'the desktop bar height folds the bottom safe-area inset in');
+    assert.ok(css.includes('#taskbar{height:calc(54px + env(safe-area-inset-bottom, 0px));'), 'the phone bar does the same');
+    assert.ok(!css.includes('padding-bottom:max(0px,env(safe-area-inset-bottom))'), 'no bottom padding shrinking the content box any more (that pushed the items high)');
+    assert.ok(css.includes('align-items:center'), 'the grid centres its items in the full bar height');
   });
 });
