@@ -668,7 +668,7 @@ export default {
     if (path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".ttf") || path.endsWith(".woff2")) {
       const b64 = await readChunks(key);
       if (!b64) return new Response("not found", { status: 404 });
-      return new Response(b64ToBytes(b64), { headers: { "content-type": types[path.slice(path.lastIndex("."))] || "application/octet-stream", "cache-control": cacheHdr(path.slice(path.lastIndexOf("."))) } });
+      return new Response(b64ToBytes(b64), { headers: { "content-type": types[path.slice(path.lastIndexOf("."))] || "application/octet-stream", "cache-control": cacheHdr(path.slice(path.lastIndexOf("."))) } });
     }
     let val = await env.ASSETS.get(key);
     if (val === null) {

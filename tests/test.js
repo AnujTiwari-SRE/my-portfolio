@@ -2373,6 +2373,8 @@ describe('Repair round 6 (user, 2026-12-03 20:10 IST): Windows tray, no widgets,
     assert.ok(js.includes('function prefetchVideoWallpapers()'), 'the other video wallpapers are prefetched after boot');
     assert.ok(js.includes('prefetchVideoWallpapers();'), 'the prefetch runs when entering the OS');
     assert.ok(worker.includes('IMMUTABLE_MEDIA'), 'the worker marks video assets immutable');
+    assert.ok(!worker.includes('lastIndex('), 'no lastIndex typo in the worker — the image branch must call lastIndexOf (a one-letter typo here 500s every image)');
+    assert.ok(worker.includes('types[path.slice(path.lastIndexOf("."))]'), 'the image branch reads its content-type with lastIndexOf');
     assert.ok(worker.includes('".webm"') && worker.includes('max-age=31536000, immutable'), 'webm videos are served with a year-long immutable cache');
   });
 });
