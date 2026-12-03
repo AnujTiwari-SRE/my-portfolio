@@ -95,7 +95,7 @@ button{font:inherit;cursor:pointer}
 .dock-item.active::after{background:var(--green)}
 .dock-item.running::after,.dock-item.minimized::after{background:rgba(255,255,255,.85)}
 #dock-tip{position:fixed;z-index:70;background:rgba(24,24,27,.95);border:1px solid rgba(255,255,255,.1);color:var(--text);padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600;pointer-events:none;opacity:0;transition:opacity .12s ease;transform:translate(-50%,-100%);white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.4)}
-#app-grid{position:fixed;inset:0;z-index:8000;background:rgba(10,10,10,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);display:none;flex-direction:column;align-items:center;padding:48px 20px 90px;overflow-y:auto}
+#app-grid{position:fixed;inset:0;z-index:8000;background:transparent;display:none;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 20px 68px;overflow-y:auto}
 #app-grid.open{display:flex}
 .ag-search{width:min(480px,90vw);margin-bottom:26px}
 .ag-search input{width:100%;background:#28282d;border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:10px 18px;font-size:14px;color:var(--text);text-align:center}
@@ -309,9 +309,9 @@ input[type=range]{padding:0;height:24px;accent-color:var(--green);cursor:pointer
 .dicon span{display:block;font-size:12px;line-height:1.25;text-shadow:0 1px 3px rgba(0,0,0,.85);word-break:break-word;margin-top:4px;pointer-events:none}
 .dicon.sel{background:rgba(53,132,228,.35);border-color:rgba(53,132,228,.65)}
 .dicon:focus-visible{outline:2px solid #3584e4}
-#widgets{position:fixed;right:14px;top:50px;width:236px;z-index:5;display:flex;flex-direction:column;gap:12px}
+#widgets{position:fixed;right:14px;top:50px;width:320px;z-index:5;display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #conky{background:rgba(35,38,51,.78);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 14px;color:#e8e8e8;font-size:12.5px;line-height:1.5;box-shadow:0 8px 24px rgba(0,0,0,.35)}
-.widget{background:rgba(35,38,51,.78);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 14px;color:#e8e8e8;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.widget{background:rgba(35,38,51,.78);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:12px 14px;color:#e8e8e8;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .wg-head{display:flex;align-items:center;font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:#fff;margin-bottom:8px}
 .wg-head svg{width:13px;height:13px;margin-right:6px}
 .wg-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:11px}
@@ -640,20 +640,25 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 /* --- System Monitor, Windows Task Manager style (user, 2026-12-03 IST) --- */
 .tm{display:flex;height:100%;gap:0}
 .tm-nav{width:168px;flex:none;display:flex;flex-direction:column;gap:4px;padding:10px 8px;background:rgba(255,255,255,.04);border-right:1px solid var(--divider);border-radius:10px 0 0 10px}
-.tm-nav-btn{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;background:transparent;border:0;color:var(--text);cursor:pointer;font-size:14px;text-align:left}
+.tm-nav-btn{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;background:transparent;border:0;color:var(--text);cursor:pointer;font-size:14px;text-align:left;line-height:1.2}
+.tm-nav-btn svg{width:16px;height:16px;flex:none}
 .tm-nav-btn:hover{background:rgba(255,255,255,.08)}
-.tm-nav-btn.on{background:rgba(255,255,255,.14)}
-.tm-main{flex:1;min-width:0;display:flex;flex-direction:column;padding:12px 14px;overflow:auto}
+.tm-nav-btn.on{background:rgba(255,255,255,.14);box-shadow:inset 2px 0 0 #60CDFF}
+.tm-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;padding:12px 14px;overflow:auto}
+.tm-view{flex:1;display:flex;flex-direction:column;min-height:0}
+.tm-table-wrap{flex:1;min-height:0;overflow:auto}
 .tm-toolbar{display:flex;gap:8px;margin-bottom:10px}
 .tm-toolbar input{flex:1}
 .tm-table{width:100%;border-collapse:collapse;font-size:14px}
-.tm-table th{text-align:left;color:var(--text-secondary);font-weight:600;padding:8px;border-bottom:1px solid var(--divider);cursor:pointer;white-space:nowrap;user-select:none}
+.tm-table th{text-align:left;color:var(--text-secondary);font-weight:600;padding:8px 12px;border-bottom:1px solid var(--divider);cursor:pointer;white-space:nowrap;user-select:none}
 .tm-table th:hover{color:var(--text)}
-.tm-table td{padding:8px;border-bottom:1px solid rgba(255,255,255,.04)}
+.tm-table td{padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.04)}
 .tm-table tbody tr{cursor:pointer}
 .tm-table tbody tr:hover{background:rgba(255,255,255,.05)}
-.tm-table tbody tr.sel{background:#383F49}
-.tm-foot{margin-top:10px}
+.tm-table tbody tr.sel{background:rgba(96,205,255,.14);box-shadow:inset 2px 0 0 #60CDFF}
+.tm-foot{margin-top:auto;padding-top:12px}
+.tm-status{display:flex;gap:16px;flex-wrap:wrap;padding:9px 2px 0;border-top:1px solid var(--divider);margin-top:10px;font-size:12px;color:var(--text-secondary)}
+.tm-status b{color:var(--text)}
 .tm-perf{display:flex;gap:12px;flex:1;min-height:0}
 .tm-res{display:flex;flex-direction:column;gap:4px;width:118px;flex:none}
 .tm-res-btn{padding:9px 10px;border-radius:8px;background:transparent;border:0;color:var(--text);cursor:pointer;text-align:left;font-size:14px}
@@ -710,3 +715,118 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 }
 /* Desktop calendar widget: today is a mac-style red circle, like the Calendar app */
 .wg-cal .today{background:#FF3B30;color:#fff;border-radius:50%;font-weight:700}
+
+/* Settings two-pane (Image 3) */
+.set-layout{display:flex;height:100%;min-height:0}
+.set-nav{width:210px;flex:none;padding:14px 10px;border-right:1px solid var(--divider);display:flex;flex-direction:column;gap:4px;overflow:auto}
+.set-nav-user{display:flex;align-items:center;gap:10px;padding:6px 8px 14px}
+.set-nav-user img{width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.25)}
+.set-nav-user b{display:block;font-size:13px;color:var(--text)}
+.set-nav-user span{display:block;font-size:11px;color:var(--muted)}
+.set-nav button{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;background:transparent;border:0;color:var(--text);cursor:pointer;font-size:14px;text-align:left}
+.set-nav button:hover{background:rgba(255,255,255,.08)}
+.set-nav button:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+.set-nav button.on{background:rgba(255,255,255,.14)}
+.set-nav button svg{width:16px;height:16px;flex:none}
+.set-content{flex:1;min-width:0;overflow:auto;padding:18px 22px}
+.set-content h2{margin:0 0 4px;font-size:20px}
+.set-content h3{margin:18px 0 8px;font-size:14px}
+.set-content .btn{margin:4px 6px 4px 0}
+
+/* File Explorer layout (Image 4 structure, Image 3 dark-glass design) */
+.file-layout .sidebar{width:210px}
+.sb-h{font-size:11px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.5px;margin:12px 8px 4px}
+.sb-h:first-child{margin-top:2px}
+.file-main{display:flex;flex-direction:column;overflow:hidden}
+.fe-toolbar{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.fe-tbtn{width:30px;height:30px;flex:none;border-radius:8px;background:transparent;border:1px solid transparent;color:var(--text);cursor:pointer;font-size:15px;line-height:1}
+.fe-tbtn:hover{background:rgba(255,255,255,.08)}
+.fe-tbtn:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+.fe-tbtn:disabled{opacity:.35;cursor:default}
+.fe-addr{flex:1;min-width:0;display:flex;align-items:center;gap:2px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:8px;padding:5px 10px;font-size:13px;overflow:hidden;white-space:nowrap}
+.fe-addr button{background:none;border:0;color:var(--text);cursor:pointer;font-size:13px;padding:2px 4px;border-radius:4px}
+.fe-addr button:hover{background:rgba(255,255,255,.12)}
+.fe-addr .fe-sep{color:var(--muted)}
+.fe-search{width:170px;flex:none}
+.fe-cmdbar{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.fe-content{flex:1;min-height:0;overflow:auto}
+.fe-status{display:flex;justify-content:space-between;gap:12px;padding:8px 4px 0;border-top:1px solid var(--divider);margin-top:10px;font-size:12px;color:var(--muted)}
+.fe-sec-h{font-size:13px;font-weight:700;color:var(--text);margin:14px 0 8px}
+.fe-sec-h:first-child{margin-top:0}
+.fe-drive{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:12px;padding:12px 14px;max-width:420px}
+.fe-drive-ico svg{width:40px;height:40px;color:var(--text-secondary)}
+.fe-drive-txt{flex:1;min-width:0}
+.fe-drive-txt b{display:block;font-size:14px}
+.fe-drive-bar{display:block;height:6px;background:rgba(255,255,255,.12);border-radius:999px;margin:6px 0;overflow:hidden}
+.fe-drive-bar i{display:block;height:100%;background:var(--green)}
+.fe-drive-txt em{font-style:normal;font-size:12px;color:var(--muted)}
+.fe-empty{color:var(--muted)}
+.ql-overlay{position:fixed;inset:0;z-index:9000;background:rgba(10,10,10,.85);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);display:flex;align-items:center;justify-content:center;padding:24px}
+.ql-box{width:min(860px,94vw);max-height:calc(100vh - 48px);background:#1D1F26;border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:16px;overflow:auto;position:relative}
+.ql-close{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:var(--text);cursor:pointer;font-size:14px}
+.ql-close:hover{background:rgba(255,255,255,.22)}
+.ql-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ql-head b{display:block;font-size:15px}
+.ql-head span{font-size:12px;color:var(--muted)}
+.ql-code{background:#2C333D;border-radius:8px;padding:12px;overflow:auto}
+.ql-code pre{margin:0;font-size:12.5px;line-height:1.5;white-space:pre-wrap}
+
+/* Quick Settings — Windows 11 flyout (last image) */
+.qs-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 12px}
+.qs-tile{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:12px;color:var(--text);cursor:pointer;text-align:left;min-width:0}
+.qs-tile:hover{border-color:var(--green)}
+.qs-tile:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+.qs-tile.on{background:var(--green);border-color:var(--green);color:var(--btn-text)}
+.qs-tile.on .qs-tile-txt i{color:inherit;opacity:.75}
+.qs-tile-ico{flex:none}
+.qs-tile-ico svg{width:20px;height:20px;display:block}
+.qs-tile-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.qs-tile-txt b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qs-tile-txt i{font-style:normal;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qs-music{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.qs-mu-ico{flex:none}
+.qs-mu-ico svg{width:20px;height:20px}
+.qs-mu-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.qs-mu-txt b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qs-mu-txt i{font-style:normal;font-size:11px;color:var(--muted)}
+.qs-mu-btns{display:flex;gap:2px;flex:none}
+.qs-mu-btns button{width:30px;height:30px;border-radius:50%;border:0;background:transparent;color:var(--text);cursor:pointer;font-size:13px}
+.qs-mu-btns button:hover{background:rgba(255,255,255,.12)}
+.qs-more{margin-bottom:12px}
+.qs-more-btn{background:none;border:0;color:var(--muted);cursor:pointer;font-size:12px;padding:4px 0}
+.qs-more-btn:hover{color:var(--text)}
+.qs-more-row{display:flex;align-items:center;gap:10px;width:100%;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.06);color:var(--text);cursor:pointer;text-align:left;padding:9px 2px}
+.qs-more-row:hover{background:rgba(255,255,255,.05)}
+.qs-more-row .qs-state{margin-left:auto;font-size:12px;color:var(--muted)}
+.qs-more-row.on .qs-state{color:var(--green)}
+.qs-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--divider);padding-top:12px}
+
+/* Start Menu — centred floating panel (last image) */
+.ag-panel{width:min(640px,94vw);max-height:calc(100vh - 140px);overflow-y:auto;background:rgba(35,38,51,.92);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);border:1px solid rgba(255,255,255,.16);border-radius:20px;box-shadow:0 20px 50px rgba(0,0,0,.65);padding:24px;box-sizing:border-box}
+.ag-panel .ag-search{width:100%;margin-bottom:8px}
+.ag-panel .ag-search input{text-align:left}
+.ag-panel .ag-h{width:auto;margin:16px 0 10px;display:flex;justify-content:space-between;align-items:center}
+.ag-all-btn{background:none;border:0;color:var(--text);cursor:pointer;font-size:12px;padding:2px 6px;border-radius:6px}
+.ag-all-btn:hover{background:rgba(255,255,255,.12)}
+.ag-panel .ag-grid{width:auto}
+#ag-pinned{grid-template-columns:repeat(4,1fr)}
+.ag-panel .ag-recent{width:auto}
+.ag-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px;padding-top:16px;border-top:1px solid var(--divider)}
+.ag-panel .ag-user{width:auto;margin:0}
+.ag-panel .ag-user img{width:40px;height:40px}
+.ag-panel .ag-user b{font-size:14px}
+.ag-panel .ag-user span{font-size:11px}
+.ag-foot-btns{display:flex;gap:6px;flex:none}
+.ag-foot-btns button{width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.ag-foot-btns button:hover{background:rgba(255,255,255,.12)}
+.ag-foot-btns button:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+.ag-foot-btns svg{width:16px;height:16px}
+.ag-panel .ag-pw{padding:0}
+
+/* macOS-style widget cards (last image) */
+.wg-big{font-size:20px;font-weight:700;line-height:1.1}
+.wg-big b{font-variant-numeric:tabular-nums}
+.wg-note{font-size:10.5px;color:var(--muted);margin:6px 0 0}
+.wg-spark{width:100%;height:36px;display:block}
+#conky .wg-head{margin-bottom:6px}
+#wg-mem .sys-bar,#conky .sys-bar{margin:6px 0 0}

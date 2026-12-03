@@ -81,20 +81,14 @@ function renderConky(sys, ping){
   const wcol=document.getElementById('widgets'); if(wcol) wcol.style.display=conkyOn()?'':'none';
   if(!conkyOn()){ el.style.display='none'; return; }
   el.style.display='';
+  if(ping!=null){ pingHist.push(ping); if(pingHist.length>30) pingHist.shift(); }
   const health=(sys&&sys.health)||[];
-  const dots=health.length?health.map(h=>'<div class="svc"><span><span class="dot" style="background:'+(h.status==='up'?'#2ecc71':'#ef4444')+'"></span>'+esc(h.name)+'</span><b>'+(h.status==='up'?h.ms+' ms':'down')+'</b></div>').join(''):'<span class="muted">health check pending…</span>';
-  el.innerHTML='<div class="ck-head"><span class="ck-dot"></span><span>CIAGO EDGE</span><span class="ck-live">LIVE</span></div>'
-    +'<div class="row"><span>Edge</span><b>'+esc(sys&&sys.colo?sys.colo:'—')+'</b></div>'
-    +'<div class="row"><span>Country</span><b>'+esc(sys&&sys.country?sys.country:'—')+'</b></div>'
-    +'<div class="row"><span>Ping</span><b>'+(ping==null?'…':ping+' ms')+'</b></div>'
-    +'<div class="ck-div"></div><div class="ck-label">Services</div><div>'+dots+'</div>'
-    +'<div class="ck-div"></div><div class="ck-label">System</div>'
-    +'<div class="row"><span>CPU</span><b id="ck-cpu-v">…</b></div><div class="sys-bar"><i id="ck-cpu" style="width:0%"></i></div>'
-    +'<div class="row"><span>Memory</span><b id="ck-ram-v">…</b></div><div class="sys-bar"><i id="ck-ram" style="width:0%"></i></div>'
-    +'<p class="muted" style="font-size:10px;margin:4px 0 0">CPU simulated in-browser, like the System Monitor.</p>';
-  if(!el.dataset.ckInit){ el.dataset.ckInit='1';
-    if(['cover','phone'].includes(viewportProfile())) el.classList.add('collapsed');
-    const hd=el.querySelector('.ck-head'); if(hd){ hd.style.cursor='pointer'; hd.title='Tap to expand / collapse'; hd.onclick=()=>{ if(['cover','phone'].includes(viewportProfile())) el.classList.toggle('collapsed'); }; } }
+  const upCount=health.filter(h=>h.status==='up').length;
+  const spark=pingHist.length>1?'<svg class="wg-spark" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pingHist.map((p,i)=>{ const x=i/(pingHist.length-1)*120; const y=34-Math.min(32, p/10); return x.toFixed(1)+','+y.toFixed(1); }).join(' ')+'" fill="none" stroke="#60CDFF" stroke-width="2"/></svg>':'<span class="muted">collecting ping…</span>';
+  el.innerHTML='<div class="wg-head"><span>'+icon('gauge')+' CPU</span></div><div class="wg-big"><b id="ck-cpu-v">…</b></div><div class="sys-bar"><i id="ck-cpu" style="width:0%"></i></div><p class="wg-note">Simulated in-browser</p>';
+  const mem=document.getElementById('wg-mem'); if(mem) mem.innerHTML='<div class="wg-head"><span>'+icon('gauge')+' Memory</span></div><div class="wg-big"><b id="ck-ram-v">…</b></div><div class="sys-bar"><i id="ck-ram" style="width:0%"></i></div><p class="wg-note">'+(performance.memory?'JS heap — real':'Simulated')+'</p>';
+  const net=document.getElementById('wg-net'); if(net) net.innerHTML='<div class="wg-head"><span>'+icon('activity')+' Network</span></div>'+spark+'<p class="wg-note">Edge '+esc(sys&&sys.colo?sys.colo:'—')+' · '+esc(sys&&sys.country?sys.country:'—')+' · '+(ping==null?'…':ping+' ms')+'</p>';
+  const edge=document.getElementById('wg-edge'); if(edge) edge.innerHTML='<div class="ck-head"><span class="ck-dot"></span><span>Ciago Edge</span><span class="ck-live">LIVE</span></div><div class="wg-big"><b>'+esc(sys&&sys.colo?sys.colo:'—')+'</b></div><p class="wg-note">'+upCount+'/'+health.length+' services up</p>';
   const cal=document.getElementById('widget-cal'); if(cal){ cal.onclick=()=>route('calendar'); cal.onkeydown=e=>{ if(e.key==='Enter') route('calendar'); }; }
 }
 async function refreshConky(){
@@ -122,6 +116,7 @@ function renderWidgetMusic(){
   el.querySelector('#wg-mu-open').onclick=()=>route('music');
 }
 let wgCpu=32;
+let pingHist=[];
 function tickWidgets(){
   const col=document.getElementById('widgets'); if(!col || col.style.display==='none') return;
   wgCpu=Math.max(5,Math.min(92,wgCpu+(Math.random()-0.5)*18));
@@ -663,13 +658,14 @@ function openWindow(id,title,html,w,h){
   if(windows[id]){ const el=windows[id]; if(el.classList.contains('closing')){ el.remove(); delete windows[id]; } else { el.classList.remove('genie'); el.style.display='flex'; el.style.animation='none'; void el.offsetWidth; el.style.animation=''; focusWin(id); return el; } }
   const el=document.createElement('div'); el.className='window'; el.id='win-'+id;
   const smallWin=['calc','keyboard'].includes(id);
-  const frameW=innerWidth>=1920?1440:innerWidth;
+  const widgetsRail=(typeof conkyOn==='function' && innerWidth>700 && conkyOn())?270:0; /* keep centred windows clear of the desktop widgets rail */
+  const frameW=(innerWidth>=1920?1440:innerWidth)-widgetsRail;
   const dual=viewportIsDual();
   const availH=innerHeight-60; /* Aero: no top bar, only the 60px taskbar below */
-  let W=w?Math.max(320,Math.min(w,innerWidth-16)):Math.round(frameW*0.8), H=h?Math.max(200,Math.min(h,availH-16)):Math.round(availH*0.8);
+  let W=w?Math.max(320,Math.min(w,innerWidth-16-widgetsRail)):Math.round(frameW*0.8), H=h?Math.max(200,Math.min(h,availH-16)):Math.round(availH*0.8);
   if(dual && !smallWin) W=Math.min(W, Math.round(innerWidth/2)-24);
   el.style.width=W+'px'; el.style.height=H+'px';
-  el.style.left=Math.max(0,Math.round((((dual&&!smallWin)?innerWidth/2:innerWidth)-W)/2))+'px'; el.style.top=Math.round(Math.max(0,(availH-H)/2))+'px'; winCount++;
+  el.style.left=Math.max(0,Math.round((((dual&&!smallWin)?innerWidth/2:(innerWidth-widgetsRail))-W)/2))+'px'; el.style.top=Math.round(Math.max(0,(availH-H)/2))+'px'; winCount++;
   el.innerHTML='<div class="win-title"><span class="win-btns"><button data-a="close" title="Close" class="close" aria-label="Close"></button><button data-a="min" title="Minimize" class="min" aria-label="Minimize"></button><button data-a="max" title="Maximize" class="max" aria-label="Maximize"></button></span><span class="win-title-text">'+esc(title)+'</span></div><div class="win-body">'+html+'</div><div class="win-resize" title="Drag to resize"></div>';
   $('#windows').appendChild(el); windows[id]=el; focusWin(id);
   el.querySelector('[data-a="close"]').onclick=()=>closeWin(id);
@@ -732,24 +728,28 @@ function toggleAppGrid(){ const g=appGridEl(); if(!g) return; if(appGridOpen()){
 function hideAppGrid(){ const g=appGridEl(); if(g){ g.classList.remove('open'); g.style.display='none'; } const dk=document.getElementById('taskbar'); if(dk) dk.classList.remove('taskbar-on-top'); }
 function renderAppGrid(){
   const g=appGridEl(); if(!g) return;
-  const winIds=Object.keys(windows).filter(id=>windows[id].style.display!=='none');
-  const winTiles=winIds.map(id=>{ const t=windows[id].querySelector('.win-title-text').textContent; return '<button class="ag-tile" data-win="'+id+'"><span class="ag-win-ico">'+icon('grid')+'</span><span>'+esc(t)+'</span></button>'; }).join('');
   const pinnedTiles=AG_PINNED.map(id=>{ const a=AG_APPS.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-tile" data-open="'+id+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
   const appTiles=AG_APPS.map(([l,id,key])=>{ const ico=key==='avatar'?'<img class="ag-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(key); return '<button class="ag-tile" data-open="'+id+'">'+ico+'<span>'+l+'</span></button>'; }).join('');
   const recentRows=RECENT.map((r,i)=>{ const ico=r.kind==='project'?aeroIcon('projects'):aeroIcon('doc'); return '<button class="ag-recent-row" data-i="'+i+'">'+ico+'<span><b>'+esc(r.label)+'</b><em>'+(r.kind==='project'?'Project':'File')+'</em></span></button>'; }).join('');
-  g.innerHTML='<div class="ag-user"><img src="icons/adwaita/avatar-anuj.jpg" alt="Anuj Kumar Tiwari"><div><b>'+esc(D.profile.name||'Anuj Kumar Tiwari')+'</b><span>'+esc((D.profile.title||'Software Engineer')+' · '+(D.profile.location||'Bangalore, India'))+'</span></div></div>'
-    +'<div class="ag-search"><input id="ag-input" placeholder="Type to search" aria-label="Search applications"></div>'
-    +'<h3 class="ag-h">Pinned Apps</h3><div class="ag-grid" id="ag-pinned">'+pinnedTiles+'</div>'
-    +(recentRows?'<h3 class="ag-h">Recent Files &amp; Projects</h3><div class="ag-recent">'+recentRows+'</div>':'')
-    +(winTiles?'<h3 class="ag-h">Open Windows</h3><div class="ag-grid">'+winTiles+'</div>':'')
-    +'<h3 class="ag-h">All Applications</h3><div class="ag-grid" id="ag-apps">'+appTiles+'</div>'
-    +'<div class="ag-power"><button class="ag-pw" data-pw="shutdown">'+icon('power')+' Shut down</button><button class="ag-pw" data-pw="restart">'+icon('refresh')+' Restart</button><button class="ag-pw" data-pw="lock">'+icon('lock')+' Lock</button></div>';
-  g.querySelectorAll('.ag-tile[data-win]').forEach(b=>b.onclick=()=>{ hideAppGrid(); const el=windows[b.dataset.win]; if(el){ el.style.display='flex'; focusWin(b.dataset.win); } });
+  g.innerHTML='<div class="ag-panel">'
+    +'<div class="ag-search"><input id="ag-input" placeholder="Type here to search" aria-label="Search applications"></div>'
+    +'<h3 class="ag-h">Pinned <button class="ag-all-btn" id="ag-all-btn">All apps \u203a</button></h3><div class="ag-grid" id="ag-pinned">'+pinnedTiles+'</div>'
+    +'<div id="ag-all" hidden><h3 class="ag-h">All Applications</h3><div class="ag-grid" id="ag-apps">'+appTiles+'</div></div>'
+    +'<div id="ag-rec">'
+    +(recentRows?'<h3 class="ag-h">Recommended</h3><div class="ag-recent">'+recentRows+'</div>':'<h3 class="ag-h">Recommended</h3><p class="muted">Open an app or a file and it will show up here.</p>')
+    +'</div>'
+    +'<div class="ag-foot"><div class="ag-user"><img src="icons/adwaita/avatar-anuj.jpg" alt="Anuj Kumar Tiwari"><div><b>'+esc(D.profile.name||'Anuj Kumar Tiwari')+'</b><span>'+esc((D.profile.title||'Software Engineer')+' \u00b7 '+(D.profile.location||'Bangalore, India'))+'</span></div></div>'
+    +'<div class="ag-foot-btns"><button id="ag-settings-btn" title="Settings" aria-label="Settings">'+icon('gear')+'</button><button class="ag-pw" data-pw="shutdown" title="Shut down" aria-label="Shut down">'+icon('power')+'</button><button class="ag-pw" data-pw="restart" title="Restart" aria-label="Restart">'+icon('refresh')+'</button><button class="ag-pw" data-pw="lock" title="Lock" aria-label="Lock">'+icon('lock')+'</button></div></div>'
+    +'</div>';
   g.querySelectorAll('.ag-tile[data-open]').forEach(b=>b.onclick=()=>{ hideAppGrid(); route(b.dataset.open); });
   g.querySelectorAll('.ag-recent-row').forEach(b=>b.onclick=()=>{ hideAppGrid(); openRecent(RECENT[+b.dataset.i]); });
   g.querySelectorAll('.ag-pw').forEach(b=>b.onclick=()=>{ const pw=b.dataset.pw; if(pw==='shutdown'){ hideAppGrid(); route('shutdown'); } else if(pw==='restart'){ location.reload(); } else if(pw==='lock'){ lockOS(); } });
+  const setBtn=g.querySelector('#ag-settings-btn');
+  if(setBtn) setBtn.onclick=()=>{ hideAppGrid(); route('settings'); };
+  const allBtn=g.querySelector('#ag-all-btn'), allSec=g.querySelector('#ag-all'), pinned=g.querySelector('#ag-pinned'), rec=g.querySelector('#ag-rec');
+  if(allBtn) allBtn.onclick=()=>{ const show=allSec.hidden; allSec.hidden=!show; pinned.style.display=show?'none':''; rec.style.display=show?'none':''; allBtn.textContent=show?'\u2039 Pinned':'All apps \u203a'; };
   const inp=g.querySelector('#ag-input');
-  inp.oninput=()=>{ const q=inp.value.toLowerCase(); g.querySelectorAll('#ag-apps .ag-tile, #ag-pinned .ag-tile').forEach(t=>{ t.style.display=t.textContent.toLowerCase().includes(q)?'':'none'; }); };
+  inp.oninput=()=>{ const q=inp.value.toLowerCase(); if(q && allSec.hidden){ allSec.hidden=false; pinned.style.display='none'; rec.style.display='none'; allBtn.textContent='\u2039 Pinned'; } g.querySelectorAll('#ag-apps .ag-tile, #ag-pinned .ag-tile').forEach(t=>{ t.style.display=t.textContent.toLowerCase().includes(q)?'':'none'; }); };
   inp.onkeydown=e=>{ if(e.key==='Enter'){ const first=g.querySelector('#ag-apps .ag-tile:not([style*="none"])'); if(first){ hideAppGrid(); route(first.dataset.open); } } };
 }
 document.addEventListener('click', e=>{ const g=appGridEl(); if(g && g.classList.contains('open') && e.target===g) hideAppGrid(); });
@@ -778,7 +778,7 @@ function route(id){
 $('#task-search').onclick=()=>openSpotlight();
 document.addEventListener('keydown', e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){ e.preventDefault(); openSpotlight(); }
-  if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideCalPopover(); hideAppGrid(); hideNotifBar(); }
+  if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideCalPopover(); hideAppGrid(); hideNotifBar(); closeQuickLook(); }
 });
 $('#search-overlay').addEventListener('click', e=>{ if(e.target.id==='search-overlay') e.target.classList.remove('on'); });
 /* Clicking anywhere outside the quick-settings panel closes it (tray clicks toggle it instead).
@@ -1004,21 +1004,84 @@ function openFiles(path){
   const win = openWindow('files','File Manager — '+path, '');
   renderFiles(win, path);
 }
+const extraFolders={};
 function renderFiles(win, path){
-  const items = fileList(path);
+  if(!win._feHist){ win._feHist=[path]; win._feIdx=0; }
+  else if(win._feHist[win._feIdx]!==path){ win._feHist=win._feHist.slice(0, win._feIdx+1); win._feHist.push(path); win._feIdx=win._feIdx+1; }
+  renderFilesBody(win, path);
+}
+function isDirItem(f, path){
+  if(f==='.ssh') return true;
+  if((extraFolders[path]||[]).includes(f)) return true;
+  return Object.prototype.hasOwnProperty.call(VFS, path+'/'+f);
+}
+function renderFilesBody(win, path){
   const body = win.querySelector('.win-body');
-  body.innerHTML = '<div class="file-layout"><div class="sidebar"><button data-p="/home/anuj">'+icon('home')+' Home</button><button data-p="/home/anuj/projects">'+icon('folder')+' projects</button><button data-resume="1">'+icon('doc')+' Anuj_Resume.pdf</button></div><div class="file-main"><div class="crumbs">'+esc(path)+' &nbsp; <button class="btn small ghost" data-up="1">↑ Up</button></div><div class="file-grid">'+ items.map(f=>{ const isDir = f==='projects'; const isHidden=f.startsWith('.'); return '<button class="file-item" data-f="'+esc(f)+'"><span class="ico">'+(isDir?icon('folder'):(f.endsWith('.pdf')?icon('doc'):icon('file')))+'</span><span class="nm">'+esc(f)+(isHidden?' (hidden)':'')+'</span></button>'; }).join('') +'</div></div><aside id="file-preview" class="file-preview" hidden><p class="pv-empty">Select a file to preview it here.</p></aside></div>';
-  win.querySelector('.win-title-text').textContent = 'File Manager — '+path;
+  const isThisPC = path==='thispc';
+  const items = isThisPC ? [] : fileList(path).concat(extraFolders[path]||[]);
+  const rel = path.indexOf('/home/anuj')===0 ? path.slice('/home/anuj'.length) : null;
+  const segs = rel===null ? path.split('/').filter(Boolean) : rel.split('/').filter(Boolean);
+  let addr;
+  if(isThisPC) addr='<span>This PC</span>';
+  else if(rel===null) addr='<button data-addr="thispc">This PC</button>' + segs.map((sg,i)=>'<span class="fe-sep">›</span><button data-addr="'+esc('/'+segs.slice(0,i+1).join('/'))+'">'+esc(sg)+'</button>').join('');
+  else addr='<button data-addr="/home/anuj">Home</button>' + segs.map((sg,i)=>'<span class="fe-sep">›</span><button data-addr="'+esc('/home/anuj/'+segs.slice(0,i+1).join('/'))+'">'+esc(sg)+'</button>').join('');
+  const gridItems = items.map(f=>{ const isDir=isDirItem(f, path); return '<button class="file-item" data-f="'+esc(f)+'"><span class="ico">'+(isDir?icon('folder'):(f.endsWith('.pdf')?icon('doc'):icon('file')))+'</span><span class="nm">'+esc(f)+(f.startsWith('.')?' (hidden)':'')+'</span></button>'; }).join('');
+  const thispc = '<div class="fe-sec"><div class="fe-sec-h">Devices and Drives</div><div class="fe-drive"><span class="fe-drive-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><line x1="10" y1="12" x2="19" y2="12"/></svg></span><span class="fe-drive-txt"><b>Browser storage</b><i class="fe-drive-bar"><i data-storage-bar style="width:0%"></i></i><em data-storage>Checking storage…</em></span></div></div>'
+    +'<div class="fe-sec"><div class="fe-sec-h">User Folders</div><div class="file-grid">'
+    +[['Home','/home/anuj'],['Projects','/home/anuj/projects'],['Desktop','/home/anuj/Desktop'],['Experience','/home/anuj/experience'],['Skills','/home/anuj/skills']].map(([l,p])=>'<button class="file-item" data-nav-p="'+esc(p)+'"><span class="ico">'+icon('folder')+'</span><span class="nm">'+l+'</span></button>').join('')
+    +'<button class="file-item" data-nav-resume="1"><span class="ico">'+icon('doc')+'</span><span class="nm">Anuj_Resume.pdf</span></button></div></div>';
+  body.innerHTML = '<div class="file-layout"><nav class="sidebar" aria-label="File locations"><div class="sb-h">Quick Access</div>'
+    +'<button data-p="/home/anuj">'+icon('home')+' Home</button><button data-p="/home/anuj/Desktop">'+icon('folder')+' Desktop</button><button data-p="/home/anuj">'+icon('doc')+' Documents</button><button data-p="/home/anuj/projects">'+icon('folder')+' Projects</button>'
+    +'<div class="sb-h">This PC</div><button data-thispc="1">'+icon('folder')+' This PC</button>'
+    +'<div class="sb-h">Places</div><button data-p="/root">'+icon('folder')+' /root</button><button data-p="/etc">'+icon('folder')+' /etc</button><button data-p="/var">'+icon('folder')+' /var</button><button data-trash="1">'+icon('trash')+' Trash</button></nav>'
+    +'<div class="file-main"><div class="fe-toolbar"><button class="fe-tbtn" data-nav="back" aria-label="Back">‹</button><button class="fe-tbtn" data-nav="fwd" aria-label="Forward">›</button><button class="fe-tbtn" data-nav="up" aria-label="Up">↑</button><button class="fe-tbtn" data-nav="refresh" aria-label="Refresh">⟳</button><button class="fe-tbtn" data-nav="home" aria-label="Home">⌂</button><div class="fe-addr">'+addr+'</div><input class="fe-search" id="fe-search" type="search" placeholder="Search" aria-label="Search this folder"></div>'
+    +'<div class="fe-cmdbar"><button class="btn small" data-cmd="new">'+icon('folder')+' New Folder</button><button class="btn small" data-cmd="share">'+icon('code')+' Share</button><button class="btn small" data-cmd="term">'+icon('terminal')+' Terminal Here</button><button class="btn small" data-cmd="ql">'+icon('search')+' Quick Look (Space)</button></div>'
+    +'<div class="fe-content">'+(isThisPC?thispc:'<div class="file-grid">'+(gridItems||'<p class="muted fe-empty">This folder is empty.</p>')+'</div>')+'</div>'
+    +'<div class="fe-status"><span>'+(isThisPC?'This PC':items.length+' item'+(items.length===1?'':'s'))+'</span><span class="fe-sel"></span></div></div>'
+    +'<aside id="file-preview" class="file-preview" hidden><p class="pv-empty">Select a file to preview it here.</p></aside></div>';
+  win.querySelector('.win-title-text').textContent = 'Files — '+(isThisPC?'This PC':path);
+  const backBtn=body.querySelector('[data-nav="back"]'), fwdBtn=body.querySelector('[data-nav="fwd"]');
+  if(backBtn) backBtn.disabled=win._feIdx<=0;
+  if(fwdBtn) fwdBtn.disabled=win._feIdx>=(win._feHist.length-1);
+  if(backBtn) backBtn.onclick=()=>{ if(win._feIdx>0){ win._feIdx--; renderFilesBody(win, win._feHist[win._feIdx]); } };
+  if(fwdBtn) fwdBtn.onclick=()=>{ if(win._feIdx<win._feHist.length-1){ win._feIdx++; renderFilesBody(win, win._feHist[win._feIdx]); } };
+  const upBtn=body.querySelector('[data-nav="up"]');
+  if(upBtn) upBtn.onclick=()=>{ if(isThisPC) return; if(path==='/home/anuj'){ renderFiles(win,'thispc'); return; } const i=path.lastIndexOf('/'); renderFiles(win, i>0?path.slice(0,i):'/home/anuj'); };
+  const refBtn=body.querySelector('[data-nav="refresh"]');
+  if(refBtn) refBtn.onclick=()=>renderFilesBody(win, path);
+  const homeBtn=body.querySelector('[data-nav="home"]');
+  if(homeBtn) homeBtn.onclick=()=>renderFiles(win,'/home/anuj');
+  body.querySelectorAll('[data-addr]').forEach(b=>b.onclick=()=>renderFiles(win, b.dataset.addr));
   body.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>renderFiles(win, b.dataset.p));
-  body.querySelectorAll('[data-resume]').forEach(b=>b.onclick=()=>openResume());
-  const up=body.querySelector('[data-up]'); if(up) up.onclick=()=>{ if(path!=='/home/anuj') renderFiles(win, '/home/anuj'); };
-  const grid=body.querySelector('.file-grid'); if(grid) grid.addEventListener('click', e=>{ if(e.target===grid){ body.querySelectorAll('.file-item').forEach(x=>x.classList.remove('selected')); const pane=win.querySelector('#file-preview'); if(pane) pane.hidden=true; } });
+  body.querySelectorAll('[data-thispc]').forEach(b=>b.onclick=()=>renderFiles(win,'thispc'));
+  body.querySelectorAll('[data-trash]').forEach(b=>b.onclick=()=>openTrash());
+  body.querySelectorAll('[data-nav-p]').forEach(b=>b.onclick=()=>renderFiles(win, b.dataset.navP));
+  body.querySelectorAll('[data-nav-resume]').forEach(b=>b.onclick=()=>openResume());
+  const search=body.querySelector('#fe-search');
+  if(search) search.oninput=()=>{ const q=search.value.toLowerCase(); body.querySelectorAll('.file-grid .file-item').forEach(it=>{ it.style.display=it.textContent.toLowerCase().includes(q)?'':'none'; }); };
+  const cmdNew=body.querySelector('[data-cmd="new"]');
+  if(cmdNew) cmdNew.onclick=()=>{ if(isThisPC){ toast('Pick a folder first — New Folder works inside a folder.'); return; } const list=extraFolders[path]=extraFolders[path]||[]; let n='New Folder', i=2; while(fileList(path).includes(n)||list.includes(n)){ n='New Folder ('+(i++)+')'; } list.push(n); renderFiles(win, path); toast('Folder "'+n+'" created (this session).'); };
+  const cmdShare=body.querySelector('[data-cmd="share"]');
+  if(cmdShare) cmdShare.onclick=()=>{ const txt='Ciago OS — '+(isThisPC?'This PC':path); if(navigator.clipboard) navigator.clipboard.writeText(txt).then(()=>toast('Copied "'+txt+'" to the clipboard.')); else toast(txt); };
+  const cmdTerm=body.querySelector('[data-cmd="term"]');
+  if(cmdTerm) cmdTerm.onclick=()=>openTerminal();
+  const cmdQl=body.querySelector('[data-cmd="ql"]');
+  if(cmdQl) cmdQl.onclick=()=>{ const sel=body.querySelector('.file-item.selected'); if(!sel){ toast('Select a file first.'); return; } openQuickLook(sel.dataset.f, path); };
+  if(isThisPC && navigator.storage && navigator.storage.estimate){
+    navigator.storage.estimate().then(e=>{ const bar=body.querySelector('[data-storage-bar]'), lab=body.querySelector('[data-storage]'); if(!bar||!lab) return; const used=e.usage||0, quota=e.quota||0; const pct=quota?Math.min(100, Math.round(used/quota*100)):0; bar.style.width=pct+'%'; lab.textContent=(used/1048576).toFixed(1)+' MB of '+(quota/1073741824).toFixed(1)+' GB used — real browser storage estimate.'; }).catch(()=>{ const lab=body.querySelector('[data-storage]'); if(lab) lab.textContent='Storage estimate unavailable in this browser.'; });
+  }
+  const grid=body.querySelector('.file-grid');
+  if(grid){
+    grid.addEventListener('click', e=>{ if(e.target===grid){ body.querySelectorAll('.file-item').forEach(x=>x.classList.remove('selected')); const pane=win.querySelector('#file-preview'); if(pane) pane.hidden=true; const sel=body.querySelector('.fe-sel'); if(sel) sel.textContent=''; } });
+    grid.addEventListener('keydown', e=>{ if(e.key===' '){ const sel=body.querySelector('.file-item.selected'); if(sel && !isDirItem(sel.dataset.f, path)){ e.preventDefault(); openQuickLook(sel.dataset.f, path); } } });
+  }
   body.querySelectorAll('[data-f]').forEach(b=>{
     const f=b.dataset.f;
     b.onclick=()=>{
       body.querySelectorAll('.file-item').forEach(x=>x.classList.toggle('selected', x===b));
-      if(f==='projects'){ renderFiles(win,'/home/anuj/projects'); return; }
+      if(isDirItem(f, path)){ renderFiles(win, path+'/'+f); return; }
       renderPreview(win, f, path);
+      const sel=body.querySelector('.fe-sel'); if(sel){ const m=fileMeta(f, path); sel.textContent=f+' · '+m.size; }
     };
     b.ondblclick=()=>{
       if(f==='Anuj_Resume.pdf'){ openResume(); return; }
@@ -1027,6 +1090,16 @@ function renderFiles(win, path){
     };
   });
 }
+function openQuickLook(name, path){
+  closeQuickLook();
+  const m=fileMeta(name, path);
+  const ov=document.createElement('div'); ov.id='quicklook'; ov.className='ql-overlay'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-label','Quick Look — '+name);
+  ov.innerHTML='<div class="ql-box"><button class="ql-close" aria-label="Close Quick Look">✕</button><div class="ql-head"><span class="pv-ico">'+icon('file')+'</span><div><b>'+esc(name)+'</b><span>'+esc(m.type)+' — '+esc(m.size)+'</span></div></div><div class="ql-code"><pre>'+highlightCode(fileContent(name, path), name)+'</pre></div></div>';
+  ov.addEventListener('click', e=>{ if(e.target===ov || e.target.closest('.ql-close')) closeQuickLook(); });
+  document.body.appendChild(ov);
+  const c=ov.querySelector('.ql-close'); if(c) c.focus();
+}
+function closeQuickLook(){ const ov=document.getElementById('quicklook'); if(ov) ov.remove(); }
 /* ---------- Projects GUI ---------- */
 function openProjects(){
   const win=openWindow('projects','Projects — 8 + Open Source', '');
@@ -1117,7 +1190,27 @@ function openContact(){ const p=D.profile; const win=openWindow('contact','Conta
       const note=document.createElement('p'); note.innerHTML='<span class="ok">'+esc(d.message)+'</span> — queued on the edge mail daemon. Prefer your own mail app? <a href="mailto:'+esc(p.email)+'?subject='+encodeURIComponent('Ticket #1337 — Hiring Anuj — '+n)+'&body='+encodeURIComponent(m)+'">Open mail app instead</a>'; win.querySelector('.win-body').appendChild(note);
     }catch(e){ btn.textContent='Send ticket'; btn.disabled=false; toast('Mail failed: '+e.message+' — try the mail app link below.'); }
   }; }
-function openSettings(){ const win=openWindow('settings','Settings', '<h2>Settings</h2><label>'+icon('contrast')+' Theme</label><select id="set-theme"><option value="aero">Aero Glass (default)</option><option value="fedora">Fedora Dark</option><option value="parrot">Parrot Green</option><option value="matrix">Matrix</option><option value="amber">Amber Terminal</option><option value="macos">macOS (optional)</option></select><h3>Background</h3><p class="muted">Change the desktop background. Saved in this browser, applied on your next visit.</p><label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="aurora">Aurora — glass waves (default)</option><option value="assassin">Cyber Assassin</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-aurora">Aurora — live wallpaper</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-breach60">Data Breach 60fps — live wallpaper</option><option value="video-custom">Custom video URL…</option></select><label id="set-bg-url-row" style="display:none">Video URL <input id="set-bg-url" type="url" placeholder="https://…/loop.mp4 or .webm" style="width:100%"></label><label>'+icon('grid')+' <input type="checkbox" id="set-scan" style="width:auto"> Scanlines + glow</label><h3>Desktop</h3><p class="muted">Moved here from Quick Settings.</p><button class="btn" id="set-keyboard">'+icon('keyboard')+' On-screen Keyboard: Off</button> <button class="btn" id="set-widget">'+icon('gauge')+' Desktop Widget: On</button> <button class="btn" id="set-layout">'+icon('refresh')+' Reset Layout — minimize all windows</button><h3>Applications</h3><p class="muted">Per-app preferences live here now (they used to be in the top-bar app menus).</p><label>'+icon('terminal')+' Terminal theme</label><select id="set-term-theme"><option value="kali">Kali Dark</option><option value="adwaita">Adwaita Dark</option></select><label>'+icon('music')+' Music volume</label><input id="set-volume" type="range" min="0" max="100" value="80" style="width:100%"><p class="muted">Theme, background and Hacker Mode progress are saved in this browser (localStorage).</p><button class="btn" id="set-reset">'+icon('refresh')+' Reset progress / theme</button>');
+function openSettings(){ const win=openWindow('settings','Settings',
+  '<div class="set-layout">'
+  +'<nav class="set-nav" aria-label="Settings sections"><div class="set-nav-user"><img src="icons/adwaita/avatar-anuj.jpg" alt=""><div><b>'+esc(D.profile.name||'Anuj Kumar Tiwari')+'</b><span>'+esc(D.profile.title||'Software Engineer')+'</span></div></div>'
+  +'<button data-sec="personal" class="on">'+icon('contrast')+' Personalization</button>'
+  +'<button data-sec="system">'+icon('gauge')+' System</button>'
+  +'<button data-sec="apps">'+icon('grid')+' Applications</button>'
+  +'<button data-sec="about">'+icon('info')+' About</button></nav>'
+  +'<div class="set-content">'
+  +'<section data-sec="personal"><h2>Personalization</h2><p class="muted">Theme and background. Saved in this browser, applied on your next visit.</p>'
+  +'<label>'+icon('contrast')+' Theme</label><select id="set-theme"><option value="aero">Aero Glass (default)</option><option value="fedora">Fedora Dark</option><option value="parrot">Parrot Green</option><option value="matrix">Matrix</option><option value="amber">Amber Terminal</option><option value="macos">macOS (optional)</option></select>'
+  +'<h3>Background</h3>'
+  +'<label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="aurora">Aurora — glass waves (default)</option><option value="assassin">Cyber Assassin</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-aurora">Aurora — live wallpaper</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-breach60">Data Breach 60fps — live wallpaper</option><option value="video-custom">Custom video URL…</option></select>'
+  +'<label id="set-bg-url-row" style="display:none">Video URL <input id="set-bg-url" type="url" placeholder="https://…/loop.mp4 or .webm" style="width:100%"></label>'
+  +'<label>'+icon('grid')+' <input type="checkbox" id="set-scan" style="width:auto"> Scanlines + glow</label></section>'
+  +'<section data-sec="system" hidden><h2>System</h2><p class="muted">Desktop behaviour.</p>'
+  +'<button class="btn" id="set-keyboard">'+icon('keyboard')+' On-screen Keyboard: Off</button> <button class="btn" id="set-widget">'+icon('gauge')+' Desktop Widget: On</button> <button class="btn" id="set-layout">'+icon('refresh')+' Reset Layout — minimize all windows</button></section>'
+  +'<section data-sec="apps" hidden><h2>Applications</h2><p class="muted">Per-app preferences live here now (they used to be in the top-bar app menus).</p>'
+  +'<label>'+icon('terminal')+' Terminal theme</label><select id="set-term-theme"><option value="kali">Kali Dark</option><option value="adwaita">Adwaita Dark</option></select>'
+  +'<label>'+icon('music')+' Music volume</label><input id="set-volume" type="range" min="0" max="100" value="80" style="width:100%"></section>'
+  +'<section data-sec="about" hidden><h2>About</h2><p>Ciago OS — Aero build. Plain HTML/CSS/JS on Cloudflare Workers + KV, resume data driven by JSON.</p><p class="muted">Theme, background and Hacker Mode progress are saved in this browser (localStorage).</p><button class="btn" id="set-reset">'+icon('refresh')+' Reset progress / theme</button></section>'
+  +'</div></div>');
   win.querySelector('#set-theme').value=document.body.dataset.theme||'fedora';
   win.querySelector('#set-theme').onchange=e=>{ document.body.dataset.theme=e.target.value; localStorage.setItem('ciago_theme', e.target.value); };
   const bgStyle=win.querySelector('#set-bg-style');
@@ -1131,12 +1224,14 @@ function openSettings(){ const win=openWindow('settings','Settings', '<h2>Settin
   const kbBtn=win.querySelector('#set-keyboard'), wgBtn=win.querySelector('#set-widget');
   const syncSetBtns=()=>{ kbBtn.innerHTML=icon('keyboard')+' On-screen Keyboard: '+(kbIsOpen()?'On':'Off'); wgBtn.innerHTML=icon('gauge')+' Desktop Widget: '+(conkyOn()?'On':'Off'); };
   syncSetBtns();
-  const ttSel=win.querySelector('#set-term-theme'); if(ttSel){ ttSel.value=termTheme; ttSel.onchange=()=>{ termTheme=ttSel.value; localStorage.setItem('ciago_term_theme',termTheme); applyTermTheme(); }; }
-  const vol=win.querySelector('#set-volume'); if(vol){ vol.value=cc.volume; vol.oninput=()=>{ cc.volume=+vol.value; saveCc(); applyVolume(); }; }
   kbBtn.onclick=()=>{ if(kbIsOpen()){ const w=windows['keyboard']; if(w){ w.style.display='none'; updateTaskbar(); } } else { openKeyboard(); } syncSetBtns(); };
   wgBtn.onclick=()=>{ try{ localStorage.setItem('ciago_conky_user','1'); }catch(e){} setConky(!conkyOn()); syncSetBtns(); };
+  const ttSel=win.querySelector('#set-term-theme'); if(ttSel){ ttSel.value=termTheme; ttSel.onchange=()=>{ termTheme=ttSel.value; localStorage.setItem('ciago_term_theme',termTheme); applyTermTheme(); }; }
+  const vol=win.querySelector('#set-volume'); if(vol){ vol.value=cc.volume; vol.oninput=()=>{ cc.volume=+vol.value; saveCc(); applyVolume(); }; }
   win.querySelector('#set-layout').onclick=()=>{ Object.values(windows).forEach(w=>w.style.display='none'); updateTaskbar(); toast('Window layout reset — all windows minimized.'); };
-  win.querySelector('#set-reset').onclick=()=>{ localStorage.removeItem('ciago_flags'); localStorage.removeItem('ciago_theme'); localStorage.removeItem('ciago_bg'); localStorage.removeItem('ciago_cc'); flags={flag:false,idor:false,root:false}; bgSettings={...BG_DEFAULTS}; cc={...CC_DEFAULTS}; applyBackground(); applyCc(); toast('Progress reset.'); updateTaskbar(); }; }
+  win.querySelector('#set-reset').onclick=()=>{ localStorage.removeItem('ciago_flags'); localStorage.removeItem('ciago_theme'); localStorage.removeItem('ciago_bg'); localStorage.removeItem('ciago_cc'); flags={flag:false,idor:false,root:false}; bgSettings={...BG_DEFAULTS}; cc={...CC_DEFAULTS}; applyBackground(); applyCc(); toast('Progress reset.'); updateTaskbar(); };
+  win.querySelectorAll('.set-nav button[data-sec]').forEach(b=>b.onclick=()=>{ win.querySelectorAll('.set-nav button[data-sec]').forEach(x=>x.classList.toggle('on',x===b)); win.querySelectorAll('.set-content section').forEach(sc=>{ sc.hidden=sc.dataset.sec!==b.dataset.sec; }); });
+}
 function checkHackerComplete(){ if(flags.flag&&flags.idor&&flags.root){ toast('★ Root unlocked — ~/secret/offer-letter.txt is now available in Files.'); updateTaskbar(); } }
 window.__os={resume:()=>openResume(), contact:()=>openContact(), projects:()=>route('projects')};
 
@@ -1299,8 +1394,8 @@ function openMonitor(){
     +'<div class="tm-main">'
     +'<div class="tm-view" id="tm-processes">'
     +'<div class="tm-toolbar"><input id="tm-q" placeholder="Search processes" aria-label="Search processes"><button class="btn tm-end" id="tm-end" disabled>End task</button></div>'
-    +'<table class="tm-table"><thead><tr><th data-sort="name">Name</th><th data-sort="cpu">CPU</th><th data-sort="mem">Memory</th><th>Status</th></tr></thead><tbody id="tm-rows"></tbody></table>'
-    +'<p class="muted tm-foot">Processes are your open windows. CPU and Memory are simulated in your browser (labelled). Click a row to select it, double-click to bring its window forward. End task closes the selected window — it cannot end the System Monitor itself.</p>'
+    +'<div class="tm-table-wrap"><table class="tm-table"><thead><tr><th data-sort="name">Name</th><th data-sort="cpu">CPU</th><th data-sort="mem">Memory</th><th data-sort="disk">Disk</th><th data-sort="net">Network</th><th>Status</th></tr></thead><tbody id="tm-rows"></tbody></table></div>'
+    +'<p class="muted tm-foot">Processes are your open windows. CPU, Memory, Disk and Network are simulated in your browser (labelled). Click a row to select it, double-click to bring its window forward. End task closes the selected window — it cannot end the System Monitor itself.</p>'
     +'</div>'
     +'<div class="tm-view" id="tm-performance" hidden>'
     +'<div class="tm-perf"><div class="tm-res">'
@@ -1314,9 +1409,10 @@ function openMonitor(){
     +'<div class="tm-edge" id="tm-edge"><p class="muted">Loading edge telemetry…</p></div>'
     +'</div>'
     +'<div class="tm-view" id="tm-services" hidden>'
-    +'<table class="tm-table"><thead><tr><th>Name</th><th>Status</th><th>Response</th></tr></thead><tbody id="tm-svc"></tbody></table>'
+    +'<div class="tm-table-wrap"><table class="tm-table"><thead><tr><th>Name</th><th>Status</th><th>Response</th></tr></thead><tbody id="tm-svc"></tbody></table></div>'
     +'<p class="muted tm-foot">Live service health from /api/os/sysinfo — real checks, not simulated.</p>'
     +'</div>'
+    +'<div class="tm-status" id="tm-status"></div>'
     +'</div></div>';
   let cpu=32, ram=45, cpuHist=[], memHist=[], selId=null, sortKey='cpu', sortDir=-1, res='cpu', hoverIdx=-1;
   const procVals={};
@@ -1325,13 +1421,13 @@ function openMonitor(){
   const renderProcs=()=>{
     const q=(b.querySelector('#tm-q').value||'').toLowerCase();
     let rows=Object.keys(windows).map(id=>{
-      const v=procVals[id]||(procVals[id]={cpu:5+Math.random()*40, mem:2+Math.random()*20});
-      return {id:id, name:windows[id].querySelector('.win-title-text').textContent, cpu:v.cpu, mem:v.mem};
+      const v=procVals[id]||(procVals[id]={cpu:5+Math.random()*40, mem:2+Math.random()*20, disk:0.1+Math.random()*1.5, net:0.1+Math.random()*4});
+      return {id:id, name:windows[id].querySelector('.win-title-text').textContent, cpu:v.cpu, mem:v.mem, disk:v.disk, net:v.net};
     });
     if(q) rows=rows.filter(r=>r.name.toLowerCase().includes(q));
     rows.sort((a,c)=>{ const k=sortKey==='name'?a.name.localeCompare(c.name):a[sortKey]-c[sortKey]; return k*sortDir; });
     const rowsEl=b.querySelector('#tm-rows');
-    rowsEl.innerHTML=rows.map(r=>'<tr data-id="'+esc(r.id)+'" class="'+(selId===r.id?'sel':'')+'"><td>'+esc(r.name)+'</td><td>'+r.cpu.toFixed(1)+'%</td><td>'+r.mem.toFixed(1)+'%</td><td>Running</td></tr>').join('')||'<tr><td colspan="4" class="muted">No windows open.</td></tr>';
+    rowsEl.innerHTML=rows.map(r=>'<tr data-id="'+esc(r.id)+'" class="'+(selId===r.id?'sel':'')+'"><td>'+esc(r.name)+'</td><td>'+r.cpu.toFixed(1)+'%</td><td>'+r.mem.toFixed(1)+'%</td><td>'+r.disk.toFixed(1)+'%</td><td>'+r.net.toFixed(1)+' Mbps</td><td>Running</td></tr>').join('')||'<tr><td colspan="6" class="muted">No windows open.</td></tr>';
     rowsEl.querySelectorAll('tr[data-id]').forEach(tr=>{
       tr.onclick=()=>{ selId=tr.dataset.id; renderProcs(); };
       tr.ondblclick=()=>{ focusWin(tr.dataset.id); };
@@ -1402,13 +1498,15 @@ function openMonitor(){
     else { ram=Math.max(20,Math.min(85,45+Math.round(Math.sin(Date.now()/9000)*15))); }
     cpuHist.push(Math.round(cpu)); if(cpuHist.length>60) cpuHist.shift();
     memHist.push(Math.round(ram)); if(memHist.length>60) memHist.shift();
-    Object.keys(procVals).forEach(id=>{ if(!windows[id]){ delete procVals[id]; return; } const v=procVals[id]; v.cpu=Math.max(0.5,Math.min(60,v.cpu+(Math.random()-0.5)*6)); v.mem=Math.max(0.5,Math.min(45,v.mem+(Math.random()-0.5)*1.5)); });
+    Object.keys(procVals).forEach(id=>{ if(!windows[id]){ delete procVals[id]; return; } const v=procVals[id]; v.cpu=Math.max(0.5,Math.min(60,v.cpu+(Math.random()-0.5)*6)); v.mem=Math.max(0.5,Math.min(45,v.mem+(Math.random()-0.5)*1.5)); v.disk=Math.max(0,Math.min(30,v.disk+(Math.random()-0.5)*0.8)); v.net=Math.max(0,Math.min(50,v.net+(Math.random()-0.5)*2)); });
     renderProcs();
     const valEl=b.querySelector('#tm-res-val');
     if(valEl) valEl.textContent=(res==='cpu'?Math.round(cpu):Math.round(ram))+'%';
+    const up=Math.floor((Date.now()-bootAt)/1000); const upStr=Math.floor(up/60)+'m '+String(up%60).padStart(2,'0')+'s';
+    const sb=b.querySelector('#tm-status');
+    if(sb) sb.innerHTML='<span>Processes <b>'+Object.keys(windows).length+'</b></span><span>CPU <b>'+Math.round(cpu)+'%</b> (simulated)</span><span>Memory <b>'+Math.round(ram)+'%</b> (simulated)</span><span>Session uptime <b>'+upStr+'</b></span>';
     const st=b.querySelector('#tm-stats');
     if(st){
-      const up=Math.floor((Date.now()-bootAt)/1000); const upStr=Math.floor(up/60)+'m '+String(up%60).padStart(2,'0')+'s';
       st.innerHTML=res==='cpu'
         ?'<span>Utilisation <b>'+Math.round(cpu)+'%</b> (simulated)</span><span>Processes <b>'+Object.keys(windows).length+'</b></span><span>Session uptime <b>'+upStr+'</b></span>'
         :'<span>In use <b>'+Math.round(ram)+'%</b> (simulated)</span><span>JS heap <b>'+(performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576)+' MB':'—')+'</b></span><span>Session uptime <b>'+upStr+'</b></span>';
@@ -1419,7 +1517,6 @@ function openMonitor(){
   const iv=setInterval(()=>{ if(!document.contains(b)){ clearInterval(iv); return; } tick(); },1000);
   const iv2=setInterval(()=>{ if(!document.contains(b)){ clearInterval(iv2); return; } renderEdge(); },10000);
 }
-/* --- File Search (dedicated app, beyond Ctrl+K) --- */
 function searchItems(){
   const items=[];
   fileList('/home/anuj').forEach(f=>items.push({label:'File: '+f, hint:'in /home/anuj', run:()=>openFiles('/home/anuj')}));
@@ -1508,27 +1605,32 @@ function toggleCcPanel(){ const p=ccPanelEl(); if(!p) return; if(ccPanelOpen()){
 function hideCcPanel(){ const p=ccPanelEl(); if(p){ p.style.display='none'; p.classList.remove('open'); } }
 function renderCcPanel(){
   const b=ccPanelEl(); if(!b) return;
-  const pill=(id,ico,label,sub,on)=>'<button class="cc-pill'+(on?' on':'')+'" data-cc="'+id+'"><span class="cc-pill-ico">'+ico+'</span><span class="cc-pill-txt"><b>'+label+'</b><i>'+esc(sub)+'</i></span><span class="cc-pill-chev">\u203a</span></button>';
-  b.innerHTML='<div class="cc-top"><span class="cc-batt" id="cc-batt">'+(battText||icon('plug'))+'</span>'
+  const tile=(id,ico,label,sub,on)=>'<button class="qs-tile'+(on?' on':'')+'" data-cc="'+id+'"><span class="qs-tile-ico">'+ico+'</span><span class="qs-tile-txt"><b>'+label+'</b><i>'+esc(sub)+'</i></span></button>';
+  const row=(id,ico,label,sub,on)=>'<button class="qs-more-row'+(on?' on':'')+'" data-cc="'+id+'"><span class="qs-tile-ico">'+ico+'</span><span class="qs-tile-txt"><b>'+label+'</b><i>'+esc(sub)+'</i></span><span class="qs-state">'+(on?'On':'Off')+'</span></button>';
+  const tr=MUSIC_TRACKS[musicTrack];
+  b.innerHTML='<div class="cc-slider-row"><span>'+icon('volume')+'</span><input type="range" id="cc-vol" min="0" max="100" value="'+cc.volume+'" aria-label="Volume"><span>'+icon('volume')+'</span></div>'
+    +'<div class="cc-slider-row"><span>'+icon('sun')+'</span><input type="range" id="cc-bright" min="40" max="100" value="'+cc.brightness+'" aria-label="Display brightness"><span>'+icon('sun')+'</span></div>'
+    +'<div class="qs-grid">'
+    +tile('wifi',icon('wifi'),'Wi-Fi',cc.airplane?'Off \u2014 Airplane Mode':(cc.wifi?"Anuj's S24":'Off'),cc.wifi&&!cc.airplane)
+    +tile('bt',icon('bluetooth'),'Bluetooth',cc.bt?'On':'Off',cc.bt)
+    +tile('dark',icon('contrast'),'Dark Mode',cc.dark?'On':'Off',cc.dark)
+    +tile('power',icon('gauge'),'Performance',cc.power,cc.power==='Performance')
+    +'</div>'
+    +'<div class="qs-music"><span class="qs-mu-ico">'+icon('music')+'</span><span class="qs-mu-txt"><b>'+esc(tr.name)+'</b><i>'+tr.wave+' \u00b7 '+tr.bpm+' BPM</i></span><span class="qs-mu-btns"><button id="qs-mu-prev" aria-label="Previous track">\u23ee</button><button id="qs-mu-play" aria-label="Play or pause">'+(musicPlaying()?'\u23f8':'\u25b6')+'</button><button id="qs-mu-next" aria-label="Next track">\u23ed</button></span></div>'
+    +'<div class="qs-more"><button class="qs-more-btn" id="qs-more-btn" aria-expanded="false">More toggles \u203a</button><div id="qs-more" hidden>'
+    +row('night',icon('moon'),'Night Light',cc.night?'On':'Off',cc.night)
+    +row('dnd',icon('bellOff'),'Do Not Disturb',cc.dnd?'On':'Off',cc.dnd)
+    +row('airplane',icon('airplane'),'Airplane Mode',cc.airplane?'On':'Off',cc.airplane)
+    +row('wallpaper',icon('image'),'Wallpaper',BG_LABELS[bgSettings.style]||bgSettings.style,false)
+    +row('whatsnew',icon('note'),'What\'s New',whatsnewOn()?'On':'Off',whatsnewOn())
+    +row('share',icon('code'),'Share Workspace','Copy link',false)
+    +row('mode',icon('shield'),'Mode',mode==='hacker'?'Hacker':'Recruiter',mode==='hacker')
+    +'</div></div>'
+    +'<div class="qs-foot"><span class="cc-batt" id="cc-batt">'+(battText||icon('plug'))+'</span>'
     +'<span class="cc-top-btns"><button class="cc-round" id="cc-shot" title="Take screenshot">'+icon('camera')+'</button><button class="cc-round" id="cc-gear" title="Open Settings">'+icon('gear')+'</button>'
     +'<button class="cc-round" id="cc-lock" title="Lock screen">'+icon('lock')+'</button>'
     +'<button class="cc-round" id="cc-power" title="Power options">'+icon('power')+'</button></span></div>'
-    +'<div class="cc-power-menu" id="cc-power-menu" style="display:none"><button class="btn small" id="cc-restart">\u21bb Restart</button> <button class="btn small ghost" id="cc-shutdown">\u23fb Shut down</button></div>'
-    +'<div class="cc-slider-row"><span>'+icon('volume')+'</span><input type="range" id="cc-vol" min="0" max="100" value="'+cc.volume+'" aria-label="Volume"></div>'
-    +'<div class="cc-slider-row"><span>'+icon('sun')+'</span><input type="range" id="cc-bright" min="40" max="100" value="'+cc.brightness+'" aria-label="Brightness"></div>'
-    +'<div class="cc-pill-grid">'
-    +pill('wifi',icon('wifi'),'Wi-Fi',cc.airplane?'Off \u2014 Airplane Mode':(cc.wifi?"Anuj's S24":'Off'),cc.wifi&&!cc.airplane)
-    +pill('bt',icon('bluetooth'),'Bluetooth',cc.bt?'On':'Off',cc.bt)
-    +pill('power',icon('gauge'),'Power Mode',cc.power,cc.power==='Performance')
-    +pill('night',icon('moon'),'Night Light',cc.night?'On':'Off',cc.night)
-    +pill('dark',icon('contrast'),'Dark Style',cc.dark?'On':'Off',cc.dark)
-    +pill('dnd',icon('bellOff'),'Do Not Disturb',cc.dnd?'On':'Off',cc.dnd)
-    +pill('airplane',icon('airplane'),'Airplane Mode',cc.airplane?'On':'Off',cc.airplane)
-    +pill('wallpaper',icon('image'),'Wallpaper',BG_LABELS[bgSettings.style]||bgSettings.style,false)
-    +pill('whatsnew',icon('note'),'What\'s New',whatsnewOn()?'On':'Off',whatsnewOn())
-    +pill('share',icon('code'),'Share Workspace','Copy link',false)
-    +pill('mode',icon('shield'),'Mode',mode==='hacker'?'Hacker':'Recruiter',mode==='hacker')
-    +'</div>';
+    +'<div class="cc-power-menu" id="cc-power-menu" style="display:none"><button class="btn small" id="cc-restart">\u21bb Restart</button> <button class="btn small ghost" id="cc-shutdown">\u23fb Shut down</button></div>';
   b.querySelector('#cc-shot').onclick=async()=>{ if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){ toast('Screenshots are not supported in this browser.'); return; } try{ const stream=await navigator.mediaDevices.getDisplayMedia({video:true}); const v=document.createElement('video'); v.srcObject=stream; await v.play(); const c=document.createElement('canvas'); c.width=v.videoWidth||1280; c.height=v.videoHeight||720; c.getContext('2d').drawImage(v,0,0); stream.getTracks().forEach(t=>t.stop()); c.toBlob(bl=>{ if(!bl){ toast('Screenshot failed.'); return; } const a=document.createElement('a'); a.href=URL.createObjectURL(bl); a.download='ciago-os-screenshot.png'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); toast('Screenshot saved.'); }); }catch(e){ toast('Screenshot needs screen-share permission.'); } };
   b.querySelector('#cc-gear').onclick=()=>{ hideCcPanel(); route('settings'); };
   b.querySelector('#cc-lock').onclick=()=>lockOS();
@@ -1539,7 +1641,15 @@ function renderCcPanel(){
   vol.oninput=()=>{ cc.volume=+vol.value; saveCc(); applyVolume(); updateTray(); };
   const br=b.querySelector('#cc-bright');
   br.oninput=()=>{ cc.brightness=+br.value; saveCc(); applyCc(); };
-  b.querySelectorAll('.cc-pill').forEach(t=>t.onclick=(e)=>{ e.stopPropagation();
+  const moreBtn=b.querySelector('#qs-more-btn');
+  if(moreBtn) moreBtn.onclick=()=>{ const m=b.querySelector('#qs-more'); const open=m.hidden; m.hidden=!open; moreBtn.setAttribute('aria-expanded', String(open)); moreBtn.textContent=open?'\u2039 Fewer toggles':'More toggles \u203a'; };
+  const muPlay=b.querySelector('#qs-mu-play');
+  if(muPlay) muPlay.onclick=()=>{ if(musicPlaying()){ musicStop(); } else { musicStart(); } renderCcPanel(); renderWidgetMusic(); };
+  const muPrev=b.querySelector('#qs-mu-prev');
+  if(muPrev) muPrev.onclick=()=>{ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+MUSIC_TRACKS.length-1)%MUSIC_TRACKS.length; musicStart(); renderCcPanel(); renderWidgetMusic(); };
+  const muNext=b.querySelector('#qs-mu-next');
+  if(muNext) muNext.onclick=()=>{ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+1)%MUSIC_TRACKS.length; musicStart(); renderCcPanel(); renderWidgetMusic(); };
+  b.querySelectorAll('[data-cc]').forEach(t=>t.onclick=(e)=>{ e.stopPropagation();
     const k=t.dataset.cc;
     if(k==='wifi'){ if(cc.airplane){ toast('Turn off Airplane Mode first.'); return; } cc.wifi=!cc.wifi; }
     else if(k==='bt'){ if(cc.airplane){ toast('Turn off Airplane Mode first.'); return; } cc.bt=!cc.bt; }

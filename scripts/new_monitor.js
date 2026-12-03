@@ -11,8 +11,8 @@ function openMonitor(){
     +'<div class="tm-main">'
     +'<div class="tm-view" id="tm-processes">'
     +'<div class="tm-toolbar"><input id="tm-q" placeholder="Search processes" aria-label="Search processes"><button class="btn tm-end" id="tm-end" disabled>End task</button></div>'
-    +'<table class="tm-table"><thead><tr><th data-sort="name">Name</th><th data-sort="cpu">CPU</th><th data-sort="mem">Memory</th><th>Status</th></tr></thead><tbody id="tm-rows"></tbody></table>'
-    +'<p class="muted tm-foot">Processes are your open windows. CPU and Memory are simulated in your browser (labelled). Click a row to select it, double-click to bring its window forward. End task closes the selected window — it cannot end the System Monitor itself.</p>'
+    +'<div class="tm-table-wrap"><table class="tm-table"><thead><tr><th data-sort="name">Name</th><th data-sort="cpu">CPU</th><th data-sort="mem">Memory</th><th data-sort="disk">Disk</th><th data-sort="net">Network</th><th>Status</th></tr></thead><tbody id="tm-rows"></tbody></table></div>'
+    +'<p class="muted tm-foot">Processes are your open windows. CPU, Memory, Disk and Network are simulated in your browser (labelled). Click a row to select it, double-click to bring its window forward. End task closes the selected window — it cannot end the System Monitor itself.</p>'
     +'</div>'
     +'<div class="tm-view" id="tm-performance" hidden>'
     +'<div class="tm-perf"><div class="tm-res">'
@@ -26,9 +26,10 @@ function openMonitor(){
     +'<div class="tm-edge" id="tm-edge"><p class="muted">Loading edge telemetry…</p></div>'
     +'</div>'
     +'<div class="tm-view" id="tm-services" hidden>'
-    +'<table class="tm-table"><thead><tr><th>Name</th><th>Status</th><th>Response</th></tr></thead><tbody id="tm-svc"></tbody></table>'
+    +'<div class="tm-table-wrap"><table class="tm-table"><thead><tr><th>Name</th><th>Status</th><th>Response</th></tr></thead><tbody id="tm-svc"></tbody></table></div>'
     +'<p class="muted tm-foot">Live service health from /api/os/sysinfo — real checks, not simulated.</p>'
     +'</div>'
+    +'<div class="tm-status" id="tm-status"></div>'
     +'</div></div>';
   let cpu=32, ram=45, cpuHist=[], memHist=[], selId=null, sortKey='cpu', sortDir=-1, res='cpu', hoverIdx=-1;
   const procVals={};
@@ -37,13 +38,13 @@ function openMonitor(){
   const renderProcs=()=>{
     const q=(b.querySelector('#tm-q').value||'').toLowerCase();
     let rows=Object.keys(windows).map(id=>{
-      const v=procVals[id]||(procVals[id]={cpu:5+Math.random()*40, mem:2+Math.random()*20});
-      return {id:id, name:windows[id].querySelector('.win-title-text').textContent, cpu:v.cpu, mem:v.mem};
+      const v=procVals[id]||(procVals[id]={cpu:5+Math.random()*40, mem:2+Math.random()*20, disk:0.1+Math.random()*1.5, net:0.1+Math.random()*4});
+      return {id:id, name:windows[id].querySelector('.win-title-text').textContent, cpu:v.cpu, mem:v.mem, disk:v.disk, net:v.net};
     });
     if(q) rows=rows.filter(r=>r.name.toLowerCase().includes(q));
     rows.sort((a,c)=>{ const k=sortKey==='name'?a.name.localeCompare(c.name):a[sortKey]-c[sortKey]; return k*sortDir; });
     const rowsEl=b.querySelector('#tm-rows');
-    rowsEl.innerHTML=rows.map(r=>'<tr data-id="'+esc(r.id)+'" class="'+(selId===r.id?'sel':'')+'"><td>'+esc(r.name)+'</td><td>'+r.cpu.toFixed(1)+'%</td><td>'+r.mem.toFixed(1)+'%</td><td>Running</td></tr>').join('')||'<tr><td colspan="4" class="muted">No windows open.</td></tr>';
+    rowsEl.innerHTML=rows.map(r=>'<tr data-id="'+esc(r.id)+'" class="'+(selId===r.id?'sel':'')+'"><td>'+esc(r.name)+'</td><td>'+r.cpu.toFixed(1)+'%</td><td>'+r.mem.toFixed(1)+'%</td><td>'+r.disk.toFixed(1)+'%</td><td>'+r.net.toFixed(1)+' Mbps</td><td>Running</td></tr>').join('')||'<tr><td colspan="6" class="muted">No windows open.</td></tr>';
     rowsEl.querySelectorAll('tr[data-id]').forEach(tr=>{
       tr.onclick=()=>{ selId=tr.dataset.id; renderProcs(); };
       tr.ondblclick=()=>{ focusWin(tr.dataset.id); };
@@ -114,13 +115,15 @@ function openMonitor(){
     else { ram=Math.max(20,Math.min(85,45+Math.round(Math.sin(Date.now()/9000)*15))); }
     cpuHist.push(Math.round(cpu)); if(cpuHist.length>60) cpuHist.shift();
     memHist.push(Math.round(ram)); if(memHist.length>60) memHist.shift();
-    Object.keys(procVals).forEach(id=>{ if(!windows[id]){ delete procVals[id]; return; } const v=procVals[id]; v.cpu=Math.max(0.5,Math.min(60,v.cpu+(Math.random()-0.5)*6)); v.mem=Math.max(0.5,Math.min(45,v.mem+(Math.random()-0.5)*1.5)); });
+    Object.keys(procVals).forEach(id=>{ if(!windows[id]){ delete procVals[id]; return; } const v=procVals[id]; v.cpu=Math.max(0.5,Math.min(60,v.cpu+(Math.random()-0.5)*6)); v.mem=Math.max(0.5,Math.min(45,v.mem+(Math.random()-0.5)*1.5)); v.disk=Math.max(0,Math.min(30,v.disk+(Math.random()-0.5)*0.8)); v.net=Math.max(0,Math.min(50,v.net+(Math.random()-0.5)*2)); });
     renderProcs();
     const valEl=b.querySelector('#tm-res-val');
     if(valEl) valEl.textContent=(res==='cpu'?Math.round(cpu):Math.round(ram))+'%';
+    const up=Math.floor((Date.now()-bootAt)/1000); const upStr=Math.floor(up/60)+'m '+String(up%60).padStart(2,'0')+'s';
+    const sb=b.querySelector('#tm-status');
+    if(sb) sb.innerHTML='<span>Processes <b>'+Object.keys(windows).length+'</b></span><span>CPU <b>'+Math.round(cpu)+'%</b> (simulated)</span><span>Memory <b>'+Math.round(ram)+'%</b> (simulated)</span><span>Session uptime <b>'+upStr+'</b></span>';
     const st=b.querySelector('#tm-stats');
     if(st){
-      const up=Math.floor((Date.now()-bootAt)/1000); const upStr=Math.floor(up/60)+'m '+String(up%60).padStart(2,'0')+'s';
       st.innerHTML=res==='cpu'
         ?'<span>Utilisation <b>'+Math.round(cpu)+'%</b> (simulated)</span><span>Processes <b>'+Object.keys(windows).length+'</b></span><span>Session uptime <b>'+upStr+'</b></span>'
         :'<span>In use <b>'+Math.round(ram)+'%</b> (simulated)</span><span>JS heap <b>'+(performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576)+' MB':'—')+'</b></span><span>Session uptime <b>'+upStr+'</b></span>';

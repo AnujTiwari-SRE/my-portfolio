@@ -374,7 +374,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     const html = read('index.html');
     const css = read('css/styles.css');
     // Panel implementation, not a window
-    for (const needle of ['function toggleCcPanel()', 'function hideCcPanel()', 'function renderCcPanel()', "case 'control'", 'cc-pill', 'cc-vol', 'cc-bright', 'cc-batt', 'cc-gear', 'cc-lock', 'cc-power', 'cc-shot', 'data-cc="', "pill('wifi'", "pill('bt'", "pill('power'", "pill('night'", "pill('dark'", "pill('dnd'", "pill('airplane'", "pill('wallpaper'", 'ciago_cc', 'CC_DEFAULTS', 'function saveCc()', 'function applyCc()', 'function lockOS()', 'function applyDarkStyle()', 'soundOn()', 'saveBgSettings()', 'applyBackground()', 'function openKeyboard()', 'function kbIsOpen()', 'function kbType(', 'getDisplayMedia']) {
+    for (const needle of ['function toggleCcPanel()', 'function hideCcPanel()', 'function renderCcPanel()', "case 'control'", 'qs-tile', 'qs-grid', 'qs-music', 'qs-foot', 'qs-more-btn', 'cc-vol', 'cc-bright', 'cc-batt', 'cc-gear', 'cc-lock', 'cc-power', 'cc-shot', 'data-cc="', "tile('wifi'", "tile('bt'", "tile('power'", "tile('dark'", "row('night'", "row('dnd'", "row('airplane'", "row('wallpaper'", 'ciago_cc', 'CC_DEFAULTS', 'function saveCc()', 'function applyCc()', 'function lockOS()', 'function applyDarkStyle()', 'soundOn()', 'saveBgSettings()', 'applyBackground()', 'function openKeyboard()', 'function kbIsOpen()', 'function kbType(', 'getDisplayMedia']) {
       assert.ok(js.includes(needle), `Control Center panel missing: ${needle}`);
     }
     // It must NOT be a window: no openWindow('control'), no old openControlCenter.
@@ -445,7 +445,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Wi-Fi / Bluetooth / Airplane Mode toggles exist and sync the tray', () => {
     const js = read('js/app.js');
-    for (const needle of ["pill('wifi'", "pill('bt'", "pill('airplane'", 'data-cc="', "cc.wifiPrev=cc.wifi", 'cc.wifi=false; cc.bt=false', 'cc.wifi=cc.wifiPrev', 'wifiOn=cc.wifi && !cc.airplane && navigator.onLine', "Anuj's S24", "cc.bt?'On':'Off'", "Turn off Airplane Mode first."]) {
+    for (const needle of ["tile('wifi'", "tile('bt'", "row('airplane'", 'data-cc="', "cc.wifiPrev=cc.wifi", 'cc.wifi=false; cc.bt=false', 'cc.wifi=cc.wifiPrev', 'wifiOn=cc.wifi && !cc.airplane && navigator.onLine', "Anuj's S24", "cc.bt?'On':'Off'", "Turn off Airplane Mode first."]) {
       assert.ok(js.includes(needle), `Wi-Fi/Bluetooth/Airplane wiring missing: ${needle}`);
     }
   });
@@ -470,7 +470,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Tray click toggles the panel; outside click and Esc close it', () => {
     const js = read('js/app.js');
-    for (const needle of ["tray.addEventListener('click'", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideCalPopover(); hideAppGrid(); hideNotifBar(); }"]) {
+    for (const needle of ["tray.addEventListener('click'", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideCalPopover(); hideAppGrid(); hideNotifBar(); closeQuickLook(); }"]) {
       assert.ok(js.includes(needle), `panel open/close wiring missing: ${needle}`);
     }
     // Volume button clicks must NOT toggle the panel
@@ -674,7 +674,8 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     }
     // Docs icon: README in the dock and in Files
     assert.ok(js.includes("'README.md':'doc'"), 'desktop README.md uses the aero doc tile');
-    assert.ok(js.includes("icon('doc')+' Anuj_Resume.pdf"), 'Files sidebar resume must use the doc icon');
+    assert.ok(js.includes('data-nav-resume="1"'), 'Files This PC view links the resume');
+    assert.ok(js.includes('<span class="nm">Anuj_Resume.pdf</span>'), 'Files This PC User Folders show the resume with the doc icon');
     // Tray icons are set from JS (updateTray) with the real Adwaita symbolic icons
     assert.ok(html.includes('id="tray-wifi"') && js.includes("icon('wifi')"), 'tray Wi-Fi must use the real network-wireless-signal-excellent icon');
     assert.ok(js.includes("icon('battFull')"), 'tray battery must use the real battery-full-charged icon while charging');
@@ -787,9 +788,11 @@ describe('GNOME Shell top bar (v15)', () => {
     const html = read('index.html');
     const css = read('css/styles.css');
     assert.ok(html.includes('id="app-grid"'), 'app grid overlay element must exist');
-    assert.ok(css.includes('#app-grid{position:fixed;inset:0;'), 'app grid is a full-screen overlay');
+    assert.ok(css.includes('#app-grid{position:fixed;inset:0;'), 'app grid container is full-screen (the panel inside it is centred)');
+    assert.ok(css.includes('.ag-panel{width:min(640px,94vw);'), 'Start Menu is a centred floating panel, not a full-screen overlay');
+    assert.ok(!js.includes('Open Windows'), 'the Start Menu has no Open Windows section — the taskbar dots show running apps');
     assert.ok(css.includes('#app-grid.open{display:flex}'), 'app grid shows via .open');
-    for (const needle of ['function renderAppGrid()', 'function toggleAppGrid()', 'function hideAppGrid()', 'const AG_APPS=', 'Open Windows', 'Applications', 'id="ag-input"', 'Type to search', 'taskbar-on-top']) {
+    for (const needle of ['function renderAppGrid()', 'function toggleAppGrid()', 'function hideAppGrid()', 'const AG_APPS=', 'Recommended', 'Pinned', 'Applications', 'id="ag-input"', 'Type here to search', 'ag-panel', 'ag-foot', 'taskbar-on-top']) {
       assert.ok(js.includes(needle), `app grid missing: ${needle}`);
     }
     assert.ok(!js.includes("ws.onclick"), 'no workspace-pill wiring left (App Grid opens from the dock and Super key)');
@@ -989,11 +992,12 @@ describe('v19: draggable desktop icons, icon menu, Fedora notifications, centred
   test('windows honour the size they ask for (Aero Phase 2 fix 1)', () => {
     const js = read('js/app.js');
     assert.ok(js.includes('const availH=innerHeight-60;'), 'available height is the viewport minus the 60px taskbar (no top bar)');
-    assert.ok(js.includes("let W=w?Math.max(320,Math.min(w,innerWidth-16)):Math.round(frameW*0.8)"), 'a window that asks for a width gets it, clamped to the viewport');
+    assert.ok(js.includes("let W=w?Math.max(320,Math.min(w,innerWidth-16-widgetsRail)):Math.round(frameW*0.8)"), 'a window that asks for a width gets it, clamped to the viewport');
     assert.ok(js.includes("H=h?Math.max(200,Math.min(h,availH-16)):Math.round(availH*0.8)"), 'a window that asks for a height gets it, clamped to the viewport');
     assert.ok(!js.includes('Math.round((innerHeight-36)*0.8)'), 'the old 36px-top-bar height formula is gone');
-    assert.ok(js.includes('const frameW=innerWidth>=1920?1440:innerWidth;'), 'ultrawide spawns inside a centred 1440px reference frame (Step 1)');
-    assert.ok(js.includes("el.style.left=Math.max(0,Math.round((((dual&&!smallWin)?innerWidth/2:innerWidth)-W)/2))+'px';"), 'window is centred horizontally (left segment on dual-screen foldables)');
+    assert.ok(js.includes('const widgetsRail=(typeof conkyOn===\'function\' && innerWidth>700 && conkyOn())?270:0;'), 'centred windows keep clear of the 270px desktop widgets rail');
+    assert.ok(js.includes('const frameW=(innerWidth>=1920?1440:innerWidth)-widgetsRail;'), 'ultrawide spawns inside a centred 1440px reference frame, minus the widgets rail (Step 1)');
+    assert.ok(js.includes("el.style.left=Math.max(0,Math.round((((dual&&!smallWin)?innerWidth/2:(innerWidth-widgetsRail))-W)/2))+'px';"), 'window is centred horizontally (left segment on dual-screen foldables)');
     assert.ok(!js.includes("el.style.left=(40+ (winCount%5)*36)+'px';"), 'old cascade offset is gone');
   });
 
@@ -1036,7 +1040,7 @@ describe('v19: draggable desktop icons, icon menu, Fedora notifications, centred
     assert.ok(html.includes('id="copilot-popover"'), 'Copilot popover exists');
     assert.ok(html.includes('id="whatsnew"'), 'Whats New card exists');
     const js = read('js/app.js');
-    for (const n of ['function toggleCopilot(', 'function renderCopilot(', 'function renderWhatsNew(', 'function whatsnewOn(', "pill('whatsnew'", "pill('share'"]) assert.ok(js.includes(n), 'missing: ' + n);
+    for (const n of ['function toggleCopilot(', 'function renderCopilot(', 'function renderWhatsNew(', 'function whatsnewOn(', "row('whatsnew'", "row('share'"]) assert.ok(js.includes(n), 'missing: ' + n);
   });
 });
 
@@ -1287,7 +1291,7 @@ describe('Step 0: logo integration + mode switcher + backend guardrails (2026-11
     assert.ok(!js.includes("document.querySelectorAll('#mode-pill button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));"), 'top-bar pill wiring is gone');
     assert.ok(js.includes("runCmd(out,'fastfetch')"), 'Hacker mode pre-runs fastfetch in the terminal');
     assert.ok(js.includes("route('readme')"), 'Recruiter mode opens the README');
-    assert.ok(js.includes("pill('mode',icon('shield'),'Mode',mode==='hacker'?'Hacker':'Recruiter',mode==='hacker')"), 'Quick Settings still offers the Mode pill');
+    assert.ok(js.includes("row('mode',icon('shield'),'Mode',mode==='hacker'?'Hacker':'Recruiter',mode==='hacker')"), 'Quick Settings still offers the Mode toggle (in More toggles)');
   });
   test('README has quick actions for Resume PDF and Projects', () => {
     const js = read('js/app.js');
@@ -1295,9 +1299,9 @@ describe('Step 0: logo integration + mode switcher + backend guardrails (2026-11
     assert.ok(js.includes('window.__os.projects()">Open Projects'), 'README opens Projects');
     assert.ok(js.includes("projects:()=>route('projects')"), 'window.__os exposes projects');
   });
-  test('Quick Settings has a Mode pill that toggles the mode', () => {
+  test('Quick Settings has a Mode toggle that switches the mode', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes("pill('mode',icon('shield'),'Mode',mode==='hacker'?'Hacker':'Recruiter',mode==='hacker')"), 'Mode pill in Quick Settings');
+    assert.ok(js.includes("row('mode',icon('shield'),'Mode',mode==='hacker'?'Hacker':'Recruiter',mode==='hacker')"), 'Mode toggle in Quick Settings');
     assert.ok(js.includes("else if(k==='mode'){ hideCcPanel(); setMode(mode==='hacker'?'recruiter':'hacker'); }"), 'Mode pill toggles the session mode');
   });
   test('backend guardrail: all /api/os/* routes still exist in the worker', () => {
@@ -1363,13 +1367,13 @@ describe('Step 1: viewport profiles — responsive layout engine (2026-11-29)', 
     assert.ok(css.includes('@media (min-width:400px){body[data-vp="phone"] #desktop-icons{grid-template-columns:repeat(4,1fr)}}'), 'phone: 4 columns from 400px');
     assert.ok(js.includes("if(['cover','phone'].includes(viewportProfile())) return;"), 'icon drag disabled in grid mode');
   });
-  test('CIAGO EDGE card is hidden on mobile (user, 2026-11-30) — collapse code remains', () => {
+  test('CIAGO EDGE widgets are hidden on mobile (user, 2026-11-30) — no collapse code', () => {
     const css = read('css/styles.css');
     const js = read('js/app.js');
     assert.ok(css.includes('body[data-vp="cover"] #conky,body[data-vp="phone"] #conky{display:none}'), 'conky is hidden on small profiles (user asked for it gone on mobile)');
-    assert.ok(css.includes('body[data-vp="cover"] #conky.collapsed .row,'), 'collapsed conky hides its rows');
-    assert.ok(js.includes("if(['cover','phone'].includes(viewportProfile())) el.classList.add('collapsed');"), 'conky starts collapsed on small profiles');
-    assert.ok(js.includes("el.classList.toggle('collapsed')"), 'tapping the header toggles the card');
+    assert.ok(css.includes('#widgets{display:none}'), 'the whole widgets column is hidden on small profiles');
+    assert.ok(!js.includes("el.classList.add('collapsed')"), 'the dead per-card collapse code is gone — the column hides as one');
+    assert.ok(!js.includes("el.classList.toggle('collapsed')"), 'no collapse toggle left');
   });
   test('ultrawide spawn frame, dual-screen segment and 3-column tiling', () => {
     const js = read('js/app.js');
@@ -1601,7 +1605,7 @@ describe('run 6 — tooltip clamp, top-bar mode pill gone, procedural videos gon
   test('Conky edge label is not truncated', () => {
     const js = read('js/app.js');
     assert.ok(!js.includes("Edge colo</span>"), 'the truncated "Edge colo" label is gone');
-    assert.ok(js.includes("'<div class=\"row\"><span>Edge</span><b>'"), 'Conky shows a short "Edge" label');
+    assert.ok(js.includes("Edge '+esc(sys&&sys.colo"), 'the Network widget shows a short Edge label');
   });
   test('1080p video files are really 1920x1080', () => {
     const { execSync } = require('child_process');
@@ -1790,7 +1794,7 @@ describe('Aero Phase 2: Files side preview pane', () => {
 describe('Aero Phase 2 repair: browser verification 2026-12-02 ~17:04 IST', () => {
   test('Files sets its title on .win-title-text, not the first span (traffic lights survive)', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes("win.querySelector('.win-title-text').textContent = 'File Manager — '+path;"), 'renderFiles targets the centred title span');
+    assert.ok(js.includes("win.querySelector('.win-title-text').textContent = 'Files — '+(isThisPC?'This PC':path);"), 'renderFiles targets the centred title span');
     assert.ok(!js.includes("win.querySelector('.win-title span').textContent = 'File Manager"), 'the old selector wiped the traffic-light buttons out of the title bar');
     assert.ok(js.includes("windows[id].querySelector('.win-title-text').textContent"), 'System Monitor reads the window title from .win-title-text too');
   });
@@ -1973,7 +1977,7 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     const js = read('js/app.js');
     const html = read('index.html');
     const css = read('css/styles.css');
-    assert.ok(js.includes('<h3>Applications</h3>'), 'Settings has an Applications section');
+    assert.ok(js.includes('<section data-sec="apps" hidden><h2>Applications</h2>'), 'Settings has an Applications section in the two-pane layout');
     assert.ok(js.includes('id="set-term-theme"'), 'Terminal theme lives in Settings now');
     assert.ok(js.includes('id="set-volume"'), 'Music volume lives in Settings now');
     assert.ok(js.includes("ttSel.value=termTheme"), 'the Settings theme picker follows the terminal theme');
@@ -2034,7 +2038,8 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(js.includes("musicStart()"), 'the music widget plays through the real player');
     assert.ok(js.includes("musicStop()"), 'the music widget pauses through the real player');
     assert.ok(js.includes("cal.onclick=()=>route('calendar')"), 'clicking the calendar widget opens Calendar');
-    assert.ok(js.includes('CPU simulated in-browser, like the System Monitor'), 'the widget labels its simulated CPU honestly');
+    assert.ok(js.includes('Simulated in-browser'), 'the CPU widget labels its simulated numbers honestly');
+    assert.ok(js.includes('JS heap — real'), 'the Memory widget says when its number is the real JS heap');
     assert.ok(css.includes('#widgets{position:fixed;right:14px;top:50px'), 'the widgets column lives top-right');
     assert.ok(css.includes('.widget{background:rgba(35,38,51,.78)'), 'widgets are Aero glass');
     assert.ok(css.includes('#widgets{display:none}'), 'widgets hide on small profiles');
@@ -2065,15 +2070,15 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(js.includes("pushRecent('file','Anuj_Resume.pdf','resume')"), 'opening the resume records it');
     assert.ok(js.includes('class="ag-user"'), 'launcher shows the user header');
     assert.ok(js.includes('icons/adwaita/avatar-anuj.jpg'), 'launcher header uses the real user photo');
-    assert.ok(js.includes('Pinned Apps'), 'launcher has a Pinned Apps section');
-    assert.ok(js.includes('Recent Files &amp; Projects'), 'launcher has a Recent Files & Projects section');
+    assert.ok(js.includes('Pinned <button'), 'launcher has a Pinned section');
+    assert.ok(js.includes('Recommended'), 'launcher has a Recommended section');
     assert.ok(js.includes('data-pw="shutdown"'), 'power row has Shut down');
     assert.ok(js.includes('data-pw="restart"'), 'power row has Restart');
     assert.ok(js.includes('data-pw="lock"'), 'power row has Lock');
     assert.ok(js.includes("pw==='shutdown'"), 'Shut down routes to the shutdown screen');
     assert.ok(js.includes('location.reload()'), 'Restart reloads the OS');
-    assert.ok(css.includes('.ag-user img{width:56px;height:56px;border-radius:50%'), 'user avatar is a round photo');
-    assert.ok(css.includes('.ag-power{'), 'power row is styled');
+    assert.ok(css.includes('.ag-panel .ag-user img{width:40px;height:40px}'), 'user avatar is a round photo in the footer');
+    assert.ok(css.includes('.ag-foot{'), 'user + power footer is styled');
     assert.ok(!js.includes("['Projects','projects']") || js.includes("AG_PINNED"), 'no stale dock assertion here');
   });
   test('System Monitor is Windows Task Manager style: tabs, canvas graph, sortable processes, End task (user, 2026-12-03 01:05 IST)', () => {
@@ -2122,5 +2127,72 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(js.includes("ts.onclick=()=>toggleAppGrid()"), 'the Ciago logo opens the app grid, like the Windows Start button');
     assert.ok(js.includes("['Home','home']"), 'Home (Files) stays pinned');
     assert.ok(js.includes("['Contact','contact']"), 'Contact stays pinned');
+  });
+});
+
+describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Settings, Start, Widgets', () => {
+  test('Settings is a two-pane window: nav + sections, all controls kept', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    for (const needle of ['set-layout', 'set-nav', 'data-sec="personal"', 'data-sec="system"', 'data-sec="apps"', 'data-sec="about"', 'Personalization', 'set-theme', 'set-bg-style', 'set-scan', 'set-keyboard', 'set-widget', 'set-layout', 'set-term-theme', 'set-volume', 'set-reset']) {
+      assert.ok(js.includes(needle), `Settings two-pane missing: ${needle}`);
+    }
+    assert.ok(js.includes("sc.hidden=sc.dataset.sec!==b.dataset.sec"), 'nav switches the visible section');
+    assert.ok(css.includes('.set-layout{display:flex;height:100%'), 'Settings layout is a flex two-pane');
+    assert.ok(css.includes('.set-nav{width:210px'), 'Settings nav pane is 210px');
+  });
+  test('File Explorer: toolbar, address bar, command bar, grouped nav, This PC, status bar', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    for (const needle of ['fe-toolbar', 'fe-addr', 'fe-cmdbar', 'fe-status', 'data-thispc', 'Devices and Drives', 'User Folders', 'navigator.storage.estimate', 'Browser storage', 'Quick Access', 'This PC', 'Places', 'New Folder', 'Terminal Here', 'Quick Look (Space)', 'fe-search', 'data-addr', 'data-nav="back"', 'data-nav="fwd"', 'data-nav="up"', 'data-nav="refresh"']) {
+      assert.ok(js.includes(needle), `File Explorer layout missing: ${needle}`);
+    }
+    assert.ok(js.includes('function openQuickLook('), 'Quick Look opens fullscreen from a selected file');
+    assert.ok(js.includes('function closeQuickLook('), 'Quick Look closes');
+    assert.ok(js.includes('const extraFolders={};'), 'New Folder keeps session-only folders');
+    assert.ok(css.includes('.file-layout .sidebar{width:210px}'), 'Files nav pane is 210px');
+    assert.ok(css.includes('.ql-overlay{position:fixed;inset:0;'), 'Quick Look is a fullscreen overlay');
+  });
+  test('System Monitor: views fill the window, status bar, Disk + Network, rail inset', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    for (const needle of ['tm-status', 'tm-table-wrap', 'data-sort="disk"', 'data-sort="net"', 'Mbps', 'widgetsRail', 'rgba(96,205,255,.14)']) {
+      assert.ok(js.includes(needle) || css.includes(needle), `Monitor polish missing: ${needle}`);
+    }
+    assert.ok(css.includes('.tm-view{flex:1;display:flex;flex-direction:column;min-height:0}'), 'monitor views flex-fill the window');
+    assert.ok(css.includes('.tm-foot{margin-top:auto;'), 'the monitor note pins to the bottom');
+    assert.ok(css.includes('.tm-status{display:flex;'), 'monitor has a bottom status bar');
+  });
+  test('Quick Settings is a Windows 11 flyout: sliders, 2x2 tiles, music, footer', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    for (const needle of ['qs-grid', 'qs-tile', 'qs-music', 'qs-foot', 'qs-more-btn', 'qs-mu-play', 'More toggles', "tile('wifi'", "tile('dark'", "tile('power'", 'qs-mu-prev', 'qs-mu-next']) {
+      assert.ok(js.includes(needle), `Quick Settings flyout missing: ${needle}`);
+    }
+    assert.ok(css.includes('.qs-grid{display:grid;grid-template-columns:1fr 1fr;'), 'quick settings tiles are a 2x2 grid');
+    assert.ok(css.includes('.qs-tile.on{background:var(--green)'), 'an on tile uses the accent fill');
+    assert.ok(!js.includes('cc-pill'), 'the old GNOME-style pill markup is gone');
+  });
+  test('Start Menu is a centred panel: search, Pinned, Recommended, user + power footer', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    for (const needle of ['ag-panel', 'ag-foot', 'ag-all-btn', 'All apps', 'Recommended', 'ag-settings-btn', 'data-pw="shutdown"', 'data-pw="restart"', 'data-pw="lock"']) {
+      assert.ok(js.includes(needle), `Start Menu missing: ${needle}`);
+    }
+    assert.ok(css.includes('#app-grid{position:fixed;inset:0;z-index:8000;background:transparent;'), 'the launcher container is a transparent click-catcher');
+    assert.ok(css.includes('.ag-panel{width:min(640px,94vw);'), 'the Start panel is centred at 640px');
+  });
+  test('Widgets are a macOS-style 3x2 grid of compact cards', () => {
+    const js = read('js/app.js');
+    const html = read('index.html');
+    const css = read('css/styles.css');
+    for (const id of ['wg-mem', 'wg-net', 'wg-edge']) {
+      assert.ok(html.includes(`id="${id}"`), `widgets column is missing the ${id} card`);
+      assert.ok(js.includes(id), `renderConky must fill the ${id} card`);
+    }
+    assert.ok(js.includes('pingHist'), 'the Network widget keeps a live ping history for its sparkline');
+    assert.ok(css.includes('#widgets{position:fixed;right:14px;top:50px;width:320px;z-index:5;display:grid;grid-template-columns:1fr 1fr;'), 'widgets are a 2-column grid');
+    assert.ok(css.includes('border-radius:18px'), 'widget cards use the mac 18px radius');
+    assert.ok(css.includes('.wg-big{font-size:20px'), 'widget cards show a big value');
   });
 });
