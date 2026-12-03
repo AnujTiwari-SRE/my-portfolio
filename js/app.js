@@ -710,42 +710,139 @@ async function openGuestbook(){
 const REDUCED_MOTION = typeof matchMedia==='function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const easeInOutCubic = p => p<0.5 ? 4*p*p*p : 1-Math.pow(-2*p+2,3)/2;
 const clampN = (v,a,b) => Math.max(a,Math.min(b,v));
-/* The window's own taskbar icon (the genie funnels into it); Start logo as fallback. */
-function dockIconCenterFor(id){
+/* ---------- Repair 9: Magic Lamp, ported from Compiz (magiclamp.c) ----------
+   The window is a mesh (2 cols x GENIE_ROWS rows). Three phases: preShape
+   (p<0.22, shapes into the funnel, decelerated), stretch (rows slide toward
+   the icon), postStretch (the stretched shape slides the last bit in). Each
+   row's x is pulled toward the icon's x by a normalized sigmoid of its
+   distance from the icon. Rendered as horizontal strips (clones of the
+   window, transform-only) so it stays on the compositor at 60fps. */
+const GENIE_ROWS = 16; /* Compiz default grid res is 100; 16 rows is smooth in a browser */
+const compizSigmoid = x => 1 / (1 + Math.exp(-10 * (x - 0.5)));
+const compizSigmoid2 = (x, s) => 1 / (1 + Math.exp(-s * 2 * (x - 0.5)));
+const compizDecelerate = p => { const x = 1 - p; return 1 - ((compizSigmoid2(0.5 + x * 0.25, 8) - compizSigmoid2(0.5, 8)) / (compizSigmoid2(0.75, 8) - compizSigmoid2(0.5, 8))); };
+/* The window's own taskbar icon rect (the funnel narrows to its width). */
+function dockIconRectFor(id){
   let sel=null;
   document.querySelectorAll('#taskbar-apps .dock-item[data-open]').forEach(b=>{
     const app=(b.dataset.open==='home')?'files':b.dataset.open;
     if(app===id) sel=b;
   });
   const t=sel||document.getElementById('task-start');
-  if(!t) return {x:innerWidth/2, y:innerHeight-30};
+  if(!t) return {x:innerWidth/2-20, y:innerHeight-50, w:40, h:40};
   const r=t.getBoundingClientRect();
-  return {x:r.left+r.width/2, y:r.top+r.height/2};
+  return {x:r.left, y:r.top, w:r.width, h:r.height};
 }
-/* Genie funnel polygon (local coords) for a window rect -> dock target, p 0=full, 1=pinched. */
-function geniePoly(r, tx, ty, p){
-  const e=easeInOutCubic(clampN(p,0,1));
-  const lx=tx-r.x, ly=ty-r.y;
-  const topW=r.w*(1-0.16*e), topCx=r.w/2+(lx-r.w/2)*e*0.55;
-  const tipX=r.w/2+(lx-r.w/2)*e, tipY=r.h+(ly-r.h)*e;
-  const L=(a,b,t)=>a+(b-a)*t;
-  const pts=[
-    [L(0,topCx-topW/2,e), 0],
-    [L(r.w,topCx+topW/2,e), 0],
-    [L(r.w,lx,e), L(r.h*0.42,tipY,e*0.85)],
-    [L(r.w,lx,e), L(r.h*0.72,tipY,e*0.97)],
-    [tipX, tipY],
-    [L(0,lx,e), L(r.h*0.72,tipY,e*0.97)],
-    [L(0,lx,e), L(r.h*0.42,tipY,e*0.85)]
-  ];
-  return 'polygon('+pts.map(q=>q[0].toFixed(1)+'px '+q[1].toFixed(1)+'px').join(',')+')';
+function genieGeom(rect, icon){
+  const iconCloseEndY = icon.y;
+  const iconFarEndY = icon.y + icon.h;
+  const winFarEndY = rect.y;
+  let winVisibleCloseEndY = rect.y + rect.h;
+  if (winVisibleCloseEndY > iconCloseEndY) winVisibleCloseEndY = iconCloseEndY;
+  const preShapePhaseEnd = 0.22;
+  let stretchPhaseEnd = preShapePhaseEnd + (1 - preShapePhaseEnd) *
+    (iconCloseEndY - winVisibleCloseEndY) / ((iconCloseEndY - winFarEndY) + (iconCloseEndY - winVisibleCloseEndY));
+  if (stretchPhaseEnd < preShapePhaseEnd + 0.1) stretchPhaseEnd = preShapePhaseEnd + 0.1;
+  return {iconCloseEndY, iconFarEndY, winFarEndY, preShapePhaseEnd, stretchPhaseEnd};
+}
+/* One mesh row (gridY 0=top, 1=bottom) at progress p: {y, xl, xr}. */
+function genieRowGeom(g, rect, icon, gridY, p){
+  const {iconCloseEndY, iconFarEndY, winFarEndY, preShapePhaseEnd, stretchPhaseEnd} = g;
+  const origy = rect.y + gridY * rect.h;
+  const icony = icon.y + icon.h * gridY;
+  const stretchedPos = (1 - gridY) * origy + gridY * icony;
+  let preShapeProgress = 0, stretchProgress = 0, postStretchProgress = 0;
+  if (p < preShapePhaseEnd){
+    preShapeProgress = p / preShapePhaseEnd;
+    preShapeProgress = 1 - compizDecelerate(1 - preShapeProgress);
+    stretchProgress = p / stretchPhaseEnd;
+  } else if (p < stretchPhaseEnd){
+    stretchProgress = p / stretchPhaseEnd;
+  } else {
+    postStretchProgress = (p - stretchPhaseEnd) / (1 - stretchPhaseEnd);
+  }
+  let y;
+  if (p < stretchPhaseEnd) y = (1 - stretchProgress) * origy + stretchProgress * stretchedPos;
+  else y = (1 - postStretchProgress) * stretchedPos + postStretchProgress * (stretchedPos + (iconCloseEndY - winFarEndY));
+  const fx = (iconCloseEndY - y) / (iconCloseEndY - winFarEndY);
+  const fy = (compizSigmoid(fx) - compizSigmoid(0)) / (compizSigmoid(1) - compizSigmoid(0));
+  const targetL = fy * (rect.x - icon.x) + icon.x;
+  const targetR = fy * ((rect.x + rect.w) - (icon.x + icon.w)) + (icon.x + icon.w);
+  let xl, xr;
+  if (p < preShapePhaseEnd){
+    xl = (1 - preShapeProgress) * rect.x + preShapeProgress * targetL;
+    xr = (1 - preShapeProgress) * (rect.x + rect.w) + preShapeProgress * targetR;
+  } else { xl = targetL; xr = targetR; }
+  if (y > iconFarEndY) y = iconFarEndY;
+  return {y, xl, xr};
+}
+function genieBuildStrips(el){
+  const r = el.getBoundingClientRect();
+  const layer = document.createElement('div');
+  layer.className = 'genie-layer';
+  const rows = GENIE_ROWS, strips = [];
+  const stripH = r.height / (rows - 1);
+  for (let i = 0; i < rows - 1; i++){
+    const tpl = el.cloneNode(true);
+    tpl.removeAttribute('id');
+    tpl.style.cssText = '';
+    tpl.style.position = 'static';
+    tpl.style.margin = '0';
+    tpl.style.width = r.width + 'px';
+    tpl.style.height = r.height + 'px';
+    tpl.style.transform = 'none';
+    tpl.style.visibility = 'visible';
+    tpl.style.display = 'flex';
+    tpl.style.zIndex = 'auto';
+    const s = document.createElement('div');
+    s.className = 'genie-strip';
+    s.style.width = r.width + 'px';
+    s.style.height = stripH + 'px';
+    s.style.left = r.left + 'px';
+    s.style.top = (r.top + i * stripH) + 'px';
+    const clip = document.createElement('div');
+    clip.className = 'genie-clip';
+    clip.style.width = r.width + 'px';
+    clip.style.height = r.height + 'px';
+    clip.style.marginTop = (-i * stripH) + 'px';
+    clip.appendChild(tpl);
+    s.appendChild(clip);
+    layer.appendChild(s);
+    strips.push(s);
+  }
+  document.body.appendChild(layer);
+  return {layer, strips, rect: {x: r.left, y: r.top, w: r.width, h: r.height}, stripH};
+}
+function genieApplyStrips(built, g, rect, icon, p){
+  const rows = GENIE_ROWS;
+  const rowAt = gy => genieRowGeom(g, rect, icon, gy, p);
+  for (let i = 0; i < built.strips.length; i++){
+    const top = rowAt(i / (rows - 1));
+    const bot = rowAt((i + 1) / (rows - 1));
+    const mid = rowAt((i + 0.5) / (rows - 1));
+    const sx = Math.max(0.001, (mid.xr - mid.xl) / rect.w);
+    const sy = Math.max(0.001, (bot.y - top.y) / built.stripH);
+    const dx = mid.xl - rect.x;
+    const dy = top.y - (rect.y + i * built.stripH);
+    built.strips[i].style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')';
+  }
+}
+function genieTeardown(el){
+  if (el._genieRaf){ cancelAnimationFrame(el._genieRaf); el._genieRaf = 0; }
+  if (el._genieLayer){ el._genieLayer.remove(); el._genieLayer = null; }
+  el.style.visibility = '';
 }
 function genieRun(id, toMin){
   const el=windows[id]; if(!el) return;
-  if(REDUCED_MOTION){ el.style.display=toMin?'none':'flex'; el.style.clipPath=''; el.style.opacity=''; el._genieP=toMin?1:0; updateTaskbar(); return; }
-  if(el._genieRaf) cancelAnimationFrame(el._genieRaf);
-  const r=el.getBoundingClientRect();
-  const t=dockIconCenterFor(id);
+  if(REDUCED_MOTION){ genieTeardown(el); el.style.display=toMin?'none':'flex'; el._genieP=toMin?1:0; updateTaskbar(); return; }
+  genieTeardown(el);
+  const rect0 = el.getBoundingClientRect();
+  const rect = {x: rect0.left, y: rect0.top, w: rect0.width, h: rect0.height};
+  const icon = dockIconRectFor(id);
+  const g = genieGeom(rect, icon);
+  const built = genieBuildStrips(el);
+  el._genieLayer = built.layer;
+  el.style.visibility = 'hidden';
   const from=(typeof el._genieP==='number')?el._genieP:(toMin?0:1);
   const to=toMin?1:0;
   const start=performance.now(), DUR=800;
@@ -753,47 +850,168 @@ function genieRun(id, toMin){
     const p=clampN((now-start)/DUR,0,1);
     const cur=from+(to-from)*p;
     el._genieP=cur;
-    el.style.clipPath=geniePoly(r,t.x,t.y,cur);
-    el.style.opacity=toMin?(cur>0.7?String(1-(cur-0.7)/0.3):'1'):(cur<0.3?String(Math.max(0.05,cur/0.3)):'1');
+    genieApplyStrips(built, g, rect, icon, cur);
     if(p<1){ el._genieRaf=requestAnimationFrame(step); return; }
     el._genieRaf=0;
+    genieTeardown(el);
     if(toMin){ el.style.display='none'; updateTaskbar(); }
-    else { el.style.clipPath=''; el.style.opacity=''; el._genieP=0; focusWin(id); updateTaskbar(); }
+    else { el._genieP=0; focusWin(id); updateTaskbar(); }
   };
   el._genieRaf=requestAnimationFrame(step);
 }
 function genieMinimize(id){ const el=windows[id]; if(!el||el.style.display==='none') return; genieRun(id,true); }
 function genieRestore(id){ const el=windows[id]; if(!el) return; el.style.display='flex'; genieRun(id,false); }
-/* Wobble: the window lags the pointer on a critically-damped spring (no
-   bounce, like the video) and shears/tilts with its velocity. */
-function wobbleState(){ return {x:0,y:0,vx:0,vy:0,tx:0,ty:0,raf:0,last:0,gen:0,onRest:null}; }
-function wobbleApply(el,w){
-  const rot=clampN(w.vx*0.045,-5,5), sk=clampN(w.vx*0.02,-2.5,2.5);
-  el.style.transform='translate3d('+w.x.toFixed(1)+'px,'+w.y.toFixed(1)+'px,0) rotate('+rot.toFixed(2)+'deg) skewX('+sk.toFixed(2)+'deg)';
+/* ---------- Repair 9: Wobbly Windows, ported from Compiz (wobbly.c) ----------
+   4x4 spring grid, MASS 15, friction 3, spring_k 8, 15ms substeps; the
+   top-middle point is the anchor for a titlebar grab (modelSetTopAnchor)
+   and stays put while the springs pull the rest of the grid. The window
+   is translated by the pointer delta (modelMove) and the far parts lag.
+   Rendered as 3x3 tiles, each a clone of the window, with a CSS matrix()
+   from the affine fit of its three corners. */
+const WOB_GRID = 4, WOB_MASS = 15, WOB_FRICTION = 3, WOB_K = 8;
+function wobbleModel(rect){
+  const cw = rect.w / (WOB_GRID - 1), ch = rect.h / (WOB_GRID - 1);
+  const pts = [];
+  for (let gy = 0; gy < WOB_GRID; gy++) for (let gx = 0; gx < WOB_GRID; gx++)
+    pts.push({x: rect.x + gx * cw, y: rect.y + gy * ch, vx: 0, vy: 0, fx: 0, fy: 0, immobile: false, rx: gx * cw, ry: gy * ch});
+  const springs = [];
+  const at = (gx, gy) => pts[gy * WOB_GRID + gx];
+  for (let gy = 0; gy < WOB_GRID; gy++) for (let gx = 0; gx < WOB_GRID; gx++){
+    if (gx > 0) springs.push({a: at(gx - 1, gy), b: at(gx, gy), ox: cw, oy: 0});
+    if (gy > 0) springs.push({a: at(gx, gy - 1), b: at(gx, gy), ox: 0, oy: ch});
+  }
+  const anchor = at(1, 0); /* top-middle point: the titlebar grab (modelSetTopAnchor) */
+  anchor.immobile = true;
+  return {pts, springs, anchor, steps: 0, cw, ch};
 }
-function wobbleLoop(el,w){
-  const now=performance.now();
-  const dt=clampN((now-(w.last||now))/1000,0.001,0.05); w.last=now;
-  const k=200, c=28;
-  w.vx+=((w.tx-w.x)*k-w.vx*c)*dt; w.vy+=((w.ty-w.y)*k-w.vy*c)*dt;
-  w.x+=w.vx*dt; w.y+=w.vy*dt;
-  wobbleApply(el,w);
-  const rest=Math.abs(w.tx-w.x)<0.6&&Math.abs(w.ty-w.y)<0.6&&Math.abs(w.vx)<6&&Math.abs(w.vy)<6;
-  if(rest){ w.raf=0; const cb=w.onRest; w.onRest=null; w.x=w.tx; w.y=w.ty; w.vx=w.vy=0; wobbleApply(el,w); if(cb) cb(); return; }
-  w.raf=requestAnimationFrame(()=>wobbleLoop(el,w));
+function wobbleStep(m, dt){
+  m.steps += dt / 15;
+  let steps = Math.floor(m.steps); m.steps -= steps;
+  if (!steps) return 0;
+  let velSum = 0;
+  for (let s = 0; s < steps; s++){
+    for (const sp of m.springs){
+      const dax = 0.5 * (sp.b.x - sp.a.x - sp.ox), day = 0.5 * (sp.b.y - sp.a.y - sp.oy);
+      const dbx = 0.5 * (sp.a.x - sp.b.x + sp.ox), dby = 0.5 * (sp.a.y - sp.b.y + sp.oy);
+      sp.a.fx += WOB_K * dax; sp.a.fy += WOB_K * day;
+      sp.b.fx += WOB_K * dbx; sp.b.fy += WOB_K * dby;
+    }
+    for (const p of m.pts){
+      if (p.immobile){ p.vx = p.vy = 0; p.fx = p.fy = 0; continue; }
+      p.fx -= WOB_FRICTION * p.vx; p.fy -= WOB_FRICTION * p.vy;
+      p.vx += p.fx / WOB_MASS; p.vy += p.fy / WOB_MASS;
+      p.x += p.vx; p.y += p.vy;
+      p.fx = p.fy = 0;
+      velSum += Math.abs(p.vx) + Math.abs(p.vy);
+    }
+  }
+  return velSum;
 }
-function wobbleCommitTop(el, ox, oy){
-  const w=el._wob; if(!w) return;
-  if(w.raf){ cancelAnimationFrame(w.raf); w.raf=0; }
-  w.onRest=null;
-  el.style.left=Math.max(0,ox+w.x)+'px'; el.style.top=Math.max(0,oy+w.y)+'px';
-  el.style.transform=''; w.x=w.y=w.vx=w.vy=w.tx=w.ty=0; el._wobOrigin=null;
+function wobbleBuildTiles(el){
+  const r = el.getBoundingClientRect();
+  const layer = document.createElement('div');
+  layer.className = 'wob-layer';
+  const tw = r.width / 3, th = r.height / 3, tiles = [];
+  for (let gy = 0; gy < 3; gy++) for (let gx = 0; gx < 3; gx++){
+    const tpl = el.cloneNode(true);
+    tpl.removeAttribute('id');
+    tpl.style.cssText = '';
+    tpl.style.position = 'static';
+    tpl.style.margin = '0';
+    tpl.style.width = r.width + 'px';
+    tpl.style.height = r.height + 'px';
+    tpl.style.transform = 'none';
+    tpl.style.visibility = 'visible';
+    tpl.style.display = 'flex';
+    tpl.style.zIndex = 'auto';
+    const t = document.createElement('div');
+    t.className = 'wob-tile';
+    t.style.width = tw + 'px';
+    t.style.height = th + 'px';
+    t.style.left = (r.left + gx * tw) + 'px';
+    t.style.top = (r.top + gy * th) + 'px';
+    const clip = document.createElement('div');
+    clip.className = 'wob-clip';
+    clip.style.width = r.width + 'px';
+    clip.style.height = r.height + 'px';
+    clip.style.marginLeft = (-gx * tw) + 'px';
+    clip.style.marginTop = (-gy * th) + 'px';
+    clip.appendChild(tpl);
+    t.appendChild(clip);
+    layer.appendChild(t);
+    tiles.push({el: t, gx, gy, tw, th, left: r.left + gx * tw, top: r.top + gy * th});
+  }
+  document.body.appendChild(layer);
+  return {layer, tiles, rect: {x: r.left, y: r.top, w: r.width, h: r.height}};
+}
+function wobbleRenderTiles(built, m){
+  const at = (gx, gy) => m.pts[gy * WOB_GRID + gx];
+  for (const t of built.tiles){
+    const A = at(t.gx, t.gy), B = at(t.gx + 1, t.gy), C = at(t.gx, t.gy + 1);
+    const a = (B.x - A.x) / t.tw, b = (B.y - A.y) / t.tw;
+    const c = (C.x - A.x) / t.th, d = (C.y - A.y) / t.th;
+    const e = A.x - t.left, f = A.y - t.top;
+    t.el.style.transform = 'matrix(' + a.toFixed(4) + ',' + b.toFixed(4) + ',' + c.toFixed(4) + ',' + d.toFixed(4) + ',' + e.toFixed(1) + ',' + f.toFixed(1) + ')';
+  }
+}
+/* How far the grid is from its rest shape (relative to the anchor). */
+function wobbleRestError(m){
+  let err = 0;
+  for (const p of m.pts){
+    const rx = m.anchor.x + (p.rx - m.anchor.rx), ry = m.anchor.y + (p.ry - m.anchor.ry);
+    err = Math.max(err, Math.abs(p.x - rx), Math.abs(p.y - ry), Math.abs(p.vx), Math.abs(p.vy));
+  }
+  return err;
+}
+function wobbleTeardown(el, commit){
+  const w = el._wob; if (!w) return;
+  if (w.raf){ cancelAnimationFrame(w.raf); w.raf = 0; }
+  if (w.layer){ w.layer.remove(); w.layer = null; }
+  el.style.visibility = '';
+  el.style.transform = '';
+  if (commit && w.origin){
+    el.style.left = Math.max(0, w.origin.x + w.totalDx) + 'px';
+    el.style.top = Math.max(0, w.origin.y + w.totalDy) + 'px';
+  }
+  el._wob = null; el._wobOrigin = null;
+}
+function wobbleFrame(el){
+  const w = el._wob; if (!w) return;
+  const now = performance.now();
+  const dt = clampN(now - (w.last || now), 0.1, 50); w.last = now;
+  if (w.pendX || w.pendY){
+    /* wobblyWindowMoveNotify: while grabbed, ONLY the anchor moves with the
+       pointer; the springs drag the rest of the grid after it (the lag). */
+    w.model.anchor.x += w.pendX; w.model.anchor.y += w.pendY;
+    w.totalDx += w.pendX; w.totalDy += w.pendY;
+    w.pendX = 0; w.pendY = 0;
+  }
+  const vel = wobbleStep(w.model, dt);
+  wobbleRenderTiles(w.built, w.model);
+  if (!w.dragging){
+    if (vel < 0.5 && wobbleRestError(w.model) < 0.6){
+      const done = w.onSettle; w.onSettle = null;
+      wobbleTeardown(el, true);
+      if (done) done();
+      return;
+    }
+  }
+  w.raf = requestAnimationFrame(() => wobbleFrame(el));
+}
+function wobbleStartDrag(el, sx, sy, ox, oy){
+  const r = el.getBoundingClientRect();
+  const model = wobbleModel({x: r.left, y: r.top, w: r.width, h: r.height});
+  const built = wobbleBuildTiles(el);
+  el.style.visibility = 'hidden';
+  el._wob = {model, built, layer: built.layer, raf: 0, pendX: 0, pendY: 0, totalDx: 0, totalDy: 0, last: 0, lastX: sx, lastY: sy, dragging: true, origin: {x: ox, y: oy}, onSettle: null};
+  wobbleRenderTiles(built, model);
+  el._wob.raf = requestAnimationFrame(() => wobbleFrame(el));
 }
 /* Maximize / unmaximize: FLIP with a spring ease + a slight wobble. */
 function toggleMaxSpring(id){
   const el=windows[id]; if(!el) return;
   if(el._maxAnim){ el._maxAnim.cancel(); el._maxAnim=null; }
-  if(el._wob&&el._wob.raf&&el._wobOrigin) wobbleCommitTop(el,el._wobOrigin.x,el._wobOrigin.y);
+  if(el._wob) wobbleTeardown(el,true);
   if(REDUCED_MOTION){ el.classList.toggle('max'); return; }
   const r0=el.getBoundingClientRect();
   el.classList.toggle('max');
@@ -835,8 +1053,8 @@ function openOverview(){
   const slotW=area.w/cols, slotH=area.h/rows;
   const labels=document.getElementById('ov-labels'); if(labels) labels.innerHTML='';
   list.forEach(([id,el],i)=>{
-    if(el._genieRaf){ cancelAnimationFrame(el._genieRaf); el._genieRaf=0; el.style.clipPath=''; el.style.opacity=''; }
-    if(el._wob&&el._wob.raf&&el._wobOrigin) wobbleCommitTop(el,el._wobOrigin.x,el._wobOrigin.y);
+    genieTeardown(el);
+    if(el._wob) wobbleTeardown(el,true);
     const r=el.getBoundingClientRect();
     const sc=Math.min(slotW*0.86/r.width, slotH*0.78/r.height, 0.92);
     const col=i%cols, row=Math.floor(i/cols);
@@ -926,28 +1144,25 @@ function openWindow(id,title,html,w,h){
   el.querySelector('[data-a="max"]').onclick=()=>toggleMaxSpring(id);
   const grip=el.querySelector('.win-resize');
   if(grip){ grip.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); const sx=e.clientX, sy=e.clientY, ow=el.offsetWidth, oh=el.offsetHeight;
-    if(el._wob&&el._wob.raf&&el._wobOrigin) wobbleCommitTop(el,el._wobOrigin.x,el._wobOrigin.y);
+    if(el._wob) wobbleTeardown(el,true);
     const mv=ev=>{ el.style.width=Math.max(320,Math.min(innerWidth-16,ow+ev.clientX-sx))+'px'; el.style.height=Math.max(200,Math.min(innerHeight-96,oh+ev.clientY-sy))+'px'; };
     const up=()=>{ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); };
     document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up); }); }
   el.addEventListener('mousedown',()=>focusWin(id));
   const bar=el.querySelector('.win-title'); let sx,sy,ox,oy,drag=false,dragArmed=false,snapSide=null,dx=0,dy=0;
-  if(!el._wob) el._wob=wobbleState();
   function showSnap(side){ snapSide=side; const p=document.getElementById('snap-preview'); if(!p) return; p.style.display=side?'block':'none'; p.classList.toggle('left', side==='left'); p.classList.toggle('right', side==='right'); p.classList.toggle('center', side==='center'); }
   bar.addEventListener('mousedown',e=>{ if(overviewOpen) return; if(e.target.closest('button'))return;
-    if(el._wob&&el._wob.raf){ el._wob.onRest=null; el._wob.gen++; wobbleCommitTop(el,ox,oy); }
+    if(el._wob) wobbleTeardown(el,true);
     dragArmed=true; sx=e.clientX; sy=e.clientY; ox=el.offsetLeft; oy=el.offsetTop; dx=0; dy=0; });
   document.addEventListener('mousemove',e=>{ if(overviewOpen) return;
     if(dragArmed && !drag && Math.hypot(e.clientX-sx,e.clientY-sy)>3){ drag=true; el.classList.add('dragging'); el.classList.remove('max');
-      const w=el._wob; w.gen++; w.onRest=null; w.x=w.y=w.vx=w.vy=0; w.tx=0; w.ty=0; w.last=0;
-      if(!REDUCED_MOTION){ const r=el.getBoundingClientRect(); el.style.transformOrigin=(((sx-r.left)/r.width*100).toFixed(1))+'% '+(((sy-r.top)/r.height*100).toFixed(1))+'%'; }
-      if(!w.raf) w.raf=requestAnimationFrame(()=>wobbleLoop(el,w)); }
+      if(!REDUCED_MOTION) wobbleStartDrag(el,sx,sy,ox,oy); }
     if(!drag)return; dx=Math.max(-ox,e.clientX-sx); dy=Math.max(-oy,e.clientY-sy);
     if(REDUCED_MOTION){ el.style.transform='translate3d('+dx+'px,'+dy+'px,0)'; }
-    else { const w=el._wob; w.tx=dx; w.ty=dy; }
+    else if(el._wob){ const w=el._wob; w.pendX += e.clientX - w.lastX; w.pendY += e.clientY - w.lastY; w.lastX = e.clientX; w.lastY = e.clientY; }
     if(e.clientX<=4) showSnap('left'); else if(e.clientX>=innerWidth-4) showSnap('right'); else if(innerWidth>=1920 && e.clientY<=4) showSnap('center'); else showSnap(null); });
   document.addEventListener('mouseup',()=>{ if(!dragArmed && !drag) return; dragArmed=false; if(!drag) return; drag=false; el.classList.remove('dragging');
-    if(snapSide){ const w=el._wob; if(w.raf){ cancelAnimationFrame(w.raf); w.raf=0; } w.onRest=null; w.x=w.y=w.vx=w.vy=w.tx=w.ty=0; el.style.transform=''; el.style.transformOrigin='';
+    if(snapSide){ if(el._wob) wobbleTeardown(el,false);
       const wide=innerWidth>=1920;
       if(snapSide==='center'){ el.style.left='33.33%'; el.style.width='33.33%'; }
       else if(wide){ el.style.left=snapSide==='left'?'0px':'66.66%'; el.style.width='33.33%'; }
@@ -955,14 +1170,13 @@ function openWindow(id,title,html,w,h){
       el.style.top='30px'; el.style.height='calc(100vh - 30px)'; focusWin(id); showSnap(null); return; }
     showSnap(null);
     if(REDUCED_MOTION){ el.style.left=Math.max(0,ox+dx)+'px'; el.style.top=Math.max(0,oy+dy)+'px'; el.style.transform=''; return; }
-    const w=el._wob, gen=w.gen; el._wobOrigin={x:ox,y:oy}; w.tx=dx; w.ty=dy;
-    w.onRest=()=>{ if(w.gen!==gen) return; el.style.left=Math.max(0,ox+dx)+'px'; el.style.top=Math.max(0,oy+dy)+'px'; el.style.transform=''; el.style.transformOrigin=''; w.x=w.y=w.vx=w.vy=w.tx=w.ty=0; el._wobOrigin=null; };
-    if(!w.raf) w.raf=requestAnimationFrame(()=>wobbleLoop(el,w)); });
+    if(el._wob){ el._wob.dragging=false; } });
   updateTaskbar(); return el;
 }
 function focusWin(id){ const el=windows[id]; if(!el)return; focusedWin=id; el.style.zIndex=++zTop; document.querySelectorAll('.task-btn[data-win]').forEach(b=>b.classList.toggle('active', b.dataset.win===id)); syncDockDots(); }
 function closeWin(id){ const el=windows[id]; if(!el) return; if(el.classList.contains('closing')) return;
-  if(el._genieRaf){ cancelAnimationFrame(el._genieRaf); el._genieRaf=0; }
+  genieTeardown(el);
+  if(el._wob) wobbleTeardown(el,false);
   if(el._openAnim){ el._openAnim.cancel(); el._openAnim=null; }
   el.classList.add('closing');
   if(REDUCED_MOTION){ el.remove(); delete windows[id]; if(focusedWin===id) focusedWin=null; updateTaskbar(); return; }
