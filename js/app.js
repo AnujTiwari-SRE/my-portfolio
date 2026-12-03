@@ -609,7 +609,7 @@ function iconMenuEl(){ return document.getElementById('icon-menu'); }
 function hideIconMenu(){ const m=iconMenuEl(); if(m) m.classList.remove('open'); const sd=document.getElementById('side-dock'); if(sd) sd.classList.remove('menu-open'); /* Repair 11f: show the dock again when the menu closes */ }
 function openIconMenu(path, x, y){
   const m=iconMenuEl(); if(!m) return;
-  const sd=document.getElementById('side-dock'); if(sd) sd.classList.add('menu-open'); /* Repair 11f: hide the dock handle + sliver while the menu is open */
+  const sd=document.getElementById('side-dock'); if(sd) sd.classList.add('menu-open'); /* Repair 11f/11g: hide the dock handle while the menu is open (11g: only the handle — the panel and search box stay, so the user can type while the menu is open) */
   const name=deskName(path); const isDir=!!DESK.dirs[path]; const isTrash=path==='/home/anuj/Desktop/Trash';
   const ext=name.includes('.')?name.slice(name.lastIndexOf('.')):'';
   let items='<button data-a="open">'+icon('file')+' Open</button>';

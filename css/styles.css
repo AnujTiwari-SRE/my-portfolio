@@ -852,7 +852,7 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 #side-dock-handle{position:absolute;right:0;top:50%;transform:translateY(-50%);width:24px;height:72px;display:flex;align-items:center;justify-content:center;background:rgba(35,38,51,.72);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border:1px solid rgba(255,255,255,.14);border-left:0;border-radius:0 12px 12px 0;box-shadow:0 4px 18px rgba(0,0,0,.45);z-index:2;pointer-events:none}
 #side-dock-handle svg{width:10px;height:14px;color:rgba(255,255,255,.85);transition:transform .3s ease}
 #side-dock.open #side-dock-handle svg{transform:rotate(180deg)}
-#side-dock.menu-open{opacity:0;pointer-events:none} /* Repair 11f: hide the dock (handle + sliver) while its right-click menu is open; hideIconMenu removes the class */
+#side-dock.menu-open #side-dock-handle{opacity:0;pointer-events:none} /* Repair 11g: hide only the handle (the arrow + its pill) while the icon menu is open — the dock panel and its search box stay visible so the user can type while the menu is open; hideIconMenu removes the class */
 #side-dock:hover #side-dock-handle{background:rgba(53,58,74,.85)}
 #side-dock:hover #side-dock-handle svg{transform:translateX(1px)}
 #side-dock.open:hover #side-dock-handle svg{transform:rotate(180deg) translateX(1px)}
