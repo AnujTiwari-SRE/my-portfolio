@@ -404,7 +404,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(css.includes('#action-center.open{display:block}'), '#action-center.open must show it');
     // Control Center is in NO menu — there are no menus in Aero; the tray is the only entry point
     assert.ok(!js.includes('function buildMenus()'), 'no top-bar menus in Aero');
-    assert.ok(js.includes("tray.addEventListener('click'"), 'the tray opens the Control Center panel');
+    assert.ok(js.includes("tray.onclick=e=>{ if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }"), 'the tray opens the Action Center panel');
     // ...but Ctrl+K search can still find it
     assert.ok(js.includes("['Action Center','control']"), 'Ctrl+K search must still find the Action Center');
   });
@@ -474,7 +474,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Tray click toggles the panel; outside click and Esc close it', () => {
     const js = read('js/app.js');
-    for (const needle of ["tray.addEventListener('click'", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); }"]) {
+    for (const needle of ["tray.onclick=e=>{ if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); }"]) {
       assert.ok(js.includes(needle), `panel open/close wiring missing: ${needle}`);
     }
     // Volume button clicks must NOT toggle the panel
@@ -500,9 +500,9 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes("if(id==='control') return toggleCcPanel();"), 'route(control) must toggle the panel');
   });
 
-  test('Docs say dock is at the bottom and Control Center is the top-right dropdown', () => {
+  test('Docs say dock is at the bottom and Action Center opens from the taskbar', () => {
     const js = read('js/app.js');
-    for (const needle of ['dock, bottom', 'The dock is at the BOTTOM', 'top-right corner', 'dropdown panel, not a window', 'press Esc', 'Keyboard']) {
+    for (const needle of ['dock, bottom', 'The dock is at the BOTTOM', 'opens from the taskbar', 'dropdown panel, not a window', 'press Esc', 'Keyboard']) {
       assert.ok(js.includes(needle), `docs missing: ${needle}`);
     }
     assert.ok(!js.includes('dock, right side'), 'docs must not say the dock is on the right');
@@ -744,7 +744,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     const js = read('js/app.js');
     assert.ok(js.includes('5. NEW APPS'), 'README.txt must have a New apps section');
     assert.ok(js.includes('9. NEW APPS'), 'instruction.txt must have a New apps section');
-    for (const needle of ['Calculator — calc', 'Notes — notes', 'Calendar — calendar', 'System Monitor — monitor', 'File Search — search', 'Music Player — music', 'Control Center — control']) {
+    for (const needle of ['Calculator — calc', 'Notes — notes', 'Calendar — calendar', 'System Monitor — monitor', 'File Search — search', 'Music Player — music', 'Action Center — control']) {
       assert.ok(js.includes(needle), `new-apps docs missing: ${needle}`);
     }
   });
@@ -2301,6 +2301,13 @@ describe('Repair round 5 (user screenshots, 2026-12-03)', () => {
     assert.ok(js.includes("Hire Anuj:"), 'hire questions answer from the real profile and socials');
     assert.ok(js.includes("copilotAnswer(q, mode)"), 'the terminal ask/explain commands use the same local engine');
     assert.ok(!js.includes("'/api/os/ai'"), 'no client code calls the AI endpoint any more');
+  });
+  test('Tray click handler never stacks (Repair 5 browser check)', () => {
+    const js = read('js/app.js');
+    assert.ok(!js.includes("tray.addEventListener('click'"), 'updateTray must assign tray.onclick, not addEventListener — it runs on boot and every sound/volume change, and stacked listeners toggled the panel open-then-closed');
+    assert.ok(js.includes("tray.onclick=e=>{ if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }"), 'one assigned handler: volume icon mutes, everything else toggles the panel');
+    assert.ok(!js.includes('Control Center — control'), 'no stale Control Center label left in the user-visible copy');
+    assert.ok(!js.includes('turn it on in Control Center'), 'the sound-off toast names the Action Center');
   });
   test('Action Center keeps both sections and the bell badge', () => {
     const js = read('js/app.js');

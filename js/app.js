@@ -178,10 +178,10 @@ function clock(){ try{ const now=new Date(); const c=$('#clock'); if(c){ const p
 function istParts(){ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date()); const o={}; parts.forEach(x=>o[x.type]=+x.value); return o; }
 function updateWorldClocks(){ const fmt=(tz)=>new Date().toLocaleTimeString('en-IN',{timeZone:tz,hour:'2-digit',minute:'2-digit',hour12:false}); const html='<div class="wc-row"><span>Bengaluru (IST)</span><b>'+fmt('Asia/Kolkata')+'</b></div><div class="wc-row"><span>UTC</span><b>'+fmt('UTC')+'</b></div><div class="wc-row"><span>New York</span><b>'+fmt('America/New_York')+'</b></div>'; const el=document.getElementById('wc-times'); if(el) el.innerHTML=html; const mc=document.getElementById('mc-wc'); if(mc) mc.innerHTML=html; }
 setInterval(clock, 10000);
-/* sound flag (Control Center + tray volume toggle) */
+/* sound flag (Action Center + tray volume toggle) */
 function soundOn(){ return localStorage.getItem('ciago_sound')!=='0'; }
 function setSound(on){ localStorage.setItem('ciago_sound', on?'1':'0'); updateTray(); }
-/* ---------- Control Center state (Fedora GNOME-style quick settings) ---------- */
+/* ---------- Action Center state (Windows-style quick settings) ---------- */
 const CC_DEFAULTS={wifi:true,wifiPrev:true,bt:true,power:'Performance',night:false,dark:false,dnd:false,airplane:false,volume:80,brightness:100};
 let cc={...CC_DEFAULTS};
 try{ const saved=JSON.parse(localStorage.getItem('ciago_cc')||'null'); if(saved) cc={...CC_DEFAULTS,...saved}; }catch(e){}
@@ -289,7 +289,7 @@ function aeroIcon(id){ const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='do
 function updateTray(){
   const w=$('#tray-wifi'), bt=$('#tray-batt'), v=$('#tray-vol');
   const wifiOn=cc.wifi && !cc.airplane && navigator.onLine;
-  if(w){ w.innerHTML=icon(wifiOn?'wifi':'wifiOff'); w.title=wifiOn?"Wi-Fi — Anuj's S24 (demo network)":'Wi-Fi off — turn it on in Control Center'; }
+  if(w){ w.innerHTML=icon(wifiOn?'wifi':'wifiOff'); w.title=wifiOn?"Wi-Fi — Anuj's S24 (demo network)":'Wi-Fi off — turn it on in the Action Center'; }
   if(v){ v.innerHTML=icon(!soundOn()||cc.volume===0?'volumeOff':(cc.volume<50?'volumeLow':'volume')); v.title=soundOn()?('Sound on, volume '+cc.volume+'% — click to mute'):'Sound off — click to unmute'; }
   const pw=$('#tray-power'); if(pw) pw.innerHTML=icon('power');
   if(bt && navigator.getBattery){
@@ -428,7 +428,7 @@ function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').s
   const tsearch=$('#task-search'); if(tsearch) tsearch.onclick=()=>openSpotlight();
   const ck=$('#clock'); if(ck) ck.onclick=e=>{ e.stopPropagation(); route('calendar'); };
   const tv=$('#tray-vol'); if(tv) tv.onclick=e=>{ e.stopPropagation(); setSound(!soundOn()); };
-  const tray=$('#tray'); if(tray) tray.addEventListener('click', e=>{ if(e.target.closest('#tray-vol')) return; toggleCcPanel(); });
+  const tray=$('#tray'); if(tray) tray.onclick=e=>{ if(e.target.closest('#tray-vol')) return; toggleCcPanel(); };
   const bell=$('#tray-bell'); if(bell){ const bi=$('#tray-bell-ico'); if(bi) bi.innerHTML=icon('bell'); bell.onclick=e=>{ e.stopPropagation(); toggleNotifBar(); }; }
   updateBellBadge();
   buildDock(); renderDesktopIcons(); updateTaskbar();
@@ -922,7 +922,7 @@ demos. No fake live claims. Private repos are labelled Private.
    The dock is at the BOTTOM, Fedora style; the top bar has Wi-Fi, battery and
    sound icons, and the clock shows the date.
 `;
-function readmeHTML(){ return '<h2>README.txt — How to use Ciago OS</h2><p><button class="btn" onclick="window.__os && window.__os.resume()">Open Resume (PDF)</button> <button class="btn ghost" onclick="window.__os && window.__os.projects()">Open Projects</button></p><pre style="white-space:pre-wrap;line-height:1.6">Welcome to Ciago OS 1.0 — the portfolio of Anuj Kumar Tiwari.\n\nSee instruction.txt for the full guide — Files → instruction.txt,\nor in the Terminal: cat instruction.txt\n\n1. TERMINAL (dock, bottom)\n   Type: help — lists every command.\n   Type: projects — lists all 8 projects.\n   Type: open 2 — opens linux-perf-doctor.\n   Then pick a symptom and click Run diagnosis.\n   Also try: whoami, neofetch, scheduler, ls -a\n\n2. PROJECTS (dock → Projects)\n   Click "Open interactive →" on any card.\n   Follow the steps inside that demo — pick, click, run.\n   Example: linux-perf-doctor → pick "CPU throttling" → Run diagnosis.\n\n3. HACKER MODE — 3 challenges, in order\n   1) Terminal: ls -a ~  then  cat .flag.txt\n   2) Projects → campus-meet → IDOR lab (Try /order/B-2002 as A)\n   3) Terminal: sudo\n   Finish all 3 to unlock the offer-letter note.\n   Bonus game: defend — then type: block 203.0.113.7\n\n4. SCHEDULER, FILES, RESUME\n   Scheduler Playground (dock / type: scheduler) — change the numbers,\n   click Run scheduler. Verified case: $4.40 hybrid vs $7.20 all-cloud.\n   Files (dock → Home) — about.txt, instruction.txt, experience.log,\n   skills.json, education.txt, contact.txt, Anuj_Resume.pdf.\n   Resume — Files → Anuj_Resume.pdf → View / Download PDF.\n\n5. NEW APPS (dock, Applications menu, or Terminal)\n   Calculator — calc — digits, + − × ÷, %, ±, keyboard support.\n   Notes — notes — saved in this browser, create/edit/delete.\n   Calendar — calendar — real current date (IST), click a day.\n   System Monitor — monitor — live demo CPU/RAM bars + open windows.\n   File Search — search linux — files, projects, skills, commands.\n   Music Player — music — 3 demo synth tracks made in your browser.\n   Control Center — control — Fedora-style quick settings that drop\n   down from the top-right corner: click the Wi-Fi / battery / volume\n   icons in the top bar (or type: control). Battery, volume +\n   brightness sliders, Wi-Fi, Bluetooth, Power Mode, Night Light,\n   Dark Style, Do Not Disturb, Keyboard, Airplane Mode — all working.\n   The camera button takes a real screenshot (it asks which screen\n   to share). It is a dropdown panel, not a window — click anywhere\n   else or press Esc to close it. Settings is the full form —\n   System → Settings only (not in Applications). Dock is at the bottom.\n\nEverything here is real data from data/*.json.\nPrivate repos are labelled Private — no dead links.\nDemos are labelled as demos. No fake live claims.\n\nEdit data/projects.json to add a project, then reload.</pre>'; }
+function readmeHTML(){ return '<h2>README.txt — How to use Ciago OS</h2><p><button class="btn" onclick="window.__os && window.__os.resume()">Open Resume (PDF)</button> <button class="btn ghost" onclick="window.__os && window.__os.projects()">Open Projects</button></p><pre style="white-space:pre-wrap;line-height:1.6">Welcome to Ciago OS 1.0 — the portfolio of Anuj Kumar Tiwari.\n\nSee instruction.txt for the full guide — Files → instruction.txt,\nor in the Terminal: cat instruction.txt\n\n1. TERMINAL (dock, bottom)\n   Type: help — lists every command.\n   Type: projects — lists all 8 projects.\n   Type: open 2 — opens linux-perf-doctor.\n   Then pick a symptom and click Run diagnosis.\n   Also try: whoami, neofetch, scheduler, ls -a\n\n2. PROJECTS (dock → Projects)\n   Click "Open interactive →" on any card.\n   Follow the steps inside that demo — pick, click, run.\n   Example: linux-perf-doctor → pick "CPU throttling" → Run diagnosis.\n\n3. HACKER MODE — 3 challenges, in order\n   1) Terminal: ls -a ~  then  cat .flag.txt\n   2) Projects → campus-meet → IDOR lab (Try /order/B-2002 as A)\n   3) Terminal: sudo\n   Finish all 3 to unlock the offer-letter note.\n   Bonus game: defend — then type: block 203.0.113.7\n\n4. SCHEDULER, FILES, RESUME\n   Scheduler Playground (dock / type: scheduler) — change the numbers,\n   click Run scheduler. Verified case: $4.40 hybrid vs $7.20 all-cloud.\n   Files (dock → Home) — about.txt, instruction.txt, experience.log,\n   skills.json, education.txt, contact.txt, Anuj_Resume.pdf.\n   Resume — Files → Anuj_Resume.pdf → View / Download PDF.\n\n5. NEW APPS (dock, Applications menu, or Terminal)\n   Calculator — calc — digits, + − × ÷, %, ±, keyboard support.\n   Notes — notes — saved in this browser, create/edit/delete.\n   Calendar — calendar — real current date (IST), click a day.\n   System Monitor — monitor — live demo CPU/RAM bars + open windows.\n   File Search — search linux — files, projects, skills, commands.\n   Music Player — music — 3 demo synth tracks made in your browser.\n   Action Center — control — Windows-style notifications + quick settings\n   that opens from the taskbar: click the Wi-Fi / battery / volume\n   icons or the bell in the taskbar (or type: control). Battery, volume +\n   brightness sliders, Wi-Fi, Bluetooth, Power Mode, Night Light,\n   Dark Style, Do Not Disturb, Keyboard, Airplane Mode — all working.\n   The camera button takes a real screenshot (it asks which screen\n   to share). It is a dropdown panel, not a window — click anywhere\n   else or press Esc to close it. Settings is the full form —\n   System → Settings only (not in Applications). Dock is at the bottom.\n\nEverything here is real data from data/*.json.\nPrivate repos are labelled Private — no dead links.\nDemos are labelled as demos. No fake live claims.\n\nEdit data/projects.json to add a project, then reload.</pre>'; }
 
 /* ---------- Files ---------- */
 const VFS = {
@@ -1260,7 +1260,7 @@ function openSettings(){ const win=openWindow('settings','Settings',
 function checkHackerComplete(){ if(flags.flag&&flags.idor&&flags.root){ toast('★ Root unlocked — ~/secret/offer-letter.txt is now available in Files.'); updateTaskbar(); } }
 window.__os={resume:()=>openResume(), contact:()=>openContact(), projects:()=>route('projects')};
 
-/* ---------- New OS apps: Calculator, Notes, Calendar, Monitor, File Search, Music, Control Center ---------- */
+/* ---------- New OS apps: Calculator, Notes, Calendar, Monitor, File Search, Music, Action Center ---------- */
 function calcEval(expr){
   const toks=(expr.match(/(\d+\.?\d*|\.\d+|[+\-*/%])/g)||[]);
   if(!toks.length) return NaN;
@@ -1595,7 +1595,7 @@ function musicSchedule(){
 }
 function musicStop(){ if(musicTimer){ clearTimeout(musicTimer); musicTimer=null; } if(musicCtx) musicCtx.suspend(); }
 function musicStart(){
-  if(!soundOn()){ toast('Sound is off — turn it on in Control Center (or the speaker icon in the tray).'); return false; }
+  if(!soundOn()){ toast('Sound is off — turn it on in the Action Center (or the speaker icon in the tray).'); return false; }
   if(!musicCtx){ musicCtx=new (window.AudioContext||window.webkitAudioContext)(); musicGain=musicCtx.createGain(); musicGain.gain.value=soundOn()?cc.volume/100:0; musicGain.connect(musicCtx.destination); }
   musicCtx.resume(); musicSchedule(); return true;
 }
@@ -1624,7 +1624,7 @@ function openMusic(){
   b.querySelector('#mu-vol').value=cc.volume;
   b.querySelector('#mu-vol').oninput=e=>{ cc.volume=+e.target.value; saveCc(); applyVolume(); updateTray(); };
 }
-/* --- Control Center: Fedora GNOME-style quick settings dropdown (top-right) --- */
+/* --- Action Center: Windows-style panel (bottom-right) --- */
 /* Not a window: a panel that drops down from the top-right tray area, like GNOME. */
 const CC_POWERS=['Performance','Balanced','Power Saver'];
 function ccPanelEl(){ return document.getElementById('action-center'); }
