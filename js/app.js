@@ -594,7 +594,7 @@ function renderSideDock(){
     sd._wired=true;
     sd.addEventListener('mouseenter',()=>sd.classList.add('open'));
     sd.addEventListener('mouseleave',()=>{ sd.classList.remove('open'); dock.querySelectorAll('.sd-ico').forEach(x=>x.style.transform=''); });
-    sd.addEventListener('click',e=>{ if(!e.target.closest('.sd-item')) sd.classList.toggle('open'); });
+    sd.addEventListener('click',e=>{ if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')) sd.classList.toggle('open'); }); /* Repair 11h: clicking the search box (or header) must not toggle the dock shut — the user clicks the search to type, and the menu stays open while they do */
     dock.addEventListener('mousemove',e=>{
       dock.querySelectorAll('.sd-ico').forEach(x=>{ const r=x.getBoundingClientRect(); const d=Math.abs((r.top+r.height/2)-e.clientY); const sc=1+0.28*Math.max(0,1-d/90); /* Repair 7: 1.55x covered the neighbours and the label — 1.28x max fits the item pitch */ x.style.transform='scale('+sc.toFixed(2)+')'; });
     });

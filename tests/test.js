@@ -2799,3 +2799,11 @@ describe('Repair round 11f (user, 2026-12-04 00:56 IST): dock right-click menu a
     assert.ok(css.includes('#side-dock.menu-open #side-dock-handle{opacity:0;pointer-events:none}'), 'only the handle is hidden (11g) — the dock panel and its search box stay so typing in the search keeps the menu open');
   });
 });
+
+describe('Repair round 11h (browser check, 2026-12-04 01:33-01:36 IST): clicking the dock search box collapses the dock', () => {
+  test('clicking the search box (or the header) does not toggle the dock shut', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')) sd.classList.toggle('open');"), 'the dock click toggle ignores the search box and the header');
+    assert.ok(js.includes("sd.addEventListener('mouseenter',()=>sd.classList.add('open'))"), 'hover still opens the dock');
+  });
+});
