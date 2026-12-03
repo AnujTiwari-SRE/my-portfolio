@@ -6,7 +6,7 @@
 .tm-nav-btn:hover{background:rgba(255,255,255,.08)}
 .tm-nav-btn.on{background:rgba(255,255,255,.14);box-shadow:inset 2px 0 0 #60CDFF}
 .tm-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;padding:12px 14px;overflow:auto}
-.tm-view{flex:1;display:flex;flex-direction:column;min-height:0}
+.tm-view:not([hidden]){flex:1;display:flex;flex-direction:column;min-height:0}
 .tm-table-wrap{flex:1;min-height:0;overflow:auto}
 .tm-toolbar{display:flex;gap:8px;margin-bottom:10px}
 .tm-toolbar input{flex:1}

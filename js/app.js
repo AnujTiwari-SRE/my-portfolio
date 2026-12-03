@@ -81,7 +81,7 @@ function renderConky(sys, ping){
   const wcol=document.getElementById('widgets'); if(wcol) wcol.style.display=conkyOn()?'':'none';
   if(!conkyOn()){ el.style.display='none'; return; }
   el.style.display='';
-  if(ping!=null){ pingHist.push(ping); if(pingHist.length>30) pingHist.shift(); }
+  if(ping!=null){ if(pingHist.length===0) pingHist.push(ping); pingHist.push(ping); if(pingHist.length>30) pingHist.shift(); }
   const health=(sys&&sys.health)||[];
   const upCount=health.filter(h=>h.status==='up').length;
   const spark=pingHist.length>1?'<svg class="wg-spark" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pingHist.map((p,i)=>{ const x=i/(pingHist.length-1)*120; const y=34-Math.min(32, p/10); return x.toFixed(1)+','+y.toFixed(1); }).join(' ')+'" fill="none" stroke="#60CDFF" stroke-width="2"/></svg>':'<span class="muted">collecting ping…</span>';

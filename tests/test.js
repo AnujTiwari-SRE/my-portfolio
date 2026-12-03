@@ -2151,6 +2151,8 @@ describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Setti
     assert.ok(js.includes('function closeQuickLook('), 'Quick Look closes');
     assert.ok(js.includes('const extraFolders={};'), 'New Folder keeps session-only folders');
     assert.ok(css.includes('.file-layout .sidebar{width:210px}'), 'Files nav pane is 210px');
+    assert.ok(css.includes('.fe-search{width:170px;flex:none;height:30px;'), 'Search input is 30px, aligned with the address pill and toolbar buttons');
+    assert.ok(css.includes('.fe-cmdbar{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;justify-content:flex-end}'), 'command bar is right-aligned like the reference');
     assert.ok(css.includes('.ql-overlay{position:fixed;inset:0;'), 'Quick Look is a fullscreen overlay');
   });
   test('System Monitor: views fill the window, status bar, Disk + Network, rail inset', () => {
@@ -2159,7 +2161,9 @@ describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Setti
     for (const needle of ['tm-status', 'tm-table-wrap', 'data-sort="disk"', 'data-sort="net"', 'Mbps', 'widgetsRail', 'rgba(96,205,255,.14)']) {
       assert.ok(js.includes(needle) || css.includes(needle), `Monitor polish missing: ${needle}`);
     }
-    assert.ok(css.includes('.tm-view{flex:1;display:flex;flex-direction:column;min-height:0}'), 'monitor views flex-fill the window');
+    assert.ok(css.includes('.tm-view:not([hidden]){flex:1;display:flex;flex-direction:column;min-height:0}'), 'monitor views flex-fill the window only when visible');
+    assert.ok(js.includes("b.querySelector('#tm-processes').hidden=tab!=='processes'"), 'tab buttons hide the other views (hidden attribute, not display)');
+    assert.ok(!css.includes('.tm-view{flex:1;display:flex'), 'no bare .tm-view flex rule may override the hidden attribute');
     assert.ok(css.includes('.tm-foot{margin-top:auto;'), 'the monitor note pins to the bottom');
     assert.ok(css.includes('.tm-status{display:flex;'), 'monitor has a bottom status bar');
   });
@@ -2180,7 +2184,10 @@ describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Setti
       assert.ok(js.includes(needle), `Start Menu missing: ${needle}`);
     }
     assert.ok(css.includes('#app-grid{position:fixed;inset:0;z-index:8000;background:transparent;'), 'the launcher container is a transparent click-catcher');
-    assert.ok(css.includes('.ag-panel{width:min(640px,94vw);'), 'the Start panel is centred at 640px');
+    assert.ok(css.includes('.ag-panel{width:min(640px,94vw);'), 'the Start panel is 640px wide');
+    assert.ok(css.includes('align-items:flex-start;justify-content:flex-end;padding:0 0 68px 12px'), 'the Start panel anchors bottom-left, not centred');
+    assert.ok(css.includes('#app-grid #ag-apps.ag-grid{grid-template-columns:repeat(4,1fr)}'), 'All apps grid is 4 across');
+    assert.ok(css.includes('#ag-pinned{grid-template-columns:repeat(4,1fr)}'), 'Pinned grid is 4 across, 2 rows — no clipped 8th tile');
   });
   test('Widgets are a macOS-style 3x2 grid of compact cards', () => {
     const js = read('js/app.js');
