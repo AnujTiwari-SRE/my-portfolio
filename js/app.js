@@ -38,7 +38,18 @@ function showToastEl(n){
   box.appendChild(t); setTimeout(()=>{ if(t.parentNode) t.remove(); }, 5000);
   t.onclick=()=>t.remove();
 }
-function toast(m){ showToastEl({title:m, body:'', icon:'bell', category:'system'}); }
+/* Repair 29 (user, 2026-12-04 16:06 IST): the Action Center only ever
+   showed one notification because toast() only flashed a transient pill and
+   never recorded anything. Now every toast is also recorded in NOTIFS
+   (deduped by title|body, capped at 20) so it appears in the Action Center.
+   The visible pill is still suppressed by DND (showToastEl returns early),
+   but the record is still added — that is how DND works. The Dynamic Island
+   is NOT pinged here (islNewNotif stays in notify() only). */
+function toast(m){
+  const n={t:Date.now(), title:m, body:'', icon:'bell', category:'system'};
+  if(!NOTIFS.some(x=>x.title+'|'+x.body===n.title+'|'+n.body)){ NOTIFS.unshift(n); NOTIFS=NOTIFS.slice(0,20); saveNotifs(); updateBellBadge(); if(notifBarOpen()) renderNotifs(); }
+  showToastEl(n);
+}
 function clearNotifs(){ NOTIFS=[]; saveNotifs(); updateBellBadge(); if(notifBarOpen()) renderNotifs(); }
 function notifBarEl(){ return document.getElementById('action-center'); }
 function notifBarOpen(){ const b=notifBarEl(); return !!b && b.style.display!=='none'; }
@@ -181,7 +192,6 @@ async function refreshConky(){
   const sys=await fetchSysinfo(true);
   renderConky(sys, Math.round(performance.now()-t0));
 }
-function musicPlaying(){ return !!musicTimer; }
 function renderWidgetCal(){
   const el=document.getElementById('widget-cal'); if(!el) return;
   const t=istParts();
@@ -195,9 +205,10 @@ function renderWidgetCal(){
 }
 function renderWidgetMusic(){
   const el=document.getElementById('widget-music'); if(!el) return;
-  const tr=MUSIC_TRACKS[musicTrack];
-  el.innerHTML='<div class="wg-head"><span>'+icon('music')+' Music</span></div><p class="wg-track">'+esc(tr.name)+' <span class="muted">· '+tr.wave+' · '+tr.bpm+' BPM</span></p><button class="btn small" id="wg-mu-play">'+(musicPlaying()?'Pause':'Play')+'</button> <button class="btn small ghost" id="wg-mu-open">Open Player</button>';
-  el.querySelector('#wg-mu-play').onclick=()=>{ if(musicPlaying()){ musicStop(); } else { musicStart(); } renderWidgetMusic(); };
+  const tr=previewTrack;
+  const playing=previewAudio && !previewAudio.paused && previewTrack;
+  el.innerHTML='<div class="wg-head"><span>'+icon('music')+' Music</span></div><p class="wg-track">'+esc(tr?tr.trackName:'\u2014')+' <span class="muted">· '+esc(tr?tr.artistName:'')+' · 30-sec preview</span></p><button class="btn small" id="wg-mu-play">'+(playing?'Pause':'Play')+'</button> <button class="btn small ghost" id="wg-mu-open">Open Player</button>';
+  el.querySelector('#wg-mu-play').onclick=()=>{ if(previewAudio && !previewAudio.paused){ previewAudio.pause(); } else if(previewTrack){ previewPlay(previewTrack); } renderWidgetMusic(); };
   el.querySelector('#wg-mu-open').onclick=()=>route('music');
 }
 let pingHist=[];
@@ -272,7 +283,7 @@ try{ const saved=JSON.parse(localStorage.getItem('ciago_cc')||'null'); if(saved)
 if(!localStorage.getItem('ciago_bt_v18')){ cc.bt=true; localStorage.setItem('ciago_bt_v18','1'); saveCc(); }
 function saveCc(){ localStorage.setItem('ciago_cc', JSON.stringify(cc)); }
 let battText='';
-function applyVolume(){ if(typeof musicGain!=='undefined' && musicGain) musicGain.gain.value=soundOn()?cc.volume/100:0; }
+function applyVolume(){ if(typeof previewAudio!=='undefined' && previewAudio) previewAudio.volume=soundOn()?cc.volume/100:0; }
 function applyCc(){
   cc.brightness=Math.min(100,Math.max(40,cc.brightness||100));
   const d=document.getElementById('desktop');
@@ -837,14 +848,15 @@ function wg2Paint(){
   setRing('main',main); setRing('mem',mem); setRing('bat',bat);
   const note=document.getElementById('wg2-sys-note');
   if(note){ const h=(SYSINFO&&SYSINFO.health)||[]; const up=h.filter(x=>x.status==='up').length; note.textContent='Edge '+(SYSINFO&&SYSINFO.colo?SYSINFO.colo:'\u2014')+' \u00b7 '+(SYSINFO&&SYSINFO.country?SYSINFO.country:'\u2014')+' \u00b7 '+up+'/'+h.length+' services up'; }
-  /* Music — the real player: current track, play state and progress. */
-  const tr=MUSIC_TRACKS[musicTrack];
-  const tn=document.getElementById('wg2-track'); if(tn) tn.textContent=tr.name;
-  const ts=document.getElementById('wg2-track-sub'); if(ts) ts.textContent=tr.wave+' \u00b7 '+tr.bpm+' BPM';
-  const pp=document.getElementById('wg2-pp'); if(pp) pp.textContent=musicPlaying()?'\u23f8':'\u25b6';
-  const mus=document.getElementById('wg2-mus'); if(mus) mus.classList.toggle('playing', musicPlaying());
+  /* Music — the real player: current preview track, play state and progress. */
+  const tr=previewTrack;
+  const tn=document.getElementById('wg2-track'); if(tn) tn.textContent=tr?tr.trackName:'\u2014';
+  const ts=document.getElementById('wg2-track-sub'); if(ts) ts.textContent=tr?tr.artistName+' \u00b7 30-sec preview':'';
+  const pvPlaying2=previewAudio && !previewAudio.paused && previewTrack;
+  const pp=document.getElementById('wg2-pp'); if(pp) pp.textContent=pvPlaying2?'\u23f8':'\u25b6';
+  const mus=document.getElementById('wg2-mus'); if(mus) mus.classList.toggle('playing', !!pvPlaying2);
   const prog=document.getElementById('wg2-prog');
-  if(prog){ const total=musicTotalBeats(musicTrack)*60/tr.bpm*1000; prog.style.width=Math.min(100, total>0?musicElapsed/total*100:0)+'%'; }
+  if(prog){ const frac=(previewAudio && previewAudio.duration)?previewAudio.currentTime/previewAudio.duration:0; prog.style.width=Math.min(100, frac*100)+'%'; }
 }
 function wg2PanelEl(){ return document.getElementById('widgets-panel'); }
 function wg2IsOpen(){ const p=wg2PanelEl(); return !!p && p.classList.contains('open'); }
@@ -872,7 +884,7 @@ function wg2Wire(){
     const a=e.target.closest('[data-add]');
     if(a){ wg2Hidden=wg2Hidden.filter(i=>i!==a.dataset.add); wg2SaveHidden(); wg2Render(); return; }
     const act=e.target.closest('[data-wg2]');
-    if(act){ const k=act.dataset.wg2; if(k==='pp'){ if(musicPlaying()) musicStop(); else musicStart(); } else if(k==='prev'){ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+MUSIC_TRACKS.length-1)%MUSIC_TRACKS.length; musicStart(); } else if(k==='next'){ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+1)%MUSIC_TRACKS.length; musicStart(); } wg2Paint(); return; }
+    if(act){ const k=act.dataset.wg2; if(k==='pp'){ if(previewAudio && !previewAudio.paused){ previewAudio.pause(); } else if(previewTrack){ previewPlay(previewTrack); } } else if(k==='prev'){ previewPrev(); } else if(k==='next'){ previewNext(); } wg2Paint(); return; }
     const li=e.target.closest('.wg2-tasks li');
     if(li){ const i=+li.dataset.i; if(wg2Tasks[i]){ wg2Tasks[i].done=!wg2Tasks[i].done; wg2SaveTasks(); wg2RenderTasks(); } return; }
   });
@@ -3077,32 +3089,11 @@ function openFileSearch(q){
   b.querySelector('#fs-q').oninput=render; render();
   b.querySelector('#fs-q').focus();
 }
-/* --- Music Player (WebAudio demo synth tracks) --- */
-const MUSIC_TRACKS=[
-  {name:'Boot Sequence',wave:'square',bpm:132,notes:[[523.25,1],[659.25,1],[783.99,1],[1046.5,2],[783.99,1],[659.25,1],[523.25,2]]},
-  {name:'Matrix Rain',wave:'sawtooth',bpm:110,notes:[[440,1],[415.3,1],[392,1],[329.63,2],[392,1],[440,1],[493.88,2]]},
-  {name:'Night Shift',wave:'triangle',bpm:84,notes:[[261.63,2],[329.63,2],[392,2],[523.25,2],[392,2],[329.63,2],[261.63,4]]}
-];
-let musicCtx=null, musicGain=null, musicTimer=null, musicIv=null, musicIdx=0, musicTrack=0, musicNoteStart=0, musicElapsed=0;
-function musicTotalBeats(t){ return MUSIC_TRACKS[t].notes.reduce((a,n)=>a+n[1],0); }
-function musicPlayNote(freq,beats,bpm){
-  const osc=musicCtx.createOscillator(), g=musicCtx.createGain();
-  osc.type=MUSIC_TRACKS[musicTrack].wave; osc.frequency.value=freq;
-  const dur=beats*60/bpm;
-  g.gain.setValueAtTime(0.0001,musicCtx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.25,musicCtx.currentTime+0.02);
-  g.gain.exponentialRampToValueAtTime(0.0001,musicCtx.currentTime+dur*0.95);
-  osc.connect(g); g.connect(musicGain); osc.start(); osc.stop(musicCtx.currentTime+dur);
-  return dur;
-}
-function musicSchedule(){
-  if(!musicCtx) return;
-  const t=MUSIC_TRACKS[musicTrack], note=t.notes[musicIdx%t.notes.length];
-  musicNoteStart=Date.now();
-  const dur=musicPlayNote(note[0],note[1],t.bpm);
-  musicTimer=setTimeout(()=>{ musicIdx++; musicElapsed+=dur*1000; musicSchedule(); },dur*1000);
-}
-function musicStop(){ if(musicTimer){ clearTimeout(musicTimer); musicTimer=null; } if(musicCtx) musicCtx.suspend(); paintIsland(); }
+/* --- Music (Repair 29): the WebAudio demo synth tracks are gone (user,
+   2026-12-04 16:06 IST). The only music system is the iTunes 30-second
+   preview player below (previewAudio / previewTrack / previewPlay), with
+   Dilruba Dilnasheen by Rito Riba as the default track. --- */
+const DEFAULT_TRACK={trackId:6819312875, trackName:'Dilruba Dilnasheen', artistName:'Rito Riba & Siddhant Kaushal', collectionName:'Dilfek - EP', artworkUrl100:'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/a5/61/9c/a5619ce1-804e-f099-26d0-43df477ff378/823375513346_Cover.jpg/100x100bb.jpg', previewUrl:'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/31/32/9e/31329e93-cc60-df8c-152a-28cbe31c5e57/mzaf_11876332998341388059.plus.aac.p.m4a', trackViewUrl:'https://music.apple.com/in/album/dilruba-dilnasheen/6819312748?i=6819312875&uo=4', trackTimeMillis:173138};
 /* Repair 17 — Dynamic Island (user, 2026-12-04 13:01 IST): an always-visible system pill at top centre. Idle lists the current song with "Not playing"; while playing it shows animated bars and a pause button. The play button toggles the shared music engine; clicking the island opens the Music app. */
 /* Repair 24 — Dynamic Island upgrade (user, 2026-12-04 13:42/13:44 IST): the
    demo layout from Ciago_OS___Dynamic_Island__1.html (the second file, with
@@ -3115,7 +3106,7 @@ function musicStop(){ if(musicTimer){ clearTimeout(musicTimer); musicTimer=null;
    main-thread load / JS heap / network latency only (never random); chg =
    the real Battery API; notif = the latest real notification; search = the
    real Ctrl+K spotlight list. */
-let previewAudio=null, previewTrack=null, previewIv=null;
+let previewAudio=null, previewTrack=DEFAULT_TRACK, previewIv=null, previewList=[DEFAULT_TRACK], previewIdx=0;
 const ISL_ACT={
   music:{i:'\u266a', t:()=>'Music', s:()=>'', r:()=>'', h:196},
   timer:{i:'\u23f1', t:()=>'Focus timer', s:()=>ISL_TIMER.run?'Running':'Ready', r:()=>islFmtTime(ISL_TIMER.left), h:176},
@@ -3185,20 +3176,12 @@ function islTickStart(){
 function islPaintMusic(){
   const nm=document.getElementById('di-mu-name'); if(!nm) return;
   const sb=document.getElementById('di-mu-sub'), pg=document.getElementById('di-mu-prog'), pp=document.getElementById('di-mu-play');
-  let frac=0;
-  if(previewTrack){
-    nm.textContent=previewTrack.trackName;
-    if(sb) sb.textContent=previewTrack.artistName+' \u00b7 30-sec preview';
-    frac=previewAudio&&previewAudio.duration?previewAudio.currentTime/previewAudio.duration:0;
-  } else {
-    const tr=MUSIC_TRACKS[musicTrack];
-    nm.textContent=tr.name;
-    if(sb) sb.textContent='Ciago OS \u00b7 '+tr.wave+' \u00b7 '+tr.bpm+' BPM';
-    const total=musicTotalBeats(musicTrack)*60/tr.bpm*1000;
-    frac=total>0?Math.min(1,(musicElapsed+(musicPlaying()?Date.now()-musicNoteStart:0))/total):0;
-  }
+  const t=previewTrack;
+  nm.textContent=t?t.trackName:'\u2014';
+  if(sb) sb.textContent=t?t.artistName+' \u00b7 30-sec preview':'';
+  const frac=(t && previewAudio && previewAudio.duration)?previewAudio.currentTime/previewAudio.duration:0;
   if(pg) pg.style.width=Math.round(frac*100)+'%';
-  const playing=(previewAudio && !previewAudio.paused && previewTrack)||musicPlaying();
+  const playing=previewAudio && !previewAudio.paused && previewTrack;
   if(pp) pp.textContent=playing?'\u23f8':'\u25b6';
 }
 function islPaintTimer(){
@@ -3266,9 +3249,9 @@ function islSwitch(k){
   paintIsland();
 }
 function islDoAction(a){
-  if(a==='mu-play'){ if(previewAudio && !previewAudio.paused){ previewAudio.pause(); paintIsland(); } else if(previewTrack){ previewPlay(previewTrack); } else if(musicPlaying()) musicStop(); else musicStart(); }
-  else if(a==='mu-prev'){ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+MUSIC_TRACKS.length-1)%MUSIC_TRACKS.length; musicStart(); }
-  else if(a==='mu-next'){ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+1)%MUSIC_TRACKS.length; musicStart(); }
+  if(a==='mu-play'){ if(previewAudio && !previewAudio.paused){ previewAudio.pause(); paintIsland(); } else if(previewTrack){ previewPlay(previewTrack); } }
+  else if(a==='mu-prev'){ previewPrev(); }
+  else if(a==='mu-next'){ previewNext(); }
   else if(a==='mu-open'){ islClose(); openMusic(); }
   else if(a==='tm-start'){ if(!ISL_TIMER.run && ISL_TIMER.left<=0) ISL_TIMER.left=1500; ISL_TIMER.run=!ISL_TIMER.run; islTickStart(); paintIsland(); }
   else if(a==='tm-reset'){ ISL_TIMER.run=false; ISL_TIMER.left=1500; paintIsland(); }
@@ -3293,7 +3276,7 @@ function islBatteryInit(){
 function paintIsland(){
   const isl=document.getElementById('dyn-island'); if(!isl) return;
   const pvPlaying=previewAudio && !previewAudio.paused && previewTrack;
-  const playing=pvPlaying || musicPlaying();
+  const playing=pvPlaying;
   isl.classList.toggle('playing', playing);
   isl.dataset.act=ISL_CUR;
   const ch=islClosedH();
@@ -3303,14 +3286,8 @@ function paintIsland(){
   const nm=document.getElementById('di-track');
   const st=document.getElementById('di-state');
   if(ISL_CUR==='music'){
-    if(previewTrack){
-      if(nm) nm.textContent=previewTrack.trackName;
-      if(st) st.textContent=(pvPlaying?'Playing · ':'Not playing · ')+previewTrack.artistName;
-    } else {
-      const tr=MUSIC_TRACKS[musicTrack];
-      if(nm) nm.textContent=tr.name;
-      if(st) st.textContent=playing?'Playing':'Not playing';
-    }
+    if(nm) nm.textContent=previewTrack?previewTrack.trackName:'\u2014';
+    if(st) st.textContent=previewTrack?(pvPlaying?'Playing · ':'Not playing · ')+previewTrack.artistName:'Not playing';
   } else {
     const a=ISL_ACT[ISL_CUR];
     if(nm) nm.textContent=a.t();
@@ -3323,7 +3300,7 @@ function paintIsland(){
 (function wireIsland(){
   const isl=document.getElementById('dyn-island'); if(!isl) return;
   const btn=document.getElementById('di-play');
-  if(btn) btn.addEventListener('click',e=>{ e.stopPropagation(); if(previewAudio && !previewAudio.paused){ previewAudio.pause(); paintIsland(); } else if(previewTrack){ previewPlay(previewTrack); } else if(musicPlaying()) musicStop(); else musicStart(); });
+  if(btn) btn.addEventListener('click',e=>{ e.stopPropagation(); if(previewAudio && !previewAudio.paused){ previewAudio.pause(); paintIsland(); } else if(previewTrack){ previewPlay(previewTrack); } });
   isl.addEventListener('click',e=>{
     const act=e.target.closest('[data-di-act]');
     if(act){ islDoAction(act.dataset.diAct); return; }
@@ -3348,29 +3325,24 @@ function paintIsland(){
   islBatteryInit();
 })();
 
-function musicStart(){
-  if(!soundOn()){ toast('Sound is off — turn it on in the Action Center (or the speaker icon in the tray).'); paintIsland(); return false; }
-  if(!musicCtx){ musicCtx=new (window.AudioContext||window.webkitAudioContext)(); musicGain=musicCtx.createGain(); musicGain.gain.value=soundOn()?cc.volume/100:0; musicGain.connect(musicCtx.destination); }
-  if(previewAudio && !previewAudio.paused) previewAudio.pause();
-  musicCtx.resume(); musicSchedule(); paintIsland(); return true;
-}
+/* (Repair 29) the synth engine is gone — the old player functions no longer exist. */
 /* Repair 18 — iTunes previews (user, 2026-12-04 13:08 IST): free, no key.
    Search the iTunes catalog (Indian store by default) and play 30-second
-   previews in a plain <audio> element. Previews and the synth engine are
-   mutually exclusive — starting one stops/pauses the other. */
+   previews in a plain <audio> element. The synth engine is gone
+   (Repair 29) — previews are the only music now. */
 function previewAudioEl(){
   if(previewAudio) return previewAudio;
   const a=new Audio();
   a.preload='none';
   a.volume=cc.volume/100;
-  a.addEventListener('ended',()=>{ paintIsland(); const b=document.querySelector('#mu-pv-play'); if(b) b.textContent='▶ Play preview'; });
+  a.addEventListener('ended',()=>{ paintIsland(); const b=document.querySelector('#sp-play'); if(b) b.textContent='▶'; });
   a.addEventListener('play',()=>paintIsland());
   a.addEventListener('pause',()=>paintIsland());
   previewAudio=a;
   return a;
 }
 function previewPlay(tr){
-  musicStop();
+  const i=previewList.findIndex(x=>x.trackId===tr.trackId); if(i>=0) previewIdx=i;
   const a=previewAudioEl();
   if(previewTrack && previewTrack.trackId===tr.trackId && a.getAttribute('src')){ a.play().catch(()=>{}); paintIsland(); return; }
   previewTrack=tr;
@@ -3378,25 +3350,37 @@ function previewPlay(tr){
   a.play().catch(()=>{ toast('Could not play that preview.'); });
   paintIsland();
 }
+function previewPrev(){ if(!previewList.length) return; previewIdx=(previewIdx+previewList.length-1)%previewList.length; previewPlay(previewList[previewIdx]); }
+function previewNext(){ if(!previewList.length) return; previewIdx=(previewIdx+1)%previewList.length; previewPlay(previewList[previewIdx]); }
+/* Repair 29 (user, 2026-12-04 16:06 IST): the Music app looks like Spotify
+   now — very dark #121212, green #1DB954. The synth tracks are gone; the
+   only music is the iTunes 30-second previews. The default track is
+   Dilruba Dilnasheen by Rito Riba. */
 function openMusic(){
   const win=openWindow('music','Music Player','');
   const b=win.querySelector('.win-body');
-  b.innerHTML='<h3>'+icon('music')+' Music Player</h3><p class="muted">Search real songs — 30-second previews from iTunes (free, no account). Indian store by default.</p><div class="card"><div class="mu-search"><input id="mu-q" type="search" placeholder="Search songs, artists… (e.g. Arijit Singh)" aria-label="Search songs"><button class="btn" id="mu-go">Search</button></div><div id="mu-pv" hidden><div class="mu-pv-top"><img id="mu-pv-art" src="" alt=""><div class="mu-pv-meta"><b id="mu-pv-name"></b><span id="mu-pv-artist" class="muted"></span></div><button class="btn" id="mu-pv-play">▶ Play preview</button></div><div class="progress"><i id="mu-pv-prog" style="width:0%"></i></div><p class="muted" id="mu-pv-time">0:00 / 0:30 · 30-sec preview</p></div><div id="mu-results" class="muted">Try a search above — e.g. “Arijit Singh”, “Kesariya”, “A. R. Rahman”.</div></div><h3>Demo synth tracks</h3><p class="muted">Generated in your browser with WebAudio — no real songs, no files. They still play when you are offline.</p><div class="card"><h3 id="mu-name"></h3><div class="progress"><i id="mu-prog" style="width:0%"></i></div><p class="muted" id="mu-time">0:00 / 0:00</p><p><button class="btn" id="mu-prev">⏮ Prev</button> <button class="btn" id="mu-play">▶ Play</button> <button class="btn" id="mu-next">Next ⏭</button></p><label>Volume</label><input type="range" id="mu-vol" min="0" max="100" value="80"></div><h3>Tracks</h3><div id="mu-list"></div>';
+  b.innerHTML='<div class="sp"><div class="sp-search"><input id="mu-q" type="search" placeholder="Search songs, artists… (e.g. Arijit Singh)" aria-label="Search songs"><button class="btn" id="mu-go">Search</button></div><p class="sp-note">Search real songs — 30-second previews from iTunes (free, no account). Indian store by default.</p><div class="sp-now"><img id="sp-art" src="" alt=""><div class="sp-now-meta"><b id="sp-name"></b><span id="sp-artist"></span></div><div class="sp-ctl"><button id="sp-prev" aria-label="Previous track">⏮</button><button id="sp-play" aria-label="Play or pause">▶</button><button id="sp-next" aria-label="Next track">⏭</button></div><div class="sp-prog"><i id="sp-prog" style="width:0%"></i></div><p class="sp-time" id="sp-time">0:00 / 0:30 · 30-sec preview</p><label>Volume</label><input type="range" id="sp-vol" min="0" max="100" value="80"></div><h3>Up next</h3><div id="mu-results"></div></div>';
   const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
-  const renderList=()=>{
-    b.querySelector('#mu-list').innerHTML=MUSIC_TRACKS.map((t,i)=>'<p><button class="btn small'+(i===musicTrack?'':' ghost')+'" data-t="'+i+'">'+(i===musicTrack?'▶ ':'')+esc(t.name)+' <span class="muted">· '+t.wave+' · '+t.bpm+' BPM</span></button></p>').join('');
-    b.querySelector('#mu-name').textContent=MUSIC_TRACKS[musicTrack].name;
-    b.querySelectorAll('#mu-list button').forEach(x=>x.onclick=()=>{ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=+x.dataset.t; renderList(); b.querySelector('#mu-play').textContent=musicStart()?'⏸ Pause':'▶ Play'; });
+  const paintNow=()=>{
+    const t=previewTrack; if(!t) return;
+    const art=b.querySelector('#sp-art'); if(art) art.src=(t.artworkUrl100||'').replace('100x100','600x600');
+    b.querySelector('#sp-name').textContent=t.trackName;
+    b.querySelector('#sp-artist').textContent=t.artistName+' · '+(t.collectionName||'');
+    const a=previewAudioEl();
+    const el=a.currentTime||0, tot=a.duration||30;
+    b.querySelector('#sp-prog').style.width=Math.min(100,el/tot*100)+'%';
+    b.querySelector('#sp-time').textContent=fmt(el)+' / '+fmt(tot)+' · 30-sec preview';
+    b.querySelector('#sp-play').textContent=(a.paused?'▶':'⏸');
   };
-  const totalSec=()=>musicTotalBeats(musicTrack)*60/MUSIC_TRACKS[musicTrack].bpm;
-  const upd=()=>{
-    if(!document.contains(b)){ if(musicIv) clearInterval(musicIv); return; }
-    const el=musicElapsed/1000, tot=totalSec();
-    b.querySelector('#mu-prog').style.width=Math.min(100,el/tot*100)+'%';
-    b.querySelector('#mu-time').textContent=fmt(el)+' / '+fmt(tot);
+  const renderList=(list)=>{
+    const res=b.querySelector('#mu-results');
+    res.innerHTML=list.map((t,i)=>'<div class="sp-row'+(previewTrack&&t.trackId===previewTrack.trackId?' playing':'')+'" data-i="'+i+'"><img src="'+esc(t.artworkUrl100||'')+'" alt=""><div class="sp-row-meta"><b>'+esc(t.trackName||'')+'</b><span>'+esc(t.artistName||'')+' · '+esc(t.collectionName||'')+'</span></div><span class="sp-row-dur">0:30</span><a class="sp-store" href="'+esc(t.trackViewUrl||'')+'" target="_blank" rel="noopener" title="Open in Apple Music">↗</a></div>').join('');
+    res.querySelectorAll('.sp-row').forEach(x=>x.onclick=()=>{ const t=list[+x.dataset.i]; previewPlay(t); renderList(list); paintNow(); });
   };
-  renderList(); upd();
-  if(musicIv) clearInterval(musicIv); musicIv=setInterval(upd,500);
+  renderList(previewList);
+  paintNow();
+  if(previewIv) clearInterval(previewIv);
+  previewIv=setInterval(()=>{ if(!document.contains(b)){ clearInterval(previewIv); return; } paintNow(); },250);
   const doSearch=async()=>{
     const q=b.querySelector('#mu-q').value.trim();
     const res=b.querySelector('#mu-results');
@@ -3407,36 +3391,19 @@ function openMusic(){
       if(!r.ok) throw new Error('http '+r.status);
       const d=await r.json();
       if(!d.results || !d.results.length){ res.textContent='No songs found for “'+q+'”. Try another spelling.'; return; }
-      res.innerHTML=d.results.map((t,i)=>'<div class="mu-res"><img src="'+esc(t.artworkUrl100||'')+'" alt=""><div class="mu-res-meta"><b>'+esc(t.trackName||'')+'</b><span class="muted">'+esc(t.artistName||'')+' · '+esc(t.collectionName||'')+'</span></div><button class="btn small" data-i="'+i+'">▶ Preview</button><a class="mu-store" href="'+esc(t.trackViewUrl||'')+'" target="_blank" rel="noopener" title="Open in Apple Music">↗</a></div>').join('');
-      res.querySelectorAll('button[data-i]').forEach(x=>x.onclick=()=>{ const t=d.results[+x.dataset.i]; showPreview(t); });
+      previewList=d.results; previewIdx=0;
+      renderList(previewList);
     }catch(e){ res.textContent='Could not reach iTunes — check your connection and try again.'; }
-  };
-  const showPreview=(t)=>{
-    const pv=b.querySelector('#mu-pv'); pv.hidden=false;
-    b.querySelector('#mu-pv-art').src=(t.artworkUrl100||'').replace('100x100','600x600');
-    b.querySelector('#mu-pv-name').textContent=t.trackName;
-    b.querySelector('#mu-pv-artist').textContent=t.artistName+' · '+(t.collectionName||'');
-    b.querySelector('#mu-pv-play').textContent='⏸ Pause preview';
-    previewPlay(t);
-    if(previewIv) clearInterval(previewIv);
-    previewIv=setInterval(()=>{
-      if(!document.contains(b)){ clearInterval(previewIv); return; }
-      const a=previewAudioEl();
-      const el=a.currentTime||0, tot=a.duration||30;
-      b.querySelector('#mu-pv-prog').style.width=Math.min(100,el/tot*100)+'%';
-      b.querySelector('#mu-pv-time').textContent=fmt(el)+' / '+fmt(tot)+' · 30-sec preview';
-      b.querySelector('#mu-pv-play').textContent=(a.paused?'▶ Play preview':'⏸ Pause preview');
-    },250);
   };
   b.querySelector('#mu-go').onclick=doSearch;
   b.querySelector('#mu-q').addEventListener('keydown',e=>{ if(e.key==='Enter') doSearch(); });
-  b.querySelector('#mu-pv-play').onclick=()=>{ const a=previewAudioEl(); if(!previewTrack) return; if(a.paused){ previewPlay(previewTrack); } else { a.pause(); paintIsland(); } };
-  b.querySelector('#mu-play').onclick=e=>{ if(musicTimer){ musicStop(); e.target.textContent='▶ Play'; } else if(musicStart()){ e.target.textContent='⏸ Pause'; } };
-  b.querySelector('#mu-prev').onclick=()=>{ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+MUSIC_TRACKS.length-1)%MUSIC_TRACKS.length; renderList(); b.querySelector('#mu-play').textContent=musicStart()?'⏸ Pause':'▶ Play'; };
-  b.querySelector('#mu-next').onclick=()=>{ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+1)%MUSIC_TRACKS.length; renderList(); b.querySelector('#mu-play').textContent=musicStart()?'⏸ Pause':'▶ Play'; };
-  b.querySelector('#mu-vol').value=cc.volume;
-  b.querySelector('#mu-vol').oninput=e=>{ cc.volume=+e.target.value; saveCc(); applyVolume(); if(previewAudio) previewAudio.volume=cc.volume/100; updateTray(); };
+  b.querySelector('#sp-play').onclick=()=>{ const a=previewAudioEl(); if(!previewTrack) return; if(a.paused){ previewPlay(previewTrack); } else { a.pause(); paintIsland(); } paintNow(); };
+  b.querySelector('#sp-prev').onclick=()=>{ previewPrev(); renderList(previewList); paintNow(); };
+  b.querySelector('#sp-next').onclick=()=>{ previewNext(); renderList(previewList); paintNow(); };
+  b.querySelector('#sp-vol').value=cc.volume;
+  b.querySelector('#sp-vol').oninput=e=>{ cc.volume=+e.target.value; saveCc(); applyVolume(); updateTray(); };
 }
+
 /* --- Action Center: Windows-style panel (bottom-right) --- */
 /* Not a window: a panel that drops down from the top-right tray area, like GNOME. */
 const CC_POWERS=['Performance','Balanced','Power Saver'];
@@ -3447,7 +3414,7 @@ function hideCcPanel(){ const p=ccPanelEl(); if(p){ p.style.display='none'; p.cl
 function renderCcPanel(){
   const b=ccPanelEl(); if(!b) return;
   const tile=(id,ico,label,sub,on)=>'<button class="qs-tile'+(on?' on':'')+'" data-cc="'+id+'"><span class="qs-tile-ico">'+ico+'</span><span class="qs-tile-txt"><b>'+label+'</b><i>'+esc(sub)+'</i></span></button>';
-  const tr=MUSIC_TRACKS[musicTrack];
+  const tr=previewTrack;
   b.innerHTML='<div class="ac-sec">'+notifsHTML()+'</div><div class="ac-sec"><div class="ac-sec-h">Quick settings</div>'
     +'<div class="qs-grid">'
     +tile('wifi',icon('wifi'),'Wi-Fi',cc.airplane?'Off \u2014 Airplane Mode':(cc.wifi?"Anuj's S24":'Off'),cc.wifi&&!cc.airplane)
@@ -3464,7 +3431,7 @@ function renderCcPanel(){
     +'</div>'
     +'<div class="cc-slider-row"><span>'+icon('sun')+'</span><input type="range" id="cc-bright" min="40" max="100" value="'+cc.brightness+'" aria-label="Display brightness"><span>'+icon('sun')+'</span></div>'
     +'<div class="cc-slider-row"><span>'+icon('volume')+'</span><input type="range" id="cc-vol" min="0" max="100" value="'+cc.volume+'" aria-label="Volume"><span>'+icon('volume')+'</span></div>'
-    +'<div class="qs-music"><span class="qs-mu-ico">'+icon('music')+'</span><span class="qs-mu-txt"><b>'+esc(tr.name)+'</b><i>'+tr.wave+' \u00b7 '+tr.bpm+' BPM</i></span><span class="qs-mu-btns"><button id="qs-mu-prev" aria-label="Previous track">\u23ee</button><button id="qs-mu-play" aria-label="Play or pause">'+(musicPlaying()?'\u23f8':'\u25b6')+'</button><button id="qs-mu-next" aria-label="Next track">\u23ed</button></span></div>'
+    +'<div class="qs-music"><span class="qs-mu-ico">'+icon('music')+'</span><span class="qs-mu-txt"><b>'+esc(tr?tr.trackName:'\u2014')+'</b><i>'+esc(tr?tr.artistName+' \u00b7 30-sec preview':'')+'</i></span><span class="qs-mu-btns"><button id="qs-mu-prev" aria-label="Previous track">\u23ee</button><button id="qs-mu-play" aria-label="Play or pause">'+((previewAudio && !previewAudio.paused && previewTrack)?'\u23f8':'\u25b6')+'</button><button id="qs-mu-next" aria-label="Next track">\u23ed</button></span></div>'
     +'<div class="qs-foot"><span class="cc-batt" id="cc-batt">'+(battText||icon('plug'))+'</span>'
     +'<span class="cc-top-btns"><button class="cc-round" id="cc-shot" title="Take screenshot">'+icon('camera')+'</button><button class="cc-round" id="cc-gear" title="Open Settings">'+icon('gear')+'</button>'
     +'<button class="cc-round" id="cc-lock" title="Lock screen">'+icon('lock')+'</button>'
@@ -3484,11 +3451,11 @@ function renderCcPanel(){
   const br=b.querySelector('#cc-bright');
   br.oninput=()=>{ cc.brightness=+br.value; saveCc(); applyCc(); };
   const muPlay=b.querySelector('#qs-mu-play');
-  if(muPlay) muPlay.onclick=()=>{ if(musicPlaying()){ musicStop(); } else { musicStart(); } renderCcPanel(); renderWidgetMusic(); };
+  if(muPlay) muPlay.onclick=()=>{ if(previewAudio && !previewAudio.paused){ previewAudio.pause(); } else if(previewTrack){ previewPlay(previewTrack); } renderCcPanel(); renderWidgetMusic(); };
   const muPrev=b.querySelector('#qs-mu-prev');
-  if(muPrev) muPrev.onclick=()=>{ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+MUSIC_TRACKS.length-1)%MUSIC_TRACKS.length; musicStart(); renderCcPanel(); renderWidgetMusic(); };
+  if(muPrev) muPrev.onclick=()=>{ previewPrev(); renderCcPanel(); renderWidgetMusic(); };
   const muNext=b.querySelector('#qs-mu-next');
-  if(muNext) muNext.onclick=()=>{ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+1)%MUSIC_TRACKS.length; musicStart(); renderCcPanel(); renderWidgetMusic(); };
+  if(muNext) muNext.onclick=()=>{ previewNext(); renderCcPanel(); renderWidgetMusic(); };
   b.querySelectorAll('[data-cc]').forEach(t=>t.onclick=(e)=>{ e.stopPropagation();
     const k=t.dataset.cc;
     if(k==='wifi'){ if(cc.airplane){ toast('Turn off Airplane Mode first.'); return; } cc.wifi=!cc.wifi; }

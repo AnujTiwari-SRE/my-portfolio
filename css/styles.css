@@ -1105,25 +1105,43 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 @media (max-width:1199px){ #dyn-island{min-width:240px;height:36px;top:9px} #toasts{top:60px} }
 @media (max-width:479px){ #dyn-island{min-width:0;width:min(220px,72vw);height:32px;top:8px;gap:8px;padding:0 6px 0 12px} #dyn-island .di-meta b{font-size:12px} #toasts{top:56px} }
 
-/* Repair 18 — iTunes search + previews (user, 2026-12-04 13:08 IST). */
-.mu-search{display:flex;gap:8px}
-.mu-search input{flex:1;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.25);color:var(--text);font:inherit;outline:none}
-.mu-search input:focus{border-color:rgba(34,211,238,.7);box-shadow:0 0 0 3px rgba(34,211,238,.25)}
-.mu-res{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}
-.mu-res:first-child{border-top:0}
-.mu-res img{width:48px;height:48px;border-radius:8px;object-fit:cover;flex:none}
-.mu-res-meta{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
-.mu-res-meta b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
-.mu-res-meta span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
-.mu-store{color:rgba(255,255,255,.55);text-decoration:none;font-size:15px;padding:4px}
-.mu-store:hover{color:#fff}
-.mu-pv-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-.mu-pv-top img{width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none}
-.mu-pv-meta{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
-.mu-pv-meta b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
-.mu-pv-meta span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
-#mu-pv{margin-bottom:10px}
-#mu-pv[hidden]{display:none}
+/* Repair 29 — Spotify-style Music app (user, 2026-12-04 16:06 IST): the user
+   asked for Spotify's look here — very dark #121212, Spotify green. Only the
+   Music app uses green; the rest of the site keeps our cyan Aero colours. */
+.sp{background:#121212;border-radius:16px;padding:20px;color:#fff}
+.sp-search{display:flex;gap:8px}
+.sp-search input{flex:1;min-width:0;padding:10px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font:inherit;outline:none}
+.sp-search input:focus{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
+.sp-search input::placeholder{color:rgba(255,255,255,.5)}
+.sp-search .btn{border-radius:999px;background:#1DB954;color:#000;border:0;padding:10px 18px;font-weight:700}
+.sp-search .btn:hover{background:#1ed760}
+.sp-note{color:#b3b3b3;font-size:12px;margin:10px 0 16px}
+.sp-now{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.sp-now img{width:220px;height:220px;max-width:70vw;border-radius:12px;object-fit:cover;box-shadow:0 12px 32px rgba(0,0,0,.6);background:#282828}
+.sp-now-meta b{font-size:20px;display:block}
+.sp-now-meta span{color:#b3b3b3;font-size:13px}
+.sp-ctl{display:flex;align-items:center;gap:20px;margin-top:4px}
+.sp-ctl button{background:transparent;border:0;color:#b3b3b3;font-size:18px;cursor:pointer;padding:6px}
+.sp-ctl button:hover{color:#fff}
+.sp-ctl #sp-play{width:56px;height:56px;border-radius:50%;background:#1DB954;color:#000;font-size:22px;display:flex;align-items:center;justify-content:center;padding:0}
+.sp-ctl #sp-play:hover{background:#1ed760;color:#000}
+.sp-prog{width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden}
+.sp-prog i{display:block;height:100%;background:#1DB954;width:0%}
+.sp-time{color:#b3b3b3;font-size:12px;margin:0}
+.sp-now label{color:#b3b3b3;font-size:12px}
+.sp-now input[type=range]{width:180px;accent-color:#1DB954}
+.sp h3{color:#fff;margin:18px 0 8px}
+.sp-row{display:flex;align-items:center;gap:12px;padding:8px;border-radius:8px;cursor:pointer}
+.sp-row:hover{background:rgba(255,255,255,.08)}
+.sp-row.playing{background:rgba(29,185,84,.15)}
+.sp-row.playing .sp-row-meta b{color:#1DB954}
+.sp-row img{width:48px;height:48px;border-radius:6px;object-fit:cover;flex:none;background:#282828}
+.sp-row-meta{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.sp-row-meta b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.sp-row-meta span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:#b3b3b3}
+.sp-row-dur{color:#b3b3b3;font-size:12px;flex:none}
+.sp-store{color:#b3b3b3;text-decoration:none;font-size:14px;padding:4px}
+.sp-store:hover{color:#fff}
 
 /* Repair 20: Files rebuilt to the demo layout (our Aero colours) */
 .file-layout .sidebar button{display:flex;align-items:center;gap:8px}

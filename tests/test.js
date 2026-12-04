@@ -354,20 +354,18 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     }
   });
 
-  test('Music Player: 3 demo synth tracks, WebAudio, play/pause/next/prev/volume', () => {
+  test('Music Player: iTunes previews only, Spotify look, Dilruba Dilnasheen by default (Repair 29)', () => {
     const js = read('js/app.js');
-    const m = js.match(/const MUSIC_TRACKS=(\[[\s\S]*?\]);\n/);
-    assert.ok(m, 'MUSIC_TRACKS array not found in js/app.js');
-    const tracks = new Function(`return ${m[1]}`)(); // eslint-disable-line no-new-func
-    assert.equal(tracks.length, 3, `expected 3 demo tracks, got ${tracks.length}`);
-    for (const t of tracks) {
-      assert.ok(typeof t.name === 'string' && t.name.length > 0, 'track name');
-      assert.ok(Array.isArray(t.notes) && t.notes.length > 0, `${t.name}: notes`);
-      assert.ok(typeof t.bpm === 'number' && t.bpm > 0, `${t.name}: bpm`);
+    const css = read('css/styles.css');
+    for (const gone of ['MUSIC_TRACKS', 'musicStart', 'musicStop', 'musicPlaying', 'musicTotalBeats', 'musicSchedule', 'musicCtx', 'Demo synth tracks', 'mu-list', 'mu-vol']) {
+      assert.ok(!js.includes(gone), `the synth is gone — still found: ${gone}`);
     }
-    for (const needle of ['function openMusic()', "case 'music'", 'AudioContext', 'Demo synth tracks', 'mu-play', 'mu-vol']) {
+    for (const needle of ['function openMusic()', "case 'music'", 'function previewPlay(tr){', 'previewPrev()', 'previewNext()', 'Dilruba Dilnasheen', '6819312875', 'id="mu-q"', 'id="mu-go"', 'id="mu-results"', 'id="sp-play"', 'id="sp-art"', 'Up next']) {
       assert.ok(js.includes(needle), `Music Player missing: ${needle}`);
     }
+    assert.ok(css.includes('.sp{background:#121212'), 'the Music app background is Spotify dark #121212');
+    assert.ok(css.includes('#1DB954'), 'the Music app uses Spotify green #1DB954');
+    assert.ok(css.includes('.sp-row{'), 'the track list has rows');
   });
 
   test('Control Center: quick settings DROPDOWN (bottom-right, above the taskbar), not a window', () => {
@@ -430,7 +428,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Control Center volume slider drives Music Player gain + tray icon', () => {
     const js = read('js/app.js');
-    for (const needle of ['id="cc-vol"', 'function applyVolume()', 'musicGain.gain.value=soundOn()?cc.volume/100:0', "cc.volume=+vol.value", "cc.volume=+e.target.value", 'cc.volume', "localStorage.setItem('ciago_cc'"]) {
+    for (const needle of ['id="cc-vol"', 'function applyVolume()', 'previewAudio.volume=soundOn()?cc.volume/100:0', "cc.volume=+vol.value", "cc.volume=+e.target.value", 'cc.volume', "localStorage.setItem('ciago_cc'"]) {
       assert.ok(js.includes(needle), `volume wiring missing: ${needle}`);
     }
     // Tray volume icon reflects the level (mute / low / full)
@@ -717,7 +715,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
       assert.ok(js.includes(needle), `tray/sound logic missing: ${needle}`);
     }
     // Music Player respects the sound flag
-    assert.ok(js.includes("if(!soundOn()){ toast('Sound is off"), 'musicStart must refuse to play when sound is off');
+    assert.ok(js.includes('previewAudio.volume=soundOn()?cc.volume/100:0'), 'the player volume respects the sound flag (off = muted)');
   });
 
   test('Taskbar clock pill shows the date + time (IST) next to the status', () => {
@@ -1756,11 +1754,16 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
 });
 
 describe('Aero Phase 2: toasts are transient, notify dedupes, toasts sit top-centre (Repair 17 moved them from bottom-right)', () => {
-  test('toast() never saves to the notification list (fix 2)', () => {
+  test('toast() records to the notification list (Repair 29 — the user only ever saw one notification)', () => {
     const js = read('js/app.js');
     assert.ok(js.includes('function showToastEl(n){'), 'the toast element is built by its own function');
-    assert.ok(js.includes("function toast(m){ showToastEl({title:m, body:'', icon:'bell', category:'system'}); }"), 'toast() shows a floating toast and nothing else');
-    assert.ok(!js.includes("function toast(m){ notify({title:m"), 'toast() no longer routes through notify()');
+    const toastSrc=js.slice(js.indexOf('function toast(m){'), js.indexOf('function clearNotifs()'));
+    assert.ok(toastSrc.includes('NOTIFS.unshift(n)'), 'toast() records the message in NOTIFS');
+    assert.ok(toastSrc.includes("if(!NOTIFS.some(x=>x.title+'|'+x.body===n.title+'|'+n.body))"), 'toast() dedupes by title+body');
+    assert.ok(toastSrc.includes('NOTIFS=NOTIFS.slice(0,20)'), 'toast() caps at 20');
+    assert.ok(!toastSrc.includes('islNewNotif'), 'toast() does not ping the Dynamic Island');
+    assert.ok(toastSrc.includes('showToastEl(n)'), 'toast() still shows the floating pill');
+    assert.ok(!js.includes("function toast(m){ notify({title:m"), 'toast() still does not route through notify()');
   });
   test('notify() dedupes by title+body so a repeated event is stored once (fix 2)', () => {
     const js = read('js/app.js');
@@ -2065,8 +2068,8 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(js.includes('function renderWidgetCal()'), 'the calendar widget renders the real date');
     assert.ok(js.includes('function renderWidgetMusic()'), 'the music widget renders the real track');
     assert.ok(js.includes('function tickWidgets()'), 'the monitor card ticks live every 2s');
-    assert.ok(js.includes("musicStart()"), 'the music widget plays through the real player');
-    assert.ok(js.includes("musicStop()"), 'the music widget pauses through the real player');
+    assert.ok(js.includes("previewPlay(previewTrack)"), 'the music widget plays through the preview player');
+    assert.ok(js.includes("previewAudio.pause()"), 'the music widget pauses the preview');
     assert.ok(js.includes("cal.onclick=()=>route('calendar')"), 'clicking the calendar widget opens Calendar');
     assert.ok(js.includes('Main thread'), 'the old CPU card now labels its real main-thread number');
     assert.ok(js.includes('JS heap — real'), 'the Memory widget says when its number is the real JS heap');
@@ -2954,7 +2957,7 @@ describe('Repair round 13 (user, 2026-12-04 11:52 IST): new dock layout, widgets
     assert.ok(js.includes('SYSINFO.health') && js.includes('SYSINFO.colo'), 'the System widget reads the real sysinfo fields (health + edge)');
     assert.ok(js.includes('performance.memory') && js.includes('navigator.getBattery'), 'Memory is the real JS heap share and Battery is getBattery — no invented values');
     assert.ok(js.includes("wg2Ring('main'") && js.includes('mainThreadLoad()'), 'the System widget first ring is the real main-thread load, not an edge CPU field');
-    assert.ok(js.includes('MUSIC_TRACKS[musicTrack]') && js.includes('musicPlaying()') && js.includes('musicStart()') && js.includes('musicStop()'), 'the Music widget reads the real player (track, play state, progress)');
+    assert.ok(js.includes('previewTrack.trackName') && js.includes('previewAudio') && js.includes('previewPlay(') && js.includes('previewPrev()') && js.includes('previewNext()'), 'the Music widget reads the preview player (track, play state, progress)');
     assert.ok(js.includes('wg2CalendarHTML') && js.includes("c+=' t'"), 'the calendar marks today with the t class');
     assert.ok(js.includes("localStorage.getItem('ciago-widget-tasks')") && js.includes('id="wg2-add-task"'), 'tasks persist in localStorage and can be added');
   });
@@ -3251,7 +3254,7 @@ describe('Repair round 17 (user, 2026-12-04 13:01 IST): mac-style top-centre not
     assert.ok(html.includes('id="di-track"'), 'the island shows a track name');
     assert.ok(html.includes('id="di-state"'), 'the island shows a play state');
     assert.ok(html.includes('id="di-play"'), 'the island has a play/pause button');
-    assert.ok(html.includes('>Boot Sequence<'), 'the idle island lists the first track by default');
+    assert.ok(html.includes('>Dilruba Dilnasheen<'), 'the idle island lists the default track (Dilruba Dilnasheen)');
     assert.ok(html.includes('>Not playing<'), 'the idle island says Not playing');
     const css = read('css/styles.css');
     assert.ok(css.includes('#dyn-island{position:fixed;top:10px;left:50%;transform:translateX(-50%);'), 'the island is fixed at top centre');
@@ -3260,16 +3263,17 @@ describe('Repair round 17 (user, 2026-12-04 13:01 IST): mac-style top-centre not
     assert.ok(css.includes('@media (max-width:479px){ #dyn-island{'), 'the island shrinks on phone');
     const js = read('js/app.js');
     assert.ok(js.includes('function paintIsland(){'), 'paintIsland exists');
-    assert.ok(js.includes("st.textContent=playing?'Playing':'Not playing'"), 'the island state reads Playing / Not playing');
+    assert.ok(js.includes("(pvPlaying?'Playing · ':'Not playing · ')+previewTrack.artistName"), 'the island state reads Playing / Not playing with the preview artist');
     assert.ok(js.includes("isl.classList.toggle('playing', playing)"), 'the island gains a playing class while music plays');
   });
-  test('the island follows the shared music engine (click now expands it — Repair 24)', ()=>{
+  test('the island follows the preview player (click now expands it — Repair 24)', ()=>{
     const js = read('js/app.js');
-    assert.ok(js.includes('musicCtx.resume(); musicSchedule(); paintIsland(); return true;'), 'starting music repaints the island');
-    assert.ok(js.includes('if(musicCtx) musicCtx.suspend(); paintIsland(); }'), 'stopping music repaints the island');
+    assert.ok(js.includes('function previewPlay(tr){'), 'the island plays through previewPlay');
+    assert.ok(js.includes('function previewPrev(){'), 'the island has a previous-track action');
+    assert.ok(js.includes('function previewNext(){'), 'the island has a next-track action');
     assert.ok(js.includes('clock(); updateTray(); paintIsland();'), 'the island is painted at login');
     assert.ok(js.includes("if(isl.classList.contains('open')) islClose(); else islOpen();"), 'clicking the island expands it; clicking the open pill collapses it (Repair 24)');
-    assert.ok(js.includes('if(musicPlaying()) musicStop(); else musicStart();'), 'the island play button toggles play/pause');
+    assert.ok(js.includes('else if(previewTrack){ previewPlay(previewTrack); }'), 'the island play button plays/resumes the preview');
   });
 });
 
@@ -3291,28 +3295,33 @@ describe('Repair round 18 (user, 2026-12-04 13:08 IST): iTunes search + 30-sec p
     assert.ok(js.includes('function previewPlay(tr){'), 'previewPlay exists');
     assert.ok(js.includes('const a=new Audio();'), 'previews use a plain HTML audio element');
     assert.ok(js.includes('a.src=tr.previewUrl;'), 'the preview URL is the audio source');
-    assert.ok(js.includes('function previewPlay(tr){\n  musicStop();'), 'starting a preview stops the synth engine');
-    assert.ok(js.includes('if(previewAudio && !previewAudio.paused) previewAudio.pause();'), 'starting the synth pauses a playing preview');
-    assert.ok(js.includes('id="mu-pv"'), 'the Music app has a now-playing preview card');
+    assert.ok(js.includes('function previewPlay(tr){'), 'previewPlay exists');
+    assert.ok(js.includes('previewIdx'), 'previewPlay tracks the current track in the preview list');
+    assert.ok(js.includes('if(previewAudio && !previewAudio.paused){ previewAudio.pause(); }'), 'the play button pauses a playing preview');
+    assert.ok(js.includes('id="sp-art"'), 'the Music app has a now-playing cover (Spotify style)');
   });
   test('the Dynamic Island shows the real track while a preview plays', ()=>{
     const js = read('js/app.js');
     assert.ok(js.includes('previewTrack.trackName'), 'the island shows the preview track name');
     assert.ok(js.includes('previewTrack.artistName'), 'the island shows the preview artist');
-    assert.ok(js.includes("st.textContent=playing?'Playing':'Not playing'"), 'the island still shows Playing / Not playing for the synth tracks');
+    assert.ok(js.includes("(pvPlaying?'Playing · ':'Not playing · ')+previewTrack.artistName"), 'the island shows Playing / Not playing with the preview artist');
     assert.ok(js.includes('else if(previewTrack){ previewPlay(previewTrack); }'), 'the island play button resumes the picked preview');
   });
-  test('the synth tracks stay as the offline fallback', ()=>{
+  test('the synth tracks are gone — previews are the only music (Repair 29)', ()=>{
     const js = read('js/app.js');
-    assert.ok(js.includes('const MUSIC_TRACKS=['), 'the synth tracks still exist');
-    assert.ok(js.includes('Demo synth tracks'), 'the Music app still labels the synth section');
-    assert.ok(js.includes('id="mu-list"'), 'the synth track list still exists');
+    for (const gone of ['MUSIC_TRACKS', 'musicStart', 'musicStop', 'musicPlaying', 'musicTotalBeats', 'musicSchedule', 'musicCtx', 'Demo synth tracks', 'id="mu-list"', 'id="mu-vol"', 'id="mu-name"', 'id="mu-play"', 'id="mu-prev"', 'id="mu-next"', 'id="mu-prog"', 'id="mu-time"']) {
+      assert.ok(!js.includes(gone), `the synth is gone — still found: ${gone}`);
+    }
+    assert.ok(js.includes('Dilruba Dilnasheen'), 'the default track is Dilruba Dilnasheen');
   });
-  test('search + preview styling exists', ()=>{
+  test('Spotify styling exists (Repair 29)', ()=>{
     const css = read('css/styles.css');
-    assert.ok(css.includes('.mu-search{'), 'the search row is styled');
-    assert.ok(css.includes('.mu-res{'), 'result rows are styled');
-    assert.ok(css.includes('#mu-pv[hidden]{display:none}'), 'the preview card stays hidden until a track is picked');
+    assert.ok(css.includes('.sp{background:#121212'), 'the Music app is Spotify dark #121212');
+    assert.ok(css.includes('.sp-search{'), 'the search row is styled');
+    assert.ok(css.includes('.sp-row{'), 'track rows are styled');
+    assert.ok(css.includes('.sp-now img{'), 'the large cover art is styled');
+    assert.ok(css.includes('#1DB954'), 'Spotify green is used in the Music app');
+    assert.ok(!css.includes('.mu-pv-top{'), 'the old preview card styling is gone');
   });
 });
 
@@ -3693,6 +3702,96 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(css.includes('@keyframes sd-breathe{50%{box-shadow:0 0 0 1px rgba(34,211,238,.75),0 0 30px 2px rgba(34,211,238,.6),0 0 44px 4px rgba(139,92,246,.35)}}'), 'the collapsed glow is our gradient, cyan + violet');
       assert.ok(css.includes('#side-dock-panel{position:relative;width:332px;'), 'the dock panel itself is untouched (only the opener changed)');
       assert.ok(css.includes('.sd-item{position:relative;background:transparent;border:0;padding:9px 12px 9px 10px;'), 'the dock rows are untouched');
+    });
+  });
+
+
+  // ------------------------------------------------ Repair round 29 (2026-12-04)
+  describe('Repair round 29: toasts reach the Action Center; Spotify music; synth gone; Dilruba Dilnasheen default', ()=>{
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    const html = read('index.html');
+    test('toast() records every toast in NOTIFS, deduped and capped at 20', ()=>{
+      // Runtime proof: extract the real toast() + showToastEl() and run them
+      // with stubs (same grab+eval pattern as the calendar test).
+      const fs=require('fs');
+      const src=fs.readFileSync('js/app.js','utf8');
+      const grab=(name)=>{
+        const start=src.indexOf('function '+name);
+        const brace=src.indexOf('{',start);
+        let i=brace, depth=0, j=i;
+        for(; j<src.length; j++){ if(src[j]==='{') depth++; if(src[j]==='}'){ depth--; if(depth===0){ j++; break; } } }
+        return src.slice(start,j);
+      };
+      const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+      const icon=()=>'';
+      const dndOn=()=>false;
+      let NOTIFS=[];
+      const saveNotifs=()=>{};
+      const updateBellBadge=()=>{};
+      const notifBarOpen=()=>false;
+      const renderNotifs=()=>{};
+      global.document={getElementById:()=>null};
+      try{
+        const showToastEl=eval('('+grab('showToastEl')+')');
+        const toast=eval('('+grab('toast')+')');
+        toast('Wallpaper: Mountains');
+        assert.equal(NOTIFS.length, 1, 'the first toast is recorded in NOTIFS');
+        assert.equal(NOTIFS[0].title, 'Wallpaper: Mountains');
+        toast('Wallpaper: Mountains');
+        assert.equal(NOTIFS.length, 1, 'the same toast is not recorded twice (dedupe)');
+        toast('Screenshot saved.');
+        assert.equal(NOTIFS.length, 2, 'a different toast is recorded');
+        assert.equal(NOTIFS[0].title, 'Screenshot saved.', 'newest first');
+        for(let i=0;i<25;i++) toast('Toast '+i);
+        assert.equal(NOTIFS.length, 20, 'NOTIFS is capped at 20');
+        assert.equal(NOTIFS[0].title, 'Toast 24', 'newest first after the cap');
+      } finally { delete global.document; }
+    });
+    test('toast() does not ping the Dynamic Island and notify() is unchanged', ()=>{
+      assert.ok(js.includes('function notify(o){'), 'notify() still exists');
+      assert.ok(js.includes('islNewNotif();'), 'notify() still pings the island');
+      const toastSrc=js.slice(js.indexOf('function toast(m){'), js.indexOf('function clearNotifs()'));
+      assert.ok(!toastSrc.includes('islNewNotif'), 'toast() never pings the island');
+      assert.ok(toastSrc.includes('NOTIFS.unshift(n)'), 'toast() records the message');
+      assert.ok(toastSrc.includes('NOTIFS=NOTIFS.slice(0,20)'), 'toast() caps at 20');
+    });
+    test('zero references to the synth engine anywhere in js/app.js', ()=>{
+      for (const gone of ['MUSIC_TRACKS', 'musicStart', 'musicStop', 'musicPlaying', 'musicTotalBeats', 'musicSchedule', 'musicCtx', 'musicGain', 'musicTimer', 'musicIv', 'musicIdx', 'musicTrack', 'musicNoteStart', 'musicElapsed', 'musicPlayNote', 'Demo synth tracks']) {
+        assert.ok(!js.includes(gone), `the synth is gone — still found: ${gone}`);
+      }
+      assert.ok(!js.includes('AudioContext'), 'no WebAudio synth context is created any more');
+    });
+    test('Dilruba Dilnasheen is the default preview track', ()=>{
+      assert.ok(js.includes('trackId:6819312875'), 'the default track id is 6819312875');
+      assert.ok(js.includes("trackName:'Dilruba Dilnasheen'"), 'the default track is Dilruba Dilnasheen');
+      assert.ok(js.includes("artistName:'Rito Riba & Siddhant Kaushal'"), 'the default artist is Rito Riba & Siddhant Kaushal');
+      assert.ok(js.includes('previewUrl:'), 'the default track has a preview URL');
+      assert.ok(js.includes('mzaf_11876332998341388059.plus.aac.p.m4a'), 'the preview URL is the iTunes audio asset');
+      assert.ok(js.includes('previewTrack=DEFAULT_TRACK'), 'the default track is set at boot');
+      assert.ok(js.includes('previewList=[DEFAULT_TRACK]'), 'the preview list starts with the default track');
+      assert.ok(html.includes('>Dilruba Dilnasheen<'), 'the island shows the default track before any search');
+      assert.ok(js.includes('30-sec preview'), 'the UI still says 30-sec preview honestly');
+    });
+    test('the Music app has the Spotify design markers', ()=>{
+      assert.ok(css.includes('.sp{background:#121212'), 'very dark #121212 background');
+      assert.ok(css.includes('#1DB954'), 'green #1DB954 accent');
+      assert.ok(css.includes('.sp-now img{width:220px;height:220px'), 'a large square cover art');
+      assert.ok(css.includes('.sp-ctl #sp-play{width:56px;height:56px;border-radius:50%;background:#1DB954'), 'a large circular green play button');
+      assert.ok(css.includes('.sp-prog i{'), 'a thin progress bar');
+      assert.ok(css.includes('.sp-row{'), 'a track list with rows');
+      assert.ok(css.includes('.sp-row.playing'), 'the playing row is highlighted');
+      assert.ok(js.includes('id="sp-art"'), 'the now-playing cover exists');
+      assert.ok(js.includes('Up next'), 'the track list is headed Up next');
+      assert.ok(!css.includes('#1DB954') || css.indexOf('#1DB954')>=css.indexOf('.sp{'), 'Spotify green only appears from the Music app block onward');
+    });
+    test('the island and Quick Settings show the preview track, not a synth track', ()=>{
+      assert.ok(js.includes('previewTrack.trackName'), 'the island shows the preview track name');
+      assert.ok(js.includes('previewTrack.artistName'), 'the island shows the preview artist');
+      assert.ok(js.includes('previewTrack?previewTrack.trackName'), 'the island pill shows the preview track');
+      assert.ok(js.includes("esc(tr?tr.trackName:'\\u2014')"), 'the Quick Settings card shows the preview track name');
+      assert.ok(js.includes('30-sec preview'), 'the Quick Settings card labels it a 30-sec preview');
+      assert.ok(js.includes('previewPrev()') && js.includes('previewNext()'), 'prev/next cycle the preview list');
     });
   });
 
