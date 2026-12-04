@@ -3783,7 +3783,7 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     test('the Music app has the Spotify design markers', ()=>{
       assert.ok(css.includes('.sp{background:#121212'), 'very dark #121212 background');
       assert.ok(css.includes('#1DB954'), 'green #1DB954 accent');
-      assert.ok(css.includes('.sp-now img{width:220px;height:220px'), 'a large square cover art');
+      assert.ok(css.includes('.sp-now img{width:180px;height:180px'), 'a large square cover art (Repair 35: horizontal hero)');
       assert.ok(css.includes('.sp-ctl #sp-play{width:56px;height:56px;border-radius:50%;background:#1DB954'), 'a large circular green play button');
       assert.ok(css.includes('.sp-prog i{'), 'a thin progress bar');
       assert.ok(css.includes('.sp-row{'), 'a track list with rows');
@@ -3831,8 +3831,8 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(js.includes('id="sp-bar-prog"'), 'the bar has a thin progress line');
       assert.ok(css.includes('.sp-bar{'), 'the bar is styled');
       assert.ok(css.includes('.sp-bar img{width:56px;height:56px'), 'the bar cover is 56px');
-      assert.ok(css.includes('.sp-scroll{flex:1;min-height:0;overflow-y:auto}'), 'the main content scrolls above the bar');
-      assert.ok(css.includes('color:#fff;display:flex;flex-direction:column;height:100%}'), 'the Music app is a column with the bar pinned at the bottom');
+      assert.ok(css.includes('.sp-main{flex:1;min-width:0;overflow-y:auto;padding:20px}'), 'the main area scrolls above the bar (Repair 35)');
+      assert.ok(css.includes('color:#fff;display:flex;flex-direction:column;height:100%;overflow:hidden}'), 'the Music app is a column with the bar pinned at the bottom (Repair 35)');
     });
     test('the progress shows the full song duration and seeking works', ()=>{
       assert.ok(js.includes('getDuration()'), 'the duration comes from the YouTube player');
@@ -3935,4 +3935,58 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     });
   });
 
+});
+
+// ------------------------------------------------ Repair round 35 (2026-12-04)
+describe('Repair round 35: Music app looks like the Spotify web player (sidebar + main + bottom bar)', ()=>{
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  test('the sidebar exists: brand, Home/Search nav, Your Library', ()=>{
+    assert.ok(js.includes('class="sp-side"'), 'the sidebar markup exists');
+    assert.ok(js.includes('class="sp-brand"'), 'the sidebar has a brand heading');
+    assert.ok(js.includes('data-nav="home"'), 'the sidebar has a Home nav item');
+    assert.ok(js.includes('data-nav="search"'), 'the sidebar has a Search nav item');
+    assert.ok(js.includes('Your Library'), 'the sidebar has a Your Library section');
+    assert.ok(js.includes('id="sp-lib"'), 'the library list exists');
+    assert.ok(css.includes('.sp-side{flex:none;width:220px;background:#000;'), 'the sidebar is 220px, black, fixed');
+    assert.ok(css.includes('.sp-nav-it{'), 'the nav items are styled');
+    assert.ok(css.includes('.sp-lib-row{'), 'the library rows are styled');
+  });
+  test('the main area has a greeting, the search, and a horizontal now-playing hero', ()=>{
+    assert.ok(js.includes('id="sp-greet"'), 'the greeting line exists');
+    assert.ok(js.includes("Good morning") && js.includes("Good afternoon") && js.includes("Good evening"), 'the greeting follows the hour');
+    assert.ok(js.includes('class="sp-main"'), 'the main area exists');
+    assert.ok(js.includes('class="sp-now-right"'), 'the hero has a right column for meta + controls');
+    assert.ok(css.includes('.sp-main{flex:1;min-width:0;overflow-y:auto;padding:20px}'), 'the main area scrolls and is padded');
+    assert.ok(css.includes('.sp-now{display:flex;align-items:center;gap:20px;text-align:left}'), 'the now-playing view is a horizontal hero');
+    assert.ok(css.includes('.sp-now img{width:180px;height:180px'), 'the hero art is 180px');
+  });
+  test('the volume lives in the bottom bar, not in the now-playing view', ()=>{
+    assert.ok(js.includes('class="sp-bar-vol"'), 'the bar has a volume section');
+    assert.ok(js.includes('id="sp-vol"'), 'the volume slider keeps its id');
+    assert.ok(!js.includes('<label>Volume</label>'), 'the old Volume label is gone from the now-playing view');
+    assert.ok(css.includes('.sp-bar-vol{'), 'the bar volume is styled');
+    assert.ok(css.includes('.sp-bar-vol input[type=range]{width:110px;'), 'the bar volume slider is compact');
+    assert.ok(!css.includes('.sp-now input[type=range]'), 'no volume slider styling remains in the now-playing view');
+  });
+  test('the library renders the queue and highlights the playing track', ()=>{
+    assert.ok(js.includes("b.querySelector('#sp-lib')"), 'renderList writes the library');
+    assert.ok(js.includes('sp-lib-row'), 'library rows are rendered');
+    assert.ok(js.includes("lib.querySelectorAll('.sp-lib-row')"), 'library rows are clickable');
+    assert.ok(js.includes("b.querySelectorAll('#sp-lib .sp-lib-row')"), 'paintNow highlights the playing library row');
+    assert.ok(css.includes('.sp-lib-row.playing'), 'the playing library row is highlighted');
+  });
+  test('every player id is still present and the search still uses YouTube', ()=>{
+    for (const id of ['mu-q','mu-go','mu-results','sp-art','sp-name','sp-artist','sp-prev','sp-play','sp-next','sp-prog','sp-time','sp-vol','sp-bar-art','sp-bar-name','sp-bar-artist','sp-bar-prev','sp-bar-play','sp-bar-next','sp-bar-prog']) {
+      assert.ok(js.includes('id="'+id+'"'), `the player id ${id} is still present`);
+    }
+    assert.ok(js.includes("fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=10&q='"), 'search still calls the YouTube Data API v3');
+    assert.ok(js.includes('Add your free YouTube Data API key to search'), 'the add-your-key fallback is still there');
+    assert.ok(js.includes("videoId:'2FKcnukhIfI'"), 'the default track is still Dilruba Dilnasheen');
+    assert.ok(js.includes('Full songs via YouTube — the video stays hidden, you hear the audio.'), 'the note is still there');
+  });
+  test('the sidebar hides below 560px so the player works on a phone', ()=>{
+    assert.ok(css.includes('@media (max-width:560px){.sp-side{display:none}}'), 'the sidebar hides on narrow screens');
+    assert.ok(!css.includes('.sp-scroll{'), 'the old .sp-scroll wrapper is gone');
+  });
 });

@@ -3465,7 +3465,9 @@ function ytSetVolume(v){ if(ytPlayer && ytReady) ytPlayer.setVolume(v); }
 function openMusic(){
   const win=openWindow('music','Music Player','');
   const b=win.querySelector('.win-body');
-  b.innerHTML='<div class="sp"><div class="sp-scroll"><div class="sp-search"><input id="mu-q" type="search" placeholder="Search songs, artists… (e.g. Arijit Singh)" aria-label="Search songs"><button class="btn" id="mu-go">Search</button></div><p class="sp-note">Full songs via YouTube — the video stays hidden, you hear the audio.</p><div class="sp-now"><img id="sp-art" src="" alt=""><div class="sp-now-meta"><b id="sp-name"></b><span id="sp-artist"></span></div><div class="sp-ctl"><button id="sp-prev" aria-label="Previous track">⏮</button><button id="sp-play" aria-label="Play or pause">▶</button><button id="sp-next" aria-label="Next track">⏭</button></div><div class="sp-prog"><i id="sp-prog" style="width:0%"></i></div><p class="sp-time" id="sp-time">0:00 / --:-- · Full song via YouTube</p><label>Volume</label><input type="range" id="sp-vol" min="0" max="100" value="80"></div><h3>Up next</h3><div id="mu-results"></div></div><div class="sp-bar"><div class="sp-bar-prog"><i id="sp-bar-prog" style="width:0%"></i></div><img id="sp-bar-art" src="" alt=""><div class="sp-bar-meta"><b id="sp-bar-name"></b><span id="sp-bar-artist"></span></div><div class="sp-bar-ctl"><button id="sp-bar-prev" aria-label="Previous track">⏮</button><button id="sp-bar-play" aria-label="Play or pause">▶</button><button id="sp-bar-next" aria-label="Next track">⏭</button></div></div></div>';
+  const hr=new Date().getHours();
+  const greet=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
+  b.innerHTML='<div class="sp"><div class="sp-body"><div class="sp-side"><div class="sp-brand">Music</div><div class="sp-nav"><button class="sp-nav-it" data-nav="home">Home</button><button class="sp-nav-it" data-nav="search">Search</button></div><div class="sp-lib-h">Your Library</div><div id="sp-lib"></div></div><div class="sp-main"><div class="sp-greet" id="sp-greet">'+greet+'</div><div class="sp-search"><input id="mu-q" type="search" placeholder="Search songs, artists… (e.g. Arijit Singh)" aria-label="Search songs"><button class="btn" id="mu-go">Search</button></div><p class="sp-note">Full songs via YouTube — the video stays hidden, you hear the audio.</p><div class="sp-now"><img id="sp-art" src="" alt=""><div class="sp-now-right"><div class="sp-now-meta"><b id="sp-name"></b><span id="sp-artist"></span></div><div class="sp-ctl"><button id="sp-prev" aria-label="Previous track">⏮</button><button id="sp-play" aria-label="Play or pause">▶</button><button id="sp-next" aria-label="Next track">⏭</button></div><div class="sp-prog"><i id="sp-prog" style="width:0%"></i></div><p class="sp-time" id="sp-time">0:00 / --:-- · Full song via YouTube</p></div></div><h3>Up next</h3><div id="mu-results"></div></div></div><div class="sp-bar"><div class="sp-bar-prog"><i id="sp-bar-prog" style="width:0%"></i></div><img id="sp-bar-art" src="" alt=""><div class="sp-bar-meta"><b id="sp-bar-name"></b><span id="sp-bar-artist"></span></div><div class="sp-bar-ctl"><button id="sp-bar-prev" aria-label="Previous track">⏮</button><button id="sp-bar-play" aria-label="Play or pause">▶</button><button id="sp-bar-next" aria-label="Next track">⏭</button></div><div class="sp-bar-vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 8a5 5 0 0 1 0 8M18.5 5.5a9 9 0 0 1 0 13"/></svg><input type="range" id="sp-vol" min="0" max="100" value="80" aria-label="Volume"></div></div></div>';
   const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
   const paintNow=()=>{
     const t=ytTrack; if(!t) return;
@@ -3484,11 +3486,17 @@ function openMusic(){
     b.querySelector('#sp-bar-prog').style.width=(tot>0?Math.min(100,el/tot*100):0)+'%';
     const durSpan=b.querySelector('.sp-row.playing .sp-row-dur');
     if(durSpan && t.duration) durSpan.textContent=fmt(t.duration);
+    b.querySelectorAll('#sp-lib .sp-lib-row').forEach(r=>{ const lt=ytList[+r.dataset.i]; r.classList.toggle('playing', !!(lt&&ytTrack&&lt.videoId===ytTrack.videoId)); });
   };
   const renderList=(list)=>{
     const res=b.querySelector('#mu-results');
     res.innerHTML=list.map((t,i)=>'<div class="sp-row'+(ytTrack&&t.videoId===ytTrack.videoId?' playing':'')+'" data-i="'+i+'"><img src="'+esc(t.artworkUrl100||'')+'" alt=""><div class="sp-row-meta"><b>'+esc(t.trackName||'')+'</b><span>'+esc(t.artistName||'')+' · '+esc(t.collectionName||'')+'</span></div><span class="sp-row-dur">'+(t.duration?fmt(t.duration):'—')+'</span><a class="sp-store" href="'+esc(t.trackViewUrl||'')+'" target="_blank" rel="noopener" title="Open in YouTube">↗</a></div>').join('');
     res.querySelectorAll('.sp-row').forEach(x=>x.onclick=()=>{ const t=list[+x.dataset.i]; ytPlay(t); renderList(list); paintNow(); });
+    const lib=b.querySelector('#sp-lib');
+    if(lib){
+      lib.innerHTML=list.map((t,i)=>'<div class="sp-lib-row'+(ytTrack&&t.videoId===ytTrack.videoId?' playing':'')+'" data-i="'+i+'"><img src="'+esc(t.artworkUrl100||'')+'" alt=""><div class="sp-lib-meta"><b>'+esc(t.trackName||'')+'</b><span>'+esc(t.artistName||'')+'</span></div></div>').join('');
+      lib.querySelectorAll('.sp-lib-row').forEach(x=>x.onclick=()=>{ const t=list[+x.dataset.i]; ytPlay(t); renderList(list); paintNow(); });
+    }
   };
   renderList(ytList);
   paintNow();
@@ -3522,6 +3530,10 @@ function openMusic(){
   b.querySelector('.sp-prog').onclick=e=>{ const r=e.currentTarget.getBoundingClientRect(); const f=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)); ytSeek(f); paintNow(); };
   b.querySelector('#sp-vol').value=cc.volume;
   b.querySelector('#sp-vol').oninput=e=>{ cc.volume=+e.target.value; saveCc(); applyVolume(); updateTray(); };
+  const navHome=b.querySelector('[data-nav="home"]');
+  if(navHome) navHome.onclick=()=>{ const m=b.querySelector('.sp-main'); if(m) m.scrollTop=0; };
+  const navSearch=b.querySelector('[data-nav="search"]');
+  if(navSearch) navSearch.onclick=()=>{ const q=b.querySelector('#mu-q'); if(q) q.focus(); };
 }
 
 /* --- Action Center: Windows-style panel (bottom-right) --- */
