@@ -1746,11 +1746,16 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
     assert.ok(css.includes('#taskbar-apps{display:flex;gap:4px;align-items:center;justify-content:center;justify-self:center;'), 'the app-icon row is centred in its column');
     assert.ok(css.includes('#taskbar-right{display:flex;align-items:center;gap:10px;justify-self:end;'), 'the tray/clock section is pinned to the right');
     assert.ok(html.includes('id="task-start"'), 'Start is the leftmost taskbar item');
-    assert.ok(!css.includes('max-width:1199px'), 'the old 1199px label breakpoint is gone');
+    // Repair 17 added the island's tablet sizing at 1199px; the OLD 1199px rule this
+    // test guards was the taskbar LABEL breakpoint. It is gone: the only 1199px
+    // breakpoint left is the island's, and no 1199px rule touches the taskbar.
+    const m1199 = css.split('max-width:1199px');
+    assert.equal(m1199.length - 1, 1, 'exactly one 1199px breakpoint remains');
+    assert.ok(m1199[1].includes('#dyn-island'), 'that 1199px breakpoint is the island tablet sizing, not a taskbar label rule');
   });
 });
 
-describe('Aero Phase 2: toasts are transient, notify dedupes, toasts sit bottom-right', () => {
+describe('Aero Phase 2: toasts are transient, notify dedupes, toasts sit top-centre (Repair 17 moved them from bottom-right)', () => {
   test('toast() never saves to the notification list (fix 2)', () => {
     const js = read('js/app.js');
     assert.ok(js.includes('function showToastEl(n){'), 'the toast element is built by its own function');
@@ -1764,10 +1769,11 @@ describe('Aero Phase 2: toasts are transient, notify dedupes, toasts sit bottom-
     assert.ok(js.includes('One-time dedupe of notifications stored before the fix'), 'a one-time cleanup dedupes the notifications already stored in the browser');
     assert.ok(js.includes('NOTIFS.unshift(n); NOTIFS=NOTIFS.slice(0,20); saveNotifs();'), 'a new notification is still saved');
   });
-  test('toasts sit bottom-right, above the taskbar (fix 3)', () => {
+  test('toasts sit top-centre, below the Dynamic Island (Repair 17; was bottom-right in fix 3)', () => {
     const css = read('css/styles.css');
-    assert.ok(css.includes('#toasts{position:fixed;bottom:68px;right:12px;left:auto;transform:none;'), 'the toast stack is bottom-right, above the 60px taskbar');
-    assert.ok(!css.includes('#toasts{position:fixed;top:44px;left:50%;transform:translateX(-50%)'), 'the old top-centre toast stack is gone');
+    assert.ok(css.includes('#toasts{position:fixed;top:58px;left:50%;transform:translateX(-50%);'), 'the toast stack is top-centre, below the island');
+    assert.ok(!css.includes('#toasts{position:fixed;bottom:68px;'), 'the old bottom-right toast stack is gone');
+    assert.ok(!css.includes('#toasts{position:fixed;top:44px;left:50%;transform:translateX(-50%)'), 'the old top-centre toast stack (44px, would overlap the island) is gone');
   });
   test('small-profile sheets no longer reserve space for the old top bar', () => {
     const css = read('css/styles.css');
@@ -3225,5 +3231,43 @@ describe('Repair round 16 (user, 2026-12-04 12:52 IST): widgets icon still invis
     const mq = css.split('@media (pointer: coarse){')[1];
     assert.ok(mq.includes('#side-dock-panel,#side-dock-handle{backdrop-filter:blur(8px)'), 'the dock panel and handle drop to blur(8px) on touch');
     assert.ok(css.includes('#side-dock-panel{position:relative;width:332px;'), 'the desktop dock panel rule is still there');
+  });
+});
+
+describe('Repair round 17 (user, 2026-12-04 13:01 IST): mac-style top-centre notifications + always-visible Dynamic Island', ()=>{
+  test('notification popups are mac-style cards at top centre, below the island', ()=>{
+    const css = read('css/styles.css');
+    assert.ok(css.includes('#toasts{position:fixed;top:58px;left:50%;transform:translateX(-50%);'), 'the toasts container sits at top centre');
+    assert.ok(!css.includes('#toasts{position:fixed;bottom:68px;'), 'no bottom-right toasts container remains');
+    assert.ok(css.includes('width:min(360px,92vw)}'), 'the popup is a narrow mac-like card, not full-width');
+    assert.ok(css.includes('backdrop-filter:blur(20px) saturate(1.4)'), 'the popup is frosted glass like macOS');
+    assert.ok(css.includes('@keyframes toastIn{from{opacity:0;transform:translateY(-12px)}'), 'the popup slides down from the top');
+    assert.ok(css.includes('@media (max-width:479px){ #dyn-island{'), 'the phone layout keeps the popup below the smaller island');
+  });
+  test('Dynamic Island exists, is always visible at top centre, and lists a song when idle', ()=>{
+    const html = read('index.html');
+    assert.ok(html.includes('id="dyn-island"'), 'the island element exists');
+    assert.ok(html.includes('id="di-track"'), 'the island shows a track name');
+    assert.ok(html.includes('id="di-state"'), 'the island shows a play state');
+    assert.ok(html.includes('id="di-play"'), 'the island has a play/pause button');
+    assert.ok(html.includes('>Boot Sequence<'), 'the idle island lists the first track by default');
+    assert.ok(html.includes('>Not playing<'), 'the idle island says Not playing');
+    const css = read('css/styles.css');
+    assert.ok(css.includes('#dyn-island{position:fixed;top:10px;left:50%;transform:translateX(-50%);'), 'the island is fixed at top centre');
+    assert.ok(css.includes('background:#000;border-radius:999px'), 'the island is a black pill like the iPhone island');
+    assert.ok(css.includes('@media (max-width:1199px){ #dyn-island{'), 'the island shrinks on tablet');
+    assert.ok(css.includes('@media (max-width:479px){ #dyn-island{'), 'the island shrinks on phone');
+    const js = read('js/app.js');
+    assert.ok(js.includes('function paintIsland(){'), 'paintIsland exists');
+    assert.ok(js.includes("st.textContent=playing?'Playing':'Not playing'"), 'the island state reads Playing / Not playing');
+    assert.ok(js.includes("isl.classList.toggle('playing', playing)"), 'the island gains a playing class while music plays');
+  });
+  test('the island follows the shared music engine and opens the Music app', ()=>{
+    const js = read('js/app.js');
+    assert.ok(js.includes('musicCtx.resume(); musicSchedule(); paintIsland(); return true;'), 'starting music repaints the island');
+    assert.ok(js.includes('if(musicCtx) musicCtx.suspend(); paintIsland(); }'), 'stopping music repaints the island');
+    assert.ok(js.includes('clock(); updateTray(); paintIsland();'), 'the island is painted at login');
+    assert.ok(js.includes("isl.addEventListener('click',()=>{ openMusic(); });"), 'clicking the island opens the Music app');
+    assert.ok(js.includes('if(musicPlaying()) musicStop(); else musicStart();'), 'the island play button toggles play/pause');
   });
 });

@@ -521,7 +521,7 @@ function showLock(){ $('#boot').style.display='none'; const l=$('#lock'); l.styl
   const ld=$('#login-date'); if(ld) ld.textContent=now.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',weekday:'long',day:'numeric',month:'long',year:'numeric'});
   $('#lock-greet').textContent = visits>1 ? 'Welcome back — visit #'+visits+'. Your windows, theme and hacker progress were saved on this device.' : 'First visit on this device. Your theme and progress will be saved locally.';
 }
-function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').style.display='none'; $('#desktop').classList.add('on'); clock(); updateTray();
+function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').style.display='none'; $('#desktop').classList.add('on'); clock(); updateTray(); paintIsland();
   const ts=$('#task-start'); if(ts) ts.onclick=()=>toggleAppGrid();
   const tsearch=$('#task-search'); if(tsearch) tsearch.onclick=()=>openSpotlight();
   const ck=$('#clock'); if(ck) ck.onclick=e=>{ e.stopPropagation(); hideCcPanel(); route('calendar'); };
@@ -2431,11 +2431,27 @@ function musicSchedule(){
   const dur=musicPlayNote(note[0],note[1],t.bpm);
   musicTimer=setTimeout(()=>{ musicIdx++; musicElapsed+=dur*1000; musicSchedule(); },dur*1000);
 }
-function musicStop(){ if(musicTimer){ clearTimeout(musicTimer); musicTimer=null; } if(musicCtx) musicCtx.suspend(); }
+function musicStop(){ if(musicTimer){ clearTimeout(musicTimer); musicTimer=null; } if(musicCtx) musicCtx.suspend(); paintIsland(); }
+/* Repair 17 — Dynamic Island (user, 2026-12-04 13:01 IST): an always-visible system pill at top centre. Idle lists the current song with "Not playing"; while playing it shows animated bars and a pause button. The play button toggles the shared music engine; clicking the island opens the Music app. */
+function paintIsland(){
+  const isl=document.getElementById('dyn-island'); if(!isl) return;
+  const tr=MUSIC_TRACKS[musicTrack];
+  const playing=musicPlaying();
+  isl.classList.toggle('playing', playing);
+  const nm=document.getElementById('di-track'); if(nm) nm.textContent=tr.name;
+  const st=document.getElementById('di-state'); if(st) st.textContent=playing?'Playing':'Not playing';
+  const btn=document.getElementById('di-play'); if(btn){ btn.textContent=playing?'⏸':'▶'; btn.setAttribute('aria-label', playing?'Pause':'Play'); }
+}
+(function wireIsland(){
+  const isl=document.getElementById('dyn-island'); if(!isl) return;
+  const btn=document.getElementById('di-play');
+  if(btn) btn.addEventListener('click',e=>{ e.stopPropagation(); if(musicPlaying()) musicStop(); else musicStart(); });
+  isl.addEventListener('click',()=>{ openMusic(); });
+})();
 function musicStart(){
-  if(!soundOn()){ toast('Sound is off — turn it on in the Action Center (or the speaker icon in the tray).'); return false; }
+  if(!soundOn()){ toast('Sound is off — turn it on in the Action Center (or the speaker icon in the tray).'); paintIsland(); return false; }
   if(!musicCtx){ musicCtx=new (window.AudioContext||window.webkitAudioContext)(); musicGain=musicCtx.createGain(); musicGain.gain.value=soundOn()?cc.volume/100:0; musicGain.connect(musicCtx.destination); }
-  musicCtx.resume(); musicSchedule(); return true;
+  musicCtx.resume(); musicSchedule(); paintIsland(); return true;
 }
 function openMusic(){
   const win=openWindow('music','Music Player','');
