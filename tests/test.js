@@ -354,13 +354,13 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     }
   });
 
-  test('Music Player: iTunes previews only, Spotify look, Dilruba Dilnasheen by default (Repair 29)', () => {
+  test('Music Player: full songs via YouTube, Spotify look, Dilruba Dilnasheen by default (Repair 31)', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
     for (const gone of ['MUSIC_TRACKS', 'musicStart', 'musicStop', 'musicPlaying', 'musicTotalBeats', 'musicSchedule', 'musicCtx', 'Demo synth tracks', 'mu-list', 'mu-vol']) {
       assert.ok(!js.includes(gone), `the synth is gone — still found: ${gone}`);
     }
-    for (const needle of ['function openMusic()', "case 'music'", 'function previewPlay(tr){', 'previewPrev()', 'previewNext()', 'Dilruba Dilnasheen', '6819312875', 'id="mu-q"', 'id="mu-go"', 'id="mu-results"', 'id="sp-play"', 'id="sp-art"', 'Up next']) {
+    for (const needle of ['function openMusic()', "case 'music'", 'function ytPlay(tr){', 'ytPrev()', 'ytNext()', 'Dilruba Dilnasheen', '2FKcnukhIfI', 'id="mu-q"', 'id="mu-go"', 'id="mu-results"', 'id="sp-play"', 'id="sp-art"', 'Up next', 'id="sp-bar-play"', "const YT_API_KEY=''"]) {
       assert.ok(js.includes(needle), `Music Player missing: ${needle}`);
     }
     assert.ok(css.includes('.sp{background:#121212'), 'the Music app background is Spotify dark #121212');
@@ -428,7 +428,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Control Center volume slider drives Music Player gain + tray icon', () => {
     const js = read('js/app.js');
-    for (const needle of ['id="cc-vol"', 'function applyVolume()', 'previewAudio.volume=soundOn()?cc.volume/100:0', "cc.volume=+vol.value", "cc.volume=+e.target.value", 'cc.volume', "localStorage.setItem('ciago_cc'"]) {
+    for (const needle of ['id="cc-vol"', 'function applyVolume()', 'ytSetVolume(soundOn()?cc.volume:0)', "cc.volume=+vol.value", "cc.volume=+e.target.value", 'cc.volume', "localStorage.setItem('ciago_cc'"]) {
       assert.ok(js.includes(needle), `volume wiring missing: ${needle}`);
     }
     // Tray volume icon reflects the level (mute / low / full)
@@ -715,7 +715,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
       assert.ok(js.includes(needle), `tray/sound logic missing: ${needle}`);
     }
     // Music Player respects the sound flag
-    assert.ok(js.includes('previewAudio.volume=soundOn()?cc.volume/100:0'), 'the player volume respects the sound flag (off = muted)');
+    assert.ok(js.includes('ytSetVolume(soundOn()?cc.volume:0)'), 'the player volume respects the sound flag (off = muted)');
   });
 
   test('Taskbar clock pill shows the date + time (IST) next to the status', () => {
@@ -2068,8 +2068,8 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(js.includes('function renderWidgetCal()'), 'the calendar widget renders the real date');
     assert.ok(js.includes('function renderWidgetMusic()'), 'the music widget renders the real track');
     assert.ok(js.includes('function tickWidgets()'), 'the monitor card ticks live every 2s');
-    assert.ok(js.includes("previewPlay(previewTrack)"), 'the music widget plays through the preview player');
-    assert.ok(js.includes("previewAudio.pause()"), 'the music widget pauses the preview');
+    assert.ok(js.includes("function ytPlay(tr){"), 'the music widget plays through the YouTube player');
+    assert.ok(js.includes("ytToggle(); renderWidgetMusic();"), 'the music widget toggles the YouTube player');
     assert.ok(js.includes("cal.onclick=()=>route('calendar')"), 'clicking the calendar widget opens Calendar');
     assert.ok(js.includes('Main thread'), 'the old CPU card now labels its real main-thread number');
     assert.ok(js.includes('JS heap — real'), 'the Memory widget says when its number is the real JS heap');
@@ -2957,7 +2957,7 @@ describe('Repair round 13 (user, 2026-12-04 11:52 IST): new dock layout, widgets
     assert.ok(js.includes('SYSINFO.health') && js.includes('SYSINFO.colo'), 'the System widget reads the real sysinfo fields (health + edge)');
     assert.ok(js.includes('performance.memory') && js.includes('navigator.getBattery'), 'Memory is the real JS heap share and Battery is getBattery — no invented values');
     assert.ok(js.includes("wg2Ring('main'") && js.includes('mainThreadLoad()'), 'the System widget first ring is the real main-thread load, not an edge CPU field');
-    assert.ok(js.includes('previewTrack.trackName') && js.includes('previewAudio') && js.includes('previewPlay(') && js.includes('previewPrev()') && js.includes('previewNext()'), 'the Music widget reads the preview player (track, play state, progress)');
+    assert.ok(js.includes('ytTrack.trackName') && js.includes('ytPlayer') && js.includes('ytPlay(') && js.includes('ytPrev()') && js.includes('ytNext()'), 'the Music widget reads the YouTube player (track, play state, progress)');
     assert.ok(js.includes('wg2CalendarHTML') && js.includes("c+=' t'"), 'the calendar marks today with the t class');
     assert.ok(js.includes("localStorage.getItem('ciago-widget-tasks')") && js.includes('id="wg2-add-task"'), 'tasks persist in localStorage and can be added');
   });
@@ -3263,56 +3263,58 @@ describe('Repair round 17 (user, 2026-12-04 13:01 IST): mac-style top-centre not
     assert.ok(css.includes('@media (max-width:479px){ #dyn-island{'), 'the island shrinks on phone');
     const js = read('js/app.js');
     assert.ok(js.includes('function paintIsland(){'), 'paintIsland exists');
-    assert.ok(js.includes("(pvPlaying?'Playing · ':'Not playing · ')+previewTrack.artistName"), 'the island state reads Playing / Not playing with the preview artist');
+    assert.ok(js.includes("(playing?'Playing · ':'Not playing · ')+ytTrack.artistName"), 'the island state reads Playing / Not playing with the YouTube track artist');
     assert.ok(js.includes("isl.classList.toggle('playing', playing)"), 'the island gains a playing class while music plays');
   });
   test('the island follows the preview player (click now expands it — Repair 24)', ()=>{
     const js = read('js/app.js');
-    assert.ok(js.includes('function previewPlay(tr){'), 'the island plays through previewPlay');
-    assert.ok(js.includes('function previewPrev(){'), 'the island has a previous-track action');
-    assert.ok(js.includes('function previewNext(){'), 'the island has a next-track action');
+    assert.ok(js.includes('function ytPlay(tr){'), 'the island plays through ytPlay');
+    assert.ok(js.includes('function ytPrev(){'), 'the island has a previous-track action');
+    assert.ok(js.includes('function ytNext(){'), 'the island has a next-track action');
     assert.ok(js.includes('clock(); updateTray(); paintIsland();'), 'the island is painted at login');
     assert.ok(js.includes("if(isl.classList.contains('open')) islClose(); else islOpen();"), 'clicking the island expands it; clicking the open pill collapses it (Repair 24)');
-    assert.ok(js.includes('else if(previewTrack){ previewPlay(previewTrack); }'), 'the island play button plays/resumes the preview');
+    assert.ok(js.includes('e.stopPropagation(); ytToggle();'), 'the island play button toggles the YouTube player');
   });
 });
 
-describe('Repair round 18 (user, 2026-12-04 13:08 IST): iTunes search + 30-sec previews in the Music app', ()=>{
-  test('Music app searches iTunes (Indian store, no key) and lists real songs', ()=>{
+describe('Repair round 31 (user, 2026-12-04 16:21 IST): full songs via YouTube in the Music app', ()=>{
+  test('Music app searches YouTube (free Data API key) and lists real songs', ()=>{
     const js = read('js/app.js');
     assert.ok(js.includes('id="mu-q"'), 'the Music app has a search box');
     assert.ok(js.includes('id="mu-go"'), 'the Music app has a Search button');
     assert.ok(js.includes('id="mu-results"'), 'the Music app has a results list');
-    assert.ok(js.includes("fetch('https://itunes.apple.com/search?term='"), 'search calls the iTunes Search API directly from the browser');
-    assert.ok(js.includes('media=music&entity=song&country=IN'), 'search is music-only, Indian store by default');
-    assert.ok(!js.includes('ITUNES_API_KEY'), 'no API key anywhere — the API is free and keyless');
+    assert.ok(js.includes("fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=10&q='"), 'search calls the YouTube Data API v3 (music category)');
+    assert.ok(js.includes("const YT_API_KEY=''"), 'the key starts empty — the user pastes their free key here');
+    assert.ok(js.includes('Add your free YouTube Data API key to search'), 'search shows a clear message until the key is set');
+    assert.ok(js.includes('the default song still plays in full'), 'the message says the default song still plays');
     assert.ok(js.includes("esc(t.trackName||'')"), 'results show the real track name');
     assert.ok(js.includes("esc(t.artworkUrl100||'')"), 'results show real album art');
-    assert.ok(js.includes('title="Open in Apple Music"'), 'each result links back to Apple Music');
+    assert.ok(js.includes('title="Open in YouTube"'), 'each result links back to YouTube');
   });
-  test('previews play in a plain audio element and stop the synth engine', ()=>{
+  test('full songs play through the hidden YouTube player', ()=>{
     const js = read('js/app.js');
-    assert.ok(js.includes('function previewPlay(tr){'), 'previewPlay exists');
-    assert.ok(js.includes('const a=new Audio();'), 'previews use a plain HTML audio element');
-    assert.ok(js.includes('a.src=tr.previewUrl;'), 'the preview URL is the audio source');
-    assert.ok(js.includes('function previewPlay(tr){'), 'previewPlay exists');
-    assert.ok(js.includes('previewIdx'), 'previewPlay tracks the current track in the preview list');
-    assert.ok(js.includes('if(previewAudio && !previewAudio.paused){ previewAudio.pause(); }'), 'the play button pauses a playing preview');
+    assert.ok(js.includes('function ytPlay(tr){'), 'ytPlay exists');
+    assert.ok(js.includes("tag.src='https://www.youtube.com/iframe_api'"), 'the YouTube IFrame API script is loaded lazily');
+    assert.ok(js.includes('new YT.Player('), 'a YT.Player is created');
+    assert.ok(js.includes('loadVideoById'), 'a track loads by video id');
+    assert.ok(js.includes('ytIdx'), 'ytPlay tracks the current track in the list');
+    assert.ok(js.includes('function ytToggle(){'), 'the play button toggles the YouTube player');
     assert.ok(js.includes('id="sp-art"'), 'the Music app has a now-playing cover (Spotify style)');
   });
-  test('the Dynamic Island shows the real track while a preview plays', ()=>{
+  test('the Dynamic Island shows the real track while a YouTube song plays', ()=>{
     const js = read('js/app.js');
-    assert.ok(js.includes('previewTrack.trackName'), 'the island shows the preview track name');
-    assert.ok(js.includes('previewTrack.artistName'), 'the island shows the preview artist');
-    assert.ok(js.includes("(pvPlaying?'Playing · ':'Not playing · ')+previewTrack.artistName"), 'the island shows Playing / Not playing with the preview artist');
-    assert.ok(js.includes('else if(previewTrack){ previewPlay(previewTrack); }'), 'the island play button resumes the picked preview');
+    assert.ok(js.includes('ytTrack.trackName'), 'the island shows the YouTube track name');
+    assert.ok(js.includes('ytTrack.artistName'), 'the island shows the YouTube track artist');
+    assert.ok(js.includes("(playing?'Playing · ':'Not playing · ')+ytTrack.artistName"), 'the island shows Playing / Not playing with the YouTube artist');
+    assert.ok(js.includes('e.stopPropagation(); ytToggle();'), 'the island play button toggles the YouTube player');
   });
-  test('the synth tracks are gone — previews are the only music (Repair 29)', ()=>{
+  test('the iTunes previews are gone — YouTube is the only music (Repair 31)', ()=>{
     const js = read('js/app.js');
-    for (const gone of ['MUSIC_TRACKS', 'musicStart', 'musicStop', 'musicPlaying', 'musicTotalBeats', 'musicSchedule', 'musicCtx', 'Demo synth tracks', 'id="mu-list"', 'id="mu-vol"', 'id="mu-name"', 'id="mu-play"', 'id="mu-prev"', 'id="mu-next"', 'id="mu-prog"', 'id="mu-time"']) {
-      assert.ok(!js.includes(gone), `the synth is gone — still found: ${gone}`);
+    for (const gone of ['MUSIC_TRACKS', 'musicStart', 'musicStop', 'musicPlaying', 'musicTotalBeats', 'musicSchedule', 'musicCtx', 'Demo synth tracks', 'id="mu-list"', 'id="mu-vol"', 'id="mu-name"', 'id="mu-play"', 'id="mu-prev"', 'id="mu-next"', 'id="mu-prog"', 'id="mu-time"', 'previewUrl', 'previewAudio', 'previewPlay', 'previewTrack', 'previewList', 'previewIdx', 'itunes.apple.com', '30-sec preview', '30-second preview']) {
+      assert.ok(!js.includes(gone), `the iTunes previews are gone — still found: ${gone}`);
     }
     assert.ok(js.includes('Dilruba Dilnasheen'), 'the default track is Dilruba Dilnasheen');
+    assert.ok(js.includes("videoId:'2FKcnukhIfI'"), 'the default song is the official YouTube video');
   });
   test('Spotify styling exists (Repair 29)', ()=>{
     const css = read('css/styles.css');
@@ -3573,7 +3575,7 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     });
     test('the island logic is real data only — no fake call/download, no random numbers', ()=>{
       const js = read('js/app.js');
-      const islJs = js.slice(js.indexOf('/* Repair 17'), js.indexOf('/* Repair 18'));
+      const islJs = js.slice(js.indexOf('/* Repair 17'), js.indexOf('/* Repair 31 — YouTube full songs'));
       assert.ok(!islJs.includes('Recruiter'), 'no fake recruiter call anywhere in the island code');
       assert.ok(!islJs.includes('Jio HR'), 'no fake Jio HR call anywhere in the island code');
       assert.ok(!islJs.includes('ciago-os-build.zip'), 'no fake download anywhere in the island code');
@@ -3762,16 +3764,16 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       }
       assert.ok(!js.includes('AudioContext'), 'no WebAudio synth context is created any more');
     });
-    test('Dilruba Dilnasheen is the default preview track', ()=>{
-      assert.ok(js.includes('trackId:6819312875'), 'the default track id is 6819312875');
+    test('Dilruba Dilnasheen is the default YouTube track', ()=>{
+      assert.ok(js.includes("videoId:'2FKcnukhIfI'"), 'the default video is the official YouTube video');
       assert.ok(js.includes("trackName:'Dilruba Dilnasheen'"), 'the default track is Dilruba Dilnasheen');
       assert.ok(js.includes("artistName:'Rito Riba & Siddhant Kaushal'"), 'the default artist is Rito Riba & Siddhant Kaushal');
-      assert.ok(js.includes('previewUrl:'), 'the default track has a preview URL');
-      assert.ok(js.includes('mzaf_11876332998341388059.plus.aac.p.m4a'), 'the preview URL is the iTunes audio asset');
-      assert.ok(js.includes('previewTrack=DEFAULT_TRACK'), 'the default track is set at boot');
-      assert.ok(js.includes('previewList=[DEFAULT_TRACK]'), 'the preview list starts with the default track');
+      assert.ok(js.includes("trackViewUrl:'https://www.youtube.com/watch?v=2FKcnukhIfI'"), 'the default track links to YouTube');
+      assert.ok(js.includes('ytTrack=DEFAULT_TRACK'), 'the default track is set at boot');
+      assert.ok(js.includes('ytList=[DEFAULT_TRACK]'), 'the track list starts with the default track');
       assert.ok(html.includes('>Dilruba Dilnasheen<'), 'the island shows the default track before any search');
-      assert.ok(js.includes('30-sec preview'), 'the UI still says 30-sec preview honestly');
+      assert.ok(js.includes('Full song via YouTube'), 'the UI says full song via YouTube, not 30-sec preview');
+      assert.ok(!js.includes('30-sec preview'), 'no 30-sec preview language remains');
     });
     test('the Music app has the Spotify design markers', ()=>{
       assert.ok(css.includes('.sp{background:#121212'), 'very dark #121212 background');
@@ -3785,13 +3787,67 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(js.includes('Up next'), 'the track list is headed Up next');
       assert.ok(!css.includes('#1DB954') || css.indexOf('#1DB954')>=css.indexOf('.sp{'), 'Spotify green only appears from the Music app block onward');
     });
-    test('the island and Quick Settings show the preview track, not a synth track', ()=>{
-      assert.ok(js.includes('previewTrack.trackName'), 'the island shows the preview track name');
-      assert.ok(js.includes('previewTrack.artistName'), 'the island shows the preview artist');
-      assert.ok(js.includes('previewTrack?previewTrack.trackName'), 'the island pill shows the preview track');
-      assert.ok(js.includes("esc(tr?tr.trackName:'\\u2014')"), 'the Quick Settings card shows the preview track name');
-      assert.ok(js.includes('30-sec preview'), 'the Quick Settings card labels it a 30-sec preview');
-      assert.ok(js.includes('previewPrev()') && js.includes('previewNext()'), 'prev/next cycle the preview list');
+    test('the island and Quick Settings show the YouTube track, not a synth track', ()=>{
+      assert.ok(js.includes('ytTrack.trackName'), 'the island shows the YouTube track name');
+      assert.ok(js.includes('ytTrack.artistName'), 'the island shows the YouTube track artist');
+      assert.ok(js.includes('ytTrack?ytTrack.trackName'), 'the island pill shows the YouTube track');
+      assert.ok(js.includes("esc(tr?tr.trackName:'\\u2014')"), 'the Quick Settings card shows the YouTube track name');
+      assert.ok(js.includes('Full song via YouTube'), 'the Quick Settings card labels it a full song via YouTube');
+      assert.ok(js.includes('ytPrev()') && js.includes('ytNext()'), 'prev/next cycle the YouTube list');
+    });
+  });
+
+
+  // ------------------------------------------------ Repair round 31 (2026-12-04)
+  describe('Repair round 31: full songs via the YouTube player + bottom now-playing bar', ()=>{
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    test('the YouTube player is wired (iframe_api, YT.Player, default video, empty key)', ()=>{
+      assert.ok(js.includes("tag.src='https://www.youtube.com/iframe_api'"), 'the IFrame API script is loaded');
+      assert.ok(js.includes('new YT.Player('), 'a YT.Player is created');
+      assert.ok(js.includes("videoId:'2FKcnukhIfI'"), 'the default song is the official Dilruba Dilnasheen video');
+      assert.ok(js.includes("const YT_API_KEY=''"), 'the YouTube Data API key constant exists and is empty');
+      assert.ok(js.includes('function ytPlay(tr){'), 'ytPlay exists');
+      assert.ok(js.includes('function ytToggle(){'), 'ytToggle exists');
+      assert.ok(js.includes('function ytPrev(){'), 'ytPrev exists');
+      assert.ok(js.includes('function ytNext(){'), 'ytNext exists');
+      assert.ok(js.includes('loadVideoById'), 'tracks load by video id');
+      assert.ok(js.includes('YT_ENDED'), 'the player auto-advances when a song ends');
+      assert.ok(!js.includes('previewAudio') && !js.includes('previewPlay') && !js.includes('itunes.apple.com'), 'no iTunes preview playback remains');
+    });
+    test('the bottom now-playing bar exists in the Music app', ()=>{
+      assert.ok(js.includes('class="sp-bar"'), 'the bar markup is in the Music app');
+      assert.ok(js.includes('id="sp-bar-art"'), 'the bar has a small cover');
+      assert.ok(js.includes('id="sp-bar-name"'), 'the bar shows the track name');
+      assert.ok(js.includes('id="sp-bar-artist"'), 'the bar shows the artist');
+      assert.ok(js.includes('id="sp-bar-play"'), 'the bar has a play/pause button');
+      assert.ok(js.includes('id="sp-bar-prev"'), 'the bar has a previous button');
+      assert.ok(js.includes('id="sp-bar-next"'), 'the bar has a next button');
+      assert.ok(js.includes('id="sp-bar-prog"'), 'the bar has a thin progress line');
+      assert.ok(css.includes('.sp-bar{'), 'the bar is styled');
+      assert.ok(css.includes('.sp-bar img{width:56px;height:56px'), 'the bar cover is 56px');
+      assert.ok(css.includes('.sp-scroll{flex:1;min-height:0;overflow-y:auto}'), 'the main content scrolls above the bar');
+      assert.ok(css.includes('color:#fff;display:flex;flex-direction:column;height:100%}'), 'the Music app is a column with the bar pinned at the bottom');
+    });
+    test('the progress shows the full song duration and seeking works', ()=>{
+      assert.ok(js.includes('getDuration()'), 'the duration comes from the YouTube player');
+      assert.ok(js.includes('getCurrentTime()'), 'the elapsed time comes from the YouTube player');
+      assert.ok(js.includes('function ytSeek(frac){'), 'seeking exists');
+      assert.ok(js.includes('seekTo(frac*dur, true)'), 'seeking calls the player seekTo');
+      assert.ok(js.includes("b.querySelector('.sp-prog').onclick"), 'clicking the progress bar seeks');
+      assert.ok(!js.includes('0:30'), 'no 0:30 preview duration remains in the Music app');
+    });
+    test('the island, Quick Settings and widgets show the YouTube track', ()=>{
+      assert.ok(js.includes('ytTrack.trackName'), 'the island shows the YouTube track name');
+      assert.ok(js.includes('ytTrack.artistName'), 'the island shows the YouTube track artist');
+      assert.ok(js.includes('Full song via YouTube'), 'the track is labelled a full song via YouTube');
+      assert.ok(js.includes('function ytPlaying(){'), 'a single ytPlaying() answers the play state everywhere');
+    });
+    test('search shows the clear add-your-key message while YT_API_KEY is empty', ()=>{
+      assert.ok(js.includes('Add your free YouTube Data API key to search'), 'the key message is shown');
+      assert.ok(js.includes('the default song still plays in full'), 'the message says the default song still plays');
+      assert.ok(js.includes('if(!YT_API_KEY){'), 'the search checks for the key first');
+      assert.ok(js.includes('youtube/v3/search?part=snippet&type=video&videoCategoryId=10'), 'search uses the YouTube Data API v3 music category');
     });
   });
 
