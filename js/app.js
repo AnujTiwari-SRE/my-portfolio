@@ -1710,6 +1710,7 @@ function readmeHTML(){ return '<h2>README.txt — How to use Ciago OS</h2><p><bu
 
 /* ---------- Files ---------- */
 const VFS = {
+ '/home': ['anuj'],
  '/home/anuj': ['about.txt','instruction.txt','experience.log','skills.json','stats.txt','education.txt','contact.txt','resume.md','Anuj_Resume.pdf','.flag.txt','.ssh','projects','experience','skills'],
  '/home/anuj/projects': [],
  '/home/anuj/experience': ['jio.log','microtex.log','synapsesphere.log'],
@@ -1921,6 +1922,9 @@ function feOrigDir(eff){
       if(disp===sg){ movedFull=full; break; }
     }
     if(movedFull){ orig=movedFull; continue; }
+    /* Repair 25: the segment is a real directory even though it is not listed in its parent — /home has no VFS key of its own, and Desktop is a virtual folder backed by the DESK store. Descend if the candidate path is a known directory; only an unknown path fails. */
+    const cand=feFull(orig, sg);
+    if(VFS[cand] || fileList(cand).length || cand.indexOf('/home/anuj/Desktop')===0){ orig=cand; continue; }
     return null;
   }
   return orig;

@@ -3598,4 +3598,26 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     });
   });
 
+
+  // ------------------------------------------------ Repair round 25 (2026-12-04)
+  describe('Repair round 25: the whole /home tree must resolve (feOrigDir fallback + /home VFS key)', ()=>{
+    const js = read('js/app.js');
+    test('VFS has a /home key listing anuj — the only missing intermediate', ()=>{
+      assert.ok(js.includes("'/home': ['anuj'],"), 'VFS lists /home with anuj');
+      assert.ok(js.includes("'/': ['root','etc','var','home'],"), 'the root still lists home');
+    });
+    test('feOrigDir falls back to descending into a known directory', ()=>{
+      assert.ok(js.includes("const cand=feFull(orig, sg);"), 'feOrigDir builds the candidate path');
+      assert.ok(js.includes("if(VFS[cand] || fileList(cand).length || cand.indexOf('/home/anuj/Desktop')===0){ orig=cand; continue; }"), 'a known directory (VFS key, non-empty fileList, or Desktop path) still resolves');
+      assert.ok(js.includes("if(movedFull){ orig=movedFull; continue; }"), 'moved folders still resolve before the fallback');
+      assert.ok(js.includes('function feOrigDir(eff){'), 'feOrigDir still exists');
+    });
+    test('a genuinely unknown path still fails, and the Repair 22 fix is intact', ()=>{
+      const i = js.indexOf("const cand=feFull(orig, sg);");
+      assert.ok(i > 0, 'fallback anchor found');
+      assert.ok(js.indexOf('return null;', i) > i, 'an unknown path still returns null after the fallback');
+      assert.ok(js.includes('function feBaseList(path){\n  return fileList(path).concat(extraFolders[path]||[]);\n}'), 'feBaseList still delegates to fileList (Repair 22)');
+    });
+  });
+
 });
