@@ -3118,12 +3118,12 @@ const DEFAULT_TRACK={videoId:'2FKcnukhIfI', trackName:'Dilruba Dilnasheen', arti
    real Ctrl+K spotlight list. */
 let ytTrack=DEFAULT_TRACK, ytList=[DEFAULT_TRACK], ytIdx=0, ytIv=null;
 const ISL_ACT={
-  music:{i:'\u266a', t:()=>'Music', s:()=>'', r:()=>'', h:196},
-  timer:{i:'\u23f1', t:()=>'Focus timer', s:()=>ISL_TIMER.run?'Running':'Ready', r:()=>islFmtTime(ISL_TIMER.left), h:176},
-  sys:{i:'\u25c9', t:()=>'System', s:()=>'Main thread \u00b7 heap \u00b7 latency', r:()=>'', h:176},
-  chg:{i:'\u26a1', t:()=>'Charging', s:()=>ISL_BATT.charging?'Power connected':'On battery', r:()=>ISL_BATT.level==null?'\u2014':Math.round(ISL_BATT.level*100)+'%', h:126},
-  notif:{i:'\u2709', t:()=>'New notification', s:()=>NOTIFS.length?(NOTIF_APP[NOTIFS[0].category]||'Ciago OS'):'No notifications', r:()=>NOTIFS.length?'1':'', h:156},
-  search:{i:'\u2315', t:()=>'Search', s:()=>'Apps, files, commands', r:()=>'', h:306}
+  music:{i:'\u266a', t:()=>'Music', s:()=>'', r:()=>'', h:202},
+  timer:{i:'\u23f1', t:()=>'Focus timer', s:()=>ISL_TIMER.run?'Running':'Ready', r:()=>islFmtTime(ISL_TIMER.left), h:182},
+  sys:{i:'\u25c9', t:()=>'System', s:()=>'Main thread \u00b7 heap \u00b7 latency', r:()=>'', h:182},
+  chg:{i:'\u26a1', t:()=>'Charging', s:()=>ISL_BATT.charging?'Power connected':'On battery', r:()=>ISL_BATT.level==null?'\u2014':Math.round(ISL_BATT.level*100)+'%', h:132},
+  notif:{i:'\u2709', t:()=>'New notification', s:()=>NOTIFS.length?(NOTIF_APP[NOTIFS[0].category]||'Ciago OS'):'No notifications', r:()=>NOTIFS.length?'1':'', h:162},
+  search:{i:'\u2315', t:()=>'Search', s:()=>'Apps, files, commands', r:()=>'', h:312}
 };
 let ISL_CUR='music', ISL_LIVE=['music','sys'], ISL_OPEN=false, ISL_HIDE_T=null, ISL_TICK=null;
 const ISL_TIMER={left:1500, run:false};

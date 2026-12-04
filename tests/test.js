@@ -1586,6 +1586,7 @@ describe('Step 3 — video wallpapers + Guestbook alignment', () => {
   test('notification list scrolls with a hidden scrollbar (user, 2026-11-29)', () => {
     const css = read('css/styles.css');
     assert.ok(css.includes('.notif-list{') && css.includes('overflow-y:auto'), 'notification list stays scrollable');
+    assert.ok(css.includes('max-height:300px'), 'the list only scrolls when there are more notifications than fit');
     assert.ok(css.includes('scrollbar-width:none'), 'scrollbar hidden in Firefox');
     assert.ok(css.includes('.notif-list::-webkit-scrollbar{display:none'), 'scrollbar hidden in Chrome/Safari/Edge');
   });
@@ -3636,7 +3637,7 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
   describe('Repair round 26: the expanded island must not be empty (music activity needs r)', ()=>{
     const js = read('js/app.js');
     test('every island activity defines i, t, s, r and h — music included', ()=>{
-      assert.ok(js.includes("music:{i:'\\u266a', t:()=>'Music', s:()=>'', r:()=>'', h:196},"), 'music has i/t/s/r/h like every other activity (Repair 28: pane heights grew 6px for the extra body padding)');
+      assert.ok(js.includes("music:{i:'\\u266a', t:()=>'Music', s:()=>'', r:()=>'', h:202},"), 'music has i/t/s/r/h like every other activity (Repair 32: pane heights grew 6px again for the extra body padding)');
       for (const k of ['timer','sys','chg','notif','search']) {
         assert.ok(js.includes(k+':{i:'), k+' activity is still defined in ISL_ACT');
       }
@@ -3689,13 +3690,13 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(css.includes('border-radius:26px'), 'the demo-copy expand radius from Repair 27 is still there');
     });
     test('the island children have a little more padding, and the panes grew to fit', ()=>{
-      assert.ok(css.includes('#dyn-island .di-pill{position:absolute;left:0;right:0;top:0;height:40px;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px}'), 'the pill has a little more side padding');
-      assert.ok(css.includes('#dyn-island .di-body{position:absolute;left:0;right:0;top:40px;padding:6px 20px 20px;'), 'the body has a little more padding');
-      assert.ok(js.includes('h:196'), 'music pane grew 6px');
-      assert.ok(js.includes('h:176'), 'timer/sys panes grew 6px');
-      assert.ok(js.includes('h:126'), 'charging pane grew 6px');
-      assert.ok(js.includes('h:156'), 'notification pane grew 6px');
-      assert.ok(js.includes('h:306'), 'search pane grew 6px');
+      assert.ok(css.includes('#dyn-island .di-pill{position:absolute;left:0;right:0;top:0;height:40px;display:flex;align-items:center;gap:10px;padding:0 12px 0 18px}'), 'the pill has a little more side padding (Repair 32)');
+      assert.ok(css.includes('#dyn-island .di-body{position:absolute;left:0;right:0;top:40px;padding:10px 20px 22px;'), 'the body has a little more padding (Repair 32)');
+      assert.ok(js.includes('h:202'), 'music pane grew 6px (Repair 32)');
+      assert.ok(js.includes('h:182'), 'timer/sys panes grew 6px (Repair 32)');
+      assert.ok(js.includes('h:132'), 'charging pane grew 6px (Repair 32)');
+      assert.ok(js.includes('h:162'), 'notification pane grew 6px (Repair 32)');
+      assert.ok(js.includes('h:312'), 'search pane grew 6px (Repair 32)');
     });
     test('the dock opener is refactored — translucent, gradient border, cyan, roomier', ()=>{
       assert.ok(css.includes('#side-dock-handle{position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);width:36px;height:132px;'), 'the opener is 36px wide now, so the label and chevron have proper padding');
@@ -3848,6 +3849,42 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(js.includes('the default song still plays in full'), 'the message says the default song still plays');
       assert.ok(js.includes('if(!YT_API_KEY){'), 'the search checks for the key first');
       assert.ok(js.includes('youtube/v3/search?part=snippet&type=video&videoCategoryId=10'), 'search uses the YouTube Data API v3 music category');
+    });
+  });
+
+  // ------------------------------------------------ Repair round 32 (2026-12-04)
+  describe('Repair round 32: island padding fixed (notification scrollbar left alone)', ()=>{
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    test('the pill subtitle stays on one line with an ellipsis, like the title', ()=>{
+      assert.ok(css.includes('#dyn-island .di-meta span{font-size:11px;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'), 'the subtitle truncates with ... instead of wrapping to a second line');
+      assert.ok(css.includes('#dyn-island .di-meta b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'), 'the title still has the same ellipsis rule');
+      assert.ok(css.includes('#dyn-island .di-pill{position:absolute;left:0;right:0;top:0;height:40px;display:flex;align-items:center;gap:10px;padding:0 12px 0 18px}'), 'the pill has a touch more horizontal breathing room');
+    });
+    test('the expanded pane body has more padding (10px 20px 22px)', ()=>{
+      assert.ok(css.includes('#dyn-island .di-body{position:absolute;left:0;right:0;top:40px;padding:10px 20px 22px;'), 'the body clears the pill above it and the bottom edge');
+      assert.ok(!css.includes('#dyn-island .di-body{position:absolute;left:0;right:0;top:40px;padding:6px 20px 20px;'), 'the old tight body padding is gone');
+      assert.ok(css.includes('#dyn-island{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9400;display:block;overflow:hidden;min-width:280px;max-width:92vw;height:40px;background:rgba(35,38,51,.72);'), 'the island itself is untouched — same size, same glass');
+      assert.ok(css.includes('#dyn-island.open{width:430px;max-width:94vw;border-radius:32px;cursor:default}'), 'the open size and radius are untouched');
+    });
+    test('all six ISL_ACT pane heights grew by 6px for the extra body padding', ()=>{
+      assert.ok(js.includes('h:202'), 'music 196 -> 202');
+      assert.ok(js.includes('h:182'), 'timer/sys 176 -> 182');
+      assert.ok(js.includes('h:132'), 'charging 126 -> 132');
+      assert.ok(js.includes('h:162'), 'notification 156 -> 162');
+      assert.ok(js.includes('h:312'), 'search 306 -> 312');
+      assert.ok(!js.includes('h:196'), 'no old music height remains');
+      assert.ok(!js.includes('h:306'), 'no old search height remains');
+    });
+    test('the notification list is left alone — it already scrolls (user, 2026-12-04 16:34 IST)', ()=>{
+      const i = css.indexOf('.notif-list{');
+      assert.ok(i >= 0, 'the .notif-list rule exists');
+      const rule = css.slice(i, css.indexOf('}', i));
+      assert.ok(rule.includes('overflow-y:auto'), 'the list still scrolls vertically');
+      assert.ok(rule.includes('max-height:300px'), 'the list only scrolls when it overflows');
+      assert.ok(rule.includes('scrollbar-width:none'), 'the scrollbar stays hidden, as it was');
+      assert.ok(css.includes('.notif-list::-webkit-scrollbar{display:none;width:0;height:0}'), 'the hidden WebKit scrollbar is unchanged');
+      assert.ok(!css.includes('.notif-list::-webkit-scrollbar{width:4px}'), 'no thin custom scrollbar was added');
     });
   });
 

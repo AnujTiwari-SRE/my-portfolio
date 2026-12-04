@@ -1049,7 +1049,7 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 #dyn-island.open{width:430px;max-width:94vw;border-radius:32px;cursor:default}
 #dyn-island.pulse{animation:di-pop .5s}
 @keyframes di-pop{40%{transform:translateX(-50%) scale(1.07)}}
-#dyn-island .di-pill{position:absolute;left:0;right:0;top:0;height:40px;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px}
+#dyn-island .di-pill{position:absolute;left:0;right:0;top:0;height:40px;display:flex;align-items:center;gap:10px;padding:0 12px 0 18px}
 #dyn-island .di-glyph{display:none;width:18px;height:18px;flex:none;font-size:15px;line-height:18px;text-align:center}
 #dyn-island .di-note{width:18px;height:18px;flex:none}
 #dyn-island .di-eq{display:none;align-items:flex-end;gap:2px;height:16px;flex:none}
@@ -1065,13 +1065,13 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 #dyn-island:not([data-act="music"]) #di-play{display:none}
 #dyn-island .di-meta{display:flex;flex-direction:column;min-width:0;line-height:1.15}
 #dyn-island .di-meta b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#dyn-island .di-meta span{font-size:11px;color:rgba(255,255,255,.6)}
+#dyn-island .di-meta span{font-size:11px;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #dyn-island #di-r{display:none;font-size:12px;font-weight:700;color:#22d3ee;font-variant-numeric:tabular-nums;flex:none}
 #dyn-island:not([data-act="music"]) #di-r{display:block}
 #dyn-island #di-play{flex:none;width:26px;height:26px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 #dyn-island #di-play:hover{background:rgba(34,211,238,.35)}
 @keyframes di-eq{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1)}}
-#dyn-island .di-body{position:absolute;left:0;right:0;top:40px;padding:6px 20px 20px;opacity:0;pointer-events:none;transition:opacity .25s}
+#dyn-island .di-body{position:absolute;left:0;right:0;top:40px;padding:10px 20px 22px;opacity:0;pointer-events:none;transition:opacity .25s}
 #dyn-island.open .di-body{opacity:1;pointer-events:auto;transition-delay:.2s}
 #dyn-island .di-pane{display:none}
 #dyn-island .di-pane.on{display:block}
