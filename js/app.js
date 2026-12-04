@@ -3094,10 +3094,12 @@ function openFileSearch(q){
    official YouTube IFrame Player API below (ytPlayer / ytTrack / ytPlay),
    with Dilruba Dilnasheen by Rito Riba as the default track. --- */
 /* Repair 31 — the YouTube Data API key (user, 2026-12-04 16:21 IST): the user
-   creates a free YouTube Data API key in Google Cloud Console and pastes it
-   here. Search shows a clear message until it is set; the default song
-   still plays in full without it. */
-const YT_API_KEY='';
+   created a free YouTube Data API key in Google Cloud Console and pasted it
+   here (2026-12-04 16:42 IST). Search now works. The key is a public
+   browser key, restricted by HTTP referrer to this site, so it is safe to
+   embed. If the key is ever empty again, search shows a clear message and
+   the default song still plays in full without it. */
+const YT_API_KEY='AIzaSyA3eCUYCDUt6tBpDuml89W9jz-t2hoOq1A';
 /* Default track: Dilruba Dilnasheen, official YouTube video 2FKcnukhIfI
    (verified live via YouTube oEmbed 2026-12-04). The cover art is the
    iTunes artwork (600x600 variant used in the player). duration is in

@@ -360,7 +360,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     for (const gone of ['MUSIC_TRACKS', 'musicStart', 'musicStop', 'musicPlaying', 'musicTotalBeats', 'musicSchedule', 'musicCtx', 'Demo synth tracks', 'mu-list', 'mu-vol']) {
       assert.ok(!js.includes(gone), `the synth is gone — still found: ${gone}`);
     }
-    for (const needle of ['function openMusic()', "case 'music'", 'function ytPlay(tr){', 'ytPrev()', 'ytNext()', 'Dilruba Dilnasheen', '2FKcnukhIfI', 'id="mu-q"', 'id="mu-go"', 'id="mu-results"', 'id="sp-play"', 'id="sp-art"', 'Up next', 'id="sp-bar-play"', "const YT_API_KEY=''"]) {
+    for (const needle of ['function openMusic()', "case 'music'", 'function ytPlay(tr){', 'ytPrev()', 'ytNext()', 'Dilruba Dilnasheen', '2FKcnukhIfI', 'id="mu-q"', 'id="mu-go"', 'id="mu-results"', 'id="sp-play"', 'id="sp-art"', 'Up next', 'id="sp-bar-play"', "const YT_API_KEY='AIza"]) {
       assert.ok(js.includes(needle), `Music Player missing: ${needle}`);
     }
     assert.ok(css.includes('.sp{background:#121212'), 'the Music app background is Spotify dark #121212');
@@ -3285,7 +3285,8 @@ describe('Repair round 31 (user, 2026-12-04 16:21 IST): full songs via YouTube i
     assert.ok(js.includes('id="mu-go"'), 'the Music app has a Search button');
     assert.ok(js.includes('id="mu-results"'), 'the Music app has a results list');
     assert.ok(js.includes("fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=10&q='"), 'search calls the YouTube Data API v3 (music category)');
-    assert.ok(js.includes("const YT_API_KEY=''"), 'the key starts empty — the user pastes their free key here');
+    assert.ok(js.includes("const YT_API_KEY='AIza"), 'the key is set (Repair 33)');
+    assert.ok(!js.includes("const YT_API_KEY=''"), 'the key is no longer empty');
     assert.ok(js.includes('Add your free YouTube Data API key to search'), 'search shows a clear message until the key is set');
     assert.ok(js.includes('the default song still plays in full'), 'the message says the default song still plays');
     assert.ok(js.includes("esc(t.trackName||'')"), 'results show the real track name');
@@ -3803,11 +3804,11 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
   describe('Repair round 31: full songs via the YouTube player + bottom now-playing bar', ()=>{
     const js = read('js/app.js');
     const css = read('css/styles.css');
-    test('the YouTube player is wired (iframe_api, YT.Player, default video, empty key)', ()=>{
+    test('the YouTube player is wired (iframe_api, YT.Player, default video, key set)', ()=>{
       assert.ok(js.includes("tag.src='https://www.youtube.com/iframe_api'"), 'the IFrame API script is loaded');
       assert.ok(js.includes('new YT.Player('), 'a YT.Player is created');
       assert.ok(js.includes("videoId:'2FKcnukhIfI'"), 'the default song is the official Dilruba Dilnasheen video');
-      assert.ok(js.includes("const YT_API_KEY=''"), 'the YouTube Data API key constant exists and is empty');
+      assert.ok(js.includes("const YT_API_KEY='AIza"), 'the key is set (Repair 33)');
       assert.ok(js.includes('function ytPlay(tr){'), 'ytPlay exists');
       assert.ok(js.includes('function ytToggle(){'), 'ytToggle exists');
       assert.ok(js.includes('function ytPrev(){'), 'ytPrev exists');
@@ -3844,7 +3845,7 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(js.includes('Full song via YouTube'), 'the track is labelled a full song via YouTube');
       assert.ok(js.includes('function ytPlaying(){'), 'a single ytPlaying() answers the play state everywhere');
     });
-    test('search shows the clear add-your-key message while YT_API_KEY is empty', ()=>{
+    test('search still has the clear add-your-key fallback if YT_API_KEY is ever empty', ()=>{
       assert.ok(js.includes('Add your free YouTube Data API key to search'), 'the key message is shown');
       assert.ok(js.includes('the default song still plays in full'), 'the message says the default song still plays');
       assert.ok(js.includes('if(!YT_API_KEY){'), 'the search checks for the key first');
