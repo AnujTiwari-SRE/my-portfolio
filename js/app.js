@@ -1896,8 +1896,7 @@ function feFolderSVG(name){
 const feState={names:{}, gone:{}, moved:{}, trash:[]};
 function feFull(path, name){ return (path==='/'?'':path)+'/'+name; }
 function feBaseList(path){
-  if(path.indexOf('/home/anuj/Desktop')===0) return deskList(path);
-  return (VFS[path]||[]).concat(extraFolders[path]||[]);
+  return fileList(path).concat(extraFolders[path]||[]);
 }
 /* Resolve an EFFECTIVE (display) path back to the original VFS path,
    segment by segment, so renamed/moved folders still resolve. */

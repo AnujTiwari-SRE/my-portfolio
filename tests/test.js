@@ -3489,4 +3489,25 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     });
   });
 
+
+  // ------------------------------------------------ Repair round 22 (2026-12-04)
+  describe('Repair round 22: Projects folder must not show empty (feBaseList must use fileList)', ()=>{
+    const js = read('js/app.js');
+    test('feBaseList delegates to fileList instead of reading VFS directly', ()=>{
+      assert.ok(js.includes('function feBaseList(path){\n  return fileList(path).concat(extraFolders[path]||[]);\n}'), 'feBaseList returns fileList(path) + extraFolders');
+      assert.ok(!js.includes("function feBaseList(path){\n  if(path.indexOf('/home/anuj/Desktop')===0) return deskList(path);"), 'the old VFS-direct feBaseList is gone');
+    });
+    test('fileList still owns every special case feBaseList needs', ()=>{
+      assert.ok(js.includes("if(path==='/home/anuj/projects') return D.projects.map(p=>p.slug+'.md');"), 'Projects resolves to the 8 project .md files via fileList');
+      assert.ok(js.includes("if(path==='/home/anuj/.ssh') return SSH_KEYS?['id_'+SSH_KEYS.type, 'id_'+SSH_KEYS.type+'.pub']:[];"), '.ssh still resolves via fileList');
+      assert.ok(js.includes("if(path.indexOf('/home/anuj/Desktop')===0) return deskList(path);"), 'Desktop still resolves via fileList');
+      assert.ok(js.includes("return VFS[path]||[];"), 'plain VFS paths still resolve via fileList');
+    });
+    test('the Projects placeholder key is still empty — fileList is the only source of its files', ()=>{
+      assert.ok(js.includes("'/home/anuj/projects': [],"), 'VFS still holds Projects as an empty placeholder (isDirItem only)');
+      assert.ok(js.includes('function feItems(effPath){'), 'feItems still builds from feBaseList');
+      assert.ok(js.includes('for(const n of feBaseList(orig)){'), 'feItems iterates feBaseList, so the fix flows into every folder view, search and sort');
+    });
+  });
+
 });
