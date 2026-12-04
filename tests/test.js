@@ -1558,7 +1558,9 @@ describe('Step 3 — video wallpapers + Guestbook alignment', () => {
     const js = read('js/app.js');
     assert.ok(js.includes("document.addEventListener('visibilitychange', maybePlayVideo);"), 'pause on tab hidden');
     assert.ok(js.includes("matchMedia('(prefers-reduced-motion: reduce)')"), 'reduced-motion check');
-    assert.ok(js.includes("function videoShouldPlay(){ return isVideoBg(bgSettings.style) && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches; }"), 'play guard combines both conditions');
+    assert.ok(js.includes("if(!isVideoBg(bgSettings.style) || document.hidden) return false;"), 'play guard still requires a video background and a visible tab');
+    assert.ok(js.includes("if(matchMedia('(prefers-reduced-motion: reduce)').matches) return false;"), 'play guard still respects reduced motion');
+    assert.ok(js.includes("if(bgSettings.style!=='video-custom' && matchMedia('(pointer: coarse)').matches) return false;"), 'Repair 19: live video wallpapers stay paused on their poster still on phones (custom URLs exempt — no poster)');
   });
   test('worker serves .webm/.mp4 with the right MIME type', () => {
     const w = read('scripts/kv-worker.js');
@@ -1771,7 +1773,7 @@ describe('Aero Phase 2: toasts are transient, notify dedupes, toasts sit top-cen
   });
   test('toasts sit top-centre, below the Dynamic Island (Repair 17; was bottom-right in fix 3)', () => {
     const css = read('css/styles.css');
-    assert.ok(css.includes('#toasts{position:fixed;top:58px;left:50%;transform:translateX(-50%);'), 'the toast stack is top-centre, below the island');
+    assert.ok(css.includes('#toasts{position:fixed;top:64px;left:50%;transform:translateX(-50%);'), 'the toast stack is top-centre, below the island (Repair 19: 64px so the slide-in clears it)');
     assert.ok(!css.includes('#toasts{position:fixed;bottom:68px;'), 'the old bottom-right toast stack is gone');
     assert.ok(!css.includes('#toasts{position:fixed;top:44px;left:50%;transform:translateX(-50%)'), 'the old top-centre toast stack (44px, would overlap the island) is gone');
   });
@@ -3237,7 +3239,7 @@ describe('Repair round 16 (user, 2026-12-04 12:52 IST): widgets icon still invis
 describe('Repair round 17 (user, 2026-12-04 13:01 IST): mac-style top-centre notifications + always-visible Dynamic Island', ()=>{
   test('notification popups are mac-style cards at top centre, below the island', ()=>{
     const css = read('css/styles.css');
-    assert.ok(css.includes('#toasts{position:fixed;top:58px;left:50%;transform:translateX(-50%);'), 'the toasts container sits at top centre');
+    assert.ok(css.includes('#toasts{position:fixed;top:64px;left:50%;transform:translateX(-50%);'), 'the toasts container sits at top centre (Repair 19: 64px so the slide-in clears the island)');
     assert.ok(!css.includes('#toasts{position:fixed;bottom:68px;'), 'no bottom-right toasts container remains');
     assert.ok(css.includes('width:min(360px,92vw)}'), 'the popup is a narrow mac-like card, not full-width');
     assert.ok(css.includes('backdrop-filter:blur(20px) saturate(1.4)'), 'the popup is frosted glass like macOS');
@@ -3269,5 +3271,76 @@ describe('Repair round 17 (user, 2026-12-04 13:01 IST): mac-style top-centre not
     assert.ok(js.includes('clock(); updateTray(); paintIsland();'), 'the island is painted at login');
     assert.ok(js.includes("isl.addEventListener('click',()=>{ openMusic(); });"), 'clicking the island opens the Music app');
     assert.ok(js.includes('if(musicPlaying()) musicStop(); else musicStart();'), 'the island play button toggles play/pause');
+  });
+});
+
+describe('Repair round 18 (user, 2026-12-04 13:08 IST): iTunes search + 30-sec previews in the Music app', ()=>{
+  test('Music app searches iTunes (Indian store, no key) and lists real songs', ()=>{
+    const js = read('js/app.js');
+    assert.ok(js.includes('id="mu-q"'), 'the Music app has a search box');
+    assert.ok(js.includes('id="mu-go"'), 'the Music app has a Search button');
+    assert.ok(js.includes('id="mu-results"'), 'the Music app has a results list');
+    assert.ok(js.includes("fetch('https://itunes.apple.com/search?term='"), 'search calls the iTunes Search API directly from the browser');
+    assert.ok(js.includes('media=music&entity=song&country=IN'), 'search is music-only, Indian store by default');
+    assert.ok(!js.includes('ITUNES_API_KEY'), 'no API key anywhere — the API is free and keyless');
+    assert.ok(js.includes("esc(t.trackName||'')"), 'results show the real track name');
+    assert.ok(js.includes("esc(t.artworkUrl100||'')"), 'results show real album art');
+    assert.ok(js.includes('title="Open in Apple Music"'), 'each result links back to Apple Music');
+  });
+  test('previews play in a plain audio element and stop the synth engine', ()=>{
+    const js = read('js/app.js');
+    assert.ok(js.includes('function previewPlay(tr){'), 'previewPlay exists');
+    assert.ok(js.includes('const a=new Audio();'), 'previews use a plain HTML audio element');
+    assert.ok(js.includes('a.src=tr.previewUrl;'), 'the preview URL is the audio source');
+    assert.ok(js.includes('function previewPlay(tr){\n  musicStop();'), 'starting a preview stops the synth engine');
+    assert.ok(js.includes('if(previewAudio && !previewAudio.paused) previewAudio.pause();'), 'starting the synth pauses a playing preview');
+    assert.ok(js.includes('id="mu-pv"'), 'the Music app has a now-playing preview card');
+  });
+  test('the Dynamic Island shows the real track while a preview plays', ()=>{
+    const js = read('js/app.js');
+    assert.ok(js.includes('previewTrack.trackName'), 'the island shows the preview track name');
+    assert.ok(js.includes('previewTrack.artistName'), 'the island shows the preview artist');
+    assert.ok(js.includes("st.textContent=playing?'Playing':'Not playing'"), 'the island still shows Playing / Not playing for the synth tracks');
+    assert.ok(js.includes('else if(previewTrack){ previewPlay(previewTrack); }'), 'the island play button resumes the picked preview');
+  });
+  test('the synth tracks stay as the offline fallback', ()=>{
+    const js = read('js/app.js');
+    assert.ok(js.includes('const MUSIC_TRACKS=['), 'the synth tracks still exist');
+    assert.ok(js.includes('Demo synth tracks'), 'the Music app still labels the synth section');
+    assert.ok(js.includes('id="mu-list"'), 'the synth track list still exists');
+  });
+  test('search + preview styling exists', ()=>{
+    const css = read('css/styles.css');
+    assert.ok(css.includes('.mu-search{'), 'the search row is styled');
+    assert.ok(css.includes('.mu-res{'), 'result rows are styled');
+    assert.ok(css.includes('#mu-pv[hidden]{display:none}'), 'the preview card stays hidden until a track is picked');
+  });
+});
+
+describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide with the island; lag still not fixed', ()=>{
+  test('toasts clear the island even at the start of the slide-in animation', ()=>{
+    const css = read('css/styles.css');
+    // Toast animation starts at translateY(-12px), so the toast's top edge is
+    // 12px above its resting position for the first frames. Clearance math:
+    // desktop island bottom 10+40=50px, toast rest 64px, animation start 52px;
+    // tablet island bottom 9+36=45px, toast rest 60px, animation start 48px;
+    // phone island bottom 8+32=40px, toast rest 56px, animation start 44px.
+    assert.ok(css.includes('#toasts{position:fixed;top:64px;'), 'desktop toasts rest at 64px');
+    assert.ok(css.includes("@media (max-width:1199px){ #dyn-island{min-width:240px;height:36px;top:9px} #toasts{top:60px} }"), 'tablet toasts rest at 60px');
+    assert.ok(css.includes('#toasts{top:56px}'), 'phone toasts rest at 56px');
+    assert.ok(css.includes('@keyframes toastIn{from{opacity:0;transform:translateY(-12px)}'), 'the slide-in still starts 12px above the resting position');
+    assert.ok(css.includes('#dyn-island{position:fixed;top:10px;'), 'the island still sits at 10px on desktop');
+  });
+  test('phone startup no longer prefetches the other video wallpapers', ()=>{
+    const js = read('js/app.js');
+    assert.ok(js.includes("if(window.matchMedia('(pointer: coarse)').matches) return; /* Repair 19"), 'prefetch returns early on coarse pointers');
+    assert.ok(js.includes('Object.values(VIDEO_PRESETS).forEach'), 'desktop prefetch of the other videos still exists');
+    assert.ok(js.includes('prefetchVideoWallpapers();'), 'the prefetch still runs when entering the OS');
+  });
+  test('live video wallpapers are still on phones, motion on desktop', ()=>{
+    const js = read('js/app.js');
+    assert.ok(js.includes("function videoShouldPlay(){"), 'the play guard still exists');
+    assert.ok(js.includes("if(bgSettings.style!=='video-custom' && matchMedia('(pointer: coarse)').matches) return false;"), 'preset live wallpapers pause on coarse pointers');
+    assert.ok(js.includes('v.poster=videoPosterFor(bgSettings.style);'), 'the poster still is set when a video wallpaper is applied');
   });
 });
