@@ -3255,7 +3255,7 @@ describe('Repair round 17 (user, 2026-12-04 13:01 IST): mac-style top-centre not
     assert.ok(html.includes('>Not playing<'), 'the idle island says Not playing');
     const css = read('css/styles.css');
     assert.ok(css.includes('#dyn-island{position:fixed;top:10px;left:50%;transform:translateX(-50%);'), 'the island is fixed at top centre');
-    assert.ok(css.includes('background:#000;border-radius:999px'), 'the island is a black pill like the iPhone island');
+    assert.ok(css.includes('background:#000;border-radius:26px'), 'the island is a black pill like the iPhone island (Repair 27: the closed radius is the demo\'s 26px, so the expand animation grows as a rounded rectangle instead of a giant oval — a 26px radius on the 40px pill still renders as a pill)');
     assert.ok(css.includes('@media (max-width:1199px){ #dyn-island{'), 'the island shrinks on tablet');
     assert.ok(css.includes('@media (max-width:479px){ #dyn-island{'), 'the island shrinks on phone');
     const js = read('js/app.js');
@@ -3637,6 +3637,31 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       const j = js.indexOf('islPaintPane();', i);
       assert.ok(j > i, 'islPaintPane() still runs after the right-value line, so the panes and dots get built');
       assert.ok(js.includes("['music','timer','sys','chg','notif','search'].forEach(k=>{ const p=document.getElementById('di-pane-'+k); if(p) p.classList.toggle('on', k===ISL_CUR); });"), 'the pane toggle is intact');
+    });
+  });
+
+
+  // ------------------------------------------------ Repair round 27 (2026-12-04)
+  describe('Repair round 27: island animation copies the demo, Hidden button looks + works like the demo', ()=>{
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    test('the island expands like the demo — closed border-radius is 26px, not 999px', ()=>{
+      assert.ok(css.includes('border-radius:26px;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.5)'), 'the closed island uses the demo\'s 26px radius, so it grows as a rounded rectangle instead of a giant oval');
+      assert.ok(!css.includes('border-radius:999px;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.5)'), 'the 999px closed radius is gone');
+      assert.ok(css.includes('#dyn-island.open{width:430px;max-width:94vw;border-radius:32px;cursor:default}'), 'the open radius is still 32px');
+      assert.ok(css.includes('transition:width .5s cubic-bezier(.2,1.2,.3,1),height .5s cubic-bezier(.2,1.2,.3,1),border-radius .5s'), 'the demo\'s spring transition is still there');
+    });
+    test('the Hidden button looks like the demo\'s — eye icon, transparent, accent when on', ()=>{
+      assert.ok(js.includes('<button class="fe-hidden-btn" data-cmd="hidden" aria-pressed="false">'), 'the Hidden button uses the demo-like fe-hidden-btn class');
+      assert.ok(js.includes('\\uD83D\\uDC41 Hidden</button>'), 'the Hidden button carries the demo\'s eye icon (as an escape, so the pictograph test still passes)');
+      assert.ok(css.includes('.fe-hidden-btn{padding:6px 10px;border-radius:8px;border:0;background:transparent'), 'the Hidden button is transparent like the demo\'s .ab');
+      assert.ok(css.includes('.fe-hidden-btn:hover{background:rgba(255,255,255,.07);color:#22d3ee}'), 'hover uses our accent');
+      assert.ok(css.includes('.fe-hidden-btn.on{color:#22d3ee}'), 'the active state turns our accent, like the demo turning its accent on');
+    });
+    test('the Hidden toggle actually filters dot-files in feComputeItems', ()=>{
+      assert.ok(js.includes("if(!isTrash && !win._feShowH) items=items.filter(en=>!en.name.startsWith('.'));"), 'feComputeItems drops dot-named items when Hidden is off');
+      assert.ok(js.includes("hidBtn.onclick=()=>{ win._feShowH=!win._feShowH; feRenderItems(win, path); };"), 'the button still toggles the window flag and re-renders');
+      assert.ok(js.includes("{label:(win._feShowH?'Hide':'Show')+' hidden files', fn:()=>{ win._feShowH=!win._feShowH; feRenderItems(win, path); }},"), 'the context-menu Show/Hide entry toggles the same flag');
     });
   });
 

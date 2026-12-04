@@ -46,6 +46,10 @@ button{font:inherit;cursor:pointer}
 .btn.ghost{background:transparent;color:var(--green2);border:1px solid var(--green)}
 .btn.ghost:hover{background:color-mix(in srgb,var(--green) 12%,transparent)}
 .btn.small{padding:6px 10px;font-size:12px;margin-top:0}
+/* Repair 27 — Hidden button looks like the demo's .ab button (eye + Hidden, transparent, accent when on). */
+.fe-hidden-btn{padding:6px 10px;border-radius:8px;border:0;background:transparent;color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+.fe-hidden-btn:hover{background:rgba(255,255,255,.07);color:#22d3ee}
+.fe-hidden-btn.on{color:#22d3ee}
 #desktop{display:none;height:100vh;flex-direction:column;position:relative;z-index:2}
 #desktop.on{display:flex}
 .tb-left{display:flex;align-items:center;gap:2px;min-width:0;flex:1}
@@ -1037,7 +1041,7 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
    panes for music / timer / sys / charging / notification / search, dots +
    ArrowLeft/Right to switch, Escape / click-outside to close, pulse on a
    new activity. The call + download panes are dropped (fake). */
-#dyn-island{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9400;display:block;overflow:hidden;min-width:280px;max-width:92vw;height:40px;background:#000;border-radius:999px;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.5);cursor:pointer;user-select:none;transition:width .5s cubic-bezier(.2,1.2,.3,1),height .5s cubic-bezier(.2,1.2,.3,1),border-radius .5s}
+#dyn-island{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9400;display:block;overflow:hidden;min-width:280px;max-width:92vw;height:40px;background:#000;border-radius:26px;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.5);cursor:pointer;user-select:none;transition:width .5s cubic-bezier(.2,1.2,.3,1),height .5s cubic-bezier(.2,1.2,.3,1),border-radius .5s}
 #dyn-island::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:conic-gradient(from var(--a,0deg),rgba(255,255,255,.1) 0 60%,#22d3ee 82%,#8b5cf6 94%,rgba(255,255,255,.1));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:di-spin 5s linear infinite;pointer-events:none;z-index:2}
 @property --a{syntax:"<angle>";initial-value:0deg;inherits:false}
 @keyframes di-spin{to{--a:360deg}}

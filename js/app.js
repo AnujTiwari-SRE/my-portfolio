@@ -2014,6 +2014,7 @@ function feComputeItems(win, path){
   else if(isTrash && q) items=feState.trash.filter(t=>t.name.toLowerCase().includes(q.toLowerCase())).map(t=>({name:t.name, orig:t.orig, origPath:t.origPath, dir:t.dir, full:t.full, effParent:'trash', trash:true}));
   else if(q) items=feSearch(isThisPC?'/home/anuj':path, q.toLowerCase());
   else items=feItems(path).map(en=>{ en.effParent=path; return en; });
+  if(!isTrash && !win._feShowH) items=items.filter(en=>!en.name.startsWith('.'));
   if(!(isThisPC && !q)) items=feSortItems(items, win._feSort||'n', win._feDir||1);
   items.forEach(en=>{ if(!en.nav) en.nav=(en.effParent||path)+'/'+en.name; });
   win._feItems=items;
@@ -2404,7 +2405,7 @@ function renderFilesBody(win, path){
     + '<div class="fe-cmdbar">'
     + '<select id="fe-sort" aria-label="Sort by"><option value="n">Sort: Name</option><option value="m">Modified</option><option value="s">Size</option><option value="k">Kind</option></select>'
     + '<button class="btn small" data-cmd="dir" title="Sort direction">↕</button>'
-    + '<button class="btn small" data-cmd="hidden" aria-pressed="false">Hidden</button>'
+    + '<button class="fe-hidden-btn" data-cmd="hidden" aria-pressed="false">\uD83D\uDC41 Hidden</button>'
     + '<span class="fe-cmdsp"></span>'
     + '<button class="btn small" data-cmd="new">'+icon('folder')+' New Folder</button>'
     + '<button class="btn small" data-cmd="share">'+icon('code')+' Share</button>'
