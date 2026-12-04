@@ -64,6 +64,89 @@ async function fetchSysinfo(force){
   try{ const r=await fetch('/api/os/sysinfo'); if(!r.ok) throw 0; SYSINFO=await r.json(); SYSINFO_T=Date.now(); }catch(e){ SYSINFO=SYSINFO||{colo:null,country:null,health:[],github:{}}; }
   return SYSINFO;
 }
+/* ---------- Real device numbers (Repair 14) ----------
+   A browser cannot see system CPU/RAM/disk or per-process usage, and this
+   site must work for any visitor on any device/OS with nothing to install
+   (user, 2026-12-04 12:10 IST: no local agent, ever). Every number here is
+   measured from browser/edge APIs; where an API is missing the caller shows
+   "—" instead of inventing a number. */
+function mtlLoadFromGaps(gaps){
+  let total=0, excess=0;
+  for(const g of gaps){ if(!(g>0)) continue; total+=g; excess+=Math.max(0, g-16.7); }
+  if(total<=0) return 0;
+  return Math.min(100, Math.round(excess/total*100));
+}
+const MTL={gaps:[], last:0, started:false};
+function mtlFrame(now){
+  if(MTL.last){ const gap=now-MTL.last; if(gap>0 && gap<5000){ MTL.gaps.push(gap); if(MTL.gaps.length>120) MTL.gaps.shift(); } }
+  MTL.last=now;
+  if(typeof requestAnimationFrame!=='undefined') MTL.raf=requestAnimationFrame(mtlFrame);
+}
+function mainThreadLoad(){
+  if(typeof requestAnimationFrame==='undefined' || typeof performance==='undefined') return 0;
+  if(!MTL.started){ MTL.started=true; MTL.raf=requestAnimationFrame(mtlFrame); return 0; }
+  if(typeof document!=='undefined' && document.hidden) return 0;
+  if(MTL.last && performance.now()-MTL.last>2000) return 0;
+  return mtlLoadFromGaps(MTL.gaps);
+}
+function jsHeapInfo(){
+  if(typeof performance==='undefined' || !performance.memory) return null;
+  const m=performance.memory;
+  return {pct:Math.round(m.usedJSHeapSize/m.jsHeapSizeLimit*100), usedMB:Math.round(m.usedJSHeapSize/1048576), totalMB:Math.round(m.totalJSHeapSize/1048576), limitMB:Math.round(m.jsHeapSizeLimit/1048576)};
+}
+let deviceBattery=null, deviceBatteryTried=false;
+function getBatteryInfo(){
+  if(deviceBatteryTried) return Promise.resolve(deviceBattery);
+  deviceBatteryTried=true;
+  if(typeof navigator==='undefined' || !navigator.getBattery) return Promise.resolve(null);
+  return navigator.getBattery().then(b=>{ deviceBattery=b; return b; }).catch(()=>null);
+}
+let deviceStorage=null, deviceStorageT=0;
+async function getStorageInfo(){
+  if(deviceStorage && Date.now()-deviceStorageT<30000) return deviceStorage;
+  if(typeof navigator==='undefined' || !navigator.storage || !navigator.storage.estimate) return null;
+  try{ const e=await navigator.storage.estimate(); deviceStorage={used:e.usage||0, quota:e.quota||0}; deviceStorageT=Date.now(); return deviceStorage; }catch(err){ return null; }
+}
+let netLatencyMs=null, netLatencyT=0;
+async function measureLatency(){
+  if(netLatencyMs!=null && Date.now()-netLatencyT<5000) return netLatencyMs;
+  if(typeof fetch==='undefined' || typeof performance==='undefined') return netLatencyMs;
+  try{ const t0=performance.now(); await fetch('/api/os/ip',{cache:'no-store'}); netLatencyMs=Math.round(performance.now()-t0); netLatencyT=Date.now(); }catch(e){}
+  return netLatencyMs;
+}
+function netConnInfo(){
+  if(typeof navigator==='undefined' || !navigator.connection) return null;
+  const c=navigator.connection;
+  return {type:c.effectiveType||null, downlink:(typeof c.downlink==='number'?c.downlink:null), rtt:(typeof c.rtt==='number'?c.rtt:null)};
+}
+function fmtAgo(ms){
+  if(!(ms>=0)) return '\u2014';
+  const s=Math.floor(ms/1000);
+  if(s<60) return s+'s';
+  const m=Math.floor(s/60);
+  if(m<60) return m+'m '+String(s%60).padStart(2,'0')+'s';
+  const h=Math.floor(m/60);
+  return h+'h '+String(m%60).padStart(2,'0')+'m';
+}
+function fmtBytes(bytes){
+  if(!(bytes>=0)) return '\u2014';
+  if(bytes>=1073741824) return (bytes/1073741824).toFixed(1)+' GB';
+  if(bytes>=1048576) return Math.round(bytes/1048576)+' MB';
+  if(bytes>=1024) return Math.round(bytes/1024)+' KB';
+  return bytes+' B';
+}
+function winStatus(id){
+  const el=windows[id]; if(!el) return '\u2014';
+  if(el.style.display==='none') return 'Minimized';
+  if(el.classList.contains('max')) return 'Maximized';
+  if(typeof focusedWin!=='undefined' && focusedWin===id) return 'Focused';
+  return 'Running';
+}
+function winSize(id){
+  const el=windows[id]; if(!el) return '\u2014';
+  const w=el.offsetWidth, h=el.offsetHeight;
+  return (w>0&&h>0)?(w+'\u00d7'+h):'\u2014';
+}
 let WALL_LAST=Date.now();
 async function wallPoll(){
   try{ const r=await fetch('/api/os/wall?since='+WALL_LAST); const d=await r.json();
@@ -83,8 +166,8 @@ function renderConky(sys, ping){
   const upCount=health.filter(h=>h.status==='up').length;
   lastSys=sys;
   const spark=netSparkSVG();
-  el.innerHTML='<div class="wg-head"><span>'+icon('gauge')+' CPU</span></div><div class="wg-big"><b id="ck-cpu-v">…</b></div><div class="sys-bar"><i id="ck-cpu" style="width:0%"></i></div><p class="wg-note">Simulated in-browser</p>';
-  const mem=document.getElementById('wg-mem'); if(mem) mem.innerHTML='<div class="wg-head"><span>'+icon('gauge')+' Memory</span></div><div class="wg-big"><b id="ck-ram-v">…</b></div><div class="sys-bar"><i id="ck-ram" style="width:0%"></i></div><p class="wg-note">'+(performance.memory?'JS heap — real':'Simulated')+'</p>';
+  el.innerHTML='<div class="wg-head"><span>'+icon('gauge')+' CPU</span></div><div class="wg-big"><b id="ck-cpu-v">…</b></div><div class="sys-bar"><i id="ck-cpu" style="width:0%"></i></div><p class="wg-note">Main thread \u2014 real</p>';
+  const mem=document.getElementById('wg-mem'); if(mem) mem.innerHTML='<div class="wg-head"><span>'+icon('gauge')+' Memory</span></div><div class="wg-big"><b id="ck-ram-v">…</b></div><div class="sys-bar"><i id="ck-ram" style="width:0%"></i></div><p class="wg-note">'+(performance.memory?'JS heap — real':'Not available in this browser')+'</p>';
   const net=document.getElementById('wg-net'); if(net) net.innerHTML='<div class="wg-head"><span>'+icon('activity')+' Network</span></div>'+spark+'<p class="wg-note">Edge '+esc(sys&&sys.colo?sys.colo:'—')+' · '+esc(sys&&sys.country?sys.country:'—')+' · '+(ping==null?'…':ping+' ms')+'</p>';
   const gpu=document.getElementById('wg-gpu'); if(gpu) renderGpuCard(); if(!gpuLoading) loadGpuInfo();
   const cal=document.getElementById('widget-cal'); if(cal){ cal.onclick=()=>route('calendar'); cal.onkeydown=e=>{ if(e.key==='Enter') route('calendar'); }; }
@@ -113,7 +196,6 @@ function renderWidgetMusic(){
   el.querySelector('#wg-mu-play').onclick=()=>{ if(musicPlaying()){ musicStop(); } else { musicStart(); } renderWidgetMusic(); };
   el.querySelector('#wg-mu-open').onclick=()=>route('music');
 }
-let wgCpu=32;
 let pingHist=[];
 let lastSys=null, wgTickN=0;
 function netSparkSVG(){
@@ -158,14 +240,12 @@ function loadGpuInfo(){
 }
 function tickWidgets(){
   const col=document.getElementById('widgets'); if(!col || col.style.display==='none') return;
-  wgCpu=Math.max(5,Math.min(92,wgCpu+(Math.random()-0.5)*18));
-  let ram;
-  if(performance.memory){ ram=Math.round(performance.memory.usedJSHeapSize/performance.memory.jsHeapSizeLimit*100); }
-  else { ram=Math.max(20,Math.min(85,45+Math.round(Math.sin(Date.now()/9000)*15))); }
+  const main=mainThreadLoad();
+  const heap=jsHeapInfo();
   const c=document.getElementById('ck-cpu'), cv=document.getElementById('ck-cpu-v');
-  if(c) c.style.width=wgCpu+'%'; if(cv) cv.textContent=Math.round(wgCpu)+'%';
+  if(c) c.style.width=main+'%'; if(cv) cv.textContent=main+'%';
   const r=document.getElementById('ck-ram'), rv=document.getElementById('ck-ram-v');
-  if(r) r.style.width=ram+'%'; if(rv) rv.textContent=ram+'%';
+  if(r) r.style.width=(heap?heap.pct:0)+'%'; if(rv) rv.textContent=heap?heap.pct+'%':'\u2014';
   if(++wgTickN%5===0){ const t0=performance.now(); fetch('/api/os/ip',{cache:'no-store'}).then(()=>{ const p=Math.round(performance.now()-t0); pingHist.push(p); if(pingHist.length>30) pingHist.shift(); const net=document.getElementById('wg-net'); if(net){ const sv=net.querySelector('.wg-spark'); if(sv) sv.outerHTML=netSparkSVG(); const nt=net.querySelector('.wg-note'); if(nt&&lastSys) nt.textContent='Edge '+(lastSys.colo||'—')+' · '+(lastSys.country||'—')+' · '+p+' ms'; } }).catch(()=>{}); }
 }
 function renderWidgets(){ renderWidgetCal(); renderWidgetMusic(); refreshConky(); }
@@ -285,7 +365,7 @@ const AERO_GRAD={
  doc:['#FFFFFF','#CBD5E1']
 };
 const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc',widgets:'grid'};
-const APP_ICON_IMG={files:'icons/mac/finder.png',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/mac/spotify.png',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/mac/chatgpt.png',search:'icons/mac/raycast.png'};
+const APP_ICON_IMG={files:'icons/mac/finder.png',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/mac/spotify.png',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/mac/chatgpt.png',search:'icons/mac/raycast.png',widgets:'icons/win/widgets.png'};
 function aeroIcon(id){ const img=APP_ICON_IMG[id]; if(img) return '<span class="aero-ico aero-img"><img src="'+img+'" alt="" draggable="false"></span>'; const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='doc'||id==='resume')?'#2563EB':'#fff'; const gl=icon(AERO_GLYPH[id]||'grid'); const g24=gl.includes('viewBox="0 0 24 24"'); return '<span class="aero-ico'+(g24?' aero-g24':'')+'" style="--g1:'+g[0]+';--g2:'+g[1]+';color:'+ink+'">'+gl+'</span>'; }
 function updateTray(){
   const w=$('#tray-wifi'), bt=$('#tray-batt'), v=$('#tray-vol');
@@ -682,7 +762,7 @@ function openDesktopItem(path){
 }
 /* ---------- Widgets panel (Repair 13): slide-in from the right ---------- */
 const WG2_C=2*Math.PI*31;
-function wg2Ring(id,col){ return '<div class="wg2-ring"><svg viewBox="0 0 76 76"><circle class="wg2-bg" cx="38" cy="38" r="31"/><circle id="wg2-r-'+id+'" cx="38" cy="38" r="31" stroke="'+col+'" stroke-dasharray="'+WG2_C.toFixed(1)+'" stroke-dashoffset="'+WG2_C.toFixed(1)+'" style="transition:stroke-dashoffset .8s cubic-bezier(.22,1,.36,1)"/></svg><b id="wg2-v-'+id+'">\u2014</b><span>'+({cpu:'CPU',mem:'Memory',bat:'Battery'})[id]+'</span></div>'; }
+function wg2Ring(id,col){ return '<div class="wg2-ring"><svg viewBox="0 0 76 76"><circle class="wg2-bg" cx="38" cy="38" r="31"/><circle id="wg2-r-'+id+'" cx="38" cy="38" r="31" stroke="'+col+'" stroke-dasharray="'+WG2_C.toFixed(1)+'" stroke-dashoffset="'+WG2_C.toFixed(1)+'" style="transition:stroke-dashoffset .8s cubic-bezier(.22,1,.36,1)"/></svg><b id="wg2-v-'+id+'">\u2014</b><span>'+({main:'Main thread',mem:'Memory',bat:'Battery'})[id]+'</span></div>'; }
 function wg2IstTime(){
   const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'numeric',second:'numeric',hourCycle:'h23'}).formatToParts(new Date());
   const o={h:0,m:0,s:0}; parts.forEach(p=>{ if(p.type==='hour') o.h=+p.value; if(p.type==='minute') o.m=+p.value; if(p.type==='second') o.s=+p.value; }); return o;
@@ -700,7 +780,7 @@ function wg2CalendarHTML(){
 const WG2_WIDGETS=[
   {id:'clock',name:'Clock',size:'s',html:()=>'<div class="wg2-clock"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="rgba(8,10,26,.45)" stroke="rgba(255,255,255,.18)" stroke-width="1.5"/>'+[...Array(12)].map((_,i)=>'<line x1="50" y1="9" x2="50" y2="'+(i%3?13:16)+'" stroke="rgba(255,255,255,'+(i%3?0.4:0.85)+')" stroke-width="'+(i%3?1.2:2)+'" transform="rotate('+(i*30)+' 50 50)"/>').join('')+'<line id="wg2-hh" x1="50" y1="50" x2="50" y2="28" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><line id="wg2-mh" x1="50" y1="50" x2="50" y2="17" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><line id="wg2-sh" x1="50" y1="58" x2="50" y2="14" stroke="#22d3ee" stroke-width="1.4" stroke-linecap="round"/><circle cx="50" cy="50" r="3" fill="#22d3ee"/></svg></div>'},
   {id:'weather',name:'Weather',size:'s',html:()=>'<div class="wg2-sun"></div><div class="wg2-lbl">Weather <span class="wg2-demo">\u00b7 Demo data \u2014 no live weather source connected</span></div><div class="wg2-temp">24\u00b0</div><div class="wg2-sub">Mostly clear</div><div class="wg2-sub">H 28\u00b0&nbsp; L 19\u00b0</div>'},
-  {id:'system',name:'System',size:'m',html:()=>'<div class="wg2-lbl">System</div><div class="wg2-rings">'+wg2Ring('cpu','#22d3ee')+wg2Ring('mem','#67c2f0')+wg2Ring('bat','#34d399')+'</div><p class="wg2-note" id="wg2-sys-note">Edge \u2014 \u00b7 \u2014 services up</p>'},
+  {id:'system',name:'System',size:'m',html:()=>'<div class="wg2-lbl">System</div><div class="wg2-rings">'+wg2Ring('main','#22d3ee')+wg2Ring('mem','#67c2f0')+wg2Ring('bat','#34d399')+'</div><p class="wg2-note" id="wg2-sys-note">Edge \u2014 \u00b7 \u2014 services up</p>'},
   {id:'music',name:'Music',size:'m',html:()=>'<div class="wg2-lbl">Now playing</div><div class="wg2-music" id="wg2-mus"><div class="wg2-art"><i></i></div><div class="wg2-mt"><b id="wg2-track">\u2014</b><span id="wg2-track-sub">\u2014</span><div class="wg2-ctrl"><button data-wg2="prev" aria-label="Previous track">\u23ee</button><button data-wg2="pp" class="wg2-pp" id="wg2-pp" aria-label="Play or pause">\u25b6</button><button data-wg2="next" aria-label="Next track">\u23ed</button></div></div></div><div class="wg2-bar"><i id="wg2-prog"></i></div>'},
   {id:'calendar',name:'Calendar',size:'l',html:()=>wg2CalendarHTML()},
   {id:'tasks',name:'Tasks',size:'m',html:()=>'<div class="wg2-lbl">Today</div><ul class="wg2-tasks" id="wg2-tasks"></ul><form class="wg2-add-task" id="wg2-add-task"><input id="wg2-task-input" placeholder="Add a task\u2026" aria-label="Add a task"><button type="submit" aria-label="Add task">+</button></form>'}
@@ -732,18 +812,19 @@ function wg2Paint(){
   const t=wg2IstTime();
   const rot=(id,a)=>{ const e=document.getElementById(id); if(e) e.setAttribute('transform','rotate('+a+' 50 50)'); };
   rot('wg2-sh', t.s*6); rot('wg2-mh', t.m*6+t.s/10); rot('wg2-hh', (t.h%12)*30+t.m/2);
-  /* System rings — real values only. /api/os/sysinfo reports no CPU or memory
-     fields (it returns edge + health + GitHub), so the CPU ring shows an em
-     dash instead of a fake number; Memory is the real JS heap share and
-     Battery is navigator.getBattery. The edge line is the real sysinfo data. */
-  let cpu=null, mem=null;
-  if(SYSINFO && typeof SYSINFO.cpu==='number') cpu=SYSINFO.cpu;
-  if(typeof performance!=='undefined' && performance.memory) mem=Math.round(performance.memory.usedJSHeapSize/performance.memory.jsHeapSizeLimit*100);
+  /* System rings \u2014 real values only. "Main thread" is this tab's own
+     main-thread load (rAF gaps via mainThreadLoad), because a browser cannot
+     see system CPU; Memory is the real JS heap share and Battery is
+     navigator.getBattery. Where an API is missing the ring shows an em dash
+     — never a made-up number. The edge line is the real sysinfo data. */
+  const main=mainThreadLoad();
+  const heap=jsHeapInfo();
+  const mem=heap?heap.pct:null;
   const bat=wg2Battery?Math.round(wg2Battery.level*100):null;
   const setRing=(id,v)=>{ const r=document.getElementById('wg2-r-'+id), b=document.getElementById('wg2-v-'+id); if(r) r.style.strokeDashoffset=WG2_C*(1-(v==null?0:v)/100); if(b) b.textContent=v==null?'\u2014':Math.round(v)+'%'; };
-  setRing('cpu',cpu); setRing('mem',mem); setRing('bat',bat);
+  setRing('main',main); setRing('mem',mem); setRing('bat',bat);
   const note=document.getElementById('wg2-sys-note');
-  if(note){ const h=(SYSINFO&&SYSINFO.health)||[]; const up=h.filter(x=>x.status==='up').length; note.textContent='Edge '+(SYSINFO&&SYSINFO.colo?SYSINFO.colo:'\u2014')+' \u00b7 '+(SYSINFO&&SYSINFO.country?SYSINFO.country:'\u2014')+' \u00b7 '+up+'/'+h.length+' services up'+(cpu==null?' \u00b7 CPU % not reported by the edge':''); }
+  if(note){ const h=(SYSINFO&&SYSINFO.health)||[]; const up=h.filter(x=>x.status==='up').length; note.textContent='Edge '+(SYSINFO&&SYSINFO.colo?SYSINFO.colo:'\u2014')+' \u00b7 '+(SYSINFO&&SYSINFO.country?SYSINFO.country:'\u2014')+' \u00b7 '+up+'/'+h.length+' services up'; }
   /* Music — the real player: current track, play state and progress. */
   const tr=MUSIC_TRACKS[musicTrack];
   const tn=document.getElementById('wg2-track'); if(tn) tn.textContent=tr.name;
@@ -1327,7 +1408,7 @@ function openWindow(id,title,html,w,h){
     if(el.classList.contains('closing')){ if(el._closeTimer) clearTimeout(el._closeTimer); if(el._closeAnim) el._closeAnim.cancel(); el.classList.remove('closing'); el.style.display='flex'; el.style.opacity=''; el.style.transform=''; animWinIn(el); focusWin(id); return el; }
     if(el.style.display==='none'){ genieRestore(id); return el; }
     el.style.display='flex'; focusWin(id); return el; }
-  const el=document.createElement('div'); el.className='window'; el.id='win-'+id;
+  const el=document.createElement('div'); el.className='window'; el.id='win-'+id; el._openedAt=Date.now();
   const smallWin=['calc','keyboard'].includes(id);
   const widgetsRail=0; /* Repair 6 (user, 2026-12-03): desktop widgets removed — centred windows use the full viewport */
   const frameW=(innerWidth>=1920?1440:innerWidth)-widgetsRail;
@@ -2152,17 +2233,17 @@ function openMonitor(){
     +'<div class="tm-main">'
     +'<div class="tm-view" id="tm-processes">'
     +'<div class="tm-toolbar"><input id="tm-q" placeholder="Search processes" aria-label="Search processes"><button class="btn tm-end" id="tm-end" disabled>End task</button></div>'
-    +'<div class="tm-table-wrap"><table class="tm-table"><thead><tr><th data-sort="name">Name</th><th data-sort="cpu">CPU</th><th data-sort="mem">Memory</th><th data-sort="disk">Disk</th><th data-sort="net">Network</th><th>Status</th></tr></thead><tbody id="tm-rows"></tbody></table></div>'
-    +'<p class="muted tm-foot">Processes are your open windows. CPU, Memory, Disk and Network are simulated in your browser (labelled). Click a row to select it, double-click to bring its window forward. End task closes the selected window — it cannot end the System Monitor itself.</p>'
+    +'<div class="tm-table-wrap"><table class="tm-table"><thead><tr><th data-sort="name">Name</th><th data-sort="status">Status</th><th data-sort="opened">Opened</th><th data-sort="size">Size</th></tr></thead><tbody id="tm-rows"></tbody></table></div>'
+    +'<p class="muted tm-foot">Processes are your open windows. A browser cannot measure per-window CPU or memory, so this table shows real window facts instead \u2014 status, open time and size. Click a row to select it, double-click to bring its window forward. End task closes the selected window \u2014 it cannot end the System Monitor itself.</p>'
     +'</div>'
     +'<div class="tm-view" id="tm-performance" hidden>'
     +'<div class="tm-perf"><div class="tm-res">'
-    +'<button class="tm-res-btn on" data-res="cpu">CPU</button>'
-    +'<button class="tm-res-btn" data-res="mem">Memory</button>'
+    +'<button class="tm-res-btn on" data-res="main">Main thread</button>'
+    +'<button class="tm-res-btn" data-res="heap">JS heap</button>'
     +'</div><div class="tm-graph">'
-    +'<div class="tm-graph-head"><b id="tm-res-name">CPU</b><span id="tm-res-val"></span></div>'
-    +'<div class="tm-canvas-wrap"><canvas id="tm-canvas"></canvas><div class="tm-tip" id="tm-tip" hidden></div></div>'
-    +'<div class="tm-stats" id="tm-stats"></div>'
+    +'<div class="tm-graph-head"><b id="tm-res-name">Main thread</b><span id="tm-res-val"></span></div>'
+    +'<div class="tm-canvas-wrap"><canvas id="tm-canvas"></canvas><div class="tm-tip" id="tm-tip" hidden></div><div class="tm-graph-msg" id="tm-graph-msg" hidden></div></div>'
+    +'<div class="tm-stats" id="tm-stats"></div><div class="tm-device" id="tm-device"></div>'
     +'</div></div>'
     +'<div class="tm-edge" id="tm-edge"><p class="muted">Loading edge telemetry…</p></div>'
     +'</div>'
@@ -2172,29 +2253,28 @@ function openMonitor(){
     +'</div>'
     +'<div class="tm-status" id="tm-status"></div>'
     +'</div></div>';
-  let cpu=32, ram=45, cpuHist=[], memHist=[], selId=null, sortKey='cpu', sortDir=-1, res='cpu', hoverIdx=-1;
-  const procVals={};
+  let mainHist=[], heapHist=[], selId=null, sortKey='name', sortDir=1, res='main', hoverIdx=-1;
   const bootAt=Date.now();
   const syncEnd=()=>{ const e=b.querySelector('#tm-end'); e.disabled=!selId || selId==='monitor'; };
   const renderProcs=()=>{
     const q=(b.querySelector('#tm-q').value||'').toLowerCase();
     let rows=Object.keys(windows).map(id=>{
-      const v=procVals[id]||(procVals[id]={cpu:5+Math.random()*40, mem:2+Math.random()*20, disk:0.1+Math.random()*1.5, net:0.1+Math.random()*4});
-      return {id:id, name:windows[id].querySelector('.win-title-text').textContent, cpu:v.cpu, mem:v.mem, disk:v.disk, net:v.net};
+      const el=windows[id];
+      return {id:id, name:windows[id].querySelector('.win-title-text').textContent, status:winStatus(id), openedAt:el._openedAt||null, size:winSize(id), sizeN:(el.offsetWidth||0)*(el.offsetHeight||0)};
     });
     if(q) rows=rows.filter(r=>r.name.toLowerCase().includes(q));
-    rows.sort((a,c)=>{ const k=sortKey==='name'?a.name.localeCompare(c.name):a[sortKey]-c[sortKey]; return k*sortDir; });
+    rows.sort((a,c)=>{ let k; if(sortKey==='name') k=a.name.localeCompare(c.name); else if(sortKey==='status') k=a.status.localeCompare(c.status); else if(sortKey==='opened') k=(a.openedAt||0)-(c.openedAt||0); else k=a.sizeN-c.sizeN; return k*sortDir; });
     const rowsEl=b.querySelector('#tm-rows');
-    let rowsHtml=rows.map(r=>'<tr data-id="'+esc(r.id)+'" class="'+(selId===r.id?'sel':'')+'"><td>'+esc(r.name)+'</td><td>'+r.cpu.toFixed(1)+'%</td><td>'+r.mem.toFixed(1)+'%</td><td>'+r.disk.toFixed(1)+'%</td><td>'+r.net.toFixed(1)+' Mbps</td><td>Running</td></tr>').join('');
-    if(rows.length<3) rowsHtml+='<tr class="tm-hint"><td colspan="6" class="muted">Open an app or a window and it will show up here as a process.</td></tr>';
-    rowsEl.innerHTML=rowsHtml||'<tr><td colspan="6" class="muted">No windows open.</td></tr>';
+    let rowsHtml=rows.map(r=>'<tr data-id="'+esc(r.id)+'" class="'+(selId===r.id?'sel':'')+'"><td>'+esc(r.name)+'</td><td>'+esc(r.status)+'</td><td>'+(r.openedAt?fmtAgo(Date.now()-r.openedAt):'\u2014')+'</td><td>'+esc(r.size)+'</td></tr>').join('');
+    if(rows.length<3) rowsHtml+='<tr class="tm-hint"><td colspan="4" class="muted">Open an app or a window and it will show up here as a process.</td></tr>';
+    rowsEl.innerHTML=rowsHtml||'<tr><td colspan="4" class="muted">No windows open.</td></tr>';
     rowsEl.querySelectorAll('tr[data-id]').forEach(tr=>{
       tr.onclick=()=>{ selId=tr.dataset.id; renderProcs(); };
       tr.ondblclick=()=>{ focusWin(tr.dataset.id); };
     });
     syncEnd();
   };
-  b.querySelector('#tm-end').onclick=()=>{ if(!selId||selId==='monitor') return; const id=selId; selId=null; delete procVals[id]; closeWin(id); renderProcs(); };
+  b.querySelector('#tm-end').onclick=()=>{ if(!selId||selId==='monitor') return; const id=selId; selId=null; closeWin(id); renderProcs(); };
   b.querySelector('#tm-q').oninput=renderProcs;
   b.querySelectorAll('th[data-sort]').forEach(th=>th.onclick=()=>{ const k=th.dataset.sort; if(sortKey===k) sortDir*=-1; else { sortKey=k; sortDir=k==='name'?1:-1; } renderProcs(); });
   b.querySelectorAll('.tm-nav-btn').forEach(x=>x.onclick=()=>{
@@ -2207,18 +2287,21 @@ function openMonitor(){
   });
   b.querySelectorAll('.tm-res-btn').forEach(x=>x.onclick=()=>{
     b.querySelectorAll('.tm-res-btn').forEach(y=>y.classList.toggle('on', y===x));
-    res=x.dataset.res; b.querySelector('#tm-res-name').textContent=res==='cpu'?'CPU':'Memory';
+    res=x.dataset.res; b.querySelector('#tm-res-name').textContent=res==='main'?'Main thread':'JS heap';
     drawGraph();
   });
   const cv=b.querySelector('#tm-canvas');
   const drawGraph=()=>{
     if(!document.contains(b)) return;
-    const hist=res==='cpu'?cpuHist:memHist;
+    const hist=res==='main'?mainHist:heapHist;
     const dpr=window.devicePixelRatio||1;
     const w=cv.clientWidth, h=cv.clientHeight;
     if(!w||!h) return;
     if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){ cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); }
     const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+    const msg=b.querySelector('#tm-graph-msg');
+    if(res==='heap' && !jsHeapInfo()){ if(msg){ msg.hidden=false; msg.textContent='JS heap is not available in this browser \u2014 performance.memory only exists in Chrome/Edge. No number is shown instead.'; } return; }
+    if(msg) msg.hidden=true;
     ctx.strokeStyle='rgba(255,255,255,.08)'; ctx.lineWidth=1;
     [0.25,0.5,0.75].forEach(f=>{ ctx.beginPath(); ctx.moveTo(0,h*f); ctx.lineTo(w,h*f); ctx.stroke(); });
     ctx.fillStyle='rgba(255,255,255,.45)'; ctx.font='11px system-ui, sans-serif';
@@ -2239,7 +2322,7 @@ function openMonitor(){
   cv.addEventListener('mousemove',e=>{
     const r=cv.getBoundingClientRect(); const w=cv.clientWidth;
     hoverIdx=Math.max(0,Math.min(59,Math.round((e.clientX-r.left)/w*59)));
-    const hist=res==='cpu'?cpuHist:memHist;
+    const hist=res==='main'?mainHist:heapHist;
     const tip=b.querySelector('#tm-tip');
     if(hist[hoverIdx]!=null){ tip.hidden=false; tip.textContent=hist[hoverIdx]+'% · '+(59-hoverIdx)+'s ago'; tip.style.left=Math.min(w-90, Math.max(0, e.clientX-r.left-45))+'px'; tip.style.top='8px'; }
     drawGraph();
@@ -2251,31 +2334,42 @@ function openMonitor(){
     e.innerHTML='<p>Edge colo <b>'+esc(s.colo||'—')+'</b> · Country <b>'+esc(s.country||'—')+'</b> · ASN <b>'+(s.asn?'AS'+s.asn:'—')+'</b> · TLS <b>'+esc(s.tls||'—')+'</b> · Protocol <b>'+esc(s.protocol||'—')+'</b> · GitHub <b>'+(s.github&&s.github.public_repos!=null?s.github.public_repos+' repos · '+s.github.stars+' stars':'—')+'</b></p>';
     const sv=b.querySelector('#tm-svc'); if(sv) sv.innerHTML=(s.health||[]).map(x=>'<tr><td>'+esc(x.name)+'</td><td><span class="dot" style="background:'+(x.status==='up'?'#2ecc71':'#ef4444')+'"></span> '+x.status+'</td><td class="muted">'+(x.status==='up'?x.ms+' ms':'code '+x.code)+'</td></tr>').join('')||'<tr><td colspan="3" class="muted">No health data.</td></tr>';
   };
+  const renderDevice=async()=>{
+    const d=b.querySelector('#tm-device'); if(!d) return;
+    const cores=(typeof navigator!=='undefined' && navigator.hardwareConcurrency)||null;
+    const bat=await getBatteryInfo();
+    const st=await getStorageInfo();
+    const lat=await measureLatency();
+    const conn=netConnInfo();
+    const batTxt=bat?(Math.round(bat.level*100)+'%'+(bat.charging?' (charging)':' (on battery)')):'\u2014';
+    const stTxt=st?(fmtBytes(st.used)+' / '+fmtBytes(st.quota)):'\u2014';
+    const latTxt=lat!=null?(lat+' ms'):'\u2014';
+    const connTxt=(conn&&conn.type)?(conn.type+(conn.downlink!=null?' \u00b7 '+conn.downlink+' Mbps':'')):'';
+    d.innerHTML='<span>Cores <b>'+(cores||'\u2014')+'</b></span><span>Battery <b>'+batTxt+'</b></span><span>Storage <b>'+stTxt+'</b></span><span>Network <b>'+latTxt+'</b>'+(connTxt?' \u00b7 '+connTxt:'')+'</span>';
+  };
   const tick=()=>{
     if(!document.contains(b)) return;
-    cpu=Math.max(5,Math.min(92,cpu+(Math.random()-0.5)*18));
-    if(performance.memory){ ram=Math.round(performance.memory.usedJSHeapSize/performance.memory.jsHeapSizeLimit*100); }
-    else { ram=Math.max(20,Math.min(85,45+Math.round(Math.sin(Date.now()/9000)*15))); }
-    cpuHist.push(Math.round(cpu)); if(cpuHist.length>60) cpuHist.shift();
-    memHist.push(Math.round(ram)); if(memHist.length>60) memHist.shift();
-    Object.keys(procVals).forEach(id=>{ if(!windows[id]){ delete procVals[id]; return; } const v=procVals[id]; v.cpu=Math.max(0.5,Math.min(60,v.cpu+(Math.random()-0.5)*6)); v.mem=Math.max(0.5,Math.min(45,v.mem+(Math.random()-0.5)*1.5)); v.disk=Math.max(0,Math.min(30,v.disk+(Math.random()-0.5)*0.8)); v.net=Math.max(0,Math.min(50,v.net+(Math.random()-0.5)*2)); });
+    const main=mainThreadLoad();
+    const heap=jsHeapInfo();
+    mainHist.push(main); if(mainHist.length>60) mainHist.shift();
+    if(heap){ heapHist.push(heap.pct); if(heapHist.length>60) heapHist.shift(); }
     renderProcs();
     const valEl=b.querySelector('#tm-res-val');
-    if(valEl) valEl.textContent=(res==='cpu'?Math.round(cpu):Math.round(ram))+'%';
+    if(valEl) valEl.textContent=(res==='main'?main+'%':(heap?heap.pct+'%':'\u2014'));
     const up=Math.floor((Date.now()-bootAt)/1000); const upStr=Math.floor(up/60)+'m '+String(up%60).padStart(2,'0')+'s';
     const sb=b.querySelector('#tm-status');
-    if(sb) sb.innerHTML='<span>Processes <b>'+Object.keys(windows).length+'</b></span><span>CPU <b>'+Math.round(cpu)+'%</b> (simulated)</span><span>Memory <b>'+Math.round(ram)+'%</b> (simulated)</span><span>Session uptime <b>'+upStr+'</b></span>';
+    if(sb) sb.innerHTML='<span>Processes <b>'+Object.keys(windows).length+'</b></span><span>Main thread <b>'+main+'%</b></span><span>JS heap <b>'+(heap?heap.pct+'%':'\u2014')+'</b></span><span>Session uptime <b>'+upStr+'</b></span>';
     const st=b.querySelector('#tm-stats');
     if(st){
-      st.innerHTML=res==='cpu'
-        ?'<span>Utilisation <b>'+Math.round(cpu)+'%</b> (simulated)</span><span>Processes <b>'+Object.keys(windows).length+'</b></span><span>Session uptime <b>'+upStr+'</b></span>'
-        :'<span>In use <b>'+Math.round(ram)+'%</b> (simulated)</span><span>JS heap <b>'+(performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576)+' MB':'—')+'</b></span><span>Session uptime <b>'+upStr+'</b></span>';
+      st.innerHTML=res==='main'
+        ?'<span>Main-thread load <b>'+main+'%</b></span><span>Cores <b>'+((typeof navigator!=='undefined' && navigator.hardwareConcurrency)||'\u2014')+'</b></span><span>Processes <b>'+Object.keys(windows).length+'</b></span><span>Session uptime <b>'+upStr+'</b></span>'
+        :'<span>In use <b>'+(heap?heap.pct+'%':'\u2014')+'</b></span><span>JS heap <b>'+(heap?heap.usedMB+' MB of '+heap.limitMB+' MB':'\u2014')+'</b></span><span>Session uptime <b>'+upStr+'</b></span>';
     }
     if(!b.querySelector('#tm-performance').hidden) drawGraph();
   };
-  renderEdge(); renderProcs(); tick();
+  renderEdge(); renderProcs(); renderDevice(); tick();
   const iv=setInterval(()=>{ if(!document.contains(b)){ clearInterval(iv); return; } tick(); },1000);
-  const iv2=setInterval(()=>{ if(!document.contains(b)){ clearInterval(iv2); return; } renderEdge(); },10000);
+  const iv2=setInterval(()=>{ if(!document.contains(b)){ clearInterval(iv2); return; } renderEdge(); renderDevice(); },10000);
 }
 function searchItems(){
   const items=[];
@@ -2904,21 +2998,28 @@ async function openBtop(out){
   if(document.querySelector('.btop')){ print(out,'btop is already running — click its window and press q to quit.\n'); return; }
   const box=document.createElement('div'); box.className='btop'; box.tabIndex=0;
   out.appendChild(box); box.focus();
-  let cpu=32;
   const render=async()=>{
     const s=await fetchSysinfo();
-    cpu=Math.max(5,Math.min(92,cpu+(Math.random()-0.5)*18));
-    let ram; if(performance.memory){ ram=Math.round(performance.memory.usedJSHeapSize/performance.memory.jsHeapSizeLimit*100); }
-    else { ram=Math.max(20,Math.min(85,45+Math.round(Math.sin(Date.now()/9000)*15))); }
+    const main=mainThreadLoad();
+    const heap=jsHeapInfo();
+    const bat=await getBatteryInfo();
+    const st=await getStorageInfo();
+    const lat=await measureLatency();
+    const conn=netConnInfo();
     const procs=Object.keys(windows).map(id=>({id:id, title:((windows[id].querySelector('.win-title-text')||{}).textContent||id)}));
     if(btopSel>=procs.length) btopSel=Math.max(0, procs.length-1);
-    const bar=(v)=>'['+'█'.repeat(Math.round(v/5))+'░'.repeat(20-Math.round(v/5))+']';
-    box.innerHTML='<div class="btop-head">btop — live edge telemetry <span class="muted">(CPU simulated in-browser)</span></div>'
-      +'<div>CPU '+bar(cpu)+' '+Math.round(cpu)+'%</div>'
-      +'<div>MEM '+bar(ram)+' '+ram+'%</div>'
-      +'<div class="muted">Edge '+(s.colo||'—')+' · '+(s.country||'—')+' · '+(s.asn?'AS'+s.asn:'—')+' · GitHub '+(s.github&&s.github.public_repos!=null?s.github.public_repos+' repos':'—')+'</div>'
-      +'<div class="btop-procs">'+(procs.map((p,i)=>'<div class="'+(i===btopSel?'sel':'')+'">▸ '+esc(p.title)+' <span class="muted">['+esc(p.id)+']</span></div>').join('')||'<div class="muted">No windows open.</div>')+'</div>'
-      +'<div class="btop-foot muted">↑↓ select · p pause · q quit</div>';
+    const bar=(v)=>'['+'\u2588'.repeat(Math.round(v/5))+'\u2591'.repeat(20-Math.round(v/5))+']';
+    const batTxt=bat?(Math.round(bat.level*100)+'%'+(bat.charging?' charging':' on battery')):'\u2014';
+    const stTxt=st?(fmtBytes(st.used)+' / '+fmtBytes(st.quota)):'\u2014';
+    const netTxt=(lat!=null?lat+' ms':'\u2014')+((conn&&conn.type)?' \u00b7 '+conn.type+(conn.downlink!=null?' \u00b7 '+conn.downlink+' Mbps':''):'');
+    box.innerHTML='<div class="btop-head">btop \u2014 live edge telemetry <span class="muted">(MAIN is this tab\u2019s main-thread load \u2014 a browser cannot see system CPU)</span></div>'
+      +'<div>MAIN '+bar(main)+' '+main+'%</div>'
+      +'<div>MEM '+(heap?bar(heap.pct)+' '+heap.pct+'%':'\u2014 (JS heap not available in this browser)')+'</div>'
+      +'<div>Cores '+((typeof navigator!=='undefined' && navigator.hardwareConcurrency)||'\u2014')+' \u00b7 Battery '+batTxt+' \u00b7 Storage '+stTxt+'</div>'
+      +'<div>Net '+netTxt+'</div>'
+      +'<div class="muted">Edge '+(s.colo||'\u2014')+' \u00b7 '+(s.country||'\u2014')+' \u00b7 '+(s.asn?'AS'+s.asn:'\u2014')+' \u00b7 GitHub '+(s.github&&s.github.public_repos!=null?s.github.public_repos+' repos':'\u2014')+'</div>'
+      +'<div class="btop-procs">'+(procs.map((p,i)=>'<div class="'+(i===btopSel?'sel':'')+'">\u25b8 '+esc(p.title)+' <span class="muted">['+esc(p.id)+']</span></div>').join('')||'<div class="muted">No windows open.</div>')+'</div>'
+      +'<div class="btop-foot muted">\u2191\u2193 select \u00b7 p pause \u00b7 q quit</div>';
   };
   await render();
   btopIv=setInterval(()=>{ if(!document.contains(box)){ clearInterval(btopIv); btopIv=null; return; } if(!btopPaused) render(); },2000);

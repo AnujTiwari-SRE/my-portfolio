@@ -37,6 +37,10 @@
 .tm-stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--text-secondary)}
 .tm-stats b{color:var(--text)}
 .tm-edge{margin-top:12px;padding-top:10px;border-top:1px solid var(--divider);font-size:13px}
+.tm-device{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--divider);font-size:13px;color:var(--text-secondary)}
+.tm-device b{color:var(--text)}
+.tm-graph-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--text-secondary);font-size:13px}
+.tm-graph-msg[hidden]{display:none}
 @media (max-width:700px){
   .tm-nav{width:112px}
   .tm-nav-btn{font-size:12px;padding:8px 6px}
