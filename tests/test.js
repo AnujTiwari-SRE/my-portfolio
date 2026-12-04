@@ -3464,4 +3464,29 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     });
   });
 
+
+  // ------------------------------------------------ Repair round 21 (2026-12-04)
+  describe('Repair round 21: sidebar drive icon size + phone taskbar Y-centring', ()=>{
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    test('sidebar drive icon is sized like the other sidebar icons (no giant image)', ()=>{
+      assert.ok(css.includes('.file-layout .sidebar .sb-ico img{width:16px;height:16px;object-fit:contain}'), 'the sidebar drive <img> is constrained to 16px, like the svg icons');
+      assert.ok(css.includes('.file-layout .sidebar .sb-ico svg{width:16px;height:16px}'), 'the sidebar svg icons are still 16px');
+      assert.ok(js.includes('<span class="sb-ico"><img src="icons/win/drive.png"'), 'the sidebar This PC child still renders the drive image (now sized)');
+      assert.ok(css.includes('.pv-ico img{width:28px;height:28px;object-fit:contain}'), 'the preview drive icon stays 28px');
+      assert.ok(css.includes('.fe-drive-ico img{width:40px;height:40px;object-fit:contain}'), 'the This PC drive-card icon stays 40px');
+    });
+    test('taskbar icons centre in the visible bar, not in the safe-area strip', ()=>{
+      const m = css.match(/#taskbar\{[^}]*\}/);
+      assert.ok(m, 'the #taskbar rule exists');
+      assert.ok(m[0].includes('padding:0 12px env(safe-area-inset-bottom, 0px)'), 'the bottom padding is the safe-area inset');
+      assert.ok(m[0].includes('box-sizing:border-box'), 'the padding sits inside the declared height, so the content box is the visible bar');
+      assert.ok(m[0].includes('height:calc(60px + env(safe-area-inset-bottom, 0px))'), 'the bar still reaches the screen edge (60px + inset)');
+      assert.ok(css.includes("#taskbar{height:calc(54px + env(safe-area-inset-bottom, 0px))"), 'the phone bar is still 54px + inset');
+      assert.ok(css.includes('#taskbar-left{display:flex;align-items:center;'), 'the left column still centres its items');
+      assert.ok(css.includes('#taskbar-apps{display:flex;gap:4px;align-items:center;'), 'the centre column still centres its items');
+      assert.ok(css.includes('#taskbar-right{display:flex;align-items:center;'), 'the right column still centres its items');
+    });
+  });
+
 });
