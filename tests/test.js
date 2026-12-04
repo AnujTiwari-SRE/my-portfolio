@@ -2400,7 +2400,7 @@ describe('Repair round 7 (user, 2026-12-03 20:54 IST): dock polish, Start menu, 
   test('dock: visible handle, capped magnification, roomier items', () => {
     const css = read('css/styles.css'); const js = read('js/app.js'); const html = read('index.html');
     assert.ok(css.includes('translate(calc(-100% - 8px),-50%)'), 'the collapsed dock hides the panel and leaves the 32px tab visible (Repair 13)');
-    assert.ok(html.includes('id="side-dock-handle"') && css.includes('#side-dock-handle{'), 'a real handle element (not a pseudo-element) marks the hidden dock — the ::before tab never showed (Repair 7b)');
+    assert.ok(html.includes('id="sd-edge"') && html.includes('id="sd-edge-hit"') && css.includes('#sd-edge{'), 'a real bump element (not a pseudo-element) marks the hidden dock (Repair 34: liquid edge bump)');
     assert.ok(css.includes('#side-dock::after'), 'an invisible hover catcher makes the thin edge easy to hit');
     assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'magnification is capped at 1.28x so a hovered icon cannot cover its neighbours');
     assert.ok(css.includes('#side-dock-items{display:flex;flex-direction:column;gap:4px'), 'dock rows are spaced 4px apart (Repair 13)');
@@ -2454,10 +2454,10 @@ describe('Repair round 7 (user, 2026-12-03 20:54 IST): dock polish, Start menu, 
 describe('Repair round 7b (user, 2026-12-03 21:21 IST): visible dock handle, terminal command chaining', () => {
   test('dock handle is a real element above the glass panel', () => {
     const html = read('index.html'); const css = read('css/styles.css');
-    assert.ok(html.includes('id="side-dock-handle"'), 'the handle element exists in the markup');
-    assert.ok(css.includes('#side-dock-handle{position:absolute;left:calc(100% + 8px);top:50%'), 'the tab sits outside the panel right edge, vertically centred');
+    assert.ok(html.includes('id="sd-edge"') && html.includes('id="sd-edge-hit"'), 'the bump svg and its hit area exist in the markup (Repair 34)');
+    assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%'), 'the bump sits on the left edge of the screen, full height (Repair 34)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'the loud gradient border is gone — the handle is a minimal glass pill (Repair 11)');
-    assert.ok(css.includes('width:36px;height:132px'), 'the tab is a 32px-wide, 132px-tall collapse tab (Repair 13)');
+    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:210px'), 'the bump hit area is a 46x210 grab target on the left edge (Repair 34)');
     assert.ok(css.includes('z-index:2'), 'the handle paints above the panel');
     assert.ok(!css.includes('#side-dock::before'), 'the invisible ::before tab is gone');
   });
@@ -2520,13 +2520,13 @@ describe('Repair round 8 (user, 2026-12-03 21:53 IST): GNOME/Fedora window anima
   });
   test('dock redesign: frosted-glass handle with a thin accent line and a chevron that flips', () => {
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
-    assert.ok(html.includes('<svg viewBox="0 0 36 132"'), 'the handle is one svg drawing the curved bar + chevron, not a text character (Repair 30)');
+    assert.ok(html.includes('<svg id="sd-edge"'), 'the opener is one svg drawing the bump fill + gradient line + chevron, not a text character (Repair 34)');
     assert.ok(!html.includes('aria-hidden="true">›</div>'), 'the old text-chevron handle is gone');
-    assert.ok(css.includes('width:36px;height:132px'), 'the tab is a 32px-wide, 132px-tall collapse tab (Repair 13)');
+    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:210px'), 'the bump hit area is a 46x210 grab target on the left edge (Repair 34)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'no gradient border on the handle any more');
-    assert.ok(css.includes('@keyframes sd-breathe'), 'the breathing glow is back on the collapsed tab — in the Ciago accent, not copper (Repair 13)');
+    assert.ok(css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'the bump glows in the Ciago accent cyan, not copper (Repair 34)');
     assert.ok(!css.includes('@keyframes dockGlow'), 'the old dockGlow keyframe is gone');
-    assert.ok(css.includes('#side-dock.open #side-dock-handle svg{transform:rotate(180deg)}'), 'the chevron flips to point left when the dock is open');
+    assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}') && css.includes('#side-dock.open ~ #sd-edge-hit{pointer-events:none}'), 'the bump hides (and its hit area disables) when the dock is open (Repair 34)');
     assert.ok(css.includes('#side-dock-panel{') && html.includes('id="side-dock-panel"'), 'the dock is a floating glass card (Repair 11)');
     assert.ok(css.includes('.sd-head{') && html.includes('class="sd-head"'), 'the panel has a header with the logo and a Desktop title');
     assert.ok(css.includes('transition:transform .55s cubic-bezier(.22,1,.36,1)'), 'the dock slides out with the demo ease (Repair 13)');
@@ -2614,10 +2614,10 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
   test('dock refinement: gradient border, double chevron, breathing glow, 18px tab', () => {
     const html = read('index.html'); const css = read('css/styles.css');
     assert.ok(css.includes('translate(calc(-100% - 8px),-50%)'), 'the collapsed dock shows the 32px tab (Repair 13)');
-    assert.ok(!css.includes("#side-dock-handle::before"), 'the capsule gradient border is gone (Repair 30: curved bar opener)');
-    assert.ok(html.includes('id="sdHandleGrad"') && html.includes("M24 8 Q34 66 24 124") && html.includes("url(#sdHandleGrad)"), 'the opener is a slim curved bar (a tall parenthesis) in our cyan->violet gradient (Repair 30)');
-    assert.ok(html.includes("M7 59 L15 66 L7 73"), 'the opener has a chevron (>) in the centre, no circles, no line arrow (Repair 30)');
-    assert.ok(html.includes('<path d="M7 59 L15 66 L7 73"'), 'the chevron is a single chevron (Repair 30)');
+    assert.ok(!css.includes('#side-dock-handle') && !html.includes('side-dock-handle'), 'the old handle is gone entirely (Repair 34: liquid edge bump replaces it)');
+    assert.ok(html.includes('id="sdEdgeGrad"') && html.includes('id="sd-edge-fill"') && html.includes('id="sd-edge-line"') && html.includes('url(#sdEdgeGrad)'), 'the opener is a liquid edge bump with a translucent fill and a cyan->violet gradient line (Repair 34)');
+    assert.ok(html.includes('id="sd-edge-cv"') && html.includes("M-3.5 -8L4.5 0L-3.5 8"), 'the bump has a chevron (>) in our cyan, no circles (Repair 34)');
+    assert.ok(html.includes('<path id="sd-edge-cv" fill="none" stroke="#22d3ee"'), 'the chevron is a single chevron in our cyan #22d3ee (Repair 34)');
     assert.ok(!css.includes('animation:dockGlow'), 'no breathing glow any more');
     assert.ok(css.includes('inset 0 1px 0 rgba(255,255,255,.1)'), 'the open panel has a soft top highlight');
     // Repair 28: the opener ::before is back as the 1px gradient border (asserted above) — the old solid 2px accent line it replaced is gone, so the "no ::before" check no longer applies.
@@ -2683,7 +2683,7 @@ describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGP
     assert.ok(css.includes('.sd-item{position:relative;background:transparent;border:0;padding:9px 12px 9px 10px;cursor:pointer;display:flex;align-items:center;gap:14px'), 'items are rows (icon + name + type), not bare icons');
     assert.ok(js.includes('function sdTypeLabel(name, isDir)'), 'each row shows a file type (Folder, PDF document, Markdown, Text file…)');
     assert.ok(js.includes("sq.addEventListener('input'"), 'typing in the search filters the rows');
-    assert.ok(css.includes('width:36px;height:132px'), 'the tab is a slim collapse tab (Repair 13)');
+    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:210px'), 'the bump hit area is a 46x210 grab target on the left edge (Repair 34)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box') && !css.includes('@keyframes dockGlow'), 'no gradient border, no breathing glow');
     assert.ok(!js.includes('<div class="sd-cap">Applications</div>'), 'the old Applications caption is gone (the header replaces it)');
     assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'the RocketDock magnification is kept (same idea, modern look)');
@@ -2693,7 +2693,7 @@ describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGP
 describe('Repair round 11b (user, 2026-12-04 00:24/00:26 IST): dock header overlap, dragging looks broken, taskbar Y-centering', () => {
   test('dock header does not overlap: the search box sits below the header, not inside it', () => {
     const html = read('index.html'); const css = read('css/styles.css');
-    assert.ok(html.includes('</div></div><div class="sd-search-wrap">'), 'the search sits in its own wrapper below the header, not inside it');
+    assert.ok(html.includes('</button></div><div class="sd-search-wrap">'), 'the search sits in its own wrapper below the header (which now ends with the pin button), not inside it (Repair 34)');
     assert.ok(!html.includes('<div class="sd-head-t"><b>Desktop</b><span id="sd-count"></span></div><input id="sd-search"'), 'the search is no longer squeezed into the header flex row (it painted over "Desktop" / "5 items")');
     assert.ok(css.includes('.sd-head{display:flex;align-items:center;gap:12px;padding:0 6px}'), 'the header is a clean row: logo + title + count');
     assert.ok(css.includes('#sd-search{width:100%'), 'the search is a full-width block below the header');
@@ -2812,14 +2812,14 @@ describe('Repair round 11f (user, 2026-12-04 00:56 IST): dock right-click menu a
     const css = read('css/styles.css');
     assert.ok(js.includes("sd.classList.add('menu-open')"), 'openIconMenu hides the handle');
     assert.ok(js.includes("sd.classList.remove('menu-open')"), 'hideIconMenu shows the handle again');
-    assert.ok(css.includes('#side-dock.menu-open #side-dock-handle{opacity:0;pointer-events:none}'), 'only the handle is hidden (11g) — the dock panel and its search box stay so typing in the search keeps the menu open');
+    assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}') && css.includes('#side-dock.open ~ #sd-edge-hit{pointer-events:none}'), 'the bump (not the panel) hides when the dock is open, so typing in the search keeps the menu open (Repair 34)');
   });
 });
 
 describe('Repair round 11h (browser check, 2026-12-04 01:33-01:36 IST): clicking the dock search box collapses the dock', () => {
   test('clicking the search box (or the header) does not toggle the dock shut', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes("if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')&&!e.target.closest('#side-dock-handle')) dockSetOpen(!sd.classList.contains('open'));"), 'the dock click toggle ignores the search box, the header and the tab (the tab pins instead)');
+    assert.ok(js.includes("if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')) dockSetOpen(!sd.classList.contains('open'));"), 'the dock click toggle ignores the search box and the header (the pin button inside the header pins instead) (Repair 34)');
     assert.ok(js.includes("sd.addEventListener('pointerenter', dockOpenNow)"), 'hover still opens the dock (pointerenter, 450ms close on leave)');
   });
 });
@@ -2907,7 +2907,7 @@ describe('Repair round 13 (user, 2026-12-04 11:52 IST): new dock layout, widgets
     assert.ok(js.includes('class="sd-go"'), 'each row has a chevron that appears on hover/selected');
     assert.ok(css.includes('.sd-go{') && css.includes('.sd-item:hover .sd-go'), 'the chevron is hidden until hover/selected');
     assert.ok(html.includes('class="sd-foot"') && html.includes('Click to open'), 'the footer hint is there');
-    assert.ok(html.includes('id="side-dock-handle"') && !html.includes('sd-tab-lbl') && !css.includes('.sd-tab-lbl{'), 'the opener has no text labels and no circles (Repair 30: curved bar + chevron only)');
+    assert.ok(!html.includes('side-dock-handle') && !html.includes('sdHandleGrad') && html.includes('id="sd-edge"'), 'the old handle and its curved bar are gone; the bump has no text labels (Repair 34)');
     assert.ok(css.includes('--mx') && css.includes('--my') && css.includes('radial-gradient(260px circle at var(--mx,50%) var(--my,0%)'), 'the cursor spotlight follows the pointer across the panel');
     assert.ok(css.includes('#side-dock-panel::after') && css.includes('-webkit-mask-composite:xor'), 'the gradient hairline border is there');
     assert.ok(css.includes('#side-dock-panel{position:relative;width:332px') && css.includes('border-radius:30px'), 'the panel is a 332px floating card with 30px corners');
@@ -2918,7 +2918,7 @@ describe('Repair round 13 (user, 2026-12-04 11:52 IST): new dock layout, widgets
     assert.ok(!css.includes('#ff8a4c') && !css.includes('#ff9a5c') && !js.includes('#ff8a4c') && !js.includes('#ff9a5c'), 'no copper anywhere — the demo\'s #ff8a4c / #ff9a5c are not used');
     assert.ok(css.includes('background:rgba(35,38,51,.78)') && css.includes('backdrop-filter:blur(24px) saturate(1.4)'), 'the dock glass is the Ciago Aero glass');
     assert.ok(css.includes('.sd-item.sel::before') && css.includes('background:var(--accent)'), 'the selected row keeps its accent left bar, in the Ciago accent');
-    assert.ok(css.includes('rgba(34,211,238,.65)') && css.includes('@keyframes sd-breathe'), 'the search focus ring and the collapsed-tab glow use the accent cyan');
+    assert.ok(css.includes('rgba(34,211,238,.65)') && css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'the search focus ring and the bump glow use the accent cyan (Repair 34)');
     assert.ok(!css.includes('"Sora"') && !js.includes('fonts.googleapis.com/css2?family=Sora'), 'the demo\'s Sora font is not used — the existing Adwaita Sans stays');
   });
   test("dock icons are the existing PNG packs, not the demo's inline SVG tiles", () => {
@@ -2937,9 +2937,9 @@ describe('Repair round 13 (user, 2026-12-04 11:52 IST): new dock layout, widgets
     assert.ok(js.includes("document.activeElement===document.getElementById('sd-search')"), 'busy() includes the search focus (11h)');
     assert.ok(js.includes("iconMenuEl() && iconMenuEl().classList.contains('open')"), 'busy() includes an open icon menu (11f)');
     assert.ok(js.includes("document.querySelector('.dicon-rename')"), 'busy() includes an active rename');
-    assert.ok(js.includes("tab.addEventListener('click'"), 'the tab toggles the pin');
+    assert.ok(js.includes("pinBtn.addEventListener('click'"), 'the header pin button toggles the pin (Repair 34)');
     assert.ok(js.includes("setTimeout(dockScheduleClose, 2200); } }, 700)"), 'first-load peek: opens ~700ms after load, closes ~2.2s later if not hovered');
-    assert.ok(js.includes("if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')&&!e.target.closest('#side-dock-handle')) dockSetOpen(!sd.classList.contains('open'));"), 'clicking the search box, header or tab never toggles the dock shut (11h)');
+    assert.ok(js.includes("if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')) dockSetOpen(!sd.classList.contains('open'));"), 'clicking the search box or header never toggles the dock shut (11h, Repair 34)');
   });
   test('widgets panel: shell, slide-in, taskbar button, W and Escape, no auto-open', () => {
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
@@ -3703,10 +3703,10 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     });
     test('the dock opener is refactored — translucent, gradient border, cyan, roomier', ()=>{
       const html = read('index.html');
-      assert.ok(css.includes('#side-dock-handle{position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);width:36px;height:132px;') && css.includes('#side-dock-handle svg{width:36px;height:132px;'), 'the opener is still 36px wide and its svg fills the box, so the curved bar + chevron have room (Repair 30)');
-      assert.ok(css.includes('color:#22d3ee;background:transparent;'), 'the opener is transparent (no capsule) with the chevron in our cyan (Repair 30)');
-      assert.ok(html.includes('<stop offset="0" stop-color="#22d3ee"/>') && html.includes('<stop offset="1" stop-color="#8b5cf6"/>'), 'the curved bar gradient is our cyan->violet (Repair 30)');
-      assert.ok(css.includes('@keyframes sd-breathe{50%{filter:drop-shadow(0 0 8px rgba(34,211,238,.75)) drop-shadow(0 0 20px rgba(139,92,246,.4))}}'), 'the collapsed glow is a drop-shadow around the curved bar, cyan + violet (Repair 30)');
+      assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%') && css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:210px'), 'the opener is the full-height edge svg with a 46x210 hit area (Repair 34)');
+      assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%;pointer-events:none;overflow:visible;z-index:39;filter:drop-shadow(0 0 8px rgba(34,211,238,.3));transition:opacity .3s}'), 'the bump is translucent with a cyan glow, pointer-events none (Repair 34)');
+      assert.ok(html.includes('<stop offset="0" stop-color="#22d3ee"/>') && html.includes('<stop offset="1" stop-color="#8b5cf6"/>') && html.includes('fill="rgba(35,38,51,.78)"'), 'the bump gradient is our cyan->violet and the fill is our dark glass (Repair 34)');
+      assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}') && css.includes('#side-dock.open ~ #sd-edge-hit{pointer-events:none}'), 'the bump hides when the dock is open (Repair 34)');
       assert.ok(css.includes('#side-dock-panel{position:relative;width:332px;'), 'the dock panel itself is untouched (only the opener changed)');
       assert.ok(css.includes('.sd-item{position:relative;background:transparent;border:0;padding:9px 12px 9px 10px;'), 'the dock rows are untouched');
     });
@@ -3889,6 +3889,49 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(rule.includes('scrollbar-width:none'), 'the scrollbar stays hidden, as it was');
       assert.ok(css.includes('.notif-list::-webkit-scrollbar{display:none;width:0;height:0}'), 'the hidden WebKit scrollbar is unchanged');
       assert.ok(!css.includes('.notif-list::-webkit-scrollbar{width:4px}'), 'no thin custom scrollbar was added');
+    });
+  });
+
+  // ------------------------------------------------ Repair round 34 (2026-12-04)
+  describe('Repair round 34: liquid edge bump opener (from the user\'s Sidebar Dock demo, in our colours)', ()=>{
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    const html = read('index.html');
+    test('the bump markup is the demo\'s opener, in our colours', ()=>{
+      assert.ok(html.includes('<svg id="sd-edge"'), 'the bump svg exists');
+      assert.ok(html.includes('id="sd-edge-fill"') && html.includes('fill="rgba(35,38,51,.78)"'), 'the fill is our dark glass rgba(35,38,51,.78), not the demo\'s rgba(12,9,26,.85)');
+      assert.ok(html.includes('id="sdEdgeGrad"') && html.includes('<stop offset="0" stop-color="#22d3ee"/>') && html.includes('<stop offset="1" stop-color="#8b5cf6"/>'), 'the gradient line is our cyan #22d3ee -> violet #8b5cf6 (two stops), not the demo\'s three-stop #00e5ff->#b46bff->#00e5ff');
+      assert.ok(html.includes('id="sd-edge-line"') && html.includes('stroke="url(#sdEdgeGrad)"'), 'the line uses our gradient');
+      assert.ok(html.includes('id="sd-edge-cv"') && html.includes('stroke="#22d3ee"') && html.includes('M-3.5 -8L4.5 0L-3.5 8'), 'the chevron is a > in our cyan #22d3ee, not the demo\'s #00e5ff');
+      assert.ok(html.includes('<div id="sd-edge-hit" role="button" tabindex="0" aria-label="Open dock"></div>'), 'the invisible hit area exists and is a button');
+      assert.ok(!html.includes('rgba(12,9,26') && !html.includes('#00e5ff') && !html.includes('#b46bff'), 'none of the demo\'s colours appear anywhere in the markup');
+      assert.ok(!html.includes('linear-gradient(180deg,#1a0b3a'), 'the demo\'s purple-pink page background is not copied');
+    });
+    test('the bump styles hide it when the dock is open', ()=>{
+      assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%;pointer-events:none;overflow:visible;z-index:39;filter:drop-shadow(0 0 8px rgba(34,211,238,.3));transition:opacity .3s}'), 'the bump is fixed on the left edge, full height, with a cyan glow');
+      assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}'), 'the bump fades out when the dock is open');
+      assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:210px;z-index:41;cursor:grab;touch-action:none}'), 'the hit area is a 46x210 grab target');
+      assert.ok(css.includes('#side-dock.open ~ #sd-edge-hit{pointer-events:none}'), 'the hit area disables when the dock is open');
+      assert.ok(!css.includes('#side-dock-handle') && !css.includes('sd-breathe') && !css.includes('sd-nudge'), 'the old handle rules and its breathe/nudge keyframes are gone');
+    });
+    test('the bump spring physics is the demo\'s, wired to our dock', ()=>{
+      assert.ok(js.includes('const EDGE_REST=28, EDGE_HOVER=38, EDGE_ARM=55;'), 'REST 28, HOVER 38, ARM 55 — the demo\'s constants');
+      assert.ok(js.includes('function edgeDraw()') && js.includes('function edgeTick(t)') && js.includes('function edgeKick()') && js.includes('function edgeHide(v)'), 'draw/tick/kick/hide are present');
+      assert.ok(js.includes('edgeHide(open);'), 'dockSetOpen hides/shows the bump from every open/close path');
+      assert.ok(js.includes("edgeHit.addEventListener('pointerenter'") && js.includes("edgeHit.addEventListener('pointerdown'") && js.includes("edgeHit.addEventListener('pointermove'") && js.includes("edgeHit.addEventListener('pointerup'"), 'the hit area has pointerenter/down/move/up handlers');
+      assert.ok(js.includes('if(edgeMoved<5||dx>=EDGE_ARM)'), 'a tap (moved<5) or a drag past ARM opens the dock');
+      assert.ok(js.includes('const edgeReduced=window.matchMedia(\'(prefers-reduced-motion: reduce)\').matches;'), 'reduced motion skips the spring loop');
+      assert.ok(js.includes('edgeDraw(); edgeKick();'), 'the bump is drawn once at startup');
+    });
+    test('the pin button lives in the panel header and toggles the pinned class', ()=>{
+      assert.ok(html.includes('id="sd-pin"') && html.includes('class="sd-pin"'), 'the pin button exists');
+      assert.ok(html.includes('<div class="sd-head-t"><b>Desktop</b><span id="sd-count"></span></div><button id="sd-pin"'), 'the pin button sits in the header next to the Desktop title');
+      assert.ok(js.includes("pinBtn.addEventListener('click'"), 'the pin button has a click handler');
+      assert.ok(js.includes("sd.classList.toggle('pinned', dockPinned);"), 'clicking it toggles the pinned class on #side-dock');
+      assert.ok(js.includes("pinBtn.setAttribute('aria-label', dockPinned?'Unpin sidebar':'Keep sidebar open');"), 'the aria-label updates (Unpin / Keep sidebar open)');
+      assert.ok(js.includes("pinBtn.setAttribute('aria-pressed', dockPinned?'true':'false');"), 'aria-pressed tracks the pinned state');
+      assert.ok(css.includes('.sd-pin{') && css.includes('#side-dock.pinned .sd-pin{color:#22d3ee;'), 'the pin button is styled and shows cyan when pinned');
+      assert.ok(!js.includes("tab.addEventListener('click'") && !js.includes('side-dock-handle'), 'the old handle pin handler is gone');
     });
   });
 

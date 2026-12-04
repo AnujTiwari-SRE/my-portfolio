@@ -699,11 +699,40 @@ function renderSideDock(){
        focus, an open icon menu and an active rename all count as "busy", so the
        dock never closes under the user's hands (Repairs 11f-11h). */
     let dockPinned=false, dockCloseT=null;
+    /* Repair 34: liquid edge bump opener (from the user's Sidebar Dock demo, in our colours). The bump is a spring-physics shape on the left edge that follows the pointer Y while dragging; hover grows it, drag or tap opens the dock. It hides when the dock is open. */
+    const edgeEl=document.getElementById('sd-edge'),
+          edgeHit=document.getElementById('sd-edge-hit'),
+          edgeFill=document.getElementById('sd-edge-fill'),
+          edgeLine=document.getElementById('sd-edge-line'),
+          edgeCv=document.getElementById('sd-edge-cv');
+    const EDGE_REST=28, EDGE_HOVER=38, EDGE_ARM=55;
+    let edgeD=EDGE_REST, edgeV=0, edgeCy=innerHeight/2, edgeCyt=edgeCy, edgeVy=0,
+        edgeDragD=EDGE_REST, edgeDrag=false, edgeHov=false, edgeHidden=false,
+        edgeRun=false, edgeLastT=0, edgeSx=0, edgeMoved=0;
+    const edgeReduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function edgeDraw(){ const d=Math.max(edgeD,0), H=100+d*.5, t=edgeCy-H, b=edgeCy+H;
+      const p='M0 '+t+' C0 '+(t+H*.6)+','+d+' '+(edgeCy-H*.5)+','+d+' '+edgeCy+' C'+d+' '+(edgeCy+H*.5)+',0 '+(b-H*.6)+',0 '+b;
+      if(edgeLine) edgeLine.setAttribute('d',p);
+      if(edgeFill) edgeFill.setAttribute('d',p+'Z');
+      const armed=edgeDrag&&edgeD>=EDGE_REST+30, s=.9+d/110+(armed?.15:0);
+      if(edgeCv){ edgeCv.setAttribute('transform','translate('+(d*.5+1)+' '+edgeCy+') scale('+s+')'); edgeCv.style.stroke=armed?'#fff':''; }
+      if(edgeHit) edgeHit.style.transform='translateY('+(edgeCy-105)+'px)'; }
+    function edgeTick(t){ const dt=Math.min((t-edgeLastT)/1000||.016,.032); edgeLastT=t;
+      const tg=edgeHidden?0:edgeDrag?edgeDragD:edgeHov?EDGE_HOVER:EDGE_REST,
+            k=edgeDrag?420:190, c=edgeDrag?34:15;
+      edgeV+=(-k*(edgeD-tg)-c*edgeV)*dt; edgeD+=edgeV*dt;
+      edgeVy+=(-120*(edgeCy-edgeCyt)-22*edgeVy)*dt; edgeCy+=edgeVy*dt;
+      edgeDraw();
+      if(edgeDrag||Math.abs(edgeD-tg)>.05||Math.abs(edgeV)>.5||Math.abs(edgeCy-edgeCyt)>.05||Math.abs(edgeVy)>.5) requestAnimationFrame(edgeTick);
+      else edgeRun=false; }
+    function edgeKick(){ if(edgeReduced){ edgeDraw(); return; } if(!edgeRun){ edgeRun=true; edgeLastT=performance.now(); requestAnimationFrame(edgeTick); } }
+    function edgeHide(v){ edgeHidden=v; if(edgeHit) edgeHit.setAttribute('aria-expanded', v?'true':'false'); edgeKick(); }
+    const edgeMid=()=>innerHeight/2;
     const dockBusy=()=>dockPinned || document.activeElement===document.getElementById('sd-search') || (iconMenuEl() && iconMenuEl().classList.contains('open')) || !!document.querySelector('.dicon-rename');
     const dockSetOpen=open=>{
       const was=sd.classList.contains('open');
       sd.classList.toggle('open', open);
-      const tab=document.getElementById('side-dock-handle'); if(tab) tab.setAttribute('aria-expanded', open?'true':'false');
+      edgeHide(open); /* Repair 34: the bump hides when the dock is open */
       if(!open) dock.querySelectorAll('.sd-ico').forEach(x=>x.style.transform='');
       if(open && !was){ const list=document.getElementById('side-dock-items'); if(list){ list.classList.add('enter'); setTimeout(()=>list.classList.remove('enter'), 900); } }
     };
@@ -714,9 +743,21 @@ function renderSideDock(){
     sd.addEventListener('pointerleave', dockScheduleClose);
     sd.addEventListener('focusin', dockOpenNow);
     sd.addEventListener('focusout', ()=>{ if(!sd.matches(':hover')) dockScheduleClose(); });
-    sd.addEventListener('click',e=>{ if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')&&!e.target.closest('#side-dock-handle')) dockSetOpen(!sd.classList.contains('open')); }); /* Repair 11h: clicking the search box (or header) must not toggle the dock shut — the user clicks the search to type, and the menu stays open while they do; the tab has its own pin action (Repair 13) */
-    const tab=document.getElementById('side-dock-handle');
-    if(tab) tab.addEventListener('click',e=>{ e.stopPropagation(); dockPinned=!dockPinned; sd.classList.toggle('pinned', dockPinned); tab.setAttribute('aria-label', dockPinned?'Unpin sidebar':'Keep sidebar open'); if(dockPinned) dockOpenNow(); else if(!sd.matches(':hover')) dockScheduleClose(); });
+    sd.addEventListener('click',e=>{ if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')) dockSetOpen(!sd.classList.contains('open')); }); /* Repair 11h: clicking the search box (or header) must not toggle the dock shut — the user clicks the search to type, and the menu stays open while they do; the pin button in the header has its own pin action (Repair 34) */
+    const pinBtn=document.getElementById('sd-pin'); /* Repair 34: the pin moved from the old handle into the panel header, so it is reachable while the dock is open (the bump hides when open). */
+    if(pinBtn) pinBtn.addEventListener('click',e=>{ e.stopPropagation(); dockPinned=!dockPinned; sd.classList.toggle('pinned', dockPinned); pinBtn.setAttribute('aria-label', dockPinned?'Unpin sidebar':'Keep sidebar open'); pinBtn.setAttribute('aria-pressed', dockPinned?'true':'false'); if(dockPinned) dockOpenNow(); else if(!sd.matches(':hover')) dockScheduleClose(); });
+    if(edgeHit){ /* Repair 34: the bump is the opener — hover grows it and opens the dock (its hit area sits above the dock's hover strip), drag follows the pointer Y, tap or a long drag opens it. */
+      edgeHit.addEventListener('pointerenter',()=>{ edgeHov=true; dockOpenNow(); edgeKick(); });
+      edgeHit.addEventListener('pointerleave',()=>{ edgeHov=false; edgeKick(); });
+      edgeHit.addEventListener('pointerdown',e=>{ edgeDrag=true; edgeSx=e.clientX; edgeMoved=0; edgeDragD=EDGE_REST; edgeCyt=e.clientY; edgeHit.setPointerCapture(e.pointerId); edgeKick(); });
+      edgeHit.addEventListener('pointermove',e=>{ if(!edgeDrag) return; const dx=Math.max(0,e.clientX-edgeSx); edgeMoved=Math.max(edgeMoved,dx,Math.abs(e.clientY-edgeCyt)); edgeDragD=EDGE_REST+62*(1-Math.exp(-dx/70)); edgeCyt=Math.min(Math.max(e.clientY,130),innerHeight-130); });
+      const edgeRelease=e=>{ if(!edgeDrag) return; edgeDrag=false; const dx=e.clientX-edgeSx; edgeCyt=edgeMid(); if(edgeMoved<5||dx>=EDGE_ARM){ dockSetOpen(true); } edgeKick(); };
+      edgeHit.addEventListener('pointerup',edgeRelease);
+      edgeHit.addEventListener('pointercancel',()=>{ edgeDrag=false; edgeCyt=edgeMid(); edgeKick(); });
+      edgeHit.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); dockSetOpen(true); } });
+    }
+    addEventListener('resize',()=>{ edgeCyt=edgeMid(); edgeKick(); });
+    edgeDraw(); edgeKick();
     const panel=document.getElementById('side-dock-panel');
     const coarsePointer=window.matchMedia('(pointer: coarse)').matches; /* Repair 16: on touch devices there is no hover, so the dock's hover-only effects (cursor spotlight, icon magnification) only cost frames — skip them entirely. The dock still opens on tap and rows still open on tap. */
     if(panel && !coarsePointer){ let spotCX=0, spotCY=0, spotPending=false; panel.addEventListener('pointermove',e=>{ spotCX=e.clientX; spotCY=e.clientY; if(spotPending) return; spotPending=true; requestAnimationFrame(()=>{ spotPending=false; const r=panel.getBoundingClientRect(); panel.style.setProperty('--mx',(spotCX-r.left)+'px'); panel.style.setProperty('--my',(spotCY-r.top)+'px'); }); }); } /* cursor spotlight (Repair 13; throttled to one style write per frame in Repair 15) */
