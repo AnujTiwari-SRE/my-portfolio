@@ -2182,7 +2182,7 @@ describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Setti
     assert.ok(js.includes('function openQuickLook('), 'Quick Look opens fullscreen from a selected file');
     assert.ok(js.includes('function closeQuickLook('), 'Quick Look closes');
     assert.ok(js.includes('const extraFolders={};'), 'New Folder keeps session-only folders');
-    assert.ok(css.includes('.file-layout .sidebar{width:230px}'), 'Files nav pane is 230px (demo layout)');
+    assert.ok(css.includes('.file-layout .sidebar{width:230px;overflow-y:auto;scrollbar-width:none}'), 'Files nav pane is 230px (demo layout) and scrolls internally (Repair 23)');
     assert.ok(css.includes('.fe-search{width:170px;flex:none;height:30px;'), 'Search input is 30px, aligned with the address pill and toolbar buttons');
     assert.ok(css.includes('.fe-cmdbar{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;justify-content:flex-end}'), 'command bar is right-aligned like the reference');
     assert.ok(css.includes('.ql-overlay{position:fixed;inset:0;'), 'Quick Look is a fullscreen overlay');
@@ -3507,6 +3507,27 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(js.includes("'/home/anuj/projects': [],"), 'VFS still holds Projects as an empty placeholder (isDirItem only)');
       assert.ok(js.includes('function feItems(effPath){'), 'feItems still builds from feBaseList');
       assert.ok(js.includes('for(const n of feBaseList(orig)){'), 'feItems iterates feBaseList, so the fix flows into every folder view, search and sort');
+    });
+  });
+
+
+  // ------------------------------------------------ Repair round 23 (2026-12-04)
+  describe('Repair round 23: Files window scrollbars — no window scrollbar, sidebar scrolls invisibly, only files scroll', ()=>{
+    const css = read('css/styles.css');
+    test('the Files window itself never scrolls', ()=>{
+      assert.ok(css.includes('#win-files .win-body{overflow:hidden}'), 'the Files window body is overflow hidden');
+      assert.ok(css.includes('.file-layout{display:flex;gap:0;height:100%;overflow:hidden}'), 'the Files layout is clipped to the window');
+      assert.ok(css.includes('.win-body{flex:1;overflow:auto;'), 'other windows keep the generic scrolling window body');
+    });
+    test('the sidebar scrolls internally with no visible scrollbar', ()=>{
+      assert.ok(css.includes('.file-layout .sidebar{width:230px;overflow-y:auto;scrollbar-width:none}'), 'the sidebar scrolls vertically and hides its scrollbar in Firefox');
+      assert.ok(css.includes('.file-layout .sidebar::-webkit-scrollbar{display:none}'), 'the sidebar scrollbar is hidden in Chromium/Safari');
+    });
+    test('only the files area (and the preview pane) scroll, and only on overflow', ()=>{
+      assert.ok(css.includes('.fe-content{flex:1;min-height:0;overflow:auto}'), 'the files area scrolls with overflow auto — scrollbar only when files overflow');
+      assert.ok(css.includes('.file-preview{width:300px;'), 'the preview pane is still 300px');
+      assert.ok(css.includes('overflow:auto;display:flex;flex-direction:column;gap:12px}'), 'the preview pane still scrolls on its own');
+      assert.ok(css.includes('.file-main{display:flex;flex-direction:column;overflow:hidden}'), 'the file main column never scrolls as a whole');
     });
   });
 
