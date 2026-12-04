@@ -2453,7 +2453,7 @@ describe('Repair round 7b (user, 2026-12-03 21:21 IST): visible dock handle, ter
     assert.ok(html.includes('id="side-dock-handle"'), 'the handle element exists in the markup');
     assert.ok(css.includes('#side-dock-handle{position:absolute;left:calc(100% + 8px);top:50%'), 'the tab sits outside the panel right edge, vertically centred');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'the loud gradient border is gone — the handle is a minimal glass pill (Repair 11)');
-    assert.ok(css.includes('width:32px;height:132px'), 'the tab is a 32px-wide, 132px-tall collapse tab (Repair 13)');
+    assert.ok(css.includes('width:36px;height:132px'), 'the tab is a 32px-wide, 132px-tall collapse tab (Repair 13)');
     assert.ok(css.includes('z-index:2'), 'the handle paints above the panel');
     assert.ok(!css.includes('#side-dock::before'), 'the invisible ::before tab is gone');
   });
@@ -2518,7 +2518,7 @@ describe('Repair round 8 (user, 2026-12-03 21:53 IST): GNOME/Fedora window anima
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
     assert.ok(html.includes('<svg viewBox="0 0 10 14"'), 'the handle chevron is a single crisp chevron SVG, not a text character (Repair 11)');
     assert.ok(!html.includes('aria-hidden="true">›</div>'), 'the old text-chevron handle is gone');
-    assert.ok(css.includes('width:32px;height:132px'), 'the tab is a 32px-wide, 132px-tall collapse tab (Repair 13)');
+    assert.ok(css.includes('width:36px;height:132px'), 'the tab is a 32px-wide, 132px-tall collapse tab (Repair 13)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'no gradient border on the handle any more');
     assert.ok(css.includes('@keyframes sd-breathe'), 'the breathing glow is back on the collapsed tab — in the Ciago accent, not copper (Repair 13)');
     assert.ok(!css.includes('@keyframes dockGlow'), 'the old dockGlow keyframe is gone');
@@ -2610,11 +2610,11 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
   test('dock refinement: gradient border, double chevron, breathing glow, 18px tab', () => {
     const html = read('index.html'); const css = read('css/styles.css');
     assert.ok(css.includes('translate(calc(-100% - 8px),-50%)'), 'the collapsed dock shows the 32px tab (Repair 13)');
-    assert.ok(!css.includes('linear-gradient(rgba(35,38,51,.78),rgba(35,38,51,.78)) padding-box'), 'no gradient-border fill any more — the handle is a minimal glass pill');
+    assert.ok(css.includes("#side-dock-handle::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(160deg,rgba(34,211,238,.9),rgba(255,255,255,.12) 40%,rgba(139,92,246,.9));"), 'the opener has a 1px gradient border in our cyan->violet (Repair 28: full UI refactoring of the dock opener)');
     assert.ok(html.includes('<path d="M2 2l5 5-5 5"/>'), 'the chevron is a single chevron (Repair 11)');
     assert.ok(!css.includes('animation:dockGlow'), 'no breathing glow any more');
     assert.ok(css.includes('inset 0 1px 0 rgba(255,255,255,.1)'), 'the open panel has a soft top highlight');
-    assert.ok(!css.includes('#side-dock-handle::before'), 'the old 2px accent line is gone');
+    // Repair 28: the opener ::before is back as the 1px gradient border (asserted above) — the old solid 2px accent line it replaced is gone, so the "no ::before" check no longer applies.
   });
 });
 
@@ -2677,7 +2677,7 @@ describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGP
     assert.ok(css.includes('.sd-item{position:relative;background:transparent;border:0;padding:9px 12px 9px 10px;cursor:pointer;display:flex;align-items:center;gap:14px'), 'items are rows (icon + name + type), not bare icons');
     assert.ok(js.includes('function sdTypeLabel(name, isDir)'), 'each row shows a file type (Folder, PDF document, Markdown, Text file…)');
     assert.ok(js.includes("sq.addEventListener('input'"), 'typing in the search filters the rows');
-    assert.ok(css.includes('width:32px;height:132px'), 'the tab is a slim collapse tab (Repair 13)');
+    assert.ok(css.includes('width:36px;height:132px'), 'the tab is a slim collapse tab (Repair 13)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box') && !css.includes('@keyframes dockGlow'), 'no gradient border, no breathing glow');
     assert.ok(!js.includes('<div class="sd-cap">Applications</div>'), 'the old Applications caption is gone (the header replaces it)');
     assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'the RocketDock magnification is kept (same idea, modern look)');
@@ -3255,7 +3255,7 @@ describe('Repair round 17 (user, 2026-12-04 13:01 IST): mac-style top-centre not
     assert.ok(html.includes('>Not playing<'), 'the idle island says Not playing');
     const css = read('css/styles.css');
     assert.ok(css.includes('#dyn-island{position:fixed;top:10px;left:50%;transform:translateX(-50%);'), 'the island is fixed at top centre');
-    assert.ok(css.includes('background:#000;border-radius:26px'), 'the island is a black pill like the iPhone island (Repair 27: the closed radius is the demo\'s 26px, so the expand animation grows as a rounded rectangle instead of a giant oval — a 26px radius on the 40px pill still renders as a pill)');
+    assert.ok(css.includes('background:rgba(35,38,51,.72);backdrop-filter:blur(24px) saturate(1.4);'), 'the island is OUR translucent glass now, not the demo\'s solid black (Repair 28: the user said the island colour/background did not match ours)');
     assert.ok(css.includes('@media (max-width:1199px){ #dyn-island{'), 'the island shrinks on tablet');
     assert.ok(css.includes('@media (max-width:479px){ #dyn-island{'), 'the island shrinks on phone');
     const js = read('js/app.js');
@@ -3625,7 +3625,7 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
   describe('Repair round 26: the expanded island must not be empty (music activity needs r)', ()=>{
     const js = read('js/app.js');
     test('every island activity defines i, t, s, r and h — music included', ()=>{
-      assert.ok(js.includes("music:{i:'\\u266a', t:()=>'Music', s:()=>'', r:()=>'', h:190},"), 'music has i/t/s/r/h like every other activity');
+      assert.ok(js.includes("music:{i:'\\u266a', t:()=>'Music', s:()=>'', r:()=>'', h:196},"), 'music has i/t/s/r/h like every other activity (Repair 28: pane heights grew 6px for the extra body padding)');
       for (const k of ['timer','sys','chg','notif','search']) {
         assert.ok(js.includes(k+':{i:'), k+' activity is still defined in ISL_ACT');
       }
@@ -3662,6 +3662,37 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(js.includes("if(!isTrash && !win._feShowH) items=items.filter(en=>!en.name.startsWith('.'));"), 'feComputeItems drops dot-named items when Hidden is off');
       assert.ok(js.includes("hidBtn.onclick=()=>{ win._feShowH=!win._feShowH; feRenderItems(win, path); };"), 'the button still toggles the window flag and re-renders');
       assert.ok(js.includes("{label:(win._feShowH?'Hide':'Show')+' hidden files', fn:()=>{ win._feShowH=!win._feShowH; feRenderItems(win, path); }},"), 'the context-menu Show/Hide entry toggles the same flag');
+    });
+  });
+
+
+  // ------------------------------------------------ Repair round 28 (2026-12-04)
+  describe('Repair round 28: island in our translucent glass + dock opener refactored', ()=>{
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    test('the island is our translucent glass, not the demo solid black', ()=>{
+      assert.ok(css.includes('background:rgba(35,38,51,.72);backdrop-filter:blur(24px) saturate(1.4);'), 'the island glass is our #232633 at 72% with blur, so the wallpaper shows through');
+      assert.ok(!css.includes('background:#000;border-radius:26px'), 'the solid black island background is gone');
+      assert.ok(css.includes('box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 24px rgba(34,211,238,.18)'), 'the island carries a cyan glow so it stands out');
+      assert.ok(css.includes('#dyn-island #di-play:hover{background:rgba(34,211,238,.35)}'), 'the play button hovers cyan');
+      assert.ok(css.includes('border-radius:26px'), 'the demo-copy expand radius from Repair 27 is still there');
+    });
+    test('the island children have a little more padding, and the panes grew to fit', ()=>{
+      assert.ok(css.includes('#dyn-island .di-pill{position:absolute;left:0;right:0;top:0;height:40px;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px}'), 'the pill has a little more side padding');
+      assert.ok(css.includes('#dyn-island .di-body{position:absolute;left:0;right:0;top:40px;padding:6px 20px 20px;'), 'the body has a little more padding');
+      assert.ok(js.includes('h:196'), 'music pane grew 6px');
+      assert.ok(js.includes('h:176'), 'timer/sys panes grew 6px');
+      assert.ok(js.includes('h:126'), 'charging pane grew 6px');
+      assert.ok(js.includes('h:156'), 'notification pane grew 6px');
+      assert.ok(js.includes('h:306'), 'search pane grew 6px');
+    });
+    test('the dock opener is refactored — translucent, gradient border, cyan, roomier', ()=>{
+      assert.ok(css.includes('#side-dock-handle{position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);width:36px;height:132px;'), 'the opener is 36px wide now, so the label and chevron have proper padding');
+      assert.ok(css.includes('color:#22d3ee;background:rgba(35,38,51,.55);'), 'the opener is translucent glass with the chevron and label in our cyan');
+      assert.ok(css.includes('background:linear-gradient(160deg,rgba(34,211,238,.9),rgba(255,255,255,.12) 40%,rgba(139,92,246,.9));'), 'the opener border is our cyan->violet gradient');
+      assert.ok(css.includes('@keyframes sd-breathe{50%{box-shadow:0 0 0 1px rgba(34,211,238,.75),0 0 30px 2px rgba(34,211,238,.6),0 0 44px 4px rgba(139,92,246,.35)}}'), 'the collapsed glow is our gradient, cyan + violet');
+      assert.ok(css.includes('#side-dock-panel{position:relative;width:332px;'), 'the dock panel itself is untouched (only the opener changed)');
+      assert.ok(css.includes('.sd-item{position:relative;background:transparent;border:0;padding:9px 12px 9px 10px;'), 'the dock rows are untouched');
     });
   });
 

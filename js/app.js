@@ -3117,12 +3117,12 @@ function musicStop(){ if(musicTimer){ clearTimeout(musicTimer); musicTimer=null;
    real Ctrl+K spotlight list. */
 let previewAudio=null, previewTrack=null, previewIv=null;
 const ISL_ACT={
-  music:{i:'\u266a', t:()=>'Music', s:()=>'', r:()=>'', h:190},
-  timer:{i:'\u23f1', t:()=>'Focus timer', s:()=>ISL_TIMER.run?'Running':'Ready', r:()=>islFmtTime(ISL_TIMER.left), h:170},
-  sys:{i:'\u25c9', t:()=>'System', s:()=>'Main thread \u00b7 heap \u00b7 latency', r:()=>'', h:170},
-  chg:{i:'\u26a1', t:()=>'Charging', s:()=>ISL_BATT.charging?'Power connected':'On battery', r:()=>ISL_BATT.level==null?'\u2014':Math.round(ISL_BATT.level*100)+'%', h:120},
-  notif:{i:'\u2709', t:()=>'New notification', s:()=>NOTIFS.length?(NOTIF_APP[NOTIFS[0].category]||'Ciago OS'):'No notifications', r:()=>NOTIFS.length?'1':'', h:150},
-  search:{i:'\u2315', t:()=>'Search', s:()=>'Apps, files, commands', r:()=>'', h:300}
+  music:{i:'\u266a', t:()=>'Music', s:()=>'', r:()=>'', h:196},
+  timer:{i:'\u23f1', t:()=>'Focus timer', s:()=>ISL_TIMER.run?'Running':'Ready', r:()=>islFmtTime(ISL_TIMER.left), h:176},
+  sys:{i:'\u25c9', t:()=>'System', s:()=>'Main thread \u00b7 heap \u00b7 latency', r:()=>'', h:176},
+  chg:{i:'\u26a1', t:()=>'Charging', s:()=>ISL_BATT.charging?'Power connected':'On battery', r:()=>ISL_BATT.level==null?'\u2014':Math.round(ISL_BATT.level*100)+'%', h:126},
+  notif:{i:'\u2709', t:()=>'New notification', s:()=>NOTIFS.length?(NOTIF_APP[NOTIFS[0].category]||'Ciago OS'):'No notifications', r:()=>NOTIFS.length?'1':'', h:156},
+  search:{i:'\u2315', t:()=>'Search', s:()=>'Apps, files, commands', r:()=>'', h:306}
 };
 let ISL_CUR='music', ISL_LIVE=['music','sys'], ISL_OPEN=false, ISL_HIDE_T=null, ISL_TICK=null;
 const ISL_TIMER={left:1500, run:false};
