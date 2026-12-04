@@ -1547,7 +1547,7 @@ describe('Step 3 — video wallpapers + Guestbook alignment', () => {
     assert.ok(worker.includes('for (let i = 0; i < 80; i++)'), 'worker reassembles up to 80 chunks (~3.6MB) so 1080p videos fit');
     const js = read('js/app.js');
     assert.ok(js.includes("document.body.dataset.videobg=isVideoBg(bgSettings.style)?'1':'';"), 'applyBackground marks video mode on <body>');
-    assert.ok(js.includes("if(!bgRainOn() && !bgNodesOn() && !bgAuroraOn()){ requestAnimationFrame(draw); return; }"), 'canvas draw loop does no work when rain/nodes/aurora are off');
+    assert.ok(js.includes("if(!bgRainOn() && !bgNodesOn() && !bgAuroraOn()){ x.clearRect(0,0,c.width,c.height); bgDrawLive=false; return; }"), 'canvas draw loop clears once and stops when rain/nodes/aurora are off (Repair 15: no idle rAF loop)');
     assert.ok(js.includes("if(cv && !bgRainOn() && !bgNodesOn() && !bgAuroraOn()){ const cx=cv.getContext('2d'); if(cx) cx.clearRect(0,0,cv.width,cv.height); }"), 'canvas cleared once when switching to a style with no rain/nodes/aurora');
     const css = read('css/styles.css');
     assert.ok(css.includes('body[data-videobg="1"] #taskbar{backdrop-filter:blur(8px)'), 'taskbar blur lightened in video mode');
@@ -3092,5 +3092,108 @@ describe('Repair round 14c — widgets panel closes on outside click', ()=>{
     const js = read('js/app.js');
     assert.ok(js.includes("if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); hideWidgets(); }"), 'Escape still calls hideWidgets()');
     assert.ok(js.includes("toggleWidgets()"), 'the W key still toggles the panel');
+  });
+});
+
+describe('Repair round 15 (user, 2026-12-04 12:32 IST): fix lag, make the Widgets icon visible', ()=>{
+  test('widgets icon is a valid transparent PNG whose visible pixels are all white', ()=>{
+    const fs = require('fs');
+    const zlib = require('node:zlib');
+    const p = 'public/icons/win/widgets.png';
+    assert.ok(fs.existsSync(p), 'public/icons/win/widgets.png exists');
+    const buf = fs.readFileSync(p);
+    assert.ok(buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47, 'PNG magic bytes');
+    const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
+    assert.equal(w, 256, 'icon is 256 wide');
+    assert.equal(h, 256, 'icon is 256 tall');
+    assert.equal(buf[25], 6, 'IHDR colour type 6 (RGBA) — the icon has an alpha channel');
+    // Collect IDAT and decode the pixels: every opaque pixel must be white (255,255,255).
+    const idat = [];
+    let off = 8;
+    while (off < buf.length) {
+      const len = buf.readUInt32BE(off);
+      const type = buf.toString('ascii', off + 4, off + 8);
+      if (type === 'IDAT') idat.push(buf.slice(off + 8, off + 8 + len));
+      off += 12 + len;
+    }
+    const raw = zlib.inflateSync(Buffer.concat(idat));
+    const bpp = 4, stride = w * bpp;
+    const paeth = (a, b, c) => { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); if (pa <= pb && pa <= pc) return a; if (pb <= pc) return b; return c; };
+    let prev = Buffer.alloc(stride), pos = 0, opaque = 0, transparent = 0, nonwhite = 0;
+    for (let y = 0; y < h; y++) {
+      const filter = raw[pos++];
+      const row = raw.slice(pos, pos + stride); pos += stride;
+      const recon = Buffer.alloc(stride);
+      for (let i = 0; i < stride; i++) {
+        const a = i >= bpp ? recon[i - bpp] : 0, b = prev[i], c = i >= bpp ? prev[i - bpp] : 0;
+        let v = row[i];
+        if (filter === 1) v = (v + a) & 255;
+        else if (filter === 2) v = (v + b) & 255;
+        else if (filter === 3) v = (v + Math.floor((a + b) / 2)) & 255;
+        else if (filter === 4) v = (v + paeth(a, b, c)) & 255;
+        recon[i] = v;
+      }
+      for (let x = 0; x < w; x++) {
+        const r = recon[x * 4], g = recon[x * 4 + 1], b2 = recon[x * 4 + 2], a = recon[x * 4 + 3];
+        if (a === 0) transparent++;
+        else { opaque++; if (!(r === 255 && g === 255 && b2 === 255)) nonwhite++; }
+      }
+      prev = recon;
+    }
+    assert.ok(opaque > 1000, 'the icon has visible pixels');
+    assert.ok(transparent > 1000, 'the icon background is transparent');
+    assert.equal(nonwhite, 0, 'every visible pixel is white (255,255,255) — visible on the dark taskbar');
+    const js = read('js/app.js');
+    assert.ok(js.includes("widgets:'icons/win/widgets.png'"), 'the taskbar Widgets button still maps to icons/win/widgets.png');
+  });
+  test('dock cursor spotlight writes its CSS vars at most once per animation frame', ()=>{
+    const js = read('js/app.js');
+    assert.ok(js.includes("panel.addEventListener('pointermove'"), 'the spotlight still listens for pointermove');
+    assert.ok(!js.includes("panel.addEventListener('pointermove',e=>{ const r=panel.getBoundingClientRect(); panel.style.setProperty('--mx'"), 'the spotlight no longer writes --mx/--my directly inside the pointermove handler');
+    assert.ok(js.includes("requestAnimationFrame(()=>{ spotPending=false; const r=panel.getBoundingClientRect(); panel.style.setProperty('--mx'"), 'the spotlight writes --mx/--my inside a single rAF callback, guarded by a pending flag');
+    assert.ok(js.includes('if(spotPending) return; spotPending=true;'), 'only one rAF is pending at a time');
+  });
+  test('dock icon magnification does its layout pass at most once per animation frame', ()=>{
+    const js = read('js/app.js');
+    assert.ok(js.includes("dock.addEventListener('mousemove'"), 'the magnification still listens for mousemove');
+    assert.ok(!js.includes("dock.addEventListener('mousemove',e=>{\n      dock.querySelectorAll('.sd-ico')"), 'the magnification no longer runs getBoundingClientRect + transform writes directly inside the mousemove handler');
+    assert.ok(js.includes("requestAnimationFrame(()=>{ magPending=false;"), 'the magnification runs inside a single rAF callback, guarded by a pending flag');
+  });
+  test('background canvas draw loop does not re-schedule when no effect is on, and restarts on demand', ()=>{
+    const js = read('js/app.js');
+    assert.ok(!js.includes("(function draw(){ if(!bgRainOn() && !bgNodesOn() && !bgAuroraOn()){ requestAnimationFrame(draw); return; }"), 'the draw loop no longer re-schedules itself when no effect is on');
+    assert.ok(js.includes("function draw(){ if(!bgRainOn() && !bgNodesOn() && !bgAuroraOn()){ x.clearRect(0,0,c.width,c.height); bgDrawLive=false; return; }"), 'when idle the loop clears the canvas once and stops');
+    assert.ok(js.includes("window.__bgKickDraw=bgKickDraw;"), 'a restart handle is exposed');
+    assert.ok(js.includes("if(typeof window!=='undefined' && typeof window.__bgKickDraw==='function') window.__bgKickDraw();"), 'applyBackground restarts the loop when an effect is on');
+  });
+  test('main-thread load loop stops when idle and restarts lazily on next use', ()=>{
+    const js = read('js/app.js');
+    assert.ok(js.includes('lastUse:0'), 'MTL tracks the last use time');
+    assert.ok(js.includes("if(typeof performance!=='undefined' && now-MTL.lastUse>5000){ MTL.started=false; MTL.raf=null; return; }"), 'the rAF loop stops when nothing has asked for the load in 5s');
+    assert.ok(js.includes('MTL.lastUse=performance.now();'), 'every mainThreadLoad() call refreshes the last-use time');
+    assert.ok(js.includes("if(!MTL.started){ MTL.started=true; MTL.last=0; MTL.raf=requestAnimationFrame(mtlFrame); return 0; }"), 'a later call restarts the loop and resets the gap clock');
+    // The load math itself is unchanged: steady 60fps gaps give 0%, long gaps give a high load.
+    const m = js.match(/function mtlLoadFromGaps\(gaps\)\{[\s\S]*?\n\}/);
+    assert.ok(m, 'mtlLoadFromGaps still exists');
+    const fn = new Function('gaps', m[0].replace(/function mtlLoadFromGaps\(gaps\)\{/, '').replace(/\n\}$/, ''));
+    assert.equal(fn(Array(60).fill(16.7)), 0, 'steady 60fps gaps -> 0% load');
+    assert.ok(fn([100, 100, 100]) > 50, 'long gaps -> high load');
+  });
+  test('tickWidgets wakes up 5x less often and the ping keeps its 10s cadence', ()=>{
+    const js = read('js/app.js');
+    assert.ok(js.includes('setInterval(()=>{ tickWidgets(); }, 10000);'), 'the tickWidgets interval is 10s now, not 2s');
+    assert.ok(js.includes('if(++wgTickN%1===0){'), 'the ping fires on every tick at the 10s interval');
+    assert.ok(!js.includes('setInterval(()=>{ tickWidgets(); }, 2000);'), 'no 2s tickWidgets interval remains');
+  });
+  test('phone media query lowers backdrop blur while the desktop glass is unchanged', ()=>{
+    const css = read('css/styles.css');
+    assert.ok(css.includes('@media (max-width: 700px), (pointer: coarse){'), 'a phone/coarse-pointer media query exists');
+    const mq = css.split('@media (max-width: 700px), (pointer: coarse){')[1];
+    assert.ok(mq.includes('.window,') && mq.includes('backdrop-filter:blur(12px) saturate(1.2)'), 'windows drop from blur(24px) to blur(12px) on phones');
+    assert.ok(mq.includes('#widgets-panel{backdrop-filter:blur(14px)'), 'the widgets panel drops from blur(28px) to blur(14px)');
+    assert.ok(mq.includes('#taskbar{backdrop-filter:blur(10px)'), 'the taskbar drops from blur(20px) to blur(10px)');
+    assert.ok(mq.includes('#side-dock-panel'), 'the dock panel is covered too');
+    // Desktop rules are untouched: the base .window rule still uses blur(24px).
+    assert.ok(css.includes('.window{position:absolute;background:rgba(35,38,51,.78);backdrop-filter:blur(24px) saturate(1.4);'), 'the desktop .window blur is still 24px');
   });
 });

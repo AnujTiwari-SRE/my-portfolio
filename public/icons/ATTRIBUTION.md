@@ -56,7 +56,7 @@ Files produced:
 | `win/folder.png` | icon11-community/Folder-Ico, `ico/folder11.ico` |
 | `win/trash.png` | icon11-community/Folder-Ico, `ico/trash.ico` |
 | `win/notepad.png` | icon11-community/Folder-Ico, `ico/notepad.ico` |
-| `win/widgets.png` | icons8, Windows 11 Outline style "Widgets" icon — https://icons8.com/icon/SyRj55QIxUQd/widgets (free use with attribution; 256×256 transparent PNG, copied as-is) |
+| `win/widgets.png` | icons8, Windows 11 Outline style "Widgets" icon — https://icons8.com/icon/SyRj55QIxUQd/widgets (free use with attribution; 256×256 transparent PNG). Recolored to white in Repair 15 (2026-12-04) for visibility on the dark taskbar — every opaque pixel set to #FFFFFF, alpha channel unchanged. |
 
 ## Failures
 

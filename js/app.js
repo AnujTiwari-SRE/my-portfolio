@@ -76,15 +76,18 @@ function mtlLoadFromGaps(gaps){
   if(total<=0) return 0;
   return Math.min(100, Math.round(excess/total*100));
 }
-const MTL={gaps:[], last:0, started:false};
+const MTL={gaps:[], last:0, started:false, lastUse:0};
 function mtlFrame(now){
   if(MTL.last){ const gap=now-MTL.last; if(gap>0 && gap<5000){ MTL.gaps.push(gap); if(MTL.gaps.length>120) MTL.gaps.shift(); } }
   MTL.last=now;
+  /* Repair 15: the loop is lazy now — stop it when nothing has asked for the load in 5s, so it is not an always-on rAF loop. The next mainThreadLoad() call restarts it. */
+  if(typeof performance!=='undefined' && now-MTL.lastUse>5000){ MTL.started=false; MTL.raf=null; return; }
   if(typeof requestAnimationFrame!=='undefined') MTL.raf=requestAnimationFrame(mtlFrame);
 }
 function mainThreadLoad(){
   if(typeof requestAnimationFrame==='undefined' || typeof performance==='undefined') return 0;
-  if(!MTL.started){ MTL.started=true; MTL.raf=requestAnimationFrame(mtlFrame); return 0; }
+  MTL.lastUse=performance.now();
+  if(!MTL.started){ MTL.started=true; MTL.last=0; MTL.raf=requestAnimationFrame(mtlFrame); return 0; }
   if(typeof document!=='undefined' && document.hidden) return 0;
   if(MTL.last && performance.now()-MTL.last>2000) return 0;
   return mtlLoadFromGaps(MTL.gaps);
@@ -246,7 +249,7 @@ function tickWidgets(){
   if(c) c.style.width=main+'%'; if(cv) cv.textContent=main+'%';
   const r=document.getElementById('ck-ram'), rv=document.getElementById('ck-ram-v');
   if(r) r.style.width=(heap?heap.pct:0)+'%'; if(rv) rv.textContent=heap?heap.pct+'%':'\u2014';
-  if(++wgTickN%5===0){ const t0=performance.now(); fetch('/api/os/ip',{cache:'no-store'}).then(()=>{ const p=Math.round(performance.now()-t0); pingHist.push(p); if(pingHist.length>30) pingHist.shift(); const net=document.getElementById('wg-net'); if(net){ const sv=net.querySelector('.wg-spark'); if(sv) sv.outerHTML=netSparkSVG(); const nt=net.querySelector('.wg-note'); if(nt&&lastSys) nt.textContent='Edge '+(lastSys.colo||'—')+' · '+(lastSys.country||'—')+' · '+p+' ms'; } }).catch(()=>{}); }
+  if(++wgTickN%1===0){ const t0=performance.now(); /* Repair 15: the interval is now 10s, so the ping fires on every tick and keeps its 10s cadence */ fetch('/api/os/ip',{cache:'no-store'}).then(()=>{ const p=Math.round(performance.now()-t0); pingHist.push(p); if(pingHist.length>30) pingHist.shift(); const net=document.getElementById('wg-net'); if(net){ const sv=net.querySelector('.wg-spark'); if(sv) sv.outerHTML=netSparkSVG(); const nt=net.querySelector('.wg-note'); if(nt&&lastSys) nt.textContent='Edge '+(lastSys.colo||'—')+' · '+(lastSys.country||'—')+' · '+p+' ms'; } }).catch(()=>{}); }
 }
 function renderWidgets(){ renderWidgetCal(); renderWidgetMusic(); refreshConky(); }
 async function loadData(){
@@ -423,6 +426,7 @@ function applyBackground(){
       } else { v.pause(); v.style.display='none'; }
     } else { v.pause(); v.style.display='none'; }
   }
+  if(typeof window!=='undefined' && typeof window.__bgKickDraw==='function') window.__bgKickDraw(); /* Repair 15: restart the background canvas loop when an effect is on; applyBackground already clears the canvas when none is on */
 }
 function videoShouldPlay(){ return isVideoBg(bgSettings.style) && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches; }
 function maybePlayVideo(){ const v=document.getElementById('bg-video'); if(!v) return; if(videoShouldPlay()){ const p=v.play(); if(p && p.catch) p.catch(()=>{}); } else v.pause(); }
@@ -440,14 +444,18 @@ try{ matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', m
 (function(){ const c=document.getElementById('bg-canvas'), x=c.getContext('2d');
   function resize(){ c.width=innerWidth; c.height=innerHeight; bgPts=Array.from({length:42},()=>({x:Math.random()*c.width,y:Math.random()*c.height,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3})); bgRebuildDrops(); }
   resize(); addEventListener('resize',resize);
-  (function draw(){ if(!bgRainOn() && !bgNodesOn() && !bgAuroraOn()){ requestAnimationFrame(draw); return; } x.clearRect(0,0,c.width,c.height);
+  let bgDrawLive=false;
+  function bgKickDraw(){ if(!bgDrawLive && (bgRainOn()||bgNodesOn()||bgAuroraOn())){ bgDrawLive=true; requestAnimationFrame(draw); } }
+  window.__bgKickDraw=bgKickDraw;
+  function draw(){ if(!bgRainOn() && !bgNodesOn() && !bgAuroraOn()){ x.clearRect(0,0,c.width,c.height); bgDrawLive=false; return; } bgDrawLive=true; x.clearRect(0,0,c.width,c.height);
     if(bgAuroraOn()){ const t=Date.now()/1000; const waves=[['rgba(91,111,174,0.55)',0.0009,0.9,0],['rgba(139,114,185,0.5)',0.0007,1.3,2.1],['rgba(135,80,99,0.45)',0.0011,0.7,4.2],['rgba(224,120,60,0.28)',0.0008,1.1,5.6]]; for(const [col,f,amp,ph] of waves){ x.beginPath(); x.moveTo(0,c.height); for(let px=0;px<=c.width;px+=8){ const y=c.height*(0.42+0.22*Math.sin(px*f*6+t*0.35+ph)*amp+0.08*Math.sin(px*f*13-t*0.22+ph)); x.lineTo(px,y); } x.lineTo(c.width,c.height); x.closePath(); x.fillStyle=col; x.fill(); } requestAnimationFrame(draw); return; }
     if(bgRainOn()){ x.font='14px "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace';
       for(const d of bgDrops){ x.fillStyle='rgba('+accentRGB()+',.10)'; x.fillText(d.ch,d.x,d.y); d.y+=d.sp; if(Math.random()<.02) d.ch=BG_CHARS[Math.floor(Math.random()*BG_CHARS.length)]; if(d.y>c.height+16){ d.y=-16; d.x=Math.random()*c.width; } } }
     if(bgNodesOn()){ x.strokeStyle='rgba('+accentRGB()+',.14)'; x.fillStyle='rgba('+accentRGB()+',.5)';
       for(const p of bgPts){ p.x+=p.vx; p.y+=p.vy; if(p.x<0||p.x>c.width)p.vx*=-1; if(p.y<0||p.y>c.height)p.vy*=-1; x.beginPath(); x.arc(p.x,p.y,1.6,0,7); x.fill(); }
       for(let i=0;i<bgPts.length;i++)for(let j=i+1;j<bgPts.length;j++){ const a=bgPts[i],b=bgPts[j],d=Math.hypot(a.x-b.x,a.y-b.y); if(d<140){ x.beginPath(); x.moveTo(a.x,a.y); x.lineTo(b.x,b.y); x.stroke(); } } }
-    requestAnimationFrame(draw); })();
+    requestAnimationFrame(draw); }
+  draw();
 })();
 applyBackground();
 /* boot — GRUB kernel menu, then step-by-step log, then GDM-style login */
@@ -527,7 +535,7 @@ function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').s
   renderWidgets();
   prefetchVideoWallpapers();
   fetchSysinfo(true).then(s=>{ if(s&&s.colo) notify({title:'Edge connected', body:'Served from ' + s.colo + (s.country?' · '+s.country:''), icon:'wifi', category:'edge'}); });
-  if(!window.__osLoops){ window.__osLoops=1; setInterval(()=>{ wallPoll(); }, 15000); setInterval(()=>{ tickWidgets(); }, 2000); }
+  if(!window.__osLoops){ window.__osLoops=1; setInterval(()=>{ wallPoll(); }, 15000); setInterval(()=>{ tickWidgets(); }, 10000); /* Repair 15: was every 2s; the old Conky column is not in the DOM any more, so tickWidgets is a no-op — wake up 5x less often */ }
   if(bootMode==='recovery'){ toast('Recovery mode — minimal services'); }
   if(m==='hacker'){ openTerminal(); toast('Hacker Mode — terminal first. Try: ls -a ~'); }
   else { openWindow('about','About — Anuj Kumar Tiwari', aboutHTML()); toast('Recruiter Mode — resume is one click away: open README.txt or Files → Anuj_Resume.pdf'); }
@@ -697,10 +705,11 @@ function renderSideDock(){
     const tab=document.getElementById('side-dock-handle');
     if(tab) tab.addEventListener('click',e=>{ e.stopPropagation(); dockPinned=!dockPinned; sd.classList.toggle('pinned', dockPinned); tab.setAttribute('aria-label', dockPinned?'Unpin sidebar':'Keep sidebar open'); const lbl=tab.querySelector('.sd-tab-lbl.o'); if(lbl) lbl.textContent=dockPinned?'Unpin':'Pin open'; if(dockPinned) dockOpenNow(); else if(!sd.matches(':hover')) dockScheduleClose(); });
     const panel=document.getElementById('side-dock-panel');
-    if(panel) panel.addEventListener('pointermove',e=>{ const r=panel.getBoundingClientRect(); panel.style.setProperty('--mx',(e.clientX-r.left)+'px'); panel.style.setProperty('--my',(e.clientY-r.top)+'px'); }); /* cursor spotlight (Repair 13) */
-    dock.addEventListener('mousemove',e=>{
-      dock.querySelectorAll('.sd-ico').forEach(x=>{ const r=x.getBoundingClientRect(); const d=Math.abs((r.top+r.height/2)-e.clientY); const sc=1+0.28*Math.max(0,1-d/90); /* Repair 7: 1.55x covered the neighbours and the label — 1.28x max fits the item pitch */ x.style.transform='scale('+sc.toFixed(2)+')'; });
-    });
+    if(panel){ let spotCX=0, spotCY=0, spotPending=false; panel.addEventListener('pointermove',e=>{ spotCX=e.clientX; spotCY=e.clientY; if(spotPending) return; spotPending=true; requestAnimationFrame(()=>{ spotPending=false; const r=panel.getBoundingClientRect(); panel.style.setProperty('--mx',(spotCX-r.left)+'px'); panel.style.setProperty('--my',(spotCY-r.top)+'px'); }); }); } /* cursor spotlight (Repair 13; throttled to one style write per frame in Repair 15) */
+    let magY=0, magPending=false;
+    dock.addEventListener('mousemove',e=>{ magY=e.clientY; if(magPending) return; magPending=true; requestAnimationFrame(()=>{ magPending=false;
+      dock.querySelectorAll('.sd-ico').forEach(x=>{ const r=x.getBoundingClientRect(); const d=Math.abs((r.top+r.height/2)-magY); const sc=1+0.28*Math.max(0,1-d/90); /* Repair 7: 1.55x covered the neighbours and the label — 1.28x max fits the item pitch */ x.style.transform='scale('+sc.toFixed(2)+')'; });
+    }); }); /* Repair 15: magnification throttled to one layout pass per frame */
     const sq=document.getElementById('sd-search');
     if(sq){ sq.addEventListener('input',()=>{
       const q=sq.value.trim().toLowerCase();
