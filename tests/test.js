@@ -3620,4 +3620,24 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     });
   });
 
+
+  // ------------------------------------------------ Repair round 26 (2026-12-04)
+  describe('Repair round 26: the expanded island must not be empty (music activity needs r)', ()=>{
+    const js = read('js/app.js');
+    test('every island activity defines i, t, s, r and h — music included', ()=>{
+      assert.ok(js.includes("music:{i:'\\u266a', t:()=>'Music', s:()=>'', r:()=>'', h:190},"), 'music has i/t/s/r/h like every other activity');
+      for (const k of ['timer','sys','chg','notif','search']) {
+        assert.ok(js.includes(k+':{i:'), k+' activity is still defined in ISL_ACT');
+      }
+      assert.ok(js.includes("if(rv) rv.textContent=ISL_ACT[ISL_CUR].r?ISL_ACT[ISL_CUR].r():'';"), 'the right-value line is guarded so a missing r can never crash paintIsland');
+    });
+    test('paintIsland still paints the panes after the right-value line', ()=>{
+      const i = js.indexOf("if(rv) rv.textContent=ISL_ACT[ISL_CUR].r?ISL_ACT[ISL_CUR].r():'';");
+      assert.ok(i > 0, 'guarded right-value line found');
+      const j = js.indexOf('islPaintPane();', i);
+      assert.ok(j > i, 'islPaintPane() still runs after the right-value line, so the panes and dots get built');
+      assert.ok(js.includes("['music','timer','sys','chg','notif','search'].forEach(k=>{ const p=document.getElementById('di-pane-'+k); if(p) p.classList.toggle('on', k===ISL_CUR); });"), 'the pane toggle is intact');
+    });
+  });
+
 });

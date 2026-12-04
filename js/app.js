@@ -3116,7 +3116,7 @@ function musicStop(){ if(musicTimer){ clearTimeout(musicTimer); musicTimer=null;
    real Ctrl+K spotlight list. */
 let previewAudio=null, previewTrack=null, previewIv=null;
 const ISL_ACT={
-  music:{i:'\u266a', t:()=>'Music', h:190},
+  music:{i:'\u266a', t:()=>'Music', s:()=>'', r:()=>'', h:190},
   timer:{i:'\u23f1', t:()=>'Focus timer', s:()=>ISL_TIMER.run?'Running':'Ready', r:()=>islFmtTime(ISL_TIMER.left), h:170},
   sys:{i:'\u25c9', t:()=>'System', s:()=>'Main thread \u00b7 heap \u00b7 latency', r:()=>'', h:170},
   chg:{i:'\u26a1', t:()=>'Charging', s:()=>ISL_BATT.charging?'Power connected':'On battery', r:()=>ISL_BATT.level==null?'\u2014':Math.round(ISL_BATT.level*100)+'%', h:120},
@@ -3315,7 +3315,7 @@ function paintIsland(){
     if(nm) nm.textContent=a.t();
     if(st) st.textContent=a.s();
   }
-  const rv=document.getElementById('di-r'); if(rv) rv.textContent=ISL_ACT[ISL_CUR].r();
+  const rv=document.getElementById('di-r'); if(rv) rv.textContent=ISL_ACT[ISL_CUR].r?ISL_ACT[ISL_CUR].r():'';
   const btn=document.getElementById('di-play'); if(btn){ btn.textContent=playing?'⏸':'▶'; btn.setAttribute('aria-label', playing?'Pause':'Play'); }
   islPaintPane();
 }
