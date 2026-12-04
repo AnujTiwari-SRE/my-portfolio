@@ -433,6 +433,7 @@ function maybePlayVideo(){ const v=document.getElementById('bg-video'); if(!v) r
 function prefetchVideoWallpapers(){
   try{
     if(navigator.connection && navigator.connection.saveData) return;
+    if(window.matchMedia('(pointer: coarse)').matches) return; /* Repair 19: on phones, fetching the other videos (~5MB) at startup competes with the page load — the current video is already preloaded by the <video> element; other videos load on demand when picked */
     const cur=videoSrcFor(bgSettings.style);
     const go=()=>{ Object.values(VIDEO_PRESETS).forEach(p=>{ if(p.src && p.src!==cur) fetch(p.src).catch(()=>{}); }); };
     if('requestIdleCallback' in window) requestIdleCallback(go, {timeout:8000});

@@ -349,7 +349,7 @@ input[type=range]{padding:0;height:24px;accent-color:var(--green);cursor:pointer
 .tb-bell{position:relative;display:flex;align-items:center;justify-content:center;background:none;border:0;color:var(--text);cursor:pointer}
 .tb-bell svg{width:16px;height:16px}
 .bell-badge{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
-#toasts{position:fixed;top:58px;left:50%;transform:translateX(-50%);z-index:9500;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(360px,92vw)}
+#toasts{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:9500;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(360px,92vw)}
 .toast{pointer-events:auto;display:flex;gap:10px;align-items:flex-start;width:100%;background:rgba(40,40,45,.82);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 14px;color:#f4f4f5;box-shadow:0 12px 32px rgba(0,0,0,.5);animation:toastIn .3s cubic-bezier(.22,1,.36,1);font-size:13.5px;line-height:1.4}
 .toast .ic{width:18px;height:18px;flex:none;margin-top:1px}
 .toast b{display:block;font-size:13.5px}
@@ -1046,8 +1046,8 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 #dyn-island #di-play{flex:none;width:26px;height:26px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 #dyn-island #di-play:hover{background:rgba(255,255,255,.26)}
 @keyframes di-eq{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1)}}
-@media (max-width:1199px){ #dyn-island{min-width:240px;height:36px;top:9px} #toasts{top:54px} }
-@media (max-width:479px){ #dyn-island{min-width:0;width:min(220px,72vw);height:32px;top:8px;gap:8px;padding:0 6px 0 12px} #dyn-island .di-meta b{font-size:12px} #toasts{top:48px} }
+@media (max-width:1199px){ #dyn-island{min-width:240px;height:36px;top:9px} #toasts{top:60px} }
+@media (max-width:479px){ #dyn-island{min-width:0;width:min(220px,72vw);height:32px;top:8px;gap:8px;padding:0 6px 0 12px} #dyn-island .di-meta b{font-size:12px} #toasts{top:56px} }
 
 /* Repair 18 — iTunes search + previews (user, 2026-12-04 13:08 IST). */
 .mu-search{display:flex;gap:8px}

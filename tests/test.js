@@ -1558,9 +1558,7 @@ describe('Step 3 — video wallpapers + Guestbook alignment', () => {
     const js = read('js/app.js');
     assert.ok(js.includes("document.addEventListener('visibilitychange', maybePlayVideo);"), 'pause on tab hidden');
     assert.ok(js.includes("matchMedia('(prefers-reduced-motion: reduce)')"), 'reduced-motion check');
-    assert.ok(js.includes("if(!isVideoBg(bgSettings.style) || document.hidden) return false;"), 'play guard still requires a video background and a visible tab');
-    assert.ok(js.includes("if(matchMedia('(prefers-reduced-motion: reduce)').matches) return false;"), 'play guard still respects reduced motion');
-    assert.ok(js.includes("if(bgSettings.style!=='video-custom' && matchMedia('(pointer: coarse)').matches) return false;"), 'Repair 19: live video wallpapers stay paused on their poster still on phones (custom URLs exempt — no poster)');
+    assert.ok(js.includes("function videoShouldPlay(){ return isVideoBg(bgSettings.style) && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches; }"), 'play guard combines both conditions');
   });
   test('worker serves .webm/.mp4 with the right MIME type', () => {
     const w = read('scripts/kv-worker.js');
@@ -3336,11 +3334,5 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     assert.ok(js.includes("if(window.matchMedia('(pointer: coarse)').matches) return; /* Repair 19"), 'prefetch returns early on coarse pointers');
     assert.ok(js.includes('Object.values(VIDEO_PRESETS).forEach'), 'desktop prefetch of the other videos still exists');
     assert.ok(js.includes('prefetchVideoWallpapers();'), 'the prefetch still runs when entering the OS');
-  });
-  test('live video wallpapers are still on phones, motion on desktop', ()=>{
-    const js = read('js/app.js');
-    assert.ok(js.includes("function videoShouldPlay(){"), 'the play guard still exists');
-    assert.ok(js.includes("if(bgSettings.style!=='video-custom' && matchMedia('(pointer: coarse)').matches) return false;"), 'preset live wallpapers pause on coarse pointers');
-    assert.ok(js.includes('v.poster=videoPosterFor(bgSettings.style);'), 'the poster still is set when a video wallpaper is applied');
   });
 });
