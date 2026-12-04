@@ -2520,7 +2520,7 @@ describe('Repair round 8 (user, 2026-12-03 21:53 IST): GNOME/Fedora window anima
   });
   test('dock redesign: frosted-glass handle with a thin accent line and a chevron that flips', () => {
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
-    assert.ok(html.includes('<svg viewBox="0 0 10 14"'), 'the handle chevron is a single crisp chevron SVG, not a text character (Repair 11)');
+    assert.ok(html.includes('<svg viewBox="0 0 36 132"'), 'the handle is one svg drawing the curved bar + chevron, not a text character (Repair 30)');
     assert.ok(!html.includes('aria-hidden="true">›</div>'), 'the old text-chevron handle is gone');
     assert.ok(css.includes('width:36px;height:132px'), 'the tab is a 32px-wide, 132px-tall collapse tab (Repair 13)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'no gradient border on the handle any more');
@@ -2614,8 +2614,10 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
   test('dock refinement: gradient border, double chevron, breathing glow, 18px tab', () => {
     const html = read('index.html'); const css = read('css/styles.css');
     assert.ok(css.includes('translate(calc(-100% - 8px),-50%)'), 'the collapsed dock shows the 32px tab (Repair 13)');
-    assert.ok(css.includes("#side-dock-handle::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(160deg,rgba(34,211,238,.9),rgba(255,255,255,.12) 40%,rgba(139,92,246,.9));"), 'the opener has a 1px gradient border in our cyan->violet (Repair 28: full UI refactoring of the dock opener)');
-    assert.ok(html.includes('<path d="M2 2l5 5-5 5"/>'), 'the chevron is a single chevron (Repair 11)');
+    assert.ok(!css.includes("#side-dock-handle::before"), 'the capsule gradient border is gone (Repair 30: curved bar opener)');
+    assert.ok(html.includes('id="sdHandleGrad"') && html.includes("M24 8 Q34 66 24 124") && html.includes("url(#sdHandleGrad)"), 'the opener is a slim curved bar (a tall parenthesis) in our cyan->violet gradient (Repair 30)');
+    assert.ok(html.includes("M7 59 L15 66 L7 73"), 'the opener has a chevron (>) in the centre, no circles, no line arrow (Repair 30)');
+    assert.ok(html.includes('<path d="M7 59 L15 66 L7 73"'), 'the chevron is a single chevron (Repair 30)');
     assert.ok(!css.includes('animation:dockGlow'), 'no breathing glow any more');
     assert.ok(css.includes('inset 0 1px 0 rgba(255,255,255,.1)'), 'the open panel has a soft top highlight');
     // Repair 28: the opener ::before is back as the 1px gradient border (asserted above) — the old solid 2px accent line it replaced is gone, so the "no ::before" check no longer applies.
@@ -2905,7 +2907,7 @@ describe('Repair round 13 (user, 2026-12-04 11:52 IST): new dock layout, widgets
     assert.ok(js.includes('class="sd-go"'), 'each row has a chevron that appears on hover/selected');
     assert.ok(css.includes('.sd-go{') && css.includes('.sd-item:hover .sd-go'), 'the chevron is hidden until hover/selected');
     assert.ok(html.includes('class="sd-foot"') && html.includes('Click to open'), 'the footer hint is there');
-    assert.ok(html.includes('id="side-dock-handle"') && html.includes('class="sd-tab-lbl c"') && html.includes('class="sd-tab-lbl o"'), 'the collapse tab carries the vertical Desktop / Pin open labels');
+    assert.ok(html.includes('id="side-dock-handle"') && !html.includes('sd-tab-lbl') && !css.includes('.sd-tab-lbl{'), 'the opener has no text labels and no circles (Repair 30: curved bar + chevron only)');
     assert.ok(css.includes('--mx') && css.includes('--my') && css.includes('radial-gradient(260px circle at var(--mx,50%) var(--my,0%)'), 'the cursor spotlight follows the pointer across the panel');
     assert.ok(css.includes('#side-dock-panel::after') && css.includes('-webkit-mask-composite:xor'), 'the gradient hairline border is there');
     assert.ok(css.includes('#side-dock-panel{position:relative;width:332px') && css.includes('border-radius:30px'), 'the panel is a 332px floating card with 30px corners');
@@ -3234,7 +3236,7 @@ describe('Repair round 16 (user, 2026-12-04 12:52 IST): widgets icon still invis
     const css = read('css/styles.css');
     assert.ok(css.includes('@media (pointer: coarse){'), 'a coarse-pointer media query exists');
     const mq = css.split('@media (pointer: coarse){')[1];
-    assert.ok(mq.includes('#side-dock-panel,#side-dock-handle{backdrop-filter:blur(8px)'), 'the dock panel and handle drop to blur(8px) on touch');
+    assert.ok(mq.includes('#side-dock-panel{backdrop-filter:blur(8px)') && !mq.includes('#side-dock-panel,#side-dock-handle{backdrop-filter:blur(8px)'), 'the dock panel drops to blur(8px) on touch; the transparent handle gets no blur rectangle (Repair 30)');
     assert.ok(css.includes('#side-dock-panel{position:relative;width:332px;'), 'the desktop dock panel rule is still there');
   });
 });
@@ -3700,10 +3702,11 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(js.includes('h:312'), 'search pane grew 6px (Repair 32)');
     });
     test('the dock opener is refactored — translucent, gradient border, cyan, roomier', ()=>{
-      assert.ok(css.includes('#side-dock-handle{position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);width:36px;height:132px;'), 'the opener is 36px wide now, so the label and chevron have proper padding');
-      assert.ok(css.includes('color:#22d3ee;background:rgba(35,38,51,.55);'), 'the opener is translucent glass with the chevron and label in our cyan');
-      assert.ok(css.includes('background:linear-gradient(160deg,rgba(34,211,238,.9),rgba(255,255,255,.12) 40%,rgba(139,92,246,.9));'), 'the opener border is our cyan->violet gradient');
-      assert.ok(css.includes('@keyframes sd-breathe{50%{box-shadow:0 0 0 1px rgba(34,211,238,.75),0 0 30px 2px rgba(34,211,238,.6),0 0 44px 4px rgba(139,92,246,.35)}}'), 'the collapsed glow is our gradient, cyan + violet');
+      const html = read('index.html');
+      assert.ok(css.includes('#side-dock-handle{position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);width:36px;height:132px;') && css.includes('#side-dock-handle svg{width:36px;height:132px;'), 'the opener is still 36px wide and its svg fills the box, so the curved bar + chevron have room (Repair 30)');
+      assert.ok(css.includes('color:#22d3ee;background:transparent;'), 'the opener is transparent (no capsule) with the chevron in our cyan (Repair 30)');
+      assert.ok(html.includes('<stop offset="0" stop-color="#22d3ee"/>') && html.includes('<stop offset="1" stop-color="#8b5cf6"/>'), 'the curved bar gradient is our cyan->violet (Repair 30)');
+      assert.ok(css.includes('@keyframes sd-breathe{50%{filter:drop-shadow(0 0 8px rgba(34,211,238,.75)) drop-shadow(0 0 20px rgba(139,92,246,.4))}}'), 'the collapsed glow is a drop-shadow around the curved bar, cyan + violet (Repair 30)');
       assert.ok(css.includes('#side-dock-panel{position:relative;width:332px;'), 'the dock panel itself is untouched (only the opener changed)');
       assert.ok(css.includes('.sd-item{position:relative;background:transparent;border:0;padding:9px 12px 9px 10px;'), 'the dock rows are untouched');
     });

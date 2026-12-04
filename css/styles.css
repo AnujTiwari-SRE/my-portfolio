@@ -906,18 +906,14 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 #side-dock-items.enter .sd-item{animation:sd-in .55s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--i,0)*50ms + 90ms)}
 @keyframes sd-in{from{opacity:0;transform:translateX(-18px)}}
 .sd-foot{display:flex;justify-content:space-between;gap:8px;padding:10px 6px 0;border-top:1px solid rgba(255,255,255,.09);font-size:11.5px;color:rgba(255,255,255,.4)}
-#side-dock-handle{position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);width:36px;height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border:0;cursor:pointer;color:#22d3ee;background:rgba(35,38,51,.55);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);border-radius:16px;box-shadow:0 10px 24px -8px rgba(0,0,0,.7),0 0 18px rgba(34,211,238,.22);font:inherit;transition:background .2s,color .2s,box-shadow .4s;z-index:2}
-#side-dock-handle::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(160deg,rgba(34,211,238,.9),rgba(255,255,255,.12) 40%,rgba(139,92,246,.9));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-#side-dock-handle:hover{color:#fff;background:rgba(34,211,238,.28)}
-#side-dock-handle svg{width:12px;height:16px;transition:transform .5s cubic-bezier(.22,1,.36,1)}
+#side-dock-handle{position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);width:36px;height:132px;display:flex;align-items:center;justify-content:center;border:0;padding:0;cursor:pointer;color:#22d3ee;background:transparent;box-shadow:none;font:inherit;transition:color .2s;z-index:2}
+#side-dock-handle:hover{color:#fff}
+#side-dock-handle:hover svg{filter:drop-shadow(0 0 6px rgba(34,211,238,.9))}
+#side-dock-handle svg{width:36px;height:132px;transition:transform .5s cubic-bezier(.22,1,.36,1)}
 #side-dock.open #side-dock-handle svg{transform:rotate(180deg)}
 #side-dock-handle:focus-visible{outline:2px solid var(--green2);outline-offset:2px}
-.sd-tab-lbl{writing-mode:vertical-rl;font-size:12px;font-weight:600;letter-spacing:.16em;white-space:nowrap}
-.sd-tab-lbl.o{display:none}
-#side-dock.open .sd-tab-lbl.c{display:none}
-#side-dock.open .sd-tab-lbl.o{display:block}
 #side-dock.pinned #side-dock-handle{color:var(--accent)}
-@keyframes sd-breathe{50%{box-shadow:0 0 0 1px rgba(34,211,238,.75),0 0 30px 2px rgba(34,211,238,.6),0 0 44px 4px rgba(139,92,246,.35)}}
+@keyframes sd-breathe{50%{filter:drop-shadow(0 0 8px rgba(34,211,238,.75)) drop-shadow(0 0 20px rgba(139,92,246,.4))}}
 @keyframes sd-nudge{50%{translate:4px 0}}
 #side-dock:not(.open) #side-dock-handle{animation:sd-breathe 2.8s ease-in-out infinite;color:#22d3ee}
 #side-dock:not(.open) #side-dock-handle svg{animation:sd-nudge 1.8s cubic-bezier(.22,1,.36,1) infinite}
@@ -1013,7 +1009,7 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 
 /* Repair 15 — phones / coarse pointers: lower the backdrop blur radius so the Aero glass look stays but the GPU cost drops. Desktop blur is unchanged. */
 @media (max-width: 700px), (pointer: coarse){
-  .window,.ag-panel,#action-center,#search-box,#copilot-popover,#side-dock-panel,#side-dock-handle{backdrop-filter:blur(12px) saturate(1.2);-webkit-backdrop-filter:blur(12px) saturate(1.2)}
+  .window,.ag-panel,#action-center,#search-box,#copilot-popover,#side-dock-panel{backdrop-filter:blur(12px) saturate(1.2);-webkit-backdrop-filter:blur(12px) saturate(1.2)}
   #widgets-panel{backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
   #taskbar{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
   #lock-screen,#lock{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
@@ -1030,7 +1026,7 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
    compositing cost on a phone over a live/video wallpaper, so drop it further
    for the dock only (12px -> 8px). Desktop blur is unchanged. */
 @media (pointer: coarse){
-  #side-dock-panel,#side-dock-handle{backdrop-filter:blur(8px) saturate(1.2);-webkit-backdrop-filter:blur(8px) saturate(1.2)}
+  #side-dock-panel{backdrop-filter:blur(8px) saturate(1.2);-webkit-backdrop-filter:blur(8px) saturate(1.2)}
 }
 
 /* Repair 17 — Dynamic Island (user, 2026-12-04 13:01 IST): an always-visible
