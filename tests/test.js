@@ -1463,15 +1463,15 @@ describe('Step 2 — macOS spring animations + optional macOS theme', () => {
     assert.ok(!js.includes("el.classList.add('genie')"), 'the old fake genie class is gone');
     assert.ok(js.includes("if(el.style.display==='none'){ genieRestore(id); return el; }"), 're-opening a minimized window runs the reverse funnel');
   });
-  test('drag is wobbly (GNOME, user 2026-12-03): spring lag + velocity tilt, settles flat, position committed on drop', () => {
+  test('drag is wobbly (GNOME, user 2026-12-03): spring lag + page-like tile bend, settles flat, position committed on drop', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
     assert.ok(js.includes("el.classList.add('dragging')"), 'drag adds .dragging');
     assert.ok(!js.includes('scale(1.012)'), 'no scale-up while dragging (windows stay the same size)');
-    assert.ok(js.includes('function wobbleFrame(el)') && js.includes('function wobbleStartDrag(el, sx, sy, ox, oy)'), 'the drag runs on a velocity-driven tilt, not a direct translate');
-    assert.ok(js.includes("el.style.transform = 'translate3d(' + w.totalDx.toFixed(1) + 'px,' + w.totalDy.toFixed(1) + 'px,0)'"), 'the window moves as one layer while dragging — no tiles, no blocks');
-    assert.ok(js.includes('const WOB_MAX_ROT = 3'), 'the tilt is capped at a gentle 3 deg so it never looks broken (Repair 11b)');
-    assert.ok(!js.includes('skewX'), 'no skew — a shear reads as broken, not wobbly (Repair 11b)');
+    assert.ok(js.includes('function wobbleModel(rect)') && js.includes('function wobbleBuildTiles(el)') && js.includes('function wobbleRenderTiles(built, m)'), 'the drag runs on the Compiz spring grid + 3x3 tiles (Repair 12 revert — the user says the page-like bend was a very smooth transition)');
+    assert.ok(js.includes("t.el.style.transform = 'matrix(' + a.toFixed(4)"), 'each tile is deformed by its own matrix from the spring grid, so the window bends like a page');
+    assert.ok(js.includes('const flat = r.width >= innerWidth - 4'), 'a full-screen window drags flat — wobbling the whole screen looks broken');
+    assert.ok(!js.includes('skewX'), 'no skew — a shear reads as broken, not wobbly');
     assert.ok(js.includes("el.style.left = Math.max(0, w.origin.x + w.totalDx) + 'px'"), 'the dragged offset is committed to left/top once the springs settle');
     assert.ok(css.includes('.window.dragging{box-shadow:0 60px 130px rgba(0,0,0,.85);'), 'drag shadow is clearly deeper than rest (0 20px 50px / .65): 0 60px 130px / .85 — pixel-measured as applying but too subtle at 0 40px 100px / .8');
     assert.ok(css.includes('will-change:transform'), 'the dragging window is promoted to its own compositor layer');
@@ -2470,11 +2470,11 @@ describe('Repair round 8 (user, 2026-12-03 21:53 IST): GNOME/Fedora window anima
   });
   test('wobbly drag lags the pointer on a spring grid and settles flat, no bounce', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes('function wobbleStartDrag(el, sx, sy, ox, oy)') && js.includes('function wobbleFrame(el)'), 'a velocity-driven tilt exists (Repair 11 — the spring grid read as blocks on the phone)');
-    assert.ok(js.includes('const WOB_MAX_ROT = 3'), 'the tilt is capped at a gentle 3 deg so it never looks broken (Repair 11b)');
+    assert.ok(js.includes('function wobbleModel(rect)') && js.includes('function wobbleStep(m, dt)') && js.includes('function wobbleBuildTiles(el)'), 'the Compiz spring grid + 3x3 tiles exist (Repair 12 revert — the page-like bend)');
+    assert.ok(js.includes('const anchor = at(1, 0);'), 'only the top-middle anchor (the titlebar grab) follows the pointer; the springs drag the rest (the lag)');
     assert.ok(!js.includes('WOB_MAX_SKEW') && !js.includes('skewX'), 'no skew at all — it sheared the window into a parallelogram');
-    assert.ok(js.includes('const ivx=(e.clientX - w.lastX)/dt'), 'the tilt is driven by the drag velocity (smoothed with an exponential moving average, Repair 11b)');
-    assert.ok(js.includes("el.style.transform = 'translate3d(' + w.totalDx.toFixed(1)"), 'the window moves as one layer with a tilt+skew, transform-only');
+    assert.ok(js.includes('w.pendX += e.clientX - w.lastX'), 'the pointer delta is accumulated into pendX/pendY and fed to the anchor each frame');
+    assert.ok(js.includes("t.el.style.transform = 'matrix(' + a.toFixed(4)"), 'each tile is deformed by its own matrix from the grid');
     assert.ok(!js.includes('function wobbleState()') && !js.includes('function wobbleLoop') && !js.includes('const k=200, c=28'), 'the Repair 8 whole-window spring is gone');
     assert.ok(js.includes('function wobbleTeardown(el, commit)'), 'a mid-settle drag tears the tiles down and commits first, so it never jumps');
   });
@@ -2547,25 +2547,26 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
   });
   test('wobble: Compiz spring grid, anchor-only motion, tile render, settle to rest', () => {
     const js = read('js/app.js'); const css = read('css/styles.css');
-    assert.ok(js.includes('function wobbleStartDrag(el, sx, sy, ox, oy)') && js.includes('function wobbleFrame(el)'), 'the wobble is a velocity-driven tilt on one layer (Repair 11 — the grid read as blocks on the phone)');
-    assert.ok(js.includes('const decay = Math.pow(0.82, dt / 16.7)') && js.includes('w.vx *= decay; w.vy *= decay'), 'the velocity decays in wall-clock time, so the tilt eases back to flat at any frame rate (Repair 11c)');
-    assert.ok(js.includes('const targetRot = w.flat ? 0 : clampN(w.vx * 2.5, -WOB_MAX_ROT, WOB_MAX_ROT)'), 'the rotation follows the horizontal velocity, capped at 3 deg — and is 0 for a full-screen window');
-    assert.ok(js.includes('w.vx=w.vx*0.6+ivx*0.4'), 'the velocity is smoothed (exponential moving average) so the tilt does not jump');
-    assert.ok(!js.includes('wobbleBuildTiles') && !css.includes('.wob-tile{'), 'no tiles any more — the layers were what tore on the phone');
-    assert.ok(js.includes('function wobbleTeardown(el, commit)'), 'a mid-settle drag tears the tilt down and commits first, so it never jumps');
+    assert.ok(js.includes('function wobbleModel(rect)') && js.includes('function wobbleStep(m, dt)') && js.includes('function wobbleBuildTiles(el)') && js.includes('function wobbleRenderTiles(built, m)'), 'the wobble is the Compiz spring grid + 3x3 tiles (Repair 12 revert)');
+    assert.ok(js.includes('w.model.anchor.x += w.pendX; w.model.anchor.y += w.pendY;'), 'only the anchor moves with the pointer; the springs drag the rest');
+    assert.ok(js.includes('if (vel < 0.5 && wobbleRestError(w.model) < 0.6)'), 'the settle waits until the grid is slow AND back at rest');
+    assert.ok(js.includes('w.pendX += e.clientX - w.lastX'), 'the pointer delta feeds the anchor (no velocity tilt, no EMA)');
+    assert.ok(js.includes('function wobbleBuildTiles(el)') && css.includes('.wob-tile{'), 'the tiles are back — the user says the page-like bend was a very smooth transition');
+    assert.ok(js.includes('function wobbleTeardown(el, commit)'), 'a mid-settle drag tears the tiles down and commits first, so it never jumps');
   });
   test('smoothness: animation clones carry no backdrop blur, fewer layers', () => {
     const css = read('css/styles.css'); const js = read('js/app.js');
     assert.ok(js.includes("el.style.backdropFilter = 'none'"), 'the genie turns the live backdrop blur off while it runs (one blur, re-rendered every frame, is what stuttered the OS)');
-    assert.ok(!js.includes('genieBuildStrips') && !js.includes('wobbleBuildTiles'), 'there are no clones at all any more — one layer per animation (Repair 11)');
+    assert.ok(!js.includes('genieBuildStrips'), 'the genie has no strips any more — it is one clip-path layer (Repair 11, untouched by Repair 12)');
+    assert.ok(js.includes('function wobbleBuildTiles(el)') && css.includes('.wob-tile .window{backdrop-filter:none !important'), 'the wobble tiles are back (Repair 12), and the clones carry solid glass, not the live backdrop blur');
     assert.ok(js.includes('const GENIE_CLIP_ROWS = 20'), 'the funnel outline is a fine 20-point polygon, not 10 coarse strips');
     assert.ok(js.includes("el.style.willChange = 'transform, clip-path'"), 'the genie window is promoted to its own layer');
   });
-  test('no tearing: genie strips and wobble tiles overlap by 2px', () => {
+  test('no tearing: genie is one layer, wobble tiles overlap by 2px', () => {
     const js = read('js/app.js');
-    assert.ok(!js.includes('genieBuildStrips') && !js.includes('wobbleBuildTiles'), 'there are no strips or tiles left to tear — each animation is one layer (Repair 11)');
+    assert.ok(!js.includes('genieBuildStrips'), 'the genie has no strips left to tear — it is one clip-path layer (Repair 11, untouched by Repair 12)');
     assert.ok(js.includes('function genieClipPoly(g, rect, icon, p)'), 'the genie funnel is a single clip-path polygon, so there is no seam to open');
-    assert.ok(js.includes("rotate(' + w.rot.toFixed(2) + 'deg)')"), 'the wobble is a single transform (tilt only, no skew), so there is no seam to open');
+    assert.ok(js.includes("t.style.width = (tw + 2) + 'px'"), 'the wobble tiles overlap by 2px (1px overhang each side, Repair 10) so no seam opens between them');
   });
   test('maximize is compositor-only: no rotation, promoted layer, 300ms, no overshoot', () => {
     const js = read('js/app.js');
@@ -2633,17 +2634,16 @@ describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGP
     assert.ok(!js.includes('genieBuildStrips') && !js.includes('genieApplyStrips') && !js.includes('const GENIE_ROWS'), 'no strips, no strip layer, no strip row count');
     assert.ok(js.includes(', DUR=800'), 'the genie still takes ~800ms like the recording');
   });
-  test('wobble: one layer — a velocity tilt + skew that pivots around the grab point and settles flat', () => {
+  test('wobble: spring grid + 3x3 tiles that bend the window like a page (Repair 12 revert of the Repair 11 tilt)', () => {
     const js = read('js/app.js');
     assert.ok(js.includes('function wobbleStartDrag(el, sx, sy, ox, oy)') && js.includes('function wobbleFrame(el)') && js.includes('function wobbleTeardown(el, commit)'), 'the wobble entry points exist');
-    assert.ok(js.includes('const WOB_MAX_ROT = 3'), 'the tilt is capped at a gentle 3 deg (Repair 11b)');
-    assert.ok(js.includes('const flat = r.width >= innerWidth - 4'), 'a full-screen window drags flat — tilting the whole screen looks broken');
-    assert.ok(js.includes('el.style.transformOrigin = ((sx - r.left) / r.width * 100).toFixed(1)'), 'the tilt pivots around the grab point, like holding a sheet');
-    assert.ok(js.includes('const ivx=(e.clientX - w.lastX)/dt'), 'the velocity is measured from the pointer (smoothed, Repair 11b)');
-    assert.ok(js.includes('const decay = Math.pow(0.82, dt / 16.7)'), 'the velocity decays in wall-clock time, not per frame (Repair 11c)');
-    assert.ok(js.includes('w.rot += (targetRot - w.rot) * (1 - Math.pow(0.8, dt / 16.7))'), 'the tilt is smoothed toward its target, not snapped (time-based in Repair 11c)');
-    assert.ok(js.includes('if (Math.abs(w.rot) < 0.05 && Math.abs(w.vx) < 0.01 && Math.abs(w.vy) < 0.01)'), 'the settle waits until the tilt is flat');
-    assert.ok(!js.includes('wobbleModel') && !js.includes('wobbleBuildTiles') && !js.includes('wobbleRenderTiles') && !js.includes('pendX'), 'no spring grid, no tiles, no pointer-delta accumulator');
+    assert.ok(js.includes('function wobbleModel(rect)') && js.includes('const WOB_GRID = 4, WOB_MASS = 15, WOB_FRICTION = 3, WOB_K = 8'), 'the Compiz spring grid constants are back (4x4 grid, mass 15, friction 3, k 8)');
+    assert.ok(js.includes('const flat = r.width >= innerWidth - 4'), 'a full-screen window drags flat — wobbling the whole screen looks broken');
+    assert.ok(js.includes('const anchor = at(1, 0);'), 'the anchor is the top-middle point (the titlebar grab)');
+    assert.ok(js.includes('w.pendX += e.clientX - w.lastX'), 'the pointer delta feeds the anchor each frame');
+    assert.ok(js.includes("t.el.style.transform = 'matrix(' + a.toFixed(4)"), 'each tile is deformed by its own matrix from the grid points');
+    assert.ok(js.includes('if (vel < 0.5 && wobbleRestError(w.model) < 0.6)'), 'the settle waits until the grid is slow AND back at rest');
+    assert.ok(!js.includes('WOB_MAX_ROT') && !js.includes('targetRot'), 'no rigid tilt any more — the bend comes from the tiles, not a rotation');
     assert.ok(js.includes("el.style.left = Math.max(0, w.origin.x + w.totalDx) + 'px'"), 'the dragged offset is committed to left/top on settle');
   });
   test('maximize skips the animation when the window is already full-screen (the phone lag)', () => {
@@ -2680,15 +2680,13 @@ describe('Repair round 11b (user, 2026-12-04 00:24/00:26 IST): dock header overl
     assert.ok(css.includes('.sd-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}'), 'the header is a clean row: logo + title + count');
     assert.ok(css.includes('#sd-search{width:100%'), 'the search is a full-width block below the header');
   });
-  test('dragging is a gentle tilt only: no skew, smoothed velocity, full-screen windows drag flat', () => {
+  test('dragging bends like a page (tiles), and full-screen windows drag flat', () => {
     const js = read('js/app.js');
     assert.ok(!js.includes('skewX'), 'no skew anywhere in the drag path');
-    assert.ok(js.includes('const WOB_MAX_ROT = 3'), 'the tilt cap is 3 deg');
-    assert.ok(js.includes('w.vx=w.vx*0.6+ivx*0.4'), 'the velocity is an exponential moving average');
+    assert.ok(js.includes('function wobbleBuildTiles(el)') && js.includes('function wobbleRenderTiles(built, m)'), 'the drag bends the window through 9 tiles, not a rigid tilt (Repair 12)');
     assert.ok(js.includes('const flat = r.width >= innerWidth - 4 && r.height >= innerHeight - 100'), 'full-screen windows are detected');
-    assert.ok(js.includes('const targetRot = w.flat ? 0 : clampN(w.vx * 2.5, -WOB_MAX_ROT, WOB_MAX_ROT)'), 'a full-screen window gets no tilt at all');
-    assert.ok(js.includes("w.rot += (targetRot - w.rot) * (1 - Math.pow(0.8, dt / 16.7))"), 'the tilt eases toward its target in wall-clock time (Repair 11c)');
-    assert.ok(js.includes('const w=el._wob; setTimeout(()=>{ if(el._wob===w) wobbleTeardown(el,true); },600)'), 'a guarded fallback forces the window flat 600ms after release if the frame loop is stalled');
+    assert.ok(js.includes("if (w.flat){"), 'a full-screen window takes the flat branch — translate only, no spring grid, no tiles');
+    assert.ok(!js.includes('const w=el._wob; setTimeout(()=>{ if(el._wob===w) wobbleTeardown(el,true); },600)'), 'no forced 600ms timeout any more — the tile wobble settles in its own frame loop');
   });
   test('taskbar items are centred on the Y axis of the whole bar, safe-area included', () => {
     const css = read('css/styles.css');
@@ -2729,12 +2727,12 @@ describe('Repair round 11c (user, 2026-12-04 00:29 IST): maximize still laggy, h
     assert.ok(js.includes("folderProjects:'icons/win/folder-projects.png'"), 'the Projects folder still maps to folder-projects.png');
     assert.ok(js.includes("if(l==='projects') return FILE_ICON_IMG.folderProjects"), 'the mapping is by the Projects name, regardless of isDir (Repair 11d)');
   });
-  test('the drag settles flat in wall-clock time, even when frames are slow', () => {
+  test('the drag settles flat: the tile grid eases back to rest after release', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes('lastFrame: performance.now()'), 'the wobble tracks the real time between frames');
-    assert.ok(js.includes('const dt = Math.min(100, Math.max(1, now - (w.lastFrame || now)))'), 'the frame delta is measured and capped');
-    assert.ok(js.includes('const decay = Math.pow(0.82, dt / 16.7)'), 'the velocity decay is time-based');
-    assert.ok(js.includes('setTimeout(()=>{ if(el._wob===w) wobbleTeardown(el,true); },600)'), 'a guarded 600ms fallback forces it flat');
+    assert.ok(js.includes('if (vel < 0.5 && wobbleRestError(w.model) < 0.6)'), 'the settle waits until the grid is slow AND back at rest (velocity + rest error)');
+    assert.ok(js.includes('function wobbleRestError(m)'), 'the rest error is measured against the anchor, so the window ends flat');
+    assert.ok(js.includes("el.style.left = Math.max(0, w.origin.x + w.totalDx) + 'px'"), 'the dragged offset is committed to left/top once the grid settles');
+    assert.ok(!js.includes('const decay = Math.pow(0.82, dt / 16.7)'), 'no time-based velocity decay any more — the tile wobble has no velocity tilt to decay');
   });
 });
 
@@ -2805,5 +2803,62 @@ describe('Repair round 11h (browser check, 2026-12-04 01:33-01:36 IST): clicking
     const js = read('js/app.js');
     assert.ok(js.includes("if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')) sd.classList.toggle('open');"), 'the dock click toggle ignores the search box and the header');
     assert.ok(js.includes("sd.addEventListener('mouseenter',()=>sd.classList.add('open'))"), 'hover still opens the dock');
+  });
+});
+
+describe('Repair round 12 (user, 2026-12-04 11:26 IST): revert the drag to the page-like tile wobble, fix the maximize shutter; the genie is untouched', () => {
+  test('the drag is the tile wobble again, not the Repair 11 rigid tilt', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes('function wobbleModel(rect)') && js.includes('function wobbleBuildTiles(el)') && js.includes('function wobbleRenderTiles(built, m)'), 'the spring grid + 3x3 tiles are back');
+    assert.ok(css.includes('.wob-layer{position:fixed;inset:0;pointer-events:none;z-index:6000}') && css.includes('.wob-tile{position:absolute;overflow:hidden;will-change:transform;transform-origin:top left;contain:paint}'), 'the tile CSS is back');
+    assert.ok(!js.includes('WOB_MAX_ROT') && !js.includes('targetRot'), 'no rigid tilt remains');
+    assert.ok(js.includes('const flat = r.width >= innerWidth - 4 && r.height >= innerHeight - 100'), 'a full-screen window still drags flat');
+  });
+  test('the wobble math is right: the anchor follows the pointer, the springs lag, the tiles deform', () => {
+    const fs = require('fs');
+    const src = fs.readFileSync('js/app.js', 'utf8');
+    const grab = (name) => {
+      const start = src.indexOf('function ' + name);
+      const brace = src.indexOf('{', start);
+      let i = brace, depth = 0, j = i;
+      for (; j < src.length; j++) { if (src[j] === '{') depth++; if (src[j] === '}') { depth--; if (depth === 0) { j++; break; } } }
+      return src.slice(start, j);
+    };
+    const wobbleModel = eval('(function(){ const WOB_GRID = 4, WOB_MASS = 15, WOB_FRICTION = 3, WOB_K = 8; return (' + grab('wobbleModel') + '); })()');
+    const wobbleStep = eval('(function(){ const WOB_GRID = 4, WOB_MASS = 15, WOB_FRICTION = 3, WOB_K = 8; return (' + grab('wobbleStep') + '); })()');
+    const m = wobbleModel({x: 100, y: 100, w: 300, h: 200});
+    assert.strictEqual(m.pts.length, 16, 'a 4x4 grid of points');
+    assert.strictEqual(m.springs.length, 24, 'springs between horizontal and vertical neighbours');
+    assert.strictEqual(m.anchor.immobile, true, 'the anchor is immobile in the model (the pointer moves it)');
+    // Move the anchor 40px right: the far corner must lag behind it.
+    // Its rest position is 440 (anchor 240 + the 200px offset), so after
+    // a few steps it has started moving but is still well short of 440.
+    m.anchor.x += 40;
+    let vel = 0;
+    for (let i = 0; i < 5; i++) vel = wobbleStep(m, 16.7);
+    const corner = m.pts[15];
+    assert.ok(corner.x > 400 && corner.x < 430, 'after 5 steps the far corner has started toward the anchor but still lags it (got ' + corner.x.toFixed(1) + ', rest is 440)');
+    assert.ok(vel > 0, 'the grid is still moving (velocity sum > 0)');
+    // Let it settle with the anchor held still: it must come back to rest.
+    for (let i = 0; i < 400; i++) wobbleStep(m, 16.7);
+    const wobbleRestError = eval('(' + grab('wobbleRestError') + ')');
+    assert.ok(wobbleRestError(m) < 0.6, 'after 400 steps the grid is back at rest (error < 0.6, got ' + wobbleRestError(m).toFixed(3) + ')');
+  });
+  test('maximize defers the .max layout until the animation finishes', () => {
+    const js = read('js/app.js');
+    const fn = js.slice(js.indexOf('function toggleMaxSpring'), js.indexOf('/* Open / close: quick scale + fade'));
+    assert.ok(fn.includes('r1={left:0, top:0, width:innerWidth, height:innerHeight-60}'), 'the maximize target is the .max rect, computed without toggling the class');
+    assert.ok(fn.includes('el._preMaxRect={left:r0.left, top:r0.top, width:r0.width, height:r0.height}'), 'the pre-max rect is saved so restoring goes back to the same place');
+    assert.ok(fn.includes("const done=()=>{ el.classList.toggle('max');"), 'the .max class is applied in the animation finish handler, not before it runs');
+    assert.ok(fn.includes("el.style.backdropFilter='none'"), 'the blur is still off during the animation');
+    assert.ok(fn.includes('duration:250'), 'still 250ms');
+    assert.ok(!fn.includes('rotate('), 'still no rotation');
+    assert.ok(fn.includes('if(Math.abs(r0.width-r1.width)<2'), 'the already-full-screen early return is kept');
+  });
+  test('the genie (minimize) is untouched', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('function genieClipPoly(g, rect, icon, p)') && js.includes('const GENIE_CLIP_ROWS = 20'), 'the single-layer clip-path genie is still there');
+    assert.ok(js.includes("el.style.clipPath = genieClipPoly(g, rect, icon, cur)"), 'the funnel is still a clip-path polygon on the window itself');
   });
 });
