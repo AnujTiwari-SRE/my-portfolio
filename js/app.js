@@ -26,6 +26,7 @@ function notify(o){
   const nkey=n.category==='edge'?n.title:n.title+'|'+n.body;
   if(NOTIFS.some(x=>(x.category==='edge'?x.title:x.title+'|'+x.body)===nkey)) return showToastEl(n);
   NOTIFS.unshift(n); NOTIFS=NOTIFS.slice(0,20); saveNotifs();
+  islNewNotif();
   updateBellBadge(); if(notifBarOpen()) renderNotifs();
   showToastEl(n);
 }
@@ -1572,7 +1573,8 @@ $('#task-search').onclick=()=>openSpotlight();
 const taskOv=$('#task-overview'); if(taskOv) taskOv.onclick=()=>toggleOverview();
 document.addEventListener('keydown', e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){ e.preventDefault(); openSpotlight(); }
-  if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); hideWidgets(); }
+  if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); hideWidgets(); islClose(); }
+  if(ISL_OPEN && (e.key==='ArrowRight'||e.key==='ArrowLeft') && !(e.target && (e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.isContentEditable))){ const i=ISL_LIVE.indexOf(ISL_CUR); islSwitch(ISL_LIVE[(i+(e.key==='ArrowRight'?1:ISL_LIVE.length-1))%ISL_LIVE.length]); }
   if((e.key==='w'||e.key==='W') && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target && (e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.isContentEditable))){ toggleWidgets(); }
 });
 $('#search-overlay').addEventListener('click', e=>{ if(e.target.id==='search-overlay') e.target.classList.remove('on'); });
@@ -3097,30 +3099,250 @@ function musicSchedule(){
 }
 function musicStop(){ if(musicTimer){ clearTimeout(musicTimer); musicTimer=null; } if(musicCtx) musicCtx.suspend(); paintIsland(); }
 /* Repair 17 — Dynamic Island (user, 2026-12-04 13:01 IST): an always-visible system pill at top centre. Idle lists the current song with "Not playing"; while playing it shows animated bars and a pause button. The play button toggles the shared music engine; clicking the island opens the Music app. */
+/* Repair 24 — Dynamic Island upgrade (user, 2026-12-04 13:42/13:44 IST): the
+   demo layout from Ciago_OS___Dynamic_Island__1.html (the second file, with
+   music) in OUR colours, wired to real data only. Click to expand; dots +
+   ArrowLeft/Right switch live activities; Escape / click-outside closes; the
+   island pulses when a new activity appears. The call + download panes are
+   dropped — no calls or downloads exist on this site, so they would be fake.
+   Music = the shared synth engine + iTunes previews; timer = a real 25:00
+   focus timer that keeps counting while the island is closed; sys = real
+   main-thread load / JS heap / network latency only (never random); chg =
+   the real Battery API; notif = the latest real notification; search = the
+   real Ctrl+K spotlight list. */
 let previewAudio=null, previewTrack=null, previewIv=null;
+const ISL_ACT={
+  music:{i:'\u266a', t:()=>'Music', h:190},
+  timer:{i:'\u23f1', t:()=>'Focus timer', s:()=>ISL_TIMER.run?'Running':'Ready', r:()=>islFmtTime(ISL_TIMER.left), h:170},
+  sys:{i:'\u25c9', t:()=>'System', s:()=>'Main thread \u00b7 heap \u00b7 latency', r:()=>'', h:170},
+  chg:{i:'\u26a1', t:()=>'Charging', s:()=>ISL_BATT.charging?'Power connected':'On battery', r:()=>ISL_BATT.level==null?'\u2014':Math.round(ISL_BATT.level*100)+'%', h:120},
+  notif:{i:'\u2709', t:()=>'New notification', s:()=>NOTIFS.length?(NOTIF_APP[NOTIFS[0].category]||'Ciago OS'):'No notifications', r:()=>NOTIFS.length?'1':'', h:150},
+  search:{i:'\u2315', t:()=>'Search', s:()=>'Apps, files, commands', r:()=>'', h:300}
+};
+let ISL_CUR='music', ISL_LIVE=['music','sys'], ISL_OPEN=false, ISL_HIDE_T=null, ISL_TICK=null;
+const ISL_TIMER={left:1500, run:false};
+const ISL_BATT={level:null, charging:false, api:false};
+let ISL_SEARCH_SEL=0, ISL_SEARCH_ITEMS=[];
+function islFmtTime(s){ return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
+function islClosedH(){ if(window.matchMedia('(max-width:479px)').matches) return 32; if(window.matchMedia('(max-width:1199px)').matches) return 36; return 40; }
+function islShow(k, opts){
+  opts=opts||{};
+  if(!ISL_ACT[k]) return;
+  if(!ISL_LIVE.includes(k)) ISL_LIVE.unshift(k);
+  ISL_CUR=k;
+  if(opts.open) islOpen(); else if(ISL_OPEN) islSetHeight();
+  islPulse();
+  islTickStart();
+  paintIsland();
+}
+function islDrop(k){
+  ISL_LIVE=ISL_LIVE.filter(x=>x!==k);
+  if(!ISL_LIVE.length) ISL_LIVE=['music'];
+  if(ISL_CUR===k){ ISL_CUR=ISL_LIVE.includes('music')?'music':ISL_LIVE[0]; if(ISL_OPEN) islClose(); }
+  paintIsland();
+}
+function islOpen(){
+  const isl=document.getElementById('dyn-island'); if(!isl) return;
+  isl.style.height=(islClosedH()+ISL_ACT[ISL_CUR].h)+'px';
+  isl.classList.add('open'); ISL_OPEN=true;
+  islTickStart();
+  paintIsland();
+  if(ISL_CUR==='search'){ const q=document.getElementById('di-q'); if(q){ q.value=''; islSearchFill(''); setTimeout(()=>q.focus(),350); } }
+}
+function islSetHeight(){
+  const isl=document.getElementById('dyn-island'); if(!isl||!ISL_OPEN) return;
+  isl.style.height=(islClosedH()+ISL_ACT[ISL_CUR].h)+'px';
+}
+function islClose(){
+  if(!ISL_OPEN) return;
+  const isl=document.getElementById('dyn-island');
+  if(isl){ isl.classList.remove('open'); isl.style.height=''; }
+  ISL_OPEN=false;
+  paintIsland();
+}
+function islPulse(){ const isl=document.getElementById('dyn-island'); if(!isl) return; isl.classList.add('pulse'); setTimeout(()=>isl.classList.remove('pulse'),500); }
+function islNewNotif(){
+  if(!ISL_LIVE.includes('notif')) ISL_LIVE.unshift('notif');
+  ISL_CUR='notif';
+  islPulse();
+  paintIsland();
+}
+function islTickStart(){
+  if(ISL_TICK) return;
+  ISL_TICK=setInterval(()=>{
+    if(ISL_TIMER.run && ISL_TIMER.left>0){
+      ISL_TIMER.left--;
+      if(ISL_TIMER.left===0){ ISL_TIMER.run=false; toast('Focus timer done'); islShow('timer',{open:true}); clearTimeout(ISL_HIDE_T); ISL_HIDE_T=setTimeout(()=>{ if(ISL_CUR==='timer') islClose(); },4000); }
+    }
+    if(ISL_OPEN) paintIsland();
+  },1000);
+}
+function islPaintMusic(){
+  const nm=document.getElementById('di-mu-name'); if(!nm) return;
+  const sb=document.getElementById('di-mu-sub'), pg=document.getElementById('di-mu-prog'), pp=document.getElementById('di-mu-play');
+  let frac=0;
+  if(previewTrack){
+    nm.textContent=previewTrack.trackName;
+    if(sb) sb.textContent=previewTrack.artistName+' \u00b7 30-sec preview';
+    frac=previewAudio&&previewAudio.duration?previewAudio.currentTime/previewAudio.duration:0;
+  } else {
+    const tr=MUSIC_TRACKS[musicTrack];
+    nm.textContent=tr.name;
+    if(sb) sb.textContent='Ciago OS \u00b7 '+tr.wave+' \u00b7 '+tr.bpm+' BPM';
+    const total=musicTotalBeats(musicTrack)*60/tr.bpm*1000;
+    frac=total>0?Math.min(1,(musicElapsed+(musicPlaying()?Date.now()-musicNoteStart:0))/total):0;
+  }
+  if(pg) pg.style.width=Math.round(frac*100)+'%';
+  const playing=(previewAudio && !previewAudio.paused && previewTrack)||musicPlaying();
+  if(pp) pp.textContent=playing?'\u23f8':'\u25b6';
+}
+function islPaintTimer(){
+  const t=document.getElementById('di-tm'); if(t) t.textContent=islFmtTime(ISL_TIMER.left);
+  const b=document.getElementById('di-tm-start'); if(b) b.textContent=ISL_TIMER.run?'Pause':'Start';
+}
+function islPaintSys(){
+  const load=mainThreadLoad();
+  const v1=document.getElementById('di-sys-v1'), b1=document.getElementById('di-sys-b1');
+  if(v1) v1.textContent=load+'%'; if(b1) b1.style.width=load+'%';
+  const heap=jsHeapInfo();
+  const v2=document.getElementById('di-sys-v2'), b2=document.getElementById('di-sys-b2'), note=document.getElementById('di-sys-note');
+  if(heap){ if(v2) v2.textContent=heap.pct+'% \u00b7 '+heap.usedMB+' MB'; if(b2) b2.style.width=heap.pct+'%'; if(note) note.hidden=true; }
+  else { if(v2) v2.textContent='\u2014'; if(b2) b2.style.width='0%'; if(note) note.hidden=false; }
+  const v3=document.getElementById('di-sys-v3'), b3=document.getElementById('di-sys-b3');
+  if(v3 && netLatencyMs==null) v3.textContent='\u2014';
+  measureLatency().then(ms=>{ if(!ISL_OPEN||ISL_CUR!=='sys') return; if(v3) v3.textContent=ms==null?'\u2014':ms+' ms'; if(b3) b3.style.width=ms==null?'0%':Math.min(100,Math.round(ms/3))+'%'; });
+}
+function islPaintChg(){
+  const p=document.getElementById('di-chg-pct'); if(!p) return;
+  const s=document.getElementById('di-chg-sub');
+  if(!ISL_BATT.api){ p.textContent='\u2014'; if(s) s.textContent='Battery info not available in this browser'; return; }
+  p.textContent='\u26a1 '+(ISL_BATT.level==null?'\u2014':Math.round(ISL_BATT.level*100)+'%');
+  if(s) s.textContent=ISL_BATT.charging?'Charging':'On battery';
+}
+function islPaintNotif(){
+  const t=document.getElementById('di-nt-app'); if(!t) return;
+  const b=document.getElementById('di-nt-body');
+  const n=NOTIFS[0];
+  if(!n){ t.textContent='No notifications'; if(b) b.textContent='Notifications from Ciago OS appear here.'; return; }
+  t.textContent=n.title||'Ciago OS';
+  if(b) b.textContent=(n.body?n.body+' \u00b7 ':'')+timeAgo(n.t);
+}
+function islSearchFill(q){
+  const res=document.getElementById('di-res'); if(!res) return;
+  const flat=[];
+  spotlightGroups(q?q.toLowerCase():'').forEach(([g,items])=>items.forEach(it=>flat.push(it)));
+  const top=flat.slice(0,5);
+  ISL_SEARCH_ITEMS=top.map(x=>x[1]);
+  ISL_SEARCH_SEL=0;
+  res.innerHTML=top.length?top.map(([label],i)=>'<button data-di-res="'+i+'" class="'+(i===0?'sel':'')+'">'+esc(label)+'</button>').join(''):(q?'<div class="di-sub" style="padding:8px">No results</div>':'');
+}
+function islMarkSearchSel(){ document.querySelectorAll('#di-res button').forEach((b,i)=>b.classList.toggle('sel', i===ISL_SEARCH_SEL)); }
+function islSearchLaunch(i){
+  const run=ISL_SEARCH_ITEMS[i]; if(!run) return;
+  islClose();
+  run();
+}
+function islPaintPane(){
+  const isl=document.getElementById('dyn-island'); if(!isl) return;
+  ['music','timer','sys','chg','notif','search'].forEach(k=>{ const p=document.getElementById('di-pane-'+k); if(p) p.classList.toggle('on', k===ISL_CUR); });
+  const dots=document.getElementById('di-dots');
+  if(dots) dots.innerHTML=ISL_LIVE.map(k=>'<b class="'+(k===ISL_CUR?'on':'')+'" data-k="'+k+'" title="'+esc(ISL_ACT[k].t())+'"></b>').join('');
+  if(ISL_CUR==='music') islPaintMusic();
+  if(ISL_CUR==='timer') islPaintTimer();
+  if(ISL_CUR==='sys') islPaintSys();
+  if(ISL_CUR==='chg') islPaintChg();
+  if(ISL_CUR==='notif') islPaintNotif();
+  if(ISL_CUR==='search'){ const r=document.getElementById('di-res'); if(r && !r.children.length) islSearchFill(document.getElementById('di-q')?document.getElementById('di-q').value:''); }
+}
+function islSwitch(k){
+  ISL_CUR=k;
+  if(k==='search'){ const q=document.getElementById('di-q'); if(q){ q.value=''; islSearchFill(''); } }
+  islSetHeight();
+  paintIsland();
+}
+function islDoAction(a){
+  if(a==='mu-play'){ if(previewAudio && !previewAudio.paused){ previewAudio.pause(); paintIsland(); } else if(previewTrack){ previewPlay(previewTrack); } else if(musicPlaying()) musicStop(); else musicStart(); }
+  else if(a==='mu-prev'){ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+MUSIC_TRACKS.length-1)%MUSIC_TRACKS.length; musicStart(); }
+  else if(a==='mu-next'){ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+1)%MUSIC_TRACKS.length; musicStart(); }
+  else if(a==='mu-open'){ islClose(); openMusic(); }
+  else if(a==='tm-start'){ if(!ISL_TIMER.run && ISL_TIMER.left<=0) ISL_TIMER.left=1500; ISL_TIMER.run=!ISL_TIMER.run; islTickStart(); paintIsland(); }
+  else if(a==='tm-reset'){ ISL_TIMER.run=false; ISL_TIMER.left=1500; paintIsland(); }
+  else if(a==='nt-dismiss'){ if(NOTIFS.length){ NOTIFS.shift(); saveNotifs(); updateBellBadge(); if(notifBarOpen()) renderNotifs(); } islDrop('notif'); }
+  else if(a==='nt-view'){ islClose(); toggleNotifBar(); }
+}
+function islBatteryInit(){
+  getBatteryInfo().then(b=>{
+    if(!b) return;
+    ISL_BATT.api=true;
+    const upd=()=>{
+      ISL_BATT.level=b.level; ISL_BATT.charging=b.charging;
+      if(b.charging){ if(!ISL_LIVE.includes('chg')){ ISL_LIVE.push('chg'); islPulse(); } }
+      else if(ISL_LIVE.includes('chg')) islDrop('chg');
+      paintIsland();
+    };
+    b.addEventListener('chargingchange', upd);
+    b.addEventListener('levelchange', upd);
+    upd();
+  });
+}
 function paintIsland(){
   const isl=document.getElementById('dyn-island'); if(!isl) return;
   const pvPlaying=previewAudio && !previewAudio.paused && previewTrack;
   const playing=pvPlaying || musicPlaying();
   isl.classList.toggle('playing', playing);
+  isl.dataset.act=ISL_CUR;
+  const ch=islClosedH();
+  const pill=isl.querySelector('.di-pill'); if(pill && pill.style.height!==ch+'px') pill.style.height=ch+'px';
+  const body=isl.querySelector('.di-body'); if(body && body.style.top!==ch+'px') body.style.top=ch+'px';
+  const gl=document.getElementById('di-glyph'); if(gl) gl.textContent=ISL_ACT[ISL_CUR].i;
   const nm=document.getElementById('di-track');
   const st=document.getElementById('di-state');
-  if(previewTrack){
-    if(nm) nm.textContent=previewTrack.trackName;
-    if(st) st.textContent=(pvPlaying?'Playing · ':'Not playing · ')+previewTrack.artistName;
+  if(ISL_CUR==='music'){
+    if(previewTrack){
+      if(nm) nm.textContent=previewTrack.trackName;
+      if(st) st.textContent=(pvPlaying?'Playing · ':'Not playing · ')+previewTrack.artistName;
+    } else {
+      const tr=MUSIC_TRACKS[musicTrack];
+      if(nm) nm.textContent=tr.name;
+      if(st) st.textContent=playing?'Playing':'Not playing';
+    }
   } else {
-    const tr=MUSIC_TRACKS[musicTrack];
-    if(nm) nm.textContent=tr.name;
-    if(st) st.textContent=playing?'Playing':'Not playing';
+    const a=ISL_ACT[ISL_CUR];
+    if(nm) nm.textContent=a.t();
+    if(st) st.textContent=a.s();
   }
+  const rv=document.getElementById('di-r'); if(rv) rv.textContent=ISL_ACT[ISL_CUR].r();
   const btn=document.getElementById('di-play'); if(btn){ btn.textContent=playing?'⏸':'▶'; btn.setAttribute('aria-label', playing?'Pause':'Play'); }
+  islPaintPane();
 }
 (function wireIsland(){
   const isl=document.getElementById('dyn-island'); if(!isl) return;
   const btn=document.getElementById('di-play');
   if(btn) btn.addEventListener('click',e=>{ e.stopPropagation(); if(previewAudio && !previewAudio.paused){ previewAudio.pause(); paintIsland(); } else if(previewTrack){ previewPlay(previewTrack); } else if(musicPlaying()) musicStop(); else musicStart(); });
-  isl.addEventListener('click',()=>{ openMusic(); });
+  isl.addEventListener('click',e=>{
+    const act=e.target.closest('[data-di-act]');
+    if(act){ islDoAction(act.dataset.diAct); return; }
+    if(e.target.closest('#di-dots')||e.target.closest('#di-q')||e.target.closest('[data-di-res]')) return;
+    if(isl.classList.contains('open')) islClose(); else islOpen();
+  });
+  const dots=document.getElementById('di-dots');
+  if(dots) dots.addEventListener('click',e=>{ const d=e.target.closest('b[data-k]'); if(!d) return; islSwitch(d.dataset.k); });
+  const q=document.getElementById('di-q');
+  if(q){
+    q.addEventListener('input',()=>islSearchFill(q.value));
+    q.addEventListener('keydown',e=>{
+      if(e.key==='ArrowDown'){ e.preventDefault(); if(ISL_SEARCH_ITEMS.length){ ISL_SEARCH_SEL=Math.min(ISL_SEARCH_ITEMS.length-1,ISL_SEARCH_SEL+1); islMarkSearchSel(); } }
+      else if(e.key==='ArrowUp'){ e.preventDefault(); if(ISL_SEARCH_ITEMS.length){ ISL_SEARCH_SEL=Math.max(0,ISL_SEARCH_SEL-1); islMarkSearchSel(); } }
+      else if(e.key==='Enter'){ e.preventDefault(); islSearchLaunch(ISL_SEARCH_SEL); }
+    });
+  }
+  const res=document.getElementById('di-res');
+  if(res) res.addEventListener('click',e=>{ const b=e.target.closest('[data-di-res]'); if(b) islSearchLaunch(+b.dataset.diRes); });
+  document.addEventListener('click',e=>{ if(ISL_OPEN && !isl.contains(e.target)) islClose(); });
+  window.addEventListener('resize',()=>{ if(ISL_OPEN) islSetHeight(); });
+  islBatteryInit();
 })();
+
 function musicStart(){
   if(!soundOn()){ toast('Sound is off — turn it on in the Action Center (or the speaker icon in the tray).'); paintIsland(); return false; }
   if(!musicCtx){ musicCtx=new (window.AudioContext||window.webkitAudioContext)(); musicGain=musicCtx.createGain(); musicGain.gain.value=soundOn()?cc.volume/100:0; musicGain.connect(musicCtx.destination); }

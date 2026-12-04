@@ -474,7 +474,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Tray click toggles the panel; outside click and Esc close it', () => {
     const js = read('js/app.js');
-    for (const needle of ["tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); hideWidgets(); }"]) {
+    for (const needle of ["tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); hideWidgets(); islClose(); }"]) {
       assert.ok(js.includes(needle), `panel open/close wiring missing: ${needle}`);
     }
     // Volume button clicks must NOT toggle the panel
@@ -3097,7 +3097,7 @@ describe('Repair round 14c — widgets panel closes on outside click', ()=>{
   });
   test('Escape and the W key still close/toggle the panel', ()=>{
     const js = read('js/app.js');
-    assert.ok(js.includes("if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); hideWidgets(); }"), 'Escape still calls hideWidgets()');
+    assert.ok(js.includes("if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); hideWidgets(); islClose(); }"), 'Escape still calls hideWidgets() (and now also closes the island — Repair 24)');
     assert.ok(js.includes("toggleWidgets()"), 'the W key still toggles the panel');
   });
 });
@@ -3263,12 +3263,12 @@ describe('Repair round 17 (user, 2026-12-04 13:01 IST): mac-style top-centre not
     assert.ok(js.includes("st.textContent=playing?'Playing':'Not playing'"), 'the island state reads Playing / Not playing');
     assert.ok(js.includes("isl.classList.toggle('playing', playing)"), 'the island gains a playing class while music plays');
   });
-  test('the island follows the shared music engine and opens the Music app', ()=>{
+  test('the island follows the shared music engine (click now expands it — Repair 24)', ()=>{
     const js = read('js/app.js');
     assert.ok(js.includes('musicCtx.resume(); musicSchedule(); paintIsland(); return true;'), 'starting music repaints the island');
     assert.ok(js.includes('if(musicCtx) musicCtx.suspend(); paintIsland(); }'), 'stopping music repaints the island');
     assert.ok(js.includes('clock(); updateTray(); paintIsland();'), 'the island is painted at login');
-    assert.ok(js.includes("isl.addEventListener('click',()=>{ openMusic(); });"), 'clicking the island opens the Music app');
+    assert.ok(js.includes("if(isl.classList.contains('open')) islClose(); else islOpen();"), 'clicking the island expands it; clicking the open pill collapses it (Repair 24)');
     assert.ok(js.includes('if(musicPlaying()) musicStop(); else musicStart();'), 'the island play button toggles play/pause');
   });
 });
@@ -3528,6 +3528,73 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(css.includes('.file-preview{width:300px;'), 'the preview pane is still 300px');
       assert.ok(css.includes('overflow:auto;display:flex;flex-direction:column;gap:12px}'), 'the preview pane still scrolls on its own');
       assert.ok(css.includes('.file-main{display:flex;flex-direction:column;overflow:hidden}'), 'the file main column never scrolls as a whole');
+    });
+  });
+
+
+  // ------------------------------------------------ Repair round 24 (2026-12-04)
+  describe('Repair round 24: Dynamic Island upgrade — demo layout, our colours, real data', ()=>{
+    test('the island expands with one pane per live activity (music, timer, sys, chg, notif, search)', ()=>{
+      const html = read('index.html');
+      ['music','timer','sys','chg','notif','search'].forEach(k=>assert.ok(html.includes('id="di-pane-'+k+'"'), 'the island has a '+k+' pane'));
+      assert.ok(html.includes('id="di-dots"'), 'the island has dot indicators to switch activities');
+      assert.ok(html.includes('id="di-q"'), 'the island has a search input');
+      assert.ok(html.includes('id="di-res"'), 'the island has a search results list');
+      assert.ok(html.includes('id="di-glyph"'), 'the pill shows an activity icon for non-music activities');
+      assert.ok(html.includes('id="di-r"'), 'the pill shows a right-hand value for non-music activities');
+      assert.ok(html.includes('data-act="music"'), 'the pill starts on the music activity');
+      assert.ok(html.includes('data-di-act="mu-play"'), 'the music pane has a play/pause button');
+      assert.ok(html.includes('data-di-act="mu-open"'), 'the music pane keeps an Open Music app button');
+      assert.ok(html.includes('data-di-act="tm-start"'), 'the timer pane has a Start/Pause button');
+      assert.ok(html.includes('data-di-act="nt-dismiss"'), 'the notif pane has a Dismiss button');
+      assert.ok(html.includes('data-di-act="nt-view"'), 'the notif pane has a View button');
+      assert.ok(!html.includes('di-pane-call'), 'no call pane — there are no calls on this site');
+      assert.ok(!html.includes('di-pane-dl'), 'no download pane — there are no downloads on this site');
+    });
+    test('the island CSS is our Aero palette, never the demo palette', ()=>{
+      const css = read('css/styles.css');
+      const islCss = css.slice(css.indexOf('/* Repair 17'), css.indexOf('/* Repair 18'));
+      assert.ok(!islCss.includes('#00f0ff'), 'the demo cyan is nowhere in the island CSS');
+      assert.ok(!islCss.includes('#b46bff'), 'the demo violet is nowhere in the island CSS');
+      assert.ok(!islCss.includes('rgba(10,8,22'), 'the demo glass is nowhere in the island CSS');
+      assert.ok(islCss.includes('linear-gradient(90deg,#22d3ee,#8b5cf6)'), 'the island dots/bars use our cyan-to-violet gradient');
+      assert.ok(islCss.includes('#dyn-island.open{width:430px;max-width:94vw;'), 'the expanded island is 430px wide (94vw on phones)');
+      assert.ok(islCss.includes('@keyframes di-pop{40%{transform:translateX(-50%) scale(1.07)}}'), 'the pulse keeps the island centred while it pops');
+      assert.ok(islCss.includes('#dyn-island .di-pane.on{display:block}'), 'panes show one at a time');
+    });
+    test('the island logic is real data only — no fake call/download, no random numbers', ()=>{
+      const js = read('js/app.js');
+      const islJs = js.slice(js.indexOf('/* Repair 17'), js.indexOf('/* Repair 18'));
+      assert.ok(!islJs.includes('Recruiter'), 'no fake recruiter call anywhere in the island code');
+      assert.ok(!islJs.includes('Jio HR'), 'no fake Jio HR call anywhere in the island code');
+      assert.ok(!islJs.includes('ciago-os-build.zip'), 'no fake download anywhere in the island code');
+      assert.ok(!islJs.includes('Math.random'), 'no random numbers anywhere in the island code');
+      assert.ok(!islJs.includes('#00f0ff'), 'the demo cyan is nowhere in the island code');
+      assert.ok(!islJs.includes('#b46bff'), 'the demo violet is nowhere in the island code');
+      assert.ok(islJs.includes("ISL_LIVE=['music','sys']"), 'the default live activities are music + sys');
+      assert.ok(islJs.includes('mainThreadLoad()'), 'the sys pane reads the real main-thread load');
+      assert.ok(islJs.includes('jsHeapInfo()'), 'the sys pane reads the real JS heap');
+      assert.ok(islJs.includes('measureLatency()'), 'the sys pane reads the real network latency');
+      assert.ok(islJs.includes('getBatteryInfo()'), 'the chg pane reads the real Battery API');
+      assert.ok(islJs.includes('chargingchange'), 'the charging activity appears on the real charging event');
+      assert.ok(islJs.includes('spotlightGroups('), 'the island search reuses the real Ctrl+K spotlight list');
+    });
+    test('the island expands/collapses, switches activities, and keeps the timer counting', ()=>{
+      const js = read('js/app.js');
+      assert.ok(js.includes('function islShow(k, opts){'), 'islShow opens an activity');
+      assert.ok(js.includes('function islDrop(k){'), 'islDrop removes an activity');
+      assert.ok(js.includes('function islOpen(){'), 'islOpen expands the island');
+      assert.ok(js.includes('function islClose(){'), 'islClose collapses the island');
+      assert.ok(js.includes('function islPulse(){'), 'islPulse pops the island on a new activity');
+      assert.ok(js.includes('function islSetHeight(){'), 'the island height follows the current pane');
+      assert.ok(js.includes("if(isl.classList.contains('open')) islClose(); else islOpen();"), 'clicking the island toggles expand/collapse');
+      assert.ok(js.includes("if(ISL_OPEN && !isl.contains(e.target)) islClose();"), 'clicking outside closes the island');
+      assert.ok(js.includes("e.key==='ArrowRight'||e.key==='ArrowLeft'"), 'ArrowLeft/Right switch activities while open');
+      assert.ok(js.includes('hideWidgets(); islClose(); }'), 'Escape closes the island');
+      assert.ok(js.includes('const ISL_TIMER={left:1500, run:false};'), 'the focus timer starts at 25:00');
+      assert.ok(js.includes("toast('Focus timer done')"), 'the timer toasts when it finishes');
+      assert.ok(js.includes('NOTIFS[0]'), 'the notif pane shows the latest real notification');
+      assert.ok(js.includes('islNewNotif();'), 'a new notification reaches the island');
     });
   });
 

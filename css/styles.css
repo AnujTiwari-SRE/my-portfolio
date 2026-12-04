@@ -1032,8 +1032,20 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
    system pill at top centre on laptop/desktop, also present on tablet and
    phone with smaller sizing. Idle lists the current song with "Not playing";
    while playing it shows animated equaliser bars and a pause button. The
-   notification popups sit just below it, so the two never overlap. */
-#dyn-island{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9400;display:flex;align-items:center;gap:10px;min-width:280px;max-width:92vw;height:40px;padding:0 8px 0 14px;background:#000;border-radius:999px;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.5);cursor:pointer;user-select:none}
+   notification popups sit just below it, so the two never overlap.
+   Repair 24 — the island expands (demo layout, our colours): click to open
+   panes for music / timer / sys / charging / notification / search, dots +
+   ArrowLeft/Right to switch, Escape / click-outside to close, pulse on a
+   new activity. The call + download panes are dropped (fake). */
+#dyn-island{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9400;display:block;overflow:hidden;min-width:280px;max-width:92vw;height:40px;background:#000;border-radius:999px;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.5);cursor:pointer;user-select:none;transition:width .5s cubic-bezier(.2,1.2,.3,1),height .5s cubic-bezier(.2,1.2,.3,1),border-radius .5s}
+#dyn-island::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:conic-gradient(from var(--a,0deg),rgba(255,255,255,.1) 0 60%,#22d3ee 82%,#8b5cf6 94%,rgba(255,255,255,.1));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:di-spin 5s linear infinite;pointer-events:none;z-index:2}
+@property --a{syntax:"<angle>";initial-value:0deg;inherits:false}
+@keyframes di-spin{to{--a:360deg}}
+#dyn-island.open{width:430px;max-width:94vw;border-radius:32px;cursor:default}
+#dyn-island.pulse{animation:di-pop .5s}
+@keyframes di-pop{40%{transform:translateX(-50%) scale(1.07)}}
+#dyn-island .di-pill{position:absolute;left:0;right:0;top:0;height:40px;display:flex;align-items:center;gap:10px;padding:0 8px 0 14px}
+#dyn-island .di-glyph{display:none;width:18px;height:18px;flex:none;font-size:15px;line-height:18px;text-align:center}
 #dyn-island .di-note{width:18px;height:18px;flex:none}
 #dyn-island .di-eq{display:none;align-items:flex-end;gap:2px;height:16px;flex:none}
 #dyn-island .di-eq i{width:3px;background:#22d3ee;border-radius:2px;transform-origin:bottom;animation:di-eq .9s ease-in-out infinite}
@@ -1042,12 +1054,49 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 #dyn-island .di-eq i:nth-child(3){height:10px;animation-delay:.3s}
 #dyn-island.playing .di-note{display:none}
 #dyn-island.playing .di-eq{display:flex}
+#dyn-island:not([data-act="music"]) .di-glyph{display:block}
+#dyn-island:not([data-act="music"]) .di-note{display:none}
+#dyn-island:not([data-act="music"]) .di-eq{display:none}
+#dyn-island:not([data-act="music"]) #di-play{display:none}
 #dyn-island .di-meta{display:flex;flex-direction:column;min-width:0;line-height:1.15}
 #dyn-island .di-meta b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #dyn-island .di-meta span{font-size:11px;color:rgba(255,255,255,.6)}
+#dyn-island #di-r{display:none;font-size:12px;font-weight:700;color:#22d3ee;font-variant-numeric:tabular-nums;flex:none}
+#dyn-island:not([data-act="music"]) #di-r{display:block}
 #dyn-island #di-play{flex:none;width:26px;height:26px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 #dyn-island #di-play:hover{background:rgba(255,255,255,.26)}
 @keyframes di-eq{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1)}}
+#dyn-island .di-body{position:absolute;left:0;right:0;top:40px;padding:4px 18px 16px;opacity:0;pointer-events:none;transition:opacity .25s}
+#dyn-island.open .di-body{opacity:1;pointer-events:auto;transition-delay:.2s}
+#dyn-island .di-pane{display:none}
+#dyn-island .di-pane.on{display:block}
+#dyn-island .di-dots{display:none;justify-content:center;gap:6px;position:absolute;left:0;right:0;bottom:7px;z-index:3}
+#dyn-island.open .di-dots{display:flex}
+#dyn-island .di-dots b{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.25);cursor:pointer;transition:.3s}
+#dyn-island .di-dots b.on{width:18px;background:linear-gradient(90deg,#22d3ee,#8b5cf6)}
+#dyn-island .di-row{display:flex;align-items:center;gap:14px}
+#dyn-island .di-art{width:64px;height:64px;border-radius:16px;background:conic-gradient(from 200deg,#22d3ee,#8b5cf6,#22d3ee);box-shadow:0 0 24px rgba(139,92,246,.5);flex:none}
+#dyn-island.playing .di-art{animation:di-rot 6s linear infinite}
+@keyframes di-rot{to{transform:rotate(360deg)}}
+#dyn-island .di-ttl{font-weight:700;font-size:15px}
+#dyn-island .di-sub{color:rgba(255,255,255,.6);font-size:12px;margin-top:2px}
+#dyn-island .di-prog{height:5px;border-radius:3px;background:rgba(255,255,255,.12);margin:14px 0 4px;overflow:hidden}
+#dyn-island .di-prog b{display:block;height:100%;width:0;background:linear-gradient(90deg,#22d3ee,#8b5cf6)}
+#dyn-island .di-ctl{display:flex;justify-content:center;gap:12px;margin-top:8px}
+#dyn-island button.di-c{min-width:44px;height:44px;padding:0 14px;border-radius:22px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:#fff;font:600 13px inherit;font-family:inherit;cursor:pointer;transition:.15s}
+#dyn-island button.di-c:hover{background:rgba(34,211,238,.18);transform:translateY(-2px)}
+#dyn-island button.di-go{background:linear-gradient(135deg,#22d3ee,#8b5cf6);color:#06101a;border:0}
+#dyn-island .di-big{font-size:34px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:1px;margin:6px 0 2px}
+#dyn-island .di-stat{margin-bottom:10px;font-size:12px}
+#dyn-island .di-stat div{display:flex;justify-content:space-between;color:rgba(255,255,255,.6);margin-bottom:4px}
+#dyn-island .di-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
+#dyn-island .di-bar b{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#22d3ee,#8b5cf6);transition:width .6s}
+#dyn-island #di-q{width:100%;padding:11px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:#fff;font:14px inherit;font-family:inherit;outline:none}
+#dyn-island #di-q:focus{border-color:#22d3ee;box-shadow:0 0 0 3px rgba(34,211,238,.15)}
+#dyn-island #di-res{margin-top:8px;display:grid;gap:4px}
+#dyn-island #di-res button{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 10px;border-radius:12px;border:0;background:transparent;color:#fff;font:13px inherit;font-family:inherit;cursor:pointer}
+#dyn-island #di-res button:hover,#dyn-island #di-res button.sel{background:rgba(34,211,238,.14)}
+#dyn-island .di-note-line{font-size:11px;color:rgba(255,255,255,.6);margin-top:2px}
 @media (max-width:1199px){ #dyn-island{min-width:240px;height:36px;top:9px} #toasts{top:60px} }
 @media (max-width:479px){ #dyn-island{min-width:0;width:min(220px,72vw);height:32px;top:8px;gap:8px;padding:0 6px 0 12px} #dyn-island .di-meta b{font-size:12px} #toasts{top:56px} }
 
