@@ -3099,8 +3099,8 @@ describe('Repair round 15 (user, 2026-12-04 12:32 IST): fix lag, make the Widget
   test('widgets icon is a valid transparent PNG whose visible pixels are all white', ()=>{
     const fs = require('fs');
     const zlib = require('node:zlib');
-    const p = 'public/icons/win/widgets.png';
-    assert.ok(fs.existsSync(p), 'public/icons/win/widgets.png exists');
+    const p = 'public/icons/win/widgets-white.png';
+    assert.ok(fs.existsSync(p), 'public/icons/win/widgets-white.png exists');
     const buf = fs.readFileSync(p);
     assert.ok(buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47, 'PNG magic bytes');
     const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
@@ -3144,7 +3144,8 @@ describe('Repair round 15 (user, 2026-12-04 12:32 IST): fix lag, make the Widget
     assert.ok(transparent > 1000, 'the icon background is transparent');
     assert.equal(nonwhite, 0, 'every visible pixel is white (255,255,255) — visible on the dark taskbar');
     const js = read('js/app.js');
-    assert.ok(js.includes("widgets:'icons/win/widgets.png'"), 'the taskbar Widgets button still maps to icons/win/widgets.png');
+    assert.ok(js.includes("widgets:'icons/win/widgets-white.png'"), 'the taskbar Widgets button maps to the new widgets-white.png filename');
+    assert.ok(!js.includes("widgets:'icons/win/widgets.png'"), 'the mapping no longer points at the old widgets.png filename — the rename busts the 1-year immutable cache');
   });
   test('dock cursor spotlight writes its CSS vars at most once per animation frame', ()=>{
     const js = read('js/app.js');
@@ -3195,5 +3196,34 @@ describe('Repair round 15 (user, 2026-12-04 12:32 IST): fix lag, make the Widget
     assert.ok(mq.includes('#side-dock-panel'), 'the dock panel is covered too');
     // Desktop rules are untouched: the base .window rule still uses blur(24px).
     assert.ok(css.includes('.window{position:absolute;background:rgba(35,38,51,.78);backdrop-filter:blur(24px) saturate(1.4);'), 'the desktop .window blur is still 24px');
+  });
+});
+
+describe('Repair round 16 (user, 2026-12-04 12:52 IST): widgets icon still invisible (stale cache), dock still laggy on touch', ()=>{
+  test('widgets icon lives under a new filename so no cache can serve the old blue icon', ()=>{
+    const fs = require('fs');
+    const js = read('js/app.js');
+    assert.ok(fs.existsSync('public/icons/win/widgets-white.png'), 'public/icons/win/widgets-white.png exists');
+    assert.ok(js.includes("widgets:'icons/win/widgets-white.png'"), 'the taskbar Widgets button maps to the new filename');
+    assert.ok(!js.includes("widgets:'icons/win/widgets.png'"), 'nothing maps to the old widgets.png filename any more');
+    const a = fs.readFileSync('public/icons/win/widgets.png');
+    const b = fs.readFileSync('public/icons/win/widgets-white.png');
+    assert.ok(a.equals(b), 'the new file carries the same white pixels as the recolored icon');
+  });
+  test('dock spotlight and magnification are skipped entirely on coarse pointers', ()=>{
+    const js = read('js/app.js');
+    assert.ok(js.includes("window.matchMedia('(pointer: coarse)')"), 'the dock checks for a coarse pointer');
+    assert.ok(js.includes('if(panel && !coarsePointer)'), 'the spotlight is not attached on coarse pointers');
+    assert.ok(js.includes('if(!coarsePointer){ let magY=0'), 'the magnification is not attached on coarse pointers');
+    // Desktop behaviour is unchanged: the handlers and their rAF throttling are still there.
+    assert.ok(js.includes("panel.addEventListener('pointermove'"), 'the spotlight handler still exists for fine pointers');
+    assert.ok(js.includes("dock.addEventListener('mousemove'"), 'the magnification handler still exists for fine pointers');
+  });
+  test('dock glass blur drops further on coarse pointers only', ()=>{
+    const css = read('css/styles.css');
+    assert.ok(css.includes('@media (pointer: coarse){'), 'a coarse-pointer media query exists');
+    const mq = css.split('@media (pointer: coarse){')[1];
+    assert.ok(mq.includes('#side-dock-panel,#side-dock-handle{backdrop-filter:blur(8px)'), 'the dock panel and handle drop to blur(8px) on touch');
+    assert.ok(css.includes('#side-dock-panel{position:relative;width:332px;'), 'the desktop dock panel rule is still there');
   });
 });
