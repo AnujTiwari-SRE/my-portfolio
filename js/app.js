@@ -280,11 +280,11 @@ const AERO_GRAD={
  terminal:['#43484D','#17191C'], files:['#7CCBF5','#2E8FD0'], projects:['#A78BFA','#6366F1'],
  scheduler:['#22D3EE','#0284C7'], opensource:['#4B5563','#111827'], calc:['#FBBF24','#EA580C'],
  notes:['#FDE047','#CA8A04'], calendar:['#F87171','#DC2626'], monitor:['#2DD4BF','#0F766E'],
- search:['#94A3B8','#475569'], music:['#FB7185','#BE123C'], resume:['#60A5FA','#1D4ED8'],
+ search:['#94A3B8','#475569'], music:['#FB7185','#BE123C'], resume:['#60A5FA','#1D4ED8'], widgets:['#22D3EE','#0284C7'],
  about:['#22D3EE','#2563EB'], settings:['#9CA3AF','#4B5563'], trash:['#9CA3AF','#4B5563'],
  doc:['#FFFFFF','#CBD5E1']
 };
-const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc'};
+const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc',widgets:'grid'};
 const APP_ICON_IMG={files:'icons/mac/finder.png',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/mac/spotify.png',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/mac/chatgpt.png',search:'icons/mac/raycast.png'};
 function aeroIcon(id){ const img=APP_ICON_IMG[id]; if(img) return '<span class="aero-ico aero-img"><img src="'+img+'" alt="" draggable="false"></span>'; const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='doc'||id==='resume')?'#2563EB':'#fff'; const gl=icon(AERO_GLYPH[id]||'grid'); const g24=gl.includes('viewBox="0 0 24 24"'); return '<span class="aero-ico'+(g24?' aero-g24':'')+'" style="--g1:'+g[0]+';--g2:'+g[1]+';color:'+ink+'">'+gl+'</span>'; }
 function updateTray(){
@@ -301,15 +301,16 @@ function updateTray(){
 }
 addEventListener('online',updateTray); addEventListener('offline',updateTray);
 /* ---------- Background (user-changeable in Settings) ---------- */
-const BG_DEFAULTS={style:'aurora',emblem:'>_',rain:'medium',videoUrl:''};
-const BG_LABELS={aurora:'Aurora — glass waves',assassin:'Cyber Assassin',hacker:'Faceless Hacker',anime:'Pink-Haired Hacker',skull:'Red Data Skull',mystic:'Mystic Hacker',itachi:'Itachi Wallpaper','video-aurora':'Aurora — live wallpaper','video-custom':'Custom Video URL','video-gojo':'Gojo — live wallpaper','video-breach':'Data Breach — live wallpaper','video-breach60':'Data Breach 60fps — live wallpaper'};
-const BG_ORDER=['aurora','assassin','hacker','anime','skull','mystic','itachi','video-aurora','video-gojo','video-breach','video-breach60'];
+const BG_DEFAULTS={style:'mountains',emblem:'>_',rain:'medium',videoUrl:''};
+const BG_LABELS={mountains:'Mountains — lake sunset',valley:'Valley — sunset road',aurora:'Aurora — glass waves',assassin:'Cyber Assassin',hacker:'Faceless Hacker',anime:'Pink-Haired Hacker',skull:'Red Data Skull',mystic:'Mystic Hacker',itachi:'Itachi Wallpaper','video-aurora':'Aurora — live wallpaper','video-custom':'Custom Video URL','video-gojo':'Gojo — live wallpaper','video-breach':'Data Breach — live wallpaper','video-breach60':'Data Breach 60fps — live wallpaper'};
+const BG_ORDER=['mountains','valley','aurora','assassin','hacker','anime','skull','mystic','itachi','video-aurora','video-gojo','video-breach','video-breach60'];
 const VIDEO_PRESETS={'video-gojo':{src:'assets/bg-video-gojo.webm',poster:'assets/bg-video-gojo.jpg'},'video-breach':{src:'assets/bg-video-breach.webm',poster:'assets/bg-video-breach.jpg'},'video-breach60':{src:'assets/bg-video-breach60.webm',poster:'assets/bg-video-breach60.jpg'}};
 function isVideoBg(s){ return s==='video-custom' || !!VIDEO_PRESETS[s]; }
 function videoSrcFor(s){ return s==='video-custom' ? (bgSettings.videoUrl||'') : (VIDEO_PRESETS[s] ? VIDEO_PRESETS[s].src : ''); }
 function videoPosterFor(s){ return (VIDEO_PRESETS[s] ? VIDEO_PRESETS[s].poster : VIDEO_PRESETS['video-gojo'].poster); }
 let bgSettings={...BG_DEFAULTS};
 try{ const saved=JSON.parse(localStorage.getItem('ciago_bg')||'null'); if(saved) bgSettings={...BG_DEFAULTS,...saved}; if(saved && saved.style && ![...BG_ORDER,'video-custom'].includes(saved.style) && !localStorage.getItem('ciago_bg_v23')){ bgSettings.style='assassin'; localStorage.setItem('ciago_bg_v23','1'); saveBgSettings(); } }catch(e){}
+try{ const s24=JSON.parse(localStorage.getItem('ciago_bg')||'null'); if(s24 && s24.style==='aurora' && !localStorage.getItem('ciago_bg_v24')){ bgSettings.style='mountains'; localStorage.setItem('ciago_bg_v24','1'); saveBgSettings(); } }catch(e){}
 try{ const s28=JSON.parse(localStorage.getItem('ciago_bg')||'null'); if(s28 && (s28.style==='video-rain'||s28.style==='video-neon') && !localStorage.getItem('ciago_bg_v28')){ bgSettings.style='video-gojo'; localStorage.setItem('ciago_bg_v28','1'); saveBgSettings(); } }catch(e){}
 function saveBgSettings(){ localStorage.setItem('ciago_bg', JSON.stringify(bgSettings)); }
 const BG_RAIN={low:{count:.5,speed:.6},medium:{count:1,speed:1},high:{count:1.8,speed:1.6}};
@@ -319,7 +320,7 @@ function bgRainOn(){ return bgSettings.style==='matrix'; }
 function bgAuroraOn(){ return bgSettings.style==='video-aurora'; }
 function bgNodesOn(){ return bgSettings.style==='matrix'||bgSettings.style==='network'; }
 function bgRebuildDrops(){ const c=document.getElementById('bg-canvas'); const f=BG_RAIN[bgSettings.rain]||BG_RAIN.medium; const base=Math.min(56,Math.max(24,Math.floor(c.width/28))); const n=bgRainOn()?Math.round(base*f.count):0; bgDrops=Array.from({length:n},()=>({x:Math.random()*c.width,y:Math.random()*c.height,sp:(.35+Math.random()*.7)*f.speed,ch:BG_CHARS[Math.floor(Math.random()*BG_CHARS.length)]})); }
-function bgImageUrlFor(s){ return s==='itachi' ? 'assets/itachi.jpg' : (['aurora','assassin','hacker','anime','skull','mystic'].includes(s) ? 'assets/bg-'+s+'.jpg' : ''); }
+function bgImageUrlFor(s){ return s==='itachi' ? 'assets/itachi.jpg' : (['mountains','valley','aurora','assassin','hacker','anime','skull','mystic'].includes(s) ? 'assets/bg-'+s+'.jpg' : ''); }
 let wallpaperSeq=0;
 function setWallpaper(style){ const url=(style==='video-aurora') ? 'assets/bg-aurora.jpg' : (isVideoBg(style) ? videoPosterFor(style) : bgImageUrlFor(style)); if(!url || style==='video-custom'){ bgSettings.style=style; saveBgSettings(); applyBackground(); return; } const my=++wallpaperSeq; const img=new Image(); let done=false; const go=()=>{ if(done||my!==wallpaperSeq) return; done=true; bgSettings.style=style; saveBgSettings(); applyBackground(); }; img.onload=go; img.onerror=go; img.src=url; setTimeout(go,1500); }
 function applyBackground(){
@@ -580,29 +581,53 @@ function renderSideDock(){
   const dock=document.getElementById('side-dock-items'); if(!dock) return;
   const items=deskList('/home/anuj/Desktop');
   const cnt=document.getElementById('sd-count'); if(cnt) cnt.textContent=items.length+' item'+(items.length===1?'':'s');
-  dock.innerHTML=items.map(name=>{
+  dock.innerHTML=items.map((name,i)=>{
     const p='/home/anuj/Desktop/'+name; const isDir=!!DESK.dirs[p];
-    return '<button class="sd-item" data-path="'+esc(p)+'" data-name="'+esc(name.toLowerCase())+'" role="listitem" aria-label="'+esc(name)+'"><span class="sd-ico">'+deskIconHTML(name, isDir)+'</span><span class="sd-meta"><span class="sd-name">'+esc(name)+'</span><span class="sd-sub">'+esc(sdTypeLabel(name, isDir))+'</span></span></button>';
+    return '<button class="sd-item" data-path="'+esc(p)+'" data-name="'+esc(name.toLowerCase())+'" role="listitem" aria-label="'+esc(name)+'" style="--i:'+i+'"><span class="sd-ico">'+deskIconHTML(name, isDir)+'</span><span class="sd-meta"><span class="sd-name">'+esc(name)+'</span><span class="sd-sub">'+esc(sdTypeLabel(name, isDir))+'</span></span><svg class="sd-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>';
   }).join('');
   dock.querySelectorAll('.sd-item').forEach(b=>{
     const path=b.dataset.path;
-    b.addEventListener('click',()=>{ openDesktopItem(path); });
+    b.addEventListener('click',()=>{ dock.querySelectorAll('.sd-item').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); openDesktopItem(path); });
     b.addEventListener('contextmenu',e=>{ e.preventDefault(); e.stopPropagation(); openIconMenu(path, e.clientX, e.clientY); });
   });
   const sd=document.getElementById('side-dock');
   if(sd && !sd._wired){
     sd._wired=true;
-    sd.addEventListener('mouseenter',()=>sd.classList.add('open'));
-    sd.addEventListener('mouseleave',()=>{ sd.classList.remove('open'); dock.querySelectorAll('.sd-ico').forEach(x=>x.style.transform=''); });
-    sd.addEventListener('click',e=>{ if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')) sd.classList.toggle('open'); }); /* Repair 11h: clicking the search box (or header) must not toggle the dock shut — the user clicks the search to type, and the menu stays open while they do */
+    /* Repair 13: the new dock auto-hides — it opens on hover/focus, closes 450ms
+       after the pointer leaves, and the tab pins it open. The pin, the search
+       focus, an open icon menu and an active rename all count as "busy", so the
+       dock never closes under the user's hands (Repairs 11f-11h). */
+    let dockPinned=false, dockCloseT=null;
+    const dockBusy=()=>dockPinned || document.activeElement===document.getElementById('sd-search') || (iconMenuEl() && iconMenuEl().classList.contains('open')) || !!document.querySelector('.dicon-rename');
+    const dockSetOpen=open=>{
+      const was=sd.classList.contains('open');
+      sd.classList.toggle('open', open);
+      const tab=document.getElementById('side-dock-handle'); if(tab) tab.setAttribute('aria-expanded', open?'true':'false');
+      if(!open) dock.querySelectorAll('.sd-ico').forEach(x=>x.style.transform='');
+      if(open && !was){ const list=document.getElementById('side-dock-items'); if(list){ list.classList.add('enter'); setTimeout(()=>list.classList.remove('enter'), 900); } }
+    };
+    const dockOpenNow=()=>{ clearTimeout(dockCloseT); dockSetOpen(true); };
+    const dockScheduleClose=()=>{ clearTimeout(dockCloseT); dockCloseT=setTimeout(()=>{ if(!dockBusy() && !sd.matches(':hover')) dockSetOpen(false); }, 450); };
+    sd._dockOpenNow=dockOpenNow; sd._dockScheduleClose=dockScheduleClose;
+    sd.addEventListener('pointerenter', dockOpenNow);
+    sd.addEventListener('pointerleave', dockScheduleClose);
+    sd.addEventListener('focusin', dockOpenNow);
+    sd.addEventListener('focusout', ()=>{ if(!sd.matches(':hover')) dockScheduleClose(); });
+    sd.addEventListener('click',e=>{ if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')&&!e.target.closest('#side-dock-handle')) dockSetOpen(!sd.classList.contains('open')); }); /* Repair 11h: clicking the search box (or header) must not toggle the dock shut — the user clicks the search to type, and the menu stays open while they do; the tab has its own pin action (Repair 13) */
+    const tab=document.getElementById('side-dock-handle');
+    if(tab) tab.addEventListener('click',e=>{ e.stopPropagation(); dockPinned=!dockPinned; sd.classList.toggle('pinned', dockPinned); tab.setAttribute('aria-label', dockPinned?'Unpin sidebar':'Keep sidebar open'); const lbl=tab.querySelector('.sd-tab-lbl.o'); if(lbl) lbl.textContent=dockPinned?'Unpin':'Pin open'; if(dockPinned) dockOpenNow(); else if(!sd.matches(':hover')) dockScheduleClose(); });
+    const panel=document.getElementById('side-dock-panel');
+    if(panel) panel.addEventListener('pointermove',e=>{ const r=panel.getBoundingClientRect(); panel.style.setProperty('--mx',(e.clientX-r.left)+'px'); panel.style.setProperty('--my',(e.clientY-r.top)+'px'); }); /* cursor spotlight (Repair 13) */
     dock.addEventListener('mousemove',e=>{
       dock.querySelectorAll('.sd-ico').forEach(x=>{ const r=x.getBoundingClientRect(); const d=Math.abs((r.top+r.height/2)-e.clientY); const sc=1+0.28*Math.max(0,1-d/90); /* Repair 7: 1.55x covered the neighbours and the label — 1.28x max fits the item pitch */ x.style.transform='scale('+sc.toFixed(2)+')'; });
     });
     const sq=document.getElementById('sd-search');
-    if(sq) sq.addEventListener('input',()=>{
+    if(sq){ sq.addEventListener('input',()=>{
       const q=sq.value.trim().toLowerCase();
       dock.querySelectorAll('.sd-item').forEach(b=>{ b.style.display=(!q || b.dataset.name.includes(q))?'':'none'; });
-    });
+    }); sq.addEventListener('blur',()=>{ if(!sd.matches(':hover')) dockScheduleClose(); }); }
+    /* first-load peek: show the dock briefly so the user sees it exists */
+    setTimeout(()=>{ if(!sd.matches(':hover')){ dockOpenNow(); setTimeout(dockScheduleClose, 2200); } }, 700);
   }
 }
 function iconMenuEl(){ return document.getElementById('icon-menu'); }
@@ -655,6 +680,113 @@ function openDesktopItem(path){
   if(DESK.dirs[path]) return openFiles(path);
   openFiles('/home/anuj/Desktop');
 }
+/* ---------- Widgets panel (Repair 13): slide-in from the right ---------- */
+const WG2_C=2*Math.PI*31;
+function wg2Ring(id,col){ return '<div class="wg2-ring"><svg viewBox="0 0 76 76"><circle class="wg2-bg" cx="38" cy="38" r="31"/><circle id="wg2-r-'+id+'" cx="38" cy="38" r="31" stroke="'+col+'" stroke-dasharray="'+WG2_C.toFixed(1)+'" stroke-dashoffset="'+WG2_C.toFixed(1)+'" style="transition:stroke-dashoffset .8s cubic-bezier(.22,1,.36,1)"/></svg><b id="wg2-v-'+id+'">\u2014</b><span>'+({cpu:'CPU',mem:'Memory',bat:'Battery'})[id]+'</span></div>'; }
+function wg2IstTime(){
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'numeric',second:'numeric',hourCycle:'h23'}).formatToParts(new Date());
+  const o={h:0,m:0,s:0}; parts.forEach(p=>{ if(p.type==='hour') o.h=+p.value; if(p.type==='minute') o.m=+p.value; if(p.type==='second') o.s=+p.value; }); return o;
+}
+function wg2CalendarHTML(){
+  const t=istParts();
+  const monthLong=new Date(t.year, t.month-1, 1).toLocaleString('en-IN',{month:'long'});
+  const first=new Date(t.year, t.month-1, 1).getDay();
+  const dim=new Date(t.year, t.month, 0).getDate();
+  const prev=new Date(t.year, t.month-1, 0).getDate();
+  let cells='';
+  for(let i=0;i<42;i++){ const n=i-first+1; let c='wg2-d', d=n; if(n<1){ d=prev+n; c+=' o'; } else if(n>dim){ d=n-dim; c+=' o'; } else if(n===t.day){ c+=' t'; } cells+='<div class="'+c+'">'+d+'</div>'; }
+  return '<div class="wg2-cal"><div class="wg2-lbl">Calendar</div><h3>'+monthLong+' <span>'+t.year+'</span></h3><div class="wg2-days">'+'SMTWTFS'.split('').map(x=>'<div class="wg2-h">'+x+'</div>').join('')+cells+'</div></div>';
+}
+const WG2_WIDGETS=[
+  {id:'clock',name:'Clock',size:'s',html:()=>'<div class="wg2-clock"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="rgba(8,10,26,.45)" stroke="rgba(255,255,255,.18)" stroke-width="1.5"/>'+[...Array(12)].map((_,i)=>'<line x1="50" y1="9" x2="50" y2="'+(i%3?13:16)+'" stroke="rgba(255,255,255,'+(i%3?0.4:0.85)+')" stroke-width="'+(i%3?1.2:2)+'" transform="rotate('+(i*30)+' 50 50)"/>').join('')+'<line id="wg2-hh" x1="50" y1="50" x2="50" y2="28" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><line id="wg2-mh" x1="50" y1="50" x2="50" y2="17" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><line id="wg2-sh" x1="50" y1="58" x2="50" y2="14" stroke="#22d3ee" stroke-width="1.4" stroke-linecap="round"/><circle cx="50" cy="50" r="3" fill="#22d3ee"/></svg></div>'},
+  {id:'weather',name:'Weather',size:'s',html:()=>'<div class="wg2-sun"></div><div class="wg2-lbl">Weather <span class="wg2-demo">\u00b7 Demo data \u2014 no live weather source connected</span></div><div class="wg2-temp">24\u00b0</div><div class="wg2-sub">Mostly clear</div><div class="wg2-sub">H 28\u00b0&nbsp; L 19\u00b0</div>'},
+  {id:'system',name:'System',size:'m',html:()=>'<div class="wg2-lbl">System</div><div class="wg2-rings">'+wg2Ring('cpu','#22d3ee')+wg2Ring('mem','#67c2f0')+wg2Ring('bat','#34d399')+'</div><p class="wg2-note" id="wg2-sys-note">Edge \u2014 \u00b7 \u2014 services up</p>'},
+  {id:'music',name:'Music',size:'m',html:()=>'<div class="wg2-lbl">Now playing</div><div class="wg2-music" id="wg2-mus"><div class="wg2-art"><i></i></div><div class="wg2-mt"><b id="wg2-track">\u2014</b><span id="wg2-track-sub">\u2014</span><div class="wg2-ctrl"><button data-wg2="prev" aria-label="Previous track">\u23ee</button><button data-wg2="pp" class="wg2-pp" id="wg2-pp" aria-label="Play or pause">\u25b6</button><button data-wg2="next" aria-label="Next track">\u23ed</button></div></div></div><div class="wg2-bar"><i id="wg2-prog"></i></div>'},
+  {id:'calendar',name:'Calendar',size:'l',html:()=>wg2CalendarHTML()},
+  {id:'tasks',name:'Tasks',size:'m',html:()=>'<div class="wg2-lbl">Today</div><ul class="wg2-tasks" id="wg2-tasks"></ul><form class="wg2-add-task" id="wg2-add-task"><input id="wg2-task-input" placeholder="Add a task\u2026" aria-label="Add a task"><button type="submit" aria-label="Add task">+</button></form>'}
+];
+let wg2Hidden=[];
+try{ wg2Hidden=JSON.parse(localStorage.getItem('ciago-hidden-widgets')||'[]'); }catch(e){ wg2Hidden=[]; }
+const wg2SaveHidden=()=>{ try{ localStorage.setItem('ciago-hidden-widgets', JSON.stringify(wg2Hidden)); }catch(e){} };
+let wg2Tasks;
+try{ wg2Tasks=JSON.parse(localStorage.getItem('ciago-widget-tasks')||'null')||[{t:'Review the new taskbar',done:true},{t:'Pick a wallpaper',done:false},{t:'Ship the widgets panel',done:false}]; }catch(e){ wg2Tasks=[{t:'Review the new taskbar',done:true},{t:'Pick a wallpaper',done:false},{t:'Ship the widgets panel',done:false}]; }
+const wg2SaveTasks=()=>{ try{ localStorage.setItem('ciago-widget-tasks', JSON.stringify(wg2Tasks)); }catch(e){} };
+let wg2Battery=null;
+if(typeof navigator!=='undefined' && navigator.getBattery) navigator.getBattery().then(b=>{ wg2Battery=b; const u=()=>wg2Paint(); b.addEventListener('levelchange',u); b.addEventListener('chargingchange',u); }).catch(()=>{});
+let wg2Tick=null;
+function wg2RenderTasks(){
+  const ul=document.getElementById('wg2-tasks'); if(!ul) return;
+  ul.innerHTML=wg2Tasks.map((t,i)=>'<li class="'+(t.done?'done':'')+'" data-i="'+i+'"><i></i><span>'+esc(t.t)+'</span></li>').join('');
+}
+function wg2Render(){
+  const g=document.getElementById('wg2-grid'); if(!g) return;
+  const shown=WG2_WIDGETS.filter(w=>!wg2Hidden.includes(w.id));
+  g.innerHTML=shown.length?shown.map(w=>'<section class="w2 '+w.size+'" data-id="'+w.id+'"><button class="w2-x" aria-label="Remove '+w.name+'">\u00d7</button>'+w.html()+'</section>').join(''):'<div class="wg2-empty">No widgets yet. Choose Edit, then add one below.</div>';
+  const a=document.getElementById('wg2-add'), h=WG2_WIDGETS.filter(w=>wg2Hidden.includes(w.id));
+  if(a){ a.hidden=!h.length; a.innerHTML=h.length?'<p>Add widget</p>'+h.map(w=>'<button data-add="'+w.id+'">+ '+w.name+'</button>').join(''):''; }
+  wg2RenderTasks();
+  wg2Paint();
+}
+function wg2Paint(){
+  const p=document.getElementById('widgets-panel'); if(!p || !p.classList.contains('open')) return;
+  const t=wg2IstTime();
+  const rot=(id,a)=>{ const e=document.getElementById(id); if(e) e.setAttribute('transform','rotate('+a+' 50 50)'); };
+  rot('wg2-sh', t.s*6); rot('wg2-mh', t.m*6+t.s/10); rot('wg2-hh', (t.h%12)*30+t.m/2);
+  /* System rings — real values only. /api/os/sysinfo reports no CPU or memory
+     fields (it returns edge + health + GitHub), so the CPU ring shows an em
+     dash instead of a fake number; Memory is the real JS heap share and
+     Battery is navigator.getBattery. The edge line is the real sysinfo data. */
+  let cpu=null, mem=null;
+  if(SYSINFO && typeof SYSINFO.cpu==='number') cpu=SYSINFO.cpu;
+  if(typeof performance!=='undefined' && performance.memory) mem=Math.round(performance.memory.usedJSHeapSize/performance.memory.jsHeapSizeLimit*100);
+  const bat=wg2Battery?Math.round(wg2Battery.level*100):null;
+  const setRing=(id,v)=>{ const r=document.getElementById('wg2-r-'+id), b=document.getElementById('wg2-v-'+id); if(r) r.style.strokeDashoffset=WG2_C*(1-(v==null?0:v)/100); if(b) b.textContent=v==null?'\u2014':Math.round(v)+'%'; };
+  setRing('cpu',cpu); setRing('mem',mem); setRing('bat',bat);
+  const note=document.getElementById('wg2-sys-note');
+  if(note){ const h=(SYSINFO&&SYSINFO.health)||[]; const up=h.filter(x=>x.status==='up').length; note.textContent='Edge '+(SYSINFO&&SYSINFO.colo?SYSINFO.colo:'\u2014')+' \u00b7 '+(SYSINFO&&SYSINFO.country?SYSINFO.country:'\u2014')+' \u00b7 '+up+'/'+h.length+' services up'+(cpu==null?' \u00b7 CPU % not reported by the edge':''); }
+  /* Music — the real player: current track, play state and progress. */
+  const tr=MUSIC_TRACKS[musicTrack];
+  const tn=document.getElementById('wg2-track'); if(tn) tn.textContent=tr.name;
+  const ts=document.getElementById('wg2-track-sub'); if(ts) ts.textContent=tr.wave+' \u00b7 '+tr.bpm+' BPM';
+  const pp=document.getElementById('wg2-pp'); if(pp) pp.textContent=musicPlaying()?'\u23f8':'\u25b6';
+  const mus=document.getElementById('wg2-mus'); if(mus) mus.classList.toggle('playing', musicPlaying());
+  const prog=document.getElementById('wg2-prog');
+  if(prog){ const total=musicTotalBeats(musicTrack)*60/tr.bpm*1000; prog.style.width=Math.min(100, total>0?musicElapsed/total*100:0)+'%'; }
+}
+function wg2PanelEl(){ return document.getElementById('widgets-panel'); }
+function wg2IsOpen(){ const p=wg2PanelEl(); return !!p && p.classList.contains('open'); }
+function wg2SetEdit(on){ const p=wg2PanelEl(); if(!p) return; p.classList.toggle('editing', on); const b=document.getElementById('wg2-edit'); if(b) b.textContent=on?'Done':'Edit'; }
+function wg2Toggle(open){
+  const p=wg2PanelEl(); if(!p) return;
+  const want=open!==undefined?open:!p.classList.contains('open');
+  p.classList.toggle('open', want);
+  const btn=document.querySelector('#taskbar-apps [data-open="widgets"]'); if(btn) btn.setAttribute('aria-expanded', want?'true':'false');
+  if(!want) wg2SetEdit(false);
+  if(want){ wg2Render(); fetchSysinfo().then(()=>wg2Paint()); if(!wg2Tick) wg2Tick=setInterval(wg2Paint, 1000); }
+  else if(wg2Tick){ clearInterval(wg2Tick); wg2Tick=null; }
+}
+function toggleWidgets(){ wg2Toggle(); }
+function hideWidgets(){ wg2Toggle(false); }
+function wg2Wire(){
+  const p=wg2PanelEl(); if(!p || p._wired) return; p._wired=true;
+  const edit=document.getElementById('wg2-edit');
+  if(edit) edit.onclick=()=>wg2SetEdit(!p.classList.contains('editing'));
+  p.addEventListener('click',e=>{
+    const x=e.target.closest('.w2-x');
+    if(x){ const id=x.closest('.w2').dataset.id; if(!wg2Hidden.includes(id)) wg2Hidden.push(id); wg2SaveHidden(); wg2Render(); return; }
+    const a=e.target.closest('[data-add]');
+    if(a){ wg2Hidden=wg2Hidden.filter(i=>i!==a.dataset.add); wg2SaveHidden(); wg2Render(); return; }
+    const act=e.target.closest('[data-wg2]');
+    if(act){ const k=act.dataset.wg2; if(k==='pp'){ if(musicPlaying()) musicStop(); else musicStart(); } else if(k==='prev'){ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+MUSIC_TRACKS.length-1)%MUSIC_TRACKS.length; musicStart(); } else if(k==='next'){ musicStop(); musicIdx=0; musicElapsed=0; musicTrack=(musicTrack+1)%MUSIC_TRACKS.length; musicStart(); } wg2Paint(); return; }
+    const li=e.target.closest('.wg2-tasks li');
+    if(li){ const i=+li.dataset.i; if(wg2Tasks[i]){ wg2Tasks[i].done=!wg2Tasks[i].done; wg2SaveTasks(); wg2RenderTasks(); } return; }
+  });
+  p.addEventListener('submit',e=>{
+    if(e.target.id==='wg2-add-task'){ e.preventDefault(); const inp=document.getElementById('wg2-task-input'); if(inp && inp.value.trim()){ wg2Tasks.push({t:inp.value.trim(),done:false}); wg2SaveTasks(); wg2RenderTasks(); inp.value=''; inp.focus(); } }
+  });
+}
+wg2Wire(); wg2Render();
+
 /* ---------- Desktop right-click context menu (Libadwaita popover) ---------- */
 function ctxMenuEl(){ return document.getElementById('ctx-menu'); }
 function openCtxMenu(x,y){
@@ -688,6 +820,14 @@ document.addEventListener('contextmenu', e=>{
 });
 document.addEventListener('click', e=>{ const m=ctxMenuEl(); if(m&&m.classList.contains('open')&&!m.contains(e.target)) hideCtxMenu(); const im=iconMenuEl(); if(im&&im.classList.contains('open')&&!im.contains(e.target)&&!e.target.closest('#side-dock')) hideIconMenu(); /* Repair 11f: a click inside the dock (e.g. the search box, to type) must not close the icon menu */ if(!e.target.closest('.dicon')) document.querySelectorAll('.dicon.sel').forEach(x=>x.classList.remove('sel')); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ hideIconMenu(); hideCtxMenu(); } });
+/* Repair 13: '/' opens the dock and focuses its search (the kbd hint next to it);
+   Escape while the search is focused clears it instead of closing anything. */
+document.addEventListener('keydown', e=>{
+  const sq=document.getElementById('sd-search');
+  if(e.key==='Escape' && sq && document.activeElement===sq){ sq.value=''; sq.dispatchEvent(new Event('input')); sq.blur(); return; }
+  if(e.target && (e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')) return;
+  if(e.key==='/'){ e.preventDefault(); const sd=document.getElementById('side-dock'); if(sd){ if(sd._dockOpenNow) sd._dockOpenNow(); else sd.classList.add('open'); } if(sq) sq.focus(); }
+});
 /* ---------- Guestbook window (live /api/os/guestbook) ---------- */
 async function openGuestbook(){
   pushRecent('file','guestbook.log','guestbook');
@@ -1259,9 +1399,9 @@ function updateTaskbar(){ syncDockDots(); }
 function showPowerSplash(){ const s=document.getElementById('power-splash'); if(!s) return; hideAppGrid(); hideCcPanel(); hideNotifBar();
   s.innerHTML='<div class="pw-inner"><img src="icons/ciago-os-logo.png" alt="Ciago OS"><h2>Powering Down…</h2><p class="muted">Saving your session…</p></div>'; s.style.display='flex';
   setTimeout(()=>{ if(s.style.display==='none') return; s.innerHTML='<div class="pw-inner"><img src="icons/ciago-os-logo.png" alt="Ciago OS"><h2>Ciago OS is off.</h2><p>Your progress is saved on this device.</p><button class="btn" onclick="location.reload()">Power on again</button> <button class="btn ghost" id="pw-back">Back to desktop</button></div>'; const b=s.querySelector('#pw-back'); if(b) b.onclick=()=>{ s.style.display='none'; }; }, 1400); }
-const DOCK_ICONS={home:'files',terminal:'terminal',calc:'calc',notes:'notes',calendar:'calendar',monitor:'monitor',music:'music',contact:'avatar',copilot:'copilot'};
+const DOCK_ICONS={home:'files',terminal:'terminal',calc:'calc',notes:'notes',calendar:'calendar',monitor:'monitor',music:'music',contact:'avatar',copilot:'copilot',widgets:'widgets'};
 function buildDock(){
-  const items=[['Home','home'],['Terminal','terminal'],['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['Monitor','monitor'],['Music','music'],['Contact','contact'],['ChatGPT','copilot']];
+  const items=[['Home','home'],['Terminal','terminal'],['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['Monitor','monitor'],['Music','music'],['Contact','contact'],['ChatGPT','copilot'],['Widgets','widgets']];
   $('#taskbar-apps').innerHTML = items.map(([l,id])=>{ const k=DOCK_ICONS[id]; const ico=k==='avatar'?'<img class="dock-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="'+l+'" draggable="false">':aeroIcon(k); return '<button class="dock-item" data-open="'+id+'" aria-label="'+l+'"><span class="ico">'+ico+'</span></button>'; }).join('');
   const dock=$('#taskbar-apps'), tip=$('#dock-tip');
   dock.onmouseover=(e)=>{ const b=e.target.closest('.dock-item'); if(!b||!tip) return; const r=b.getBoundingClientRect(); tip.textContent=b.getAttribute('aria-label')||''; tip.style.top=(r.top-8)+'px'; tip.classList.add('show'); const hw=tip.offsetWidth/2; tip.style.left=Math.max(hw+8,Math.min(innerWidth-hw-8,r.left+r.width/2))+'px'; };
@@ -1327,6 +1467,7 @@ function route(id){
   if(id==='search') return openFileSearch('');
   if(id==='music') return openMusic();
   if(id==='copilot'){ hideCcPanel(); return toggleCopilot(); }
+  if(id==='widgets') return toggleWidgets();
   if(id==='control') return toggleCcPanel();
   if(id==='readme') return openWindow('readme','README.txt', readmeHTML());
   if(id==='overview') return toggleOverview();
@@ -1337,7 +1478,8 @@ $('#task-search').onclick=()=>openSpotlight();
 const taskOv=$('#task-overview'); if(taskOv) taskOv.onclick=()=>toggleOverview();
 document.addEventListener('keydown', e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){ e.preventDefault(); openSpotlight(); }
-  if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); }
+  if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); hideWidgets(); }
+  if((e.key==='w'||e.key==='W') && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target && (e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.isContentEditable))){ toggleWidgets(); }
 });
 $('#search-overlay').addEventListener('click', e=>{ if(e.target.id==='search-overlay') e.target.classList.remove('on'); });
 /* Clicking anywhere outside the quick-settings panel closes it (tray clicks toggle it instead).
@@ -1817,7 +1959,7 @@ function openSettings(){ const win=openWindow('settings','Settings',
   +'<section data-sec="personal"><h2>Personalization</h2><p class="muted">Theme and background. Saved in this browser, applied on your next visit.</p>'
   +'<label>'+icon('contrast')+' Theme</label><select id="set-theme"><option value="aero">Aero Glass (default)</option><option value="fedora">Fedora Dark</option><option value="parrot">Parrot Green</option><option value="matrix">Matrix</option><option value="amber">Amber Terminal</option><option value="macos">macOS (optional)</option></select>'
   +'<h3>Background</h3>'
-  +'<label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="aurora">Aurora — glass waves (default)</option><option value="assassin">Cyber Assassin</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-aurora">Aurora — live wallpaper</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-breach60">Data Breach 60fps — live wallpaper</option><option value="video-custom">Custom video URL…</option></select>'
+  +'<label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="mountains">Mountains — lake sunset (default)</option><option value="valley">Valley — sunset road</option><option value="aurora">Aurora — glass waves</option><option value="assassin">Cyber Assassin</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-aurora">Aurora — live wallpaper</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-breach60">Data Breach 60fps — live wallpaper</option><option value="video-custom">Custom video URL…</option></select>'
   +'<label id="set-bg-url-row" style="display:none">Video URL <input id="set-bg-url" type="url" placeholder="https://…/loop.mp4 or .webm" style="width:100%"></label>'
   +'<label>'+icon('grid')+' <input type="checkbox" id="set-scan" style="width:auto"> Scanlines + glow</label></section>'
   +'<section data-sec="system" hidden><h2>System</h2><p class="muted">Desktop behaviour.</p>'

@@ -474,7 +474,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Tray click toggles the panel; outside click and Esc close it', () => {
     const js = read('js/app.js');
-    for (const needle of ["tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); }"]) {
+    for (const needle of ["tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); hideWidgets(); }"]) {
       assert.ok(js.includes(needle), `panel open/close wiring missing: ${needle}`);
     }
     // Volume button clicks must NOT toggle the panel
@@ -588,13 +588,15 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes("tip.textContent=b.getAttribute('aria-label')"), 'the tooltip must show the app name from aria-label');
   });
 
-  test('Aurora wallpaper is the default background; Itachi still served from KV as image chunks', () => {
+  test('Mountains wallpaper is the default background; Itachi still served from KV as image chunks', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
     const worker = read('scripts/kv-worker.js');
     assert.ok(fs.existsSync(path.join(ROOT, 'public/assets/itachi.jpg')), 'resized wallpaper must exist in the project');
-    assert.ok(js.includes("const BG_DEFAULTS={style:'aurora'"), 'Aurora must be the default background style');
-    assert.ok(js.includes('<option value="aurora">Aurora — glass waves (default)</option>'), 'Settings must offer Aurora first');
+    assert.ok(js.includes("const BG_DEFAULTS={style:'mountains'"), 'Mountains must be the default background style (Repair 13)');
+    assert.ok(js.includes('<option value="mountains">Mountains — lake sunset (default)</option>'), 'Settings must offer Mountains first, marked default');
+    assert.ok(js.includes('<option value="aurora">Aurora — glass waves</option>'), 'Settings must still offer Aurora (no longer the default)');
+    assert.ok(js.includes('ciago_bg_v24'), 'one-time migration (v24 flag) must move a saved aurora to mountains once');
     assert.ok(js.includes('<option value="assassin">Cyber Assassin</option>'), 'Settings must still offer Cyber Assassin');
     assert.ok(js.includes('<option value="itachi">Itachi Wallpaper</option>'), 'Settings must still offer Itachi');
     assert.ok(js.includes('ciago_bg_v23'), 'one-time migration (v23 flag) must move removed styles to the new default');
@@ -1195,15 +1197,15 @@ describe('v22: photo avatar, real boot every load, verification fixes (2026-11-2
 });
 
 describe('v23: wallpapers, vertical centring, Copilot alignment, Conky polish, Trash (2026-11-28)', () => {
-  test('only the 7 photo backgrounds exist; Aurora is the default', () => {
+  test('the 9 photo backgrounds exist; Mountains is the default', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes("const BG_DEFAULTS={style:'aurora'"), 'aurora is the default background');
-    assert.ok(js.includes("const BG_LABELS={aurora:'Aurora — glass waves',assassin:'Cyber Assassin',hacker:'Faceless Hacker',anime:'Pink-Haired Hacker',skull:'Red Data Skull',mystic:'Mystic Hacker',itachi:'Itachi Wallpaper'"), 'the 7 photo backgrounds are labelled');
+    assert.ok(js.includes("const BG_DEFAULTS={style:'mountains'"), 'mountains is the default background');
+    assert.ok(js.includes("const BG_LABELS={mountains:'Mountains — lake sunset',valley:'Valley — sunset road',aurora:'Aurora — glass waves',assassin:'Cyber Assassin',hacker:'Faceless Hacker',anime:'Pink-Haired Hacker',skull:'Red Data Skull',mystic:'Mystic Hacker',itachi:'Itachi Wallpaper'"), 'the 9 photo backgrounds are labelled');
     assert.ok(js.includes("'video-breach60':'Data Breach 60fps — live wallpaper'"), 'the user\'s third video is labelled too');
     assert.ok(!js.includes("'video-rain':'Matrix Rain — video'") && !js.includes("'video-neon':'Neon Grid — video'") && !js.includes('bg-video-rain') && !js.includes('bg-video-neon'), 'the procedural videos are gone from the labels and presets (the v28 migration names only the old style keys)');
     assert.ok(!js.includes("matrix:'Matrix Rain'"), 'Matrix Rain is gone from the options');
     assert.ok(!js.includes("network:'Network Only'"), 'Network Only is gone from the options');
-    assert.ok(js.includes("const BG_ORDER=['aurora','assassin','hacker','anime','skull','mystic','itachi','video-aurora','video-gojo','video-breach','video-breach60'];"), 'one shared wallpaper cycle order (7 photos + 4 live wallpapers)');
+    assert.ok(js.includes("const BG_ORDER=['mountains','valley','aurora','assassin','hacker','anime','skull','mystic','itachi','video-aurora','video-gojo','video-breach','video-breach60'];"), 'one shared wallpaper cycle order (9 photos + 4 live wallpapers, mountains first)');
     assert.ok(js.includes("else if(k==='wallpaper'){ cycleWallpaper(); }"), 'the Quick Settings pill cycles via the shared order');
     assert.ok(js.includes('ciago_bg_v23'), 'a v23 migration moves removed styles to the default');
   });
@@ -1215,9 +1217,9 @@ describe('v23: wallpapers, vertical centring, Copilot alignment, Conky polish, T
     }
     assert.ok(css.includes('url(/assets/itachi.jpg)'), 'Itachi is still served');
   });
-  test('Settings offers the 7 photos; Emblem and Rain controls are gone', () => {
+  test('Settings offers the 9 photos; Emblem and Rain controls are gone', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes('value="aurora">Aurora — glass waves (default)'), 'Settings lists the aurora first');
+    assert.ok(js.includes('value="mountains">Mountains — lake sunset (default)'), 'Settings lists the mountains first (the new default)');
     assert.ok(js.includes('value="itachi">Itachi Wallpaper'), 'Settings still lists Itachi');
     assert.ok(!js.includes('set-bg-emblem'), 'no Emblem control left in Settings');
     assert.ok(!js.includes('set-bg-rain'), 'no Rain control left in Settings');
@@ -1565,7 +1567,7 @@ describe('Step 3 — video wallpapers + Guestbook alignment', () => {
   });
   test('wallpaper switcher offers videos everywhere (QS, context menu, Settings)', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes("const BG_ORDER=['aurora','assassin','hacker','anime','skull','mystic','itachi','video-aurora','video-gojo','video-breach','video-breach60'];"), 'single cycle order incl. videos');
+    assert.ok(js.includes("const BG_ORDER=['mountains','valley','aurora','assassin','hacker','anime','skull','mystic','itachi','video-aurora','video-gojo','video-breach','video-breach60'];"), 'single cycle order incl. videos (mountains + valley first)');
     assert.ok(js.includes("else if(k==='wallpaper'){ cycleWallpaper(); }"), 'Quick Settings cycles via the shared order');
     assert.ok(js.includes('<option value="video-breach60">Data Breach 60fps — live wallpaper</option>'), 'Settings offers the user\'s Data Breach 60fps video');
     assert.ok(!js.includes('<option value="video-rain">') && !js.includes('<option value="video-neon">'), 'Settings no longer offers the procedural videos');
@@ -2347,7 +2349,7 @@ describe('Repair round 6 (user, 2026-12-03 20:10 IST): Windows tray, no widgets,
   test('hidden left RocketDock: sliver, slide-out, magnification, desktop items, desktop icons hidden', () => {
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
     assert.ok(html.includes('id="side-dock"'), 'the dock container exists');
-    assert.ok(css.includes('#side-dock{position:fixed;left:0;top:50%;transform:translate(calc(-100% + 24px),-50%)'), 'the dock hides at the left edge showing a visible 24px tab (Repair 11 minimal handle)');
+    assert.ok(css.includes('#side-dock{position:fixed;left:0;top:50%;transform:translate(calc(-100% - 8px),-50%)'), 'the dock hides at the left edge; the 32px tab sits outside the panel (Repair 13)');
     assert.ok(css.includes('#side-dock.open{transform:translate(0,-50%)}'), 'hover slides the dock out');
     assert.ok(js.includes('function renderSideDock()'), 'the dock renders from the desktop items');
     assert.ok(js.includes('renderSideDock();'), 'desktop changes re-render the dock');
@@ -2384,12 +2386,12 @@ describe('Repair round 6 (user, 2026-12-03 20:10 IST): Windows tray, no widgets,
 describe('Repair round 7 (user, 2026-12-03 20:54 IST): dock polish, Start menu, Files alignment, tray split, /etc + /var, image caching', () => {
   test('dock: visible handle, capped magnification, roomier items', () => {
     const css = read('css/styles.css'); const js = read('js/app.js'); const html = read('index.html');
-    assert.ok(css.includes('translate(calc(-100% + 24px),-50%)'), 'the collapsed dock shows a 24px sliver (Repair 11 minimal handle)');
+    assert.ok(css.includes('translate(calc(-100% - 8px),-50%)'), 'the collapsed dock hides the panel and leaves the 32px tab visible (Repair 13)');
     assert.ok(html.includes('id="side-dock-handle"') && css.includes('#side-dock-handle{'), 'a real handle element (not a pseudo-element) marks the hidden dock — the ::before tab never showed (Repair 7b)');
     assert.ok(css.includes('#side-dock::after'), 'an invisible hover catcher makes the thin edge easy to hit');
     assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'magnification is capped at 1.28x so a hovered icon cannot cover its neighbours');
-    assert.ok(css.includes('#side-dock-items{display:flex;flex-direction:column;gap:2px'), 'dock rows are packed tight (Repair 11 row layout)');
-    assert.ok(css.includes('.sd-item:hover{background:rgba(255,255,255,.08)'), 'docked items highlight on hover');
+    assert.ok(css.includes('#side-dock-items{display:flex;flex-direction:column;gap:4px'), 'dock rows are spaced 4px apart (Repair 13)');
+    assert.ok(css.includes('.sd-item:hover{background:rgba(255,255,255,.06)'), 'docked items highlight on hover');
   });
   test('Start menu: full-width search, Pinned Apps below it, smaller equal tiles, 6 across', () => {
     const js = read('js/app.js'); const css = read('css/styles.css');
@@ -2432,7 +2434,7 @@ describe('Repair round 7 (user, 2026-12-03 20:54 IST): dock polish, Start menu, 
     const html = read('index.html'); const worker = read('scripts/kv-worker.js');
     assert.ok(worker.includes('".jpg"') && worker.includes('".png"'), 'images join videos in the immutable set');
     assert.ok(html.includes('rel="preload" as="image" href="icons/ciago-os-logo.png"'), 'the logo is preloaded');
-    assert.ok(html.includes('rel="preload" as="image" href="assets/bg-aurora.jpg"'), 'the default wallpaper is preloaded');
+    assert.ok(html.includes('rel="preload" as="image" href="assets/bg-mountains.jpg"'), 'the default wallpaper is preloaded');
   });
 });
 
@@ -2440,9 +2442,9 @@ describe('Repair round 7b (user, 2026-12-03 21:21 IST): visible dock handle, ter
   test('dock handle is a real element above the glass panel', () => {
     const html = read('index.html'); const css = read('css/styles.css');
     assert.ok(html.includes('id="side-dock-handle"'), 'the handle element exists in the markup');
-    assert.ok(css.includes('#side-dock-handle{position:absolute;right:0;top:50%'), 'the handle sits at the dock right edge, vertically centred');
+    assert.ok(css.includes('#side-dock-handle{position:absolute;left:calc(100% + 8px);top:50%'), 'the tab sits outside the panel right edge, vertically centred');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'the loud gradient border is gone — the handle is a minimal glass pill (Repair 11)');
-    assert.ok(css.includes('width:24px;height:72px'), 'the handle is a slim floating tab (Repair 11)');
+    assert.ok(css.includes('width:32px;height:132px'), 'the tab is a 32px-wide, 132px-tall collapse tab (Repair 13)');
     assert.ok(css.includes('z-index:2'), 'the handle paints above the panel');
     assert.ok(!css.includes('#side-dock::before'), 'the invisible ::before tab is gone');
   });
@@ -2507,13 +2509,14 @@ describe('Repair round 8 (user, 2026-12-03 21:53 IST): GNOME/Fedora window anima
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
     assert.ok(html.includes('<svg viewBox="0 0 10 14"'), 'the handle chevron is a single crisp chevron SVG, not a text character (Repair 11)');
     assert.ok(!html.includes('aria-hidden="true">›</div>'), 'the old text-chevron handle is gone');
-    assert.ok(css.includes('width:24px;height:72px'), 'the handle is a slim floating tab (Repair 11)');
+    assert.ok(css.includes('width:32px;height:132px'), 'the tab is a 32px-wide, 132px-tall collapse tab (Repair 13)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'no gradient border on the handle any more');
-    assert.ok(!css.includes('@keyframes dockGlow'), 'no breathing glow any more — the handle is minimal');
+    assert.ok(css.includes('@keyframes sd-breathe'), 'the breathing glow is back on the collapsed tab — in the Ciago accent, not copper (Repair 13)');
+    assert.ok(!css.includes('@keyframes dockGlow'), 'the old dockGlow keyframe is gone');
     assert.ok(css.includes('#side-dock.open #side-dock-handle svg{transform:rotate(180deg)}'), 'the chevron flips to point left when the dock is open');
     assert.ok(css.includes('#side-dock-panel{') && html.includes('id="side-dock-panel"'), 'the dock is a floating glass card (Repair 11)');
     assert.ok(css.includes('.sd-head{') && html.includes('class="sd-head"'), 'the panel has a header with the logo and a Desktop title');
-    assert.ok(css.includes('transition:transform .38s cubic-bezier(.34,1.25,.64,1)'), 'the dock slides out with a slight spring');
+    assert.ok(css.includes('transition:transform .55s cubic-bezier(.22,1,.36,1)'), 'the dock slides out with the demo ease (Repair 13)');
   });
   test('uploader deletes stale trailing chunks when a file shrinks', () => {
     const py = read('scripts/kv_upload.py');
@@ -2597,7 +2600,7 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
   });
   test('dock refinement: gradient border, double chevron, breathing glow, 18px tab', () => {
     const html = read('index.html'); const css = read('css/styles.css');
-    assert.ok(css.includes('translate(calc(-100% + 24px),-50%)'), 'the collapsed dock shows a 24px tab (Repair 11)');
+    assert.ok(css.includes('translate(calc(-100% - 8px),-50%)'), 'the collapsed dock shows the 32px tab (Repair 13)');
     assert.ok(!css.includes('linear-gradient(rgba(35,38,51,.78),rgba(35,38,51,.78)) padding-box'), 'no gradient-border fill any more — the handle is a minimal glass pill');
     assert.ok(html.includes('<path d="M2 2l5 5-5 5"/>'), 'the chevron is a single chevron (Repair 11)');
     assert.ok(!css.includes('animation:dockGlow'), 'no breathing glow any more');
@@ -2660,12 +2663,12 @@ describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGP
     assert.ok(html.includes('class="sd-head"') && html.includes('id="sd-count"'), 'the header has the logo, a Desktop title and an item count');
     assert.ok(html.includes('id="sd-search"'), 'the panel has a search box');
     assert.ok(html.includes('class="sd-foot"'), 'the panel has a footer hint');
-    assert.ok(css.includes('#side-dock-panel{width:284px'), 'the panel is a floating card (284px, fully rounded)');
-    assert.ok(css.includes('border-radius:22px'), 'the panel is fully rounded, not attached to the edge');
-    assert.ok(css.includes('.sd-item{background:transparent;border:0;padding:7px 8px;cursor:pointer;display:flex;align-items:center;gap:11px'), 'items are rows (icon + name + type), not bare icons');
+    assert.ok(css.includes('#side-dock-panel{position:relative;width:332px'), 'the panel is a floating card (332px, fully rounded)');
+    assert.ok(css.includes('border-radius:30px'), 'the panel is fully rounded, not attached to the edge');
+    assert.ok(css.includes('.sd-item{position:relative;background:transparent;border:0;padding:9px 12px 9px 10px;cursor:pointer;display:flex;align-items:center;gap:14px'), 'items are rows (icon + name + type), not bare icons');
     assert.ok(js.includes('function sdTypeLabel(name, isDir)'), 'each row shows a file type (Folder, PDF document, Markdown, Text file…)');
     assert.ok(js.includes("sq.addEventListener('input'"), 'typing in the search filters the rows');
-    assert.ok(css.includes('width:24px;height:72px'), 'the handle is a slim minimal tab');
+    assert.ok(css.includes('width:32px;height:132px'), 'the tab is a slim collapse tab (Repair 13)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box') && !css.includes('@keyframes dockGlow'), 'no gradient border, no breathing glow');
     assert.ok(!js.includes('<div class="sd-cap">Applications</div>'), 'the old Applications caption is gone (the header replaces it)');
     assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'the RocketDock magnification is kept (same idea, modern look)');
@@ -2675,9 +2678,9 @@ describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGP
 describe('Repair round 11b (user, 2026-12-04 00:24/00:26 IST): dock header overlap, dragging looks broken, taskbar Y-centering', () => {
   test('dock header does not overlap: the search box sits below the header, not inside it', () => {
     const html = read('index.html'); const css = read('css/styles.css');
-    assert.ok(html.includes('</div></div><input id="sd-search"'), 'the search input follows the closed header, it is not a flex item inside it');
+    assert.ok(html.includes('</div></div><div class="sd-search-wrap">'), 'the search sits in its own wrapper below the header, not inside it');
     assert.ok(!html.includes('<div class="sd-head-t"><b>Desktop</b><span id="sd-count"></span></div><input id="sd-search"'), 'the search is no longer squeezed into the header flex row (it painted over "Desktop" / "5 items")');
-    assert.ok(css.includes('.sd-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}'), 'the header is a clean row: logo + title + count');
+    assert.ok(css.includes('.sd-head{display:flex;align-items:center;gap:12px;padding:0 6px}'), 'the header is a clean row: logo + title + count');
     assert.ok(css.includes('#sd-search{width:100%'), 'the search is a full-width block below the header');
   });
   test('dragging bends like a page (tiles), and full-screen windows drag flat', () => {
@@ -2801,8 +2804,8 @@ describe('Repair round 11f (user, 2026-12-04 00:56 IST): dock right-click menu a
 describe('Repair round 11h (browser check, 2026-12-04 01:33-01:36 IST): clicking the dock search box collapses the dock', () => {
   test('clicking the search box (or the header) does not toggle the dock shut', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes("if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')) sd.classList.toggle('open');"), 'the dock click toggle ignores the search box and the header');
-    assert.ok(js.includes("sd.addEventListener('mouseenter',()=>sd.classList.add('open'))"), 'hover still opens the dock');
+    assert.ok(js.includes("if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')&&!e.target.closest('#side-dock-handle')) dockSetOpen(!sd.classList.contains('open'));"), 'the dock click toggle ignores the search box, the header and the tab (the tab pins instead)');
+    assert.ok(js.includes("sd.addEventListener('pointerenter', dockOpenNow)"), 'hover still opens the dock (pointerenter, 450ms close on leave)');
   });
 });
 
@@ -2860,5 +2863,108 @@ describe('Repair round 12 (user, 2026-12-04 11:26 IST): revert the drag to the p
     const js = read('js/app.js');
     assert.ok(js.includes('function genieClipPoly(g, rect, icon, p)') && js.includes('const GENIE_CLIP_ROWS = 20'), 'the single-layer clip-path genie is still there');
     assert.ok(js.includes("el.style.clipPath = genieClipPoly(g, rect, icon, cur)"), 'the funnel is still a clip-path polygon on the window itself');
+  });
+});
+
+describe('Repair round 13 (user, 2026-12-04 11:52 IST): new dock layout, widgets panel, mountains default wallpaper', () => {
+  test('wallpapers: mountains is the default, valley is added, both files ship under 500KB', () => {
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    assert.ok(js.includes("const BG_DEFAULTS={style:'mountains'"), 'mountains is the default background style');
+    assert.ok(js.includes("mountains:'Mountains — lake sunset'") && js.includes("valley:'Valley — sunset road'"), 'both new wallpapers are labelled');
+    assert.ok(js.includes("const BG_ORDER=['mountains','valley','aurora'"), 'mountains first, valley second in the cycle order');
+    assert.ok(js.includes("['mountains','valley','aurora','assassin','hacker','anime','skull','mystic'].includes(s)"), 'both new styles resolve to their assets/ files');
+    assert.ok(css.includes('body[data-bg="mountains"]{background:#0d1526 url(/assets/bg-mountains.jpg)') && css.includes('body[data-bg="valley"]{background:#0d1526 url(/assets/bg-valley.jpg)'), 'CSS background rules exist for both');
+    assert.ok(read('index.html').includes('rel="preload" as="image" href="assets/bg-mountains.jpg"'), 'the default wallpaper is preloaded');
+    for (const f of ['public/assets/bg-mountains.jpg', 'public/assets/bg-valley.jpg']) {
+      assert.ok(exists(f), 'missing wallpaper file: ' + f);
+      const sz = fs.statSync(path.join(ROOT, f)).size;
+      assert.ok(sz > 10000 && sz < 500000, f + ' must be a real image under 500KB (got ' + sz + ' bytes)');
+    }
+    assert.ok(js.includes("s24.style==='aurora'") && js.includes("ciago_bg_v24") && js.includes("bgSettings.style='mountains'"), 'one-time migration v24 moves a saved aurora (the old default) to mountains once');
+    assert.ok(js.includes('<option value="mountains">Mountains — lake sunset (default)</option>') && js.includes('<option value="valley">Valley — sunset road</option>'), 'Settings offers both new wallpapers, mountains marked default');
+  });
+  test('dock layout: header + count, search with magnifier and / hint, rows with tile + name + kind + chevron, footer, collapse tab, spotlight', () => {
+    const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
+    assert.ok(html.includes('class="sd-head"') && html.includes('id="sd-count"'), 'the header has the logo, a Desktop title and an item count');
+    assert.ok(html.includes('class="sd-search-wrap"') && html.includes('id="sd-search"') && html.includes('<kbd>/</kbd>'), 'the search has a magnifier icon and a / kbd hint');
+    assert.ok(js.includes('<span class="sd-ico">\'+deskIconHTML(name, isDir)'), 'each row uses the existing deskIconHTML icon');
+    assert.ok(js.includes('class="sd-go"'), 'each row has a chevron that appears on hover/selected');
+    assert.ok(css.includes('.sd-go{') && css.includes('.sd-item:hover .sd-go'), 'the chevron is hidden until hover/selected');
+    assert.ok(html.includes('class="sd-foot"') && html.includes('Click to open'), 'the footer hint is there');
+    assert.ok(html.includes('id="side-dock-handle"') && html.includes('class="sd-tab-lbl c"') && html.includes('class="sd-tab-lbl o"'), 'the collapse tab carries the vertical Desktop / Pin open labels');
+    assert.ok(css.includes('--mx') && css.includes('--my') && css.includes('radial-gradient(260px circle at var(--mx,50%) var(--my,0%)'), 'the cursor spotlight follows the pointer across the panel');
+    assert.ok(css.includes('#side-dock-panel::after') && css.includes('-webkit-mask-composite:xor'), 'the gradient hairline border is there');
+    assert.ok(css.includes('#side-dock-panel{position:relative;width:332px') && css.includes('border-radius:30px'), 'the panel is a 332px floating card with 30px corners');
+    assert.ok(js.includes("e.key==='/'") && js.includes("sq.focus()"), "'/' opens the dock and focuses its search");
+  });
+  test("dock colours are Ciago Aero, not the new code's copper", () => {
+    const css = read('css/styles.css'); const js = read('js/app.js');
+    assert.ok(!css.includes('#ff8a4c') && !css.includes('#ff9a5c') && !js.includes('#ff8a4c') && !js.includes('#ff9a5c'), 'no copper anywhere — the demo\'s #ff8a4c / #ff9a5c are not used');
+    assert.ok(css.includes('background:rgba(35,38,51,.78)') && css.includes('backdrop-filter:blur(24px) saturate(1.4)'), 'the dock glass is the Ciago Aero glass');
+    assert.ok(css.includes('.sd-item.sel::before') && css.includes('background:var(--accent)'), 'the selected row keeps its accent left bar, in the Ciago accent');
+    assert.ok(css.includes('rgba(34,211,238,.65)') && css.includes('@keyframes sd-breathe'), 'the search focus ring and the collapsed-tab glow use the accent cyan');
+    assert.ok(!css.includes('"Sora"') && !js.includes('fonts.googleapis.com/css2?family=Sora'), 'the demo\'s Sora font is not used — the existing Adwaita Sans stays');
+  });
+  test("dock icons are the existing PNG packs, not the demo's inline SVG tiles", () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('<span class="sd-ico">\'+deskIconHTML(name, isDir)'), 'rows render through deskIconHTML (mac/win PNG packs)');
+    assert.ok(!js.includes('class="tile" style="background:'), 'no demo-style SVG tile icons in the dock rows');
+    assert.ok(js.includes("if(l==='projects') return FILE_ICON_IMG.folderProjects"), 'Projects still resolves by name (Repair 11d)');
+    assert.ok(js.includes("if(name==='Projects') return 'Folder';"), 'the dock type label still calls Projects a Folder (Repair 11d)');
+  });
+  test('dock auto-hide: opens on hover/focus, closes 450ms after the pointer leaves, pin keeps it open, first-load peek', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("sd.addEventListener('pointerenter', dockOpenNow)"), 'hover opens the dock');
+    assert.ok(js.includes("sd.addEventListener('pointerleave', dockScheduleClose)"), 'leaving schedules the close');
+    assert.ok(js.includes("setTimeout(()=>{ if(!dockBusy() && !sd.matches(':hover')) dockSetOpen(false); }, 450)"), 'the close waits 450ms');
+    assert.ok(js.includes('const dockBusy=()=>dockPinned'), 'busy() includes the pin');
+    assert.ok(js.includes("document.activeElement===document.getElementById('sd-search')"), 'busy() includes the search focus (11h)');
+    assert.ok(js.includes("iconMenuEl() && iconMenuEl().classList.contains('open')"), 'busy() includes an open icon menu (11f)');
+    assert.ok(js.includes("document.querySelector('.dicon-rename')"), 'busy() includes an active rename');
+    assert.ok(js.includes("tab.addEventListener('click'"), 'the tab toggles the pin');
+    assert.ok(js.includes("setTimeout(dockScheduleClose, 2200); } }, 700)"), 'first-load peek: opens ~700ms after load, closes ~2.2s later if not hovered');
+    assert.ok(js.includes("if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')&&!e.target.closest('#side-dock-handle')) dockSetOpen(!sd.classList.contains('open'));"), 'clicking the search box, header or tab never toggles the dock shut (11h)');
+  });
+  test('widgets panel: shell, slide-in, taskbar button, W and Escape, no auto-open', () => {
+    const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
+    assert.ok(html.includes('id="widgets-panel"') && html.includes('id="wg2-grid"') && html.includes('id="wg2-edit"') && html.includes('id="wg2-add"'), 'the panel shell exists with grid, Edit button and add-back list');
+    assert.ok(css.includes('#widgets-panel{position:fixed') && css.includes('z-index:8400') && css.includes('transform:translateX(calc(100% + 24px))'), 'the panel slides in from the right, above windows (z 8400) and below the icon menu (z 9000)');
+    assert.ok(css.includes('#widgets-panel.open{transform:none;opacity:1;pointer-events:auto}'), 'open slides it in');
+    assert.ok(js.includes("['Widgets','widgets']") && js.includes("widgets:'widgets'") && js.includes("if(id==='widgets') return toggleWidgets();"), 'the taskbar button uses the existing buildDock list + aeroIcon (cyan gradient tile, grid glyph)');
+    assert.ok(js.includes("e.key==='w'") && js.includes('toggleWidgets()'), 'W toggles the panel');
+    assert.ok(js.includes('hideWidgets()') && js.includes('function hideWidgets()'), 'Escape closes it');
+    assert.ok(!js.includes('wg2Toggle(true)'), 'the panel never auto-opens on load (the demo did — the user did not ask for it)');
+    assert.ok(js.includes("localStorage.getItem('ciago-hidden-widgets')") && js.includes("localStorage.setItem('ciago-hidden-widgets'"), 'removed widgets persist in ciago-hidden-widgets');
+    assert.ok(js.includes('class="w2-x"') && js.includes('[data-add]'), 'edit mode removes a widget with ×, the add-back list restores it');
+  });
+  test('widgets: clock, weather honesty, system reads SYSINFO, music reads the real player, calendar, tasks', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes('wg2IstTime') && js.includes('id="wg2-hh"') && js.includes('id="wg2-mh"') && js.includes('id="wg2-sh"'), 'the analog clock has live hour/minute/second hands in IST');
+    assert.ok(js.includes('Demo data') && js.includes('no live weather source connected'), 'the weather widget is honestly labelled demo data');
+    assert.ok(js.includes('SYSINFO.health') && js.includes('SYSINFO.colo'), 'the System widget reads the real sysinfo fields (health + edge)');
+    assert.ok(js.includes('performance.memory') && js.includes('navigator.getBattery'), 'Memory is the real JS heap share and Battery is getBattery — no invented values');
+    assert.ok(js.includes("if(SYSINFO && typeof SYSINFO.cpu==='number') cpu=SYSINFO.cpu;"), 'CPU is only shown if the edge ever reports it — otherwise an em dash, never a fake number');
+    assert.ok(js.includes('MUSIC_TRACKS[musicTrack]') && js.includes('musicPlaying()') && js.includes('musicStart()') && js.includes('musicStop()'), 'the Music widget reads the real player (track, play state, progress)');
+    assert.ok(js.includes('wg2CalendarHTML') && js.includes("c+=' t'"), 'the calendar marks today with the t class');
+    assert.ok(js.includes("localStorage.getItem('ciago-widget-tasks')") && js.includes('id="wg2-add-task"'), 'tasks persist in localStorage and can be added');
+  });
+  test('calendar widget builds the real current month with today highlighted', () => {
+    const fs = require('fs');
+    const src = fs.readFileSync('js/app.js', 'utf8');
+    const grab = (name) => {
+      const start = src.indexOf('function ' + name);
+      const brace = src.indexOf('{', start);
+      let i = brace, depth = 0, j = i;
+      for (; j < src.length; j++) { if (src[j] === '{') depth++; if (src[j] === '}') { depth--; if (depth === 0) { j++; break; } } }
+      return src.slice(start, j);
+    };
+    const istParts = eval('(' + grab('istParts') + ')');
+    const wg2CalendarHTML = eval('(function(){ const istParts = ' + grab('istParts') + '; return (' + grab('wg2CalendarHTML') + '); })()');
+    const t = istParts();
+    const html = wg2CalendarHTML();
+    assert.ok(html.includes('class="wg2-d t">' + t.day + '<'), 'today (IST day ' + t.day + ') is highlighted');
+    assert.strictEqual((html.match(/<div class="wg2-d[ ">]/g) || []).length, 42, 'a full 6-week grid');
+    assert.ok(html.includes(new Date(t.year, t.month - 1, 1).toLocaleString('en-IN', { month: 'long' })), 'the month name matches the current IST month');
   });
 });
