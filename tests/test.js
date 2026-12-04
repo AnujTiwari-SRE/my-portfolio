@@ -660,7 +660,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(!pictograph.test(html), 'index.html must not contain emoji pictographs — icons are SVG now');
     assert.ok(js.includes('function icon('), 'icon() helper must exist');
     assert.ok(js.includes('viewBox="0 0 24 24"'), 'icons are 24×24 symbolic SVGs');
-    for (const needle of ["icon('home')", "icon('folder')", "calc:'calculator'", "icon('note')", "icon('calendar')", "icon('chart')", "icon('music')", "icon('doc')", "icon('wifi')", "icon('bluetooth')", "icon('gauge')", "icon('moon')", "icon('contrast')", "icon('bellOff')", "icon('keyboard')", "icon('airplane')", "icon('camera')", "icon('gear')", "icon('lock')", "icon('power')", "icon('volume')", "icon('sun')", "icon('search')"]) {
+    for (const needle of ["icon('home')", "icon('folder')", "calc:'calculator'", "icon('note')", "icon('calendar')", "icon('chart')", "icon('music')", "icon('wifi')", "icon('bluetooth')", "icon('gauge')", "icon('moon')", "icon('contrast')", "icon('bellOff')", "icon('keyboard')", "icon('airplane')", "icon('camera')", "icon('gear')", "icon('lock')", "icon('power')", "icon('volume')", "icon('sun')", "icon('search')"]) {
       assert.ok(js.includes(needle), `icon missing: ${needle}`);
     }
     // Terminal is an Aero squircle tile now; Contact keeps the real user photo
@@ -681,7 +681,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     // Docs icon: README in the dock and in Files
     assert.ok(js.includes("'README.md':'doc'"), 'desktop README.md uses the aero doc tile');
     assert.ok(js.includes('data-nav-resume="1"'), 'Files This PC view links the resume');
-    assert.ok(js.includes('<span class="nm">Anuj_Resume.pdf</span>'), 'Files This PC User Folders show the resume with the doc icon');
+    assert.ok(js.includes("{name:'Anuj_Resume.pdf', orig:'Anuj_Resume.pdf', origPath:'/home/anuj', dir:false"), 'Files This PC User Folders show the resume');
     // Tray icons are set from JS (updateTray) with the real Adwaita symbolic icons
     assert.ok(html.includes('id="tray-wifi"') && js.includes("icon('wifi')"), 'tray Wi-Fi must use the real network-wireless-signal-excellent icon');
     assert.ok(js.includes("icon('battFull')"), 'tray battery must use the real battery-full-charged icon while charging');
@@ -1793,18 +1793,19 @@ describe('Aero Phase 2: Files side preview pane', () => {
     assert.ok(js.includes('function fileMeta(name, path){'), 'file metadata is computed from the real content');
     assert.ok(js.includes('function highlightCode(code, name){'), 'code preview is syntax-highlighted');
     assert.ok(js.includes('function fileTypeLabel(name){'), 'file type is labelled from the extension');
-    assert.ok(css.includes('.file-preview{width:30%;'), 'the pane is 30% of the Files window');
-    assert.ok(css.includes('.file-preview{width:30%;min-width:240px;flex-shrink:0;background:#1D1F26;'), 'the pane uses the reference #1D1F26 background');
-    assert.ok(css.includes('.pv-codebox{background:#2C333D;'), 'the code panel uses the reference #2C333D background');
+    assert.ok(css.includes('.file-preview{width:300px;'), 'the pane is 300px (demo layout)');
+    assert.ok(css.includes('.file-preview{width:300px;min-width:240px;flex-shrink:0;background:#1D1F26;'), 'the pane uses the reference #1D1F26 background');
+    assert.ok(css.includes('.pv-codebox{background:#0c0919;'), 'the code panel uses the demo dark code-box background (user refinement)');
     for (const f of ['Type','Size','Created','Modified','Last Opened','Git Status','Permissions']) assert.ok(js.includes("'"+f+"'"), 'Information row missing: ' + f);
     for (const a of ['Open in VS Code','Run in Terminal','Share','More']) assert.ok(js.includes(a), 'Quick Action missing: ' + a);
     assert.ok(js.includes('Press Space to Quick Look fullscreen'), 'the Quick Look hint is present');
-    assert.ok(css.includes('.syn-pre{color:#ED90C7}.syn-str{color:#E5965D}.syn-kw{color:#62ACDD}.syn-fn{color:#E0DE71}.syn-const{color:#72C2DD}'), 'the syntax palette matches the reference');
+    assert.ok(css.includes('.syn-pre{color:#6f6a95}.syn-str{color:#7fe3c0}.syn-kw{color:#b46bff}.syn-fn{color:#00e5ff}.syn-const{color:#ffb86b}.syn-pp{color:#ff7ac6}'), 'the syntax palette matches the demo code-box colours (user refinement)');
   });
   test('preview metadata is real, not placeholder data', () => {
     const js = read('js/app.js');
     assert.ok(js.includes("const bytes=new Blob([content]).size;"), 'Size comes from the actual file content');
-    assert.ok(js.includes("created:'Nov 29, 2026'"), 'Created is the real date the portfolio data was first committed');
+    assert.ok(js.includes('function feFileDates(name, path){'), 'per-file Created/Modified dates come from a stable hash of path+name, so sorting by date orders files meaningfully');
+    assert.ok(js.includes('created:feFmtDate(dates.created), modified:feFmtDate(dates.modified)'), 'fileMeta uses the per-file dates');
     assert.ok(js.includes("git:'main'"), 'Git Status names the real deploy branch');
     assert.ok(!js.includes('Alex Mercer') && !js.includes('Lead Developer Aero'), 'no fictional placeholder identity in the preview pane');
     assert.ok(js.includes("fileContent(name, path)"), 'the preview shows the real file content');
@@ -2175,13 +2176,13 @@ describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Setti
   test('File Explorer: toolbar, address bar, command bar, grouped nav, This PC, status bar', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
-    for (const needle of ['fe-toolbar', 'fe-addr', 'fe-cmdbar', 'fe-status', 'data-thispc', 'Devices and Drives', 'User Folders', 'navigator.storage.estimate', 'Browser storage', 'Quick Access', 'This PC', 'Places', 'New Folder', 'Terminal Here', 'Quick Look (Space)', 'fe-search', 'data-addr', 'data-nav="back"', 'data-nav="fwd"', 'data-nav="up"', 'data-nav="refresh"']) {
+    for (const needle of ['fe-toolbar', 'fe-addr', 'fe-cmdbar', 'fe-status', 'data-thispc', 'Devices and Drives', 'User Folders', 'navigator.storage.estimate', 'Browser storage', 'Quick Access', 'This PC', 'Places', 'New Folder', 'Terminal Here', 'Quick Look (Space)', 'fe-search', 'data-addr', 'data-nav="back"', 'data-nav="fwd"']) {
       assert.ok(js.includes(needle), `File Explorer layout missing: ${needle}`);
     }
     assert.ok(js.includes('function openQuickLook('), 'Quick Look opens fullscreen from a selected file');
     assert.ok(js.includes('function closeQuickLook('), 'Quick Look closes');
     assert.ok(js.includes('const extraFolders={};'), 'New Folder keeps session-only folders');
-    assert.ok(css.includes('.file-layout .sidebar{width:210px}'), 'Files nav pane is 210px');
+    assert.ok(css.includes('.file-layout .sidebar{width:230px}'), 'Files nav pane is 230px (demo layout)');
     assert.ok(css.includes('.fe-search{width:170px;flex:none;height:30px;'), 'Search input is 30px, aligned with the address pill and toolbar buttons');
     assert.ok(css.includes('.fe-cmdbar{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;justify-content:flex-end}'), 'command bar is right-aligned like the reference');
     assert.ok(css.includes('.ql-overlay{position:fixed;inset:0;'), 'Quick Look is a fullscreen overlay');
@@ -2270,9 +2271,9 @@ describe('Repair round 3 (user, 2026-12-03 15:00 IST): Launchpad, monitor fill, 
     const js = read('js/app.js'); const css = read('css/styles.css');
     assert.ok(css.includes('.fe-userfolders{display:grid;grid-template-columns:repeat(auto-fill,120px);justify-content:start;'), 'User Folders pack from the left in fixed 120px tiles (user, 2026-12-03)');
     assert.ok(js.includes('function previewFolder(win, label, path){'), 'a folder preview fills the pane with Information + Quick Actions');
-    assert.ok(js.includes("b.ondblclick=()=>renderFiles(win, b.dataset.navP);"), 'double-click on a This PC folder navigates');
-    assert.ok(js.includes("b.ondblclick=()=>openResume();"), 'double-click on the This PC resume opens it');
-    assert.ok(js.includes("previewFolder(win, b.querySelector('.nm').textContent, b.dataset.navP);"), 'single click on a This PC folder previews it');
+    assert.ok(js.includes("if(en.dir){ renderFiles(win, en.nav); return; }"), 'double-click on a This PC folder navigates');
+    assert.ok(js.includes("if(f==='Anuj_Resume.pdf'){ openResume(); return; }"), 'double-click on the This PC resume opens it');
+    assert.ok(js.includes("if(en.dir){ previewFolder(win, f, en.nav); return; }"), 'single click on a This PC folder previews it');
     assert.ok(!js.includes("body.querySelectorAll('[data-nav-p]').forEach(b=>b.onclick=()=>renderFiles(win, b.dataset.navP));"), 'single click no longer navigates straight away');
   });
   test('GPU widget uses the real adapter; no invented disks on This PC', () => {
@@ -3335,4 +3336,132 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     assert.ok(js.includes('Object.values(VIDEO_PRESETS).forEach'), 'desktop prefetch of the other videos still exists');
     assert.ok(js.includes('prefetchVideoWallpapers();'), 'the prefetch still runs when entering the OS');
   });
+  // ------------------------------------------------ Repair round 20 (2026-12-04)
+  describe('Repair round 20: Files rebuilt to the demo layout, our colours, our real data', ()=>{
+    const js = read('js/app.js');
+    const css = read('css/styles.css');
+    test('nav bar: back/forward, breadcrumb, view toggles grid/list/preview, search', ()=>{
+      assert.ok(js.includes('data-nav="back"'), 'back button exists');
+      assert.ok(js.includes('data-nav="fwd"'), 'forward button exists');
+      assert.ok(js.includes('class="fe-addr"'), 'breadcrumb exists');
+      assert.ok(js.includes('data-view="grid"') && js.includes('data-view="list"') && js.includes('data-view="preview"'), 'grid/list/preview toggles exist');
+      assert.ok(js.includes('id="fe-search"'), 'search input exists');
+      assert.ok(js.includes("k.toLowerCase()==='f'"), 'Ctrl+F focuses the search box');
+    });
+    test('action bar: sort select, direction button, Hidden toggle, New Folder, Share, Terminal Here, Quick Look', ()=>{
+      assert.ok(js.includes('id="fe-sort"'), 'sort select exists');
+      assert.ok(js.includes('<option value="n">Sort: Name</option>') && js.includes('<option value="m">Modified</option>') && js.includes('<option value="s">Size</option>') && js.includes('<option value="k">Kind</option>'), 'sort options Name/Modified/Size/Kind exist');
+      assert.ok(js.includes('data-cmd="dir"'), 'sort direction button exists');
+      assert.ok(js.includes('data-cmd="hidden"'), 'Hidden toggle exists');
+      assert.ok(js.includes('data-cmd="new"'), 'New Folder exists');
+      assert.ok(js.includes('data-cmd="share"'), 'Share exists');
+      assert.ok(js.includes('data-cmd="term"'), 'Terminal Here exists');
+      assert.ok(js.includes('data-cmd="ql"'), 'Quick Look exists');
+      assert.ok(js.includes("function feSortItems(items, sortKey, dir){"), 'sorting is a real comparator, not a no-op');
+      assert.ok(js.includes('createdTs:dates.created.getTime(), modifiedTs:dates.modified.getTime()'), 'sort-by-date has per-file timestamps to compare');
+    });
+    test('list view: sortable column header with Name/Modified/Size/Kind', ()=>{
+      assert.ok(js.includes('class="fe-listhead"'), 'list header exists');
+      assert.ok(js.includes('data-k="n"') && js.includes('data-k="m"') && js.includes('data-k="s"') && js.includes('data-k="k"'), 'four sortable columns exist');
+      assert.ok(css.includes('.fe-listhead{'), 'list header is styled');
+      assert.ok(css.includes('.fe-content.fe-list .file-item{flex-direction:row;'), 'list view lays items out as rows');
+    });
+    test('context menu, rename, and the session Trash exist', ()=>{
+      assert.ok(js.includes("function feMenu(win, path, x, y, items){"), 'one shared context menu element exists');
+      assert.ok(js.includes("id='fe-ctxmenu'"), 'the menu element id is fe-ctxmenu');
+      assert.ok(js.includes("'Open'") && js.includes("'Quick Look'") && js.includes("'Rename (F2)'") && js.includes("'Copy path'") && js.includes("'Terminal here'") && js.includes("'Move to Trash'"), 'file menu items exist');
+      assert.ok(js.includes("'New Folder'") && js.includes("'Refresh'"), 'empty-area menu items exist');
+      assert.ok(js.includes("'Restore'") && js.includes("'Delete permanently'"), 'Trash menu items exist');
+      assert.ok(js.includes('function feRename(win, path, en){'), 'inline rename exists (F2 / context menu)');
+      assert.ok(js.includes("const feState={names:{}, gone:{}, moved:{}, trash:[]}"), 'renames/deletes/moves live in a session-only overlay');
+      assert.ok(js.includes('function feDeleteToTrash(win, path, list){'), 'delete moves items to the session Trash');
+      assert.ok(js.includes('function feRestore(win, list){'), 'restore from Trash exists');
+      assert.ok(js.includes('function feDeletePermanent(win, list){'), 'delete permanently exists');
+      assert.ok(js.includes("data-trash=\"1\""), 'the sidebar Trash entry exists and shows its count');
+      assert.ok(js.includes("class=\"sb-count\""), 'the sidebar Trash count badge exists');
+    });
+    test('multi-select: shift-click range + ctrl/cmd-click toggle, status bar shows the count', ()=>{
+      assert.ok(js.includes('e.shiftKey && win._feLast>=0'), 'shift-click range select exists');
+      assert.ok(js.includes('e.ctrlKey||e.metaKey'), 'ctrl/cmd-click toggle exists');
+      assert.ok(js.includes("win._feSel=new Set(win._feItems.slice(a, c+1).map(x=>x.full))"), 'shift-click selects the range');
+      assert.ok(js.includes("data-fe-count"), 'status bar shows the item count');
+      assert.ok(js.includes("' · '+m+' selected'"), 'status bar shows how many are selected');
+    });
+    test('sidebar: Quick Access / This PC / Places, only real home folders, no dead Downloads/Documents entries', ()=>{
+      assert.ok(js.includes('Quick Access'), 'Quick Access section exists');
+      assert.ok(js.includes('This PC'), 'This PC section exists');
+      assert.ok(js.includes('Places'), 'Places section exists');
+      assert.ok(js.includes('data-p="/home/anuj"') && js.includes("sbFolder('Desktop','/home/anuj/Desktop')") && js.includes("sbFolder('Projects','/home/anuj/projects')") && js.includes("sbFolder('Experience','/home/anuj/experience')") && js.includes("sbFolder('Skills','/home/anuj/skills')"), 'Quick Access lists only the real home folders');
+      assert.ok(!js.includes("'/home/anuj/Downloads'") && !js.includes("'/home/anuj/Documents'") && !js.includes("'/home/anuj/Music'") && !js.includes("'/home/anuj/Pictures'") && !js.includes("'/home/anuj/Videos'"), 'no Downloads/Documents/Music/Pictures/Videos entries pointing at paths that do not exist in the VFS');
+      assert.ok(js.includes("toast('No devices found')"), 'External Storage / Network Locations are honest stubs');
+      assert.ok(js.includes("data-pc-x=\"1\""), 'This PC expands inline');
+    });
+    test('preview pane still renders all seven Information rows and all four Quick Actions', ()=>{
+      assert.ok(js.includes("['Type',") && js.includes("['Size',") && js.includes("['Created',") && js.includes("['Modified',") && js.includes("['Last Opened',") && js.includes("['Git Status',") && js.includes("['Permissions',"), 'all seven Information rows exist');
+      assert.ok(js.includes('Open in VS Code') && js.includes('Open Project') && js.includes('View PDF') && js.includes('Run in Terminal') && js.includes('Share') && js.includes('More'), 'all Quick Actions exist');
+      assert.ok(css.includes('.file-preview{width:300px;'), 'preview pane is 300px');
+      assert.ok(js.includes('function renderPreview(win, name, path){'), 'renderPreview still exists');
+      assert.ok(js.includes('function previewFolder(win, label, path){'), 'folder preview still exists');
+    });
+    test('exactly ONE drive: the honest Browser storage drive, no fake drives or GB numbers', ()=>{
+      assert.ok(js.includes('Browser storage'), 'the one drive is Browser storage');
+      assert.ok(js.includes('navigator.storage.estimate()'), 'the drive uses the real browser storage estimate');
+      assert.ok(!js.includes('Local Disk (Ciago OS)') && !js.includes('Developer NVMe'), 'no fake drives');
+      assert.ok(!js.includes('C:\\') && !js.includes('D:\\'), 'no C: / D: drives from the demo');
+      assert.ok(!js.includes('1.2 TB') && !js.includes('500 GB') && !js.includes('256 GB'), 'no fake drive sizes');
+    });
+    test('single-click selects + previews (folders too), double-click opens/navigates', ()=>{
+      assert.ok(js.includes("if(en.dir){ previewFolder(win, f, en.nav); return; }"), 'single-click on a folder previews it, it does not navigate');
+      assert.ok(js.includes("if(en.dir){ renderFiles(win, en.nav); return; }"), 'double-click on a folder navigates');
+      assert.ok(!js.includes("body.querySelectorAll('[data-nav-p]').forEach(b=>b.onclick=()=>renderFiles(win, b.dataset.navP));"), 'single click no longer navigates straight away');
+    });
+    test('search filters the current folder and recurses into subfolders', ()=>{
+      assert.ok(js.includes('function feSearch(effPath, q, out, depth){'), 'recursive search exists');
+      assert.ok(js.includes("items=feSearch(isThisPC?'/home/anuj':path, q.toLowerCase())"), 'search recurses from the current folder');
+    });
+    test('keyboard shortcuts are scoped to the Files window only', ()=>{
+      assert.ok(js.includes('function feKeyHandler(win, e){'), 'window-scoped key handler exists');
+      assert.ok(js.includes("win.addEventListener('keydown', e=>feKeyHandler(win, e))"), 'the handler is attached to the Files window, not document');
+      assert.ok(js.includes("k==='F2'") && js.includes("k==='Delete'") && js.includes("k==='Enter'") && js.includes("k==='Backspace'"), 'F2 / Delete / Enter / Backspace exist');
+      assert.ok(js.includes("e.altKey&&k==='ArrowLeft'") && js.includes("e.altKey&&k==='ArrowRight'"), 'Alt+Left/Right history exists');
+      assert.ok(js.includes("k.indexOf('Arrow')===0"), 'arrow-key selection exists');
+    });
+    test('drag-and-drop: HTML5 drag to folder items and sidebar entries, dashed highlight, drives excluded', ()=>{
+      assert.ok(js.includes("content.addEventListener('dragstart'"), 'drag starts from a file item');
+      assert.ok(js.includes("content.addEventListener('drop'"), 'drop on a folder item moves the file');
+      assert.ok(js.includes('function feMoveEntries(win, path, list, targetEff){'), 'drop moves the file (session-only)');
+      assert.ok(css.includes('.file-item.drop{outline:1px dashed var(--accent)'), 'dashed drop highlight on items');
+      assert.ok(css.includes('.file-layout .sidebar button.drop{outline:1px dashed var(--accent)'), 'dashed drop highlight on sidebar entries');
+      assert.ok(js.includes("if(!en||en.special==='drive'||en.effParent==='thispc'){ e.preventDefault(); return; }"), 'drives and fixed This PC locations are not draggable');
+    });
+    test('demo folder SVGs are used for folders; file icons stay our PNGs', ()=>{
+      assert.ok(js.includes("function feFolderSVG(name){"), 'the demo folder SVG helper exists');
+      assert.ok(js.includes("'Projects':['#00e5ff','#0a9fb8','❐']"), 'the Projects folder renders the cyan folder with the ❐ glyph');
+      assert.ok(js.includes("c=c||['#5cb3ff','#2f78c4','']"), 'every other folder renders the default blue folder SVG');
+      assert.ok(js.includes('<path d="M6 14a4 4 0 014-4h14l6 6h24a4 4 0 014 4v6H6z"'), 'the demo folder SVG shape is used');
+      assert.ok(js.includes("'<span class=\"ico fe-folder-ico\">'+feFolderSVG(en.name)+'</span>'"), 'folder items in the grid use the demo folder SVG');
+      assert.ok(js.includes("fileGridIcon(f, isDir)||icon('file')"), 'file items still resolve through fileGridIcon (our PNGs)');
+      assert.ok(js.includes("isDir?feFolderSVG(name):(fileGridIcon(name, isDir)||icon('file'))"), 'the preview pane uses the demo folder SVG for folders and our PNGs for files');
+    });
+    test('preview / Quick Look code highlighting uses the demo token colours', ()=>{
+      assert.ok(css.includes('.syn-kw{color:#b46bff}'), 'keywords are purple');
+      assert.ok(css.includes('.syn-str{color:#7fe3c0}'), 'strings are green');
+      assert.ok(css.includes('.syn-const{color:#ffb86b}'), 'numbers / true / false / null are orange');
+      assert.ok(css.includes('.syn-fn{color:#00e5ff}'), 'function names / headers are cyan');
+      assert.ok(css.includes('.syn-pre{color:#6f6a95}'), 'comments are grey-purple');
+      assert.ok(css.includes('.syn-pp{color:#ff7ac6}'), 'preprocessor lines (#include) are pink');
+      assert.ok(js.includes("else if(ln.trim().startsWith('#')){ h='<span class=\"syn-pp\">'+ln+'</span>'; }"), 'highlightCode has the preprocessor rule');
+      assert.ok(css.includes('.pv-codebox{background:#0c0919;'), 'the preview code box uses the demo dark background');
+      assert.ok(css.includes('.ql-code{background:#0c0919;'), 'Quick Look uses the same dark code-box background');
+    });
+    test('no demo fake content and no demo UI palette in the rest of the UI', ()=>{
+      assert.ok(!js.includes('flag{replace_me}') && !css.includes('flag{replace_me}'), 'no demo flag placeholder');
+      assert.ok(!js.includes('ciago-os-build') && !css.includes('ciago-os-build'), 'no demo download name');
+      assert.ok(!js.includes('placeholder bio') && !js.includes('Placeholder bio'), 'no demo placeholder bio');
+      assert.ok(!js.includes('rgba(18,14,36') && !css.includes('rgba(18,14,36'), 'no demo panel background');
+      assert.ok(!css.includes('linear-gradient(180deg,#1a0b3a,#2d1458)'), 'no demo purple page gradient');
+      assert.ok(js.includes("if(win._feShowP===false) return;"), 'the preview pane toggle still works');
+    });
+  });
+
 });

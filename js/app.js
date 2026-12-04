@@ -1799,13 +1799,32 @@ function fileTypeLabel(name){
   const ext=(name.split('.').pop()||'').toLowerCase();
   return {cpp:'C++ Source File',h:'C++ Header',c:'C Source File',py:'Python Source File',js:'JavaScript Source File',json:'JSON Document',md:'Markdown Document',txt:'Text Document',log:'Log File',pdf:'PDF Document',html:'HTML Document',css:'CSS Stylesheet',sh:'Shell Script',conf:'Configuration File',service:'Systemd Service File'}[ext]||'Document';
 }
+/* Repair 20: deterministic per-file dates (FNV-1a hash of path+name) so
+   sorting by Modified/Created orders files meaningfully. Same display style
+   as before ("Nov 29, 2026" / "Today, h:mm AM"). */
+function feDateHash(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
+function feFileDates(name, path){
+  const h=feDateHash(path+'/'+name);
+  const day=86400000;
+  const created=new Date(new Date(2026,10,2).getTime()+(h%24)*day);
+  let mod=new Date(created.getTime()+((h>>5)%9)*day+(h%11)*3600000+(h%50)*60000);
+  const cap=new Date(2026,11,4,23,59,0);
+  if(mod>cap) mod=cap;
+  return {created, modified:mod};
+}
+function feFmtDate(d){
+  const now=new Date();
+  if(d.toDateString()===now.toDateString()) return 'Today, '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true});
+  return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+}
 function fileMeta(name, path){
   const content=fileContent(name, path);
   const bytes=new Blob([content]).size;
   const size=bytes<1024?bytes+' B':(bytes/1024).toFixed(1)+' KB ('+bytes.toLocaleString('en-IN')+' bytes)';
+  const dates=feFileDates(name, path);
   const now=new Date();
   const time=now.toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:true});
-  return {type:fileTypeLabel(name), size, created:'Nov 29, 2026', modified:'Today, '+time, opened:'Today, '+time, git:'main', perms:'-rw-r--r--'};
+  return {type:fileTypeLabel(name), size, bytes, created:feFmtDate(dates.created), modified:feFmtDate(dates.modified), createdTs:dates.created.getTime(), modifiedTs:dates.modified.getTime(), opened:'Today, '+time, git:'main', perms:'-rw-r--r--'};
 }
 function highlightCode(code, name){
   const ext=(name.split('.').pop()||'').toLowerCase();
@@ -1814,23 +1833,27 @@ function highlightCode(code, name){
     let h=ln;
     if(ext==='json'){ h=h.replace(/(&quot;[^&]*?&quot;)(\s*:)?/g,(m,q,c)=>c?'<span class="syn-kw">'+q+'</span>'+c:'<span class="syn-str">'+q+'</span>'); h=h.replace(/\b(true|false|null)\b/g,'<span class="syn-const">$1</span>'); h=h.replace(/\b(-?\d+(\.\d+)?)\b/g,'<span class="syn-const">$1</span>'); }
     else if(ext==='md'){ h=h.replace(/^(#{1,6}\s.*)$/,'<span class="syn-fn">$1</span>'); h=h.replace(/\*\*([^*]+)\*\*/g,'<span class="syn-fn">$1</span>'); }
-    else { h=h.replace(/\/\/.*$/,'<span class="syn-pre">$&</span>'); h=h.replace(/(&quot;[^&]*?&quot;|'[^']*?')/g,'<span class="syn-str">$1</span>'); h=h.replace(/\b(int|return|if|else|for|while|const|let|var|function|class|import|from|export|def|print|include)\b/g,'<span class="syn-kw">$1</span>'); h=h.replace(/\b(true|false|null)\b/g,'<span class="syn-const">$1</span>'); }
+    else if(ln.trim().startsWith('#')){ h='<span class="syn-pp">'+ln+'</span>'; }
+    else { h=h.replace(/\/\/.*$/,'<span class="syn-pre">$&</span>'); h=h.replace(/(&quot;[^&]*?&quot;|'[^']*?')/g,'<span class="syn-str">$1</span>'); h=h.replace(/\b(int|return|if|else|for|while|const|let|var|function|class|import|from|export|def|print|include)\b/g,'<span class="syn-kw">$1</span>'); h=h.replace(/\b(true|false|null)\b/g,'<span class="syn-const">$1</span>'); h=h.replace(/\b(\d+(?:\.\d+)?)\b/g,'<span class="syn-const">$1</span>'); }
     return '<span class="pv-ln">'+(i+1)+'</span><span class="pv-code">'+h+'</span>';
   }).join('\n');
   return hi;
 }
 function renderPreview(win, name, path){
   const pane=win.querySelector('#file-preview'); if(!pane) return;
+  if(win._feShowP===false) return;
   pane.hidden=false;
-  const meta=fileMeta(name, path);
-  const content=fileContent(name, path);
+  const r=feResolveFile(name, path, win);
+  const orig=r?r.orig:name, origPath=r?r.origPath:path;
+  const meta=fileMeta(orig, origPath);
+  const content=fileContent(orig, origPath);
   const isDir=name==='projects';
   const isProjMd=name.endsWith('.md') && D.projects.some(x=>x.slug+'.md'===name);
   const isResume=name==='Anuj_Resume.pdf';
   const openLabel=isProjMd?'Open Project':isResume?'View PDF':'Open in VS Code';
   const rows=[['Type',meta.type],['Size',meta.size],['Created',meta.created],['Modified',meta.modified],['Last Opened',meta.opened],['Git Status','<span class="pv-gitdot"></span> '+esc(meta.git)],['Permissions',meta.perms]];
   pane.innerHTML='<div class="pv-codebox"><pre>'+highlightCode(content, name)+'</pre></div>'
-    +'<div class="pv-head"><span class="pv-ico">'+(fileGridIcon(name, isDir)||(isDir?icon('folder'):icon('file')))+'</span><div><b>'+esc(name)+'</b><span>'+esc(meta.type)+' — '+esc(meta.size)+'</span></div></div>'
+    +'<div class="pv-head"><span class="pv-ico">'+(isDir?feFolderSVG(name):(fileGridIcon(name, isDir)||icon('file')))+'</span><div><b>'+esc(name)+'</b><span>'+esc(meta.type)+' — '+esc(meta.size)+'</span></div></div>'
     +'<h3>Information</h3><div class="pv-info">'+rows.map(([k,v])=>'<div class="pv-row"><span>'+k+'</span><span>'+v+'</span></div>').join('')+'</div>'
     +'<h3>Quick Actions</h3><div class="pv-actions"><button class="btn small" data-act="vscode">'+openLabel+'</button><button class="btn small" data-act="term">Run in Terminal</button><button class="btn small" data-act="share">Share</button><button class="btn small" data-act="more">More</button></div>'
     +'<p class="pv-hint">Press Space to Quick Look fullscreen</p>';
@@ -1845,6 +1868,457 @@ function openFiles(path){
   renderFiles(win, path);
 }
 const extraFolders={};
+
+/* Repair 20 (user, 2026-12-04 13:57 IST): Files rebuilt to the demo's layout,
+   in our Aero colours and wired to our real VFS/DESK data. The demo's folder
+   SVGs are used for folders in Files only (refinement, 2026-12-04 14:01 IST);
+   file icons stay our PNGs via fileIconImg/fileGridIcon. Renames, deletes
+   (to the session Trash) and drag-moves are session-only and reset on reload,
+   like New Folder today. Desktop paths keep using the persistent DESK store. */
+const FE_FOLDER_SVG={
+  'Documents':['#62b6ff','#2f78c4','▤'],
+  'Downloads':['#3dd9b0','#1f8f78','⇩'],
+  'Music':['#ff6fa8','#c23a76','♪'],
+  'Pictures':['#62b6ff','#2f78c4','▲'],
+  'Videos':['#b46bff','#7a3fc4','▶'],
+  'Projects':['#00e5ff','#0a9fb8','❐']
+};
+function feFolderSVG(name){
+  let c=null;
+  for(const k of Object.keys(FE_FOLDER_SVG)){ if(k.toLowerCase()===(name||'').toLowerCase()){ c=FE_FOLDER_SVG[k]; break; } }
+  c=c||['#5cb3ff','#2f78c4',''];
+  const g=c[2]?'<text x="32" y="45" font-size="17" text-anchor="middle" fill="#fff" fill-opacity=".85">'+c[2]+'</text>':'';
+  return '<svg viewBox="0 0 64 64"><path d="M6 14a4 4 0 014-4h14l6 6h24a4 4 0 014 4v6H6z" fill="'+c[1]+'"/><rect x="6" y="22" width="52" height="34" rx="4" fill="'+c[0]+'"/>'+g+'</svg>';
+}
+/* Session-only overlay over the VFS: renamed display names, hidden entries,
+   moved entries (orig full path -> effective parent), and the session Trash.
+   Desktop paths are excluded — they use the persistent DESK store instead. */
+const feState={names:{}, gone:{}, moved:{}, trash:[]};
+function feFull(path, name){ return (path==='/'?'':path)+'/'+name; }
+function feBaseList(path){
+  if(path.indexOf('/home/anuj/Desktop')===0) return deskList(path);
+  return (VFS[path]||[]).concat(extraFolders[path]||[]);
+}
+/* Resolve an EFFECTIVE (display) path back to the original VFS path,
+   segment by segment, so renamed/moved folders still resolve. */
+function feOrigDir(eff){
+  if(eff==='thispc'||eff==='trash') return null;
+  if(eff==='/') return '/';
+  const segs=eff.split('/').filter(Boolean);
+  let orig='/';
+  let effSoFar='';
+  for(const sg of segs){
+    const parentEff=effSoFar||'/';
+    effSoFar=effSoFar+'/'+sg;
+    const items=feBaseList(orig);
+    const hit=items.find(n=>n===sg || feState.names[feFull(orig,n)]===sg);
+    if(hit){ orig=feFull(orig, hit); continue; }
+    let movedFull=null;
+    for(const full of Object.keys(feState.moved)){
+      if(feState.moved[full]!==parentEff) continue;
+      const disp=feState.names[full]||full.slice(full.lastIndexOf('/')+1);
+      if(disp===sg){ movedFull=full; break; }
+    }
+    if(movedFull){ orig=movedFull; continue; }
+    return null;
+  }
+  return orig;
+}
+function feItems(effPath){
+  const orig=feOrigDir(effPath);
+  if(orig===null) return [];
+  const out=[];
+  const seen=new Set();
+  for(const n of feBaseList(orig)){
+    const full=feFull(orig, n);
+    if(feState.gone[full]) continue;
+    if(feState.moved[full] && feState.moved[full]!==effPath) continue;
+    seen.add(full);
+    const disp=feState.names[full]||n;
+    out.push({name:disp, orig:n, origPath:orig, dir:isDirItem(n, orig), full, effParent:effPath});
+  }
+  for(const full of Object.keys(feState.moved)){
+    if(feState.moved[full]!==effPath) continue;
+    if(seen.has(full)) continue;
+    if(feState.gone[full]) continue;
+    const i=full.lastIndexOf('/');
+    const origPath=i===0?'/':full.slice(0,i);
+    const origName=full.slice(i+1);
+    const disp=feState.names[full]||origName;
+    out.push({name:disp, orig:origName, origPath, dir:isDirItem(origName, origPath), full, effParent:effPath});
+  }
+  return out;
+}
+/* Resolve a display name in an effective folder to its original name/path.
+   Falls back to the window's current item list (covers search results,
+   whose parent is not the current folder). */
+function feResolveFile(name, effPath, win){
+  const items=feItems(effPath);
+  const hit=items.find(x=>x.name===name);
+  if(hit) return {orig:hit.orig, origPath:hit.origPath};
+  if(win){
+    const en=(win._feItems||[]).find(x=>x.name===name);
+    if(en) return {orig:en.orig, origPath:en.origPath};
+  }
+  return null;
+}
+/* Recursive search through the current folder's subfolders (demo behaviour),
+   over the real VFS keys. Capped at 200 matches, depth 6. */
+function feSearch(effPath, q, out, depth){
+  out=out||[];
+  if(out.length>=200 || depth>6) return out;
+  for(const en of feItems(effPath)){
+    if(en.name.toLowerCase().includes(q)){
+      out.push({...en, effParent:effPath});
+      if(out.length>=200) return out;
+    }
+    if(en.dir && en.special!=='drive'){
+      feSearch(effPath+'/'+en.name, q, out, (depth||0)+1);
+      if(out.length>=200) return out;
+    }
+  }
+  return out;
+}
+function feSortItems(items, sortKey, dir){
+  const cmp={
+    n:(a,b)=>a.name.localeCompare(b.name),
+    m:(a,b)=>fileMeta(a.orig,a.origPath).modifiedTs-fileMeta(b.orig,b.origPath).modifiedTs,
+    s:(a,b)=>fileMeta(a.orig,a.origPath).bytes-fileMeta(b.orig,b.origPath).bytes,
+    k:(a,b)=>fileTypeLabel(a.orig).localeCompare(fileTypeLabel(b.orig))
+  };
+  return items.slice().sort((a,b)=>((b.dir?1:0)-(a.dir?1:0)) || dir*cmp[sortKey](a,b));
+}
+function feThisPCItems(win){
+  return [
+    {name:'Browser storage', orig:'Browser storage', origPath:'thispc', dir:true, special:'drive', full:'thispc/drive', effParent:'thispc', nav:'thispc'},
+    {name:'Home', orig:'anuj', origPath:'/home', dir:true, full:'/home/anuj', effParent:'thispc', nav:'/home/anuj'},
+    {name:'Projects', orig:'projects', origPath:'/home/anuj', dir:true, full:'/home/anuj/projects', effParent:'thispc', nav:'/home/anuj/projects'},
+    {name:'Desktop', orig:'Desktop', origPath:'/home/anuj', dir:true, full:'/home/anuj/Desktop', effParent:'thispc', nav:'/home/anuj/Desktop'},
+    {name:'Experience', orig:'experience', origPath:'/home/anuj', dir:true, full:'/home/anuj/experience', effParent:'thispc', nav:'/home/anuj/experience'},
+    {name:'Skills', orig:'skills', origPath:'/home/anuj', dir:true, full:'/home/anuj/skills', effParent:'thispc', nav:'/home/anuj/skills'},
+    {name:'Anuj_Resume.pdf', orig:'Anuj_Resume.pdf', origPath:'/home/anuj', dir:false, full:'/home/anuj/Anuj_Resume.pdf', effParent:'thispc', nav:null}
+  ];
+}
+function feComputeItems(win, path){
+  const isThisPC=path==='thispc';
+  const isTrash=path==='trash';
+  const q=(win._feQuery||'').trim();
+  let items;
+  if(isThisPC && !q) items=feThisPCItems(win);
+  else if(isTrash && !q) items=feState.trash.map(t=>({name:t.name, orig:t.orig, origPath:t.origPath, dir:t.dir, full:t.full, effParent:'trash', trash:true}));
+  else if(isTrash && q) items=feState.trash.filter(t=>t.name.toLowerCase().includes(q.toLowerCase())).map(t=>({name:t.name, orig:t.orig, origPath:t.origPath, dir:t.dir, full:t.full, effParent:'trash', trash:true}));
+  else if(q) items=feSearch(isThisPC?'/home/anuj':path, q.toLowerCase());
+  else items=feItems(path).map(en=>{ en.effParent=path; return en; });
+  if(!(isThisPC && !q)) items=feSortItems(items, win._feSort||'n', win._feDir||1);
+  items.forEach(en=>{ if(!en.nav) en.nav=(en.effParent||path)+'/'+en.name; });
+  win._feItems=items;
+  return items;
+}
+function feSelectedEntries(win){ return (win._feItems||[]).filter(x=>win._feSel && win._feSel.has(x.full)); }
+function feRefreshSel(win){
+  win.querySelectorAll('.file-item').forEach(x=>{ const it=(win._feItems||[])[+x.dataset.i]; if(it) x.classList.toggle('selected', win._feSel.has(it.full)); });
+}
+function feStatus(win){
+  const body=win.querySelector('.win-body'); if(!body) return;
+  const items=win._feItems||[];
+  const left=body.querySelector('[data-fe-count]');
+  const right=body.querySelector('.fe-sel');
+  const n=items.length, m=win._feSel.size;
+  if(left) left.textContent=n+' item'+(n===1?'':'s')+(m?' · '+m+' selected':'')+(win._feQuery?' — "'+win._feQuery+'"':'');
+  if(right){
+    const sel=feSelectedEntries(win);
+    if(sel.length===1 && sel[0].special==='drive') right.textContent='Browser storage · real estimate';
+    else if(sel.length===1 && !sel[0].dir){ const mt=fileMeta(sel[0].orig, sel[0].origPath); right.textContent=sel[0].name+' · '+mt.size; }
+    else if(sel.length>1){ let b=0; sel.forEach(s=>{ if(!s.dir) b+=fileMeta(s.orig,s.origPath).bytes; }); right.textContent=m+' selected · '+(b<1024?b+' B':(b/1024).toFixed(1)+' KB'); }
+    else right.textContent='';
+  }
+}
+function feCell(win, en, i){
+  if(en.special==='drive'){
+    return '<div class="file-item fe-drive-item" data-f="'+esc(en.name)+'" data-i="'+i+'" draggable="false"><span class="fe-drive-ico"><img src="icons/win/drive.png" alt="" draggable="false"></span><span class="fe-drive-txt"><b>Browser storage</b><i class="fe-drive-bar"><i data-storage-bar style="width:0%"></i></i><em data-storage>Checking storage…</em></span></div>';
+  }
+  const meta=en.dir?null:fileMeta(en.orig, en.origPath);
+  const dmeta=en.dir?feFileDates(en.orig, en.origPath):null;
+  const mod=en.dir?(dmeta?feFmtDate(dmeta.modified):''):(meta?meta.modified:'');
+  const size=en.dir?feItems(en.nav).length+' items':(meta?meta.size:'');
+  const kind=en.dir?'Folder':fileTypeLabel(en.orig);
+  const f=en.orig, isDir=en.dir;
+  const ico=en.dir
+    ? '<span class="ico fe-folder-ico">'+feFolderSVG(en.name)+'</span>'
+    : '<span class="ico">'+(fileGridIcon(f, isDir)||icon('file'))+'</span>';
+  return '<button class="file-item" data-f="'+esc(en.name)+'" data-i="'+i+'"'+(en.orig==='Anuj_Resume.pdf'&&en.effParent==='thispc'?' data-nav-resume="1"':'')+' draggable="true">'+ico
+    +'<span class="nm">'+esc(en.name)+(en.name.charAt(0)==='.'?' (hidden)':'')+'</span>'
+    +'<span class="fe-meta">'+esc(mod)+'</span><span class="fe-meta">'+esc(size)+'</span><span class="fe-meta">'+esc(kind)+'</span></button>';
+}
+function feStorageEstimate(win){
+  if(!navigator.storage||!navigator.storage.estimate) return;
+  navigator.storage.estimate().then(e=>{
+    win._feStorage={used:e.usage||0, quota:e.quota||0};
+    const body=win.querySelector('.win-body'); if(!body) return;
+    const bar=body.querySelector('[data-storage-bar]'), lab=body.querySelector('[data-storage]');
+    if(!bar||!lab) return;
+    const used=e.usage||0, quota=e.quota||0;
+    const pct=quota?Math.min(100, Math.round(used/quota*100)):0;
+    bar.style.width=pct+'%';
+    lab.textContent=(used/1048576).toFixed(1)+' MB of '+(quota/1073741824).toFixed(1)+' GB used — real browser storage estimate.';
+  }).catch(()=>{ const body=win.querySelector('.win-body'); const lab=body&&body.querySelector('[data-storage]'); if(lab) lab.textContent='Storage estimate unavailable in this browser.'; });
+}
+function previewDrive(win){
+  const pane=win.querySelector('#file-preview'); if(!pane) return;
+  if(win._feShowP===false) return;
+  pane.hidden=false;
+  const st=win._feStorage||{};
+  const rows=[['Type','Drive (Browser storage)'],['Capacity',st.quota?((st.quota/1073741824).toFixed(1)+' GB'):'—'],['Used',st.used?((st.used/1048576).toFixed(1)+' MB'):'—'],['Free',st.quota&&st.used?(((st.quota-st.used)/1073741824).toFixed(1)+' GB'):'—']];
+  pane.innerHTML='<div class="pv-head"><span class="pv-ico"><img src="icons/win/drive.png" alt="" draggable="false"></span><div><b>Browser storage</b><span>Drive — real browser storage estimate</span></div></div>'
+    +'<h3>Information</h3><div class="pv-info">'+rows.map(([k,v])=>'<div class="pv-row"><span>'+k+'</span><span>'+v+'</span></div>').join('')+'</div>'
+    +'<p class="pv-hint">Storage is estimated by the browser — never invented.</p>';
+}
+/* One shared context menu element for Files (demo: one menu, outside click /
+   Escape closes it, positioned inside the viewport). */
+let feCtxEl=null, feCtxInit=false;
+function feMenu(win, path, x, y, items){
+  if(!feCtxEl){
+    feCtxEl=document.createElement('div');
+    feCtxEl.id='fe-ctxmenu';
+    feCtxEl.className='fe-ctxmenu';
+    document.body.appendChild(feCtxEl);
+  }
+  if(!feCtxInit){
+    feCtxInit=true;
+    document.addEventListener('click', e=>{ if(feCtxEl && feCtxEl.style.display==='block' && !feCtxEl.contains(e.target)) feHideMenu(); });
+    document.addEventListener('keydown', e=>{ if(e.key==='Escape') feHideMenu(); });
+  }
+  feCtxEl.innerHTML=items.map((it,i)=>it?'<div class="fe-cm-item'+(it.danger?' danger':'')+'" data-mi="'+i+'">'+esc(it.label)+'</div>':'<hr>').join('');
+  feCtxEl.style.display='block';
+  const w=feCtxEl.offsetWidth, h=feCtxEl.offsetHeight;
+  feCtxEl.style.left=Math.max(8, Math.min(x, innerWidth-w-8))+'px';
+  feCtxEl.style.top=Math.max(8, Math.min(y, innerHeight-h-8))+'px';
+  feCtxEl.onclick=(e)=>{ const d=e.target.closest('[data-mi]'); if(d){ const it=items[+d.dataset.mi]; feHideMenu(); if(it&&it.fn) it.fn(); } };
+}
+function feHideMenu(){ if(feCtxEl) feCtxEl.style.display='none'; }
+function feOpenEntry(win, path, en){
+  if(!en) return;
+  if(en.special==='drive'){ renderFiles(win,'thispc'); return; }
+  if(en.dir){ renderFiles(win, en.nav); return; }
+  if(en.name==='Anuj_Resume.pdf'){ openResume(); return; }
+  if(en.name==='guestbook.log'){ openGuestbook(); return; }
+  if(en.name.endsWith('.md')){ const pr=D.projects.find(x=>x.slug+'.md'===en.orig); if(pr){ openProject(pr.slug); return; } }
+  openQuickLook(en.orig, en.origPath);
+}
+function feItemMenu(win, path, en){
+  if(en.special==='drive') return [{label:'Open', fn:()=>renderFiles(win,'thispc')}];
+  if(path==='trash' || en.trash) return [
+    {label:'Restore', fn:()=>feRestore(win, feSelectedEntries(win))},
+    {label:'Delete permanently', danger:true, fn:()=>feDeletePermanent(win, feSelectedEntries(win))}
+  ];
+  if(en.effParent==='thispc') return [
+    {label:'Open', fn:()=>feOpenEntry(win, path, en)},
+    {label:'Copy path', fn:()=>{ const p=en.nav||en.full; if(navigator.clipboard) navigator.clipboard.writeText(p).then(()=>toast('Copied: '+p)); else toast(p); }},
+    {label:'Terminal here', fn:()=>openTerminal()}
+  ];
+  const sel=feSelectedEntries(win);
+  const list=sel.length?sel:[en];
+  return [
+    {label:'Open', fn:()=>feOpenEntry(win, path, en)},
+    {label:'Quick Look', fn:()=>{ if(!en.dir) openQuickLook(en.orig, en.origPath); else toast('Select a file to Quick Look'); }},
+    {label:'Rename (F2)', fn:()=>feRename(win, path, en)},
+    {label:'Copy path', fn:()=>{ const p=(en.effParent||path)+'/'+en.name; if(navigator.clipboard) navigator.clipboard.writeText(p).then(()=>toast('Copied: '+p)); else toast(p); }},
+    {label:'Terminal here', fn:()=>openTerminal()},
+    null,
+    {label:'Move to Trash', danger:true, fn:()=>feDeleteToTrash(win, path, list)}
+  ];
+}
+function feEmptyMenu(win, path){
+  return [
+    {label:'New Folder', fn:()=>feNewFolder(win, path)},
+    {label:(win._feShowH?'Hide':'Show')+' hidden files', fn:()=>{ win._feShowH=!win._feShowH; feRenderItems(win, path); }},
+    {label:'Refresh', fn:()=>feRenderItems(win, path)},
+    {label:'Terminal here', fn:()=>openTerminal()}
+  ];
+}
+function feNewFolder(win, path){
+  if(path==='thispc'||path==='trash'){ toast('Pick a folder first — New Folder works inside a folder.'); return; }
+  const orig=feOrigDir(path)||path;
+  const list=extraFolders[orig]=extraFolders[orig]||[];
+  let n='New Folder', i=2;
+  const names=feItems(path).map(x=>x.name);
+  while(names.includes(n)){ n='New Folder ('+(i++)+')'; }
+  list.push(n);
+  feRenderItems(win, path);
+  toast('Folder "'+n+'" created (this session).');
+  const en=(win._feItems||[]).find(x=>x.name===n);
+  if(en) feRename(win, path, en);
+}
+function feRename(win, path, en){
+  const body=win.querySelector('.win-body'); if(!body) return;
+  if(en.effParent==='thispc'||en.special==='drive'){ toast('Fixed locations can only be changed from their own folder.'); return; }
+  const idx=(win._feItems||[]).indexOf(en);
+  const nm=body.querySelector('.file-item[data-i="'+idx+'"] .nm');
+  if(!nm) return;
+  win._feRenaming=true;
+  const cur=en.name;
+  nm.innerHTML='<input type="text" value="'+esc(cur)+'" aria-label="Rename">';
+  const inp=nm.querySelector('input');
+  inp.focus(); inp.select();
+  let done=false;
+  const finish=(save)=>{
+    if(done) return; done=true;
+    win._feRenaming=false;
+    const v=inp.value.trim();
+    if(save && v && v!==cur && v.indexOf('/')<0){
+      const sibs=feItems(en.effParent||path).filter(x=>x.full!==en.full).map(x=>x.name);
+      if(sibs.includes(v)){ toast('A file named "'+v+'" already exists here.'); feRenderItems(win, path); return; }
+      if((en.effParent||'').indexOf('/home/anuj/Desktop')===0){
+        if(deskRename(en.full, v)) toast('Renamed to "'+v+'".');
+      } else {
+        feState.names[en.full]=v;
+        toast('Renamed to "'+v+'" (this session).');
+      }
+    }
+    feRenderItems(win, path);
+  };
+  inp.addEventListener('keydown', e=>{ e.stopPropagation(); if(e.key==='Enter') finish(true); else if(e.key==='Escape') finish(false); });
+  inp.addEventListener('blur', ()=>finish(true));
+  inp.addEventListener('click', e=>e.stopPropagation());
+  inp.addEventListener('dblclick', e=>e.stopPropagation());
+}
+function feDeleteToTrash(win, path, list){
+  const items=(list||[]).filter(en=>en.special!=='drive' && en.effParent!=='thispc');
+  if(!items.length){ toast('Fixed locations can only be changed from their own folder.'); return; }
+  let n=0;
+  for(const en of items){
+    if((en.effParent||'').indexOf('/home/anuj/Desktop')===0){
+      if(deskMoveToTrash(en.full)) n++;
+    } else {
+      if(feState.gone[en.full]) continue;
+      feState.gone[en.full]=true;
+      feState.trash.push({name:en.name, orig:en.orig, origPath:en.origPath, dir:en.dir, full:en.full});
+      n++;
+    }
+  }
+  win._feSel=new Set(); win._feLast=-1;
+  feRenderItems(win, path);
+  toast(n===1?'Moved 1 item to Trash':'Moved '+n+' items to Trash');
+}
+function feRestore(win, list){
+  for(const en of list||[]){
+    const i=feState.trash.findIndex(t=>t.full===en.full);
+    if(i>=0) feState.trash.splice(i,1);
+    delete feState.gone[en.full];
+    delete feState.moved[en.full];
+  }
+  win._feSel=new Set(); win._feLast=-1;
+  feRenderItems(win, win._fePath||'trash');
+  toast('Restored.');
+}
+function feDeletePermanent(win, list){
+  for(const en of list||[]){
+    const i=feState.trash.findIndex(t=>t.full===en.full);
+    if(i>=0) feState.trash.splice(i,1);
+    delete feState.moved[en.full];
+    if(extraFolders[en.full]){ Object.keys(extraFolders).forEach(k=>{ if(k===en.full||k.indexOf(en.full+'/')===0) delete extraFolders[k]; }); }
+  }
+  win._feSel=new Set(); win._feLast=-1;
+  feRenderItems(win, win._fePath||'trash');
+  toast('Deleted permanently.');
+}
+function feEmptyTrash(win){
+  feState.trash.slice().forEach(t=>{ delete feState.moved[t.full]; });
+  feState.trash=[];
+  win._feSel=new Set(); win._feLast=-1;
+  feRenderItems(win, win._fePath||'trash');
+  toast('Trash emptied.');
+}
+function feMoveEntries(win, path, list, targetEff){
+  if(!list||!list.length||!targetEff) return;
+  let n=0;
+  for(const en of list){
+    if(en.special==='drive') continue;
+    const from=en.effParent||path;
+    if(targetEff===from) continue;
+    if(en.dir && (targetEff===en.nav || targetEff.indexOf(en.nav+'/')===0)) continue;
+    const srcDesk=(en.effParent||'').indexOf('/home/anuj/Desktop')===0;
+    const dstDesk=targetEff.indexOf('/home/anuj/Desktop')===0;
+    if(srcDesk!==dstDesk){ toast('Moving between the Desktop and other folders is not supported in this session.'); continue; }
+    if(srcDesk){
+      if(deskMoveEntry(en.full, targetEff+'/'+en.name)) n++;
+    } else {
+      feState.moved[en.full]=targetEff;
+      n++;
+    }
+  }
+  win._feDrag=null; win._feSel=new Set(); win._feLast=-1;
+  feRenderItems(win, path);
+  if(n) toast('Moved '+n+' to '+targetEff+'.');
+}
+function feGoUp(win, path){
+  if(path==='trash'){ renderFiles(win,'thispc'); return; }
+  if(path==='thispc'){ renderFiles(win,'/home/anuj'); return; }
+  if(path==='/home/anuj'){ renderFiles(win,'thispc'); return; }
+  const i=path.lastIndexOf('/');
+  renderFiles(win, i>0?path.slice(0,i):'/home/anuj');
+}
+function feHistGo(win, d){
+  const ni=win._feIdx+d;
+  if(ni<0||ni>=win._feHist.length) return;
+  win._feIdx=ni;
+  renderFilesBody(win, win._feHist[ni]);
+}
+function feGridCols(win){
+  const els=[...win.querySelectorAll('.file-item')];
+  if(!els.length) return 1;
+  const top=els[0].offsetTop;
+  return Math.max(1, els.filter(x=>x.offsetTop===top).length);
+}
+/* Keyboard shortcuts, scoped to the Files window only (never global). */
+function feKeyHandler(win, e){
+  const t=e.target;
+  if(t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable)) return;
+  if(win._feRenaming) return;
+  const path=win._fePath||'/home/anuj';
+  const items=win._feItems||[];
+  const k=e.key, mod=e.ctrlKey||e.metaKey;
+  if(mod && k.toLowerCase()==='f'){ e.preventDefault(); const s=win.querySelector('#fe-search'); if(s) s.focus(); return; }
+  if(mod && k.toLowerCase()==='a'){ e.preventDefault(); win._feSel=new Set(items.map(x=>x.full)); feRefreshSel(win); feStatus(win); return; }
+  if(t && (t.tagName==='BUTTON'||t.tagName==='A') && !t.classList.contains('file-item')) return;
+  if(k===' '){
+    e.preventDefault();
+    if(document.getElementById('quicklook')){ closeQuickLook(); return; }
+    let en=null;
+    if(t && t.classList && t.classList.contains('file-item')) en=items[+t.dataset.i];
+    else { const sel=feSelectedEntries(win); if(sel.length===1) en=sel[0]; }
+    if(!en||en.special==='drive') return;
+    if(en.dir){ toast('Select a file to Quick Look'); return; }
+    openQuickLook(en.orig, en.origPath);
+    return;
+  }
+  if(k==='F2' && win._feSel.size===1){ const en=feSelectedEntries(win)[0]; if(en && en.special!=='drive') feRename(win, path, en); return; }
+  if(k==='Delete' && win._feSel.size){ feDeleteToTrash(win, path, feSelectedEntries(win)); return; }
+  if(k==='Enter'){
+    e.preventDefault();
+    let en=null;
+    if(t && t.classList && t.classList.contains('file-item')) en=items[+t.dataset.i];
+    else { const sel=feSelectedEntries(win); if(sel.length===1) en=sel[0]; }
+    if(en) feOpenEntry(win, path, en);
+    return;
+  }
+  if(k==='Backspace' || (e.altKey&&k==='ArrowUp')){ e.preventDefault(); feGoUp(win, path); return; }
+  if(e.altKey&&k==='ArrowLeft'){ e.preventDefault(); feHistGo(win,-1); return; }
+  if(e.altKey&&k==='ArrowRight'){ e.preventDefault(); feHistGo(win,1); return; }
+  if(k.indexOf('Arrow')===0 && items.length){
+    e.preventDefault();
+    const cols=win._feView==='list'?1:feGridCols(win);
+    let i=win._feLast<0?0:win._feLast+({ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols}[k]||0);
+    i=Math.max(0,Math.min(items.length-1,i));
+    win._feLast=i; win._feSel=new Set([items[i].full]);
+    feRefreshSel(win); feStatus(win);
+    const el=win.querySelector('.file-item[data-i="'+i+'"]');
+    if(el){ el.scrollIntoView({block:'nearest'}); const en=items[i]; if(en.special==='drive') previewDrive(win); else if(en.dir) previewFolder(win, en.name, en.nav); else renderPreview(win, en.name, en.effParent||path); }
+    return;
+  }
+}
+
+
 function renderFiles(win, path){
   if(!win._feHist){ win._feHist=[path]; win._feIdx=0; }
   else if(win._feHist[win._feIdx]!==path){ win._feHist=win._feHist.slice(0, win._feIdx+1); win._feHist.push(path); win._feIdx=win._feIdx+1; }
@@ -1857,10 +2331,14 @@ function isDirItem(f, path){
 }
 function previewFolder(win, label, path){
   const pane=win.querySelector('#file-preview'); if(!pane) return;
+  if(win._feShowP===false) return;
   pane.hidden=false;
-  const items=fileList(path).concat(extraFolders[path]||[]);
-  const rows=[['Type','Folder'],['Items',items.length+(items.length===1?' item':' items')],['Path',path],['Modified','Today'],['Git Status','<span class="pv-gitdot"></span> main'],['Permissions','drwxr-xr-x']];
-  pane.innerHTML='<div class="pv-head"><span class="pv-ico">'+icon('folder')+'</span><div><b>'+esc(label)+'</b><span>Folder \u2014 '+items.length+' items</span></div></div>'
+  const items=feItems(path);
+  const op=feOrigDir(path);
+  const on=op?op.slice(op.lastIndexOf('/')+1):label;
+  const dates=op?feFileDates(on, op.slice(0,op.lastIndexOf('/'))||'/'):null;
+  const rows=[['Type','Folder'],['Items',items.length+(items.length===1?' item':' items')],['Path',path],['Modified',dates?feFmtDate(dates.modified):'Today'],['Git Status','<span class="pv-gitdot"></span> main'],['Permissions','drwxr-xr-x']];
+  pane.innerHTML='<div class="pv-head"><span class="pv-ico">'+feFolderSVG(label)+'</span><div><b>'+esc(label)+'</b><span>Folder \u2014 '+items.length+' items</span></div></div>'
     +'<h3>Information</h3><div class="pv-info">'+rows.map(([k,v])=>'<div class="pv-row"><span>'+k+'</span><span>'+v+'</span></div>').join('')+'</div>'
     +'<h3>Quick Actions</h3><div class="pv-actions"><button class="btn small" data-act="open">Open</button><button class="btn small" data-act="term">Open in Terminal</button></div>'
     +'<p class="pv-hint">Double-click to open</p>';
@@ -1870,83 +2348,269 @@ function previewFolder(win, label, path){
 function renderFilesBody(win, path){
   const body = win.querySelector('.win-body');
   const isThisPC = path==='thispc';
-  const items = isThisPC ? [] : fileList(path).concat(extraFolders[path]||[]);
+  const isTrash = path==='trash';
+  if(win._fePath!==path){ win._feQuery=''; win._feSel=new Set(); win._feLast=-1; }
+  win._fePath=path;
+  if(win._feView===undefined) win._feView='grid';
+  if(!win._feSort) win._feSort='n';
+  if(win._feDir===undefined) win._feDir=1;
+  if(win._feShowH===undefined) win._feShowH=false;
+  if(win._feShowP===undefined) win._feShowP=true;
+  if(win._fePcOpen===undefined) win._fePcOpen=true;
+  if(!win._feSel) win._feSel=new Set();
+  if(win._feLast===undefined) win._feLast=-1;
+  /* breadcrumb (demo: crumb trail back to Home / This PC) */
   const rel = path.indexOf('/home/anuj')===0 ? path.slice('/home/anuj'.length) : null;
   const segs = rel===null ? path.split('/').filter(Boolean) : rel.split('/').filter(Boolean);
   let addr;
   if(isThisPC) addr='<span>This PC</span>';
+  else if(isTrash) addr='<span>Trash</span>';
   else if(rel===null) addr='<button data-addr="thispc">This PC</button>' + segs.map((sg,i)=>'<span class="fe-sep">›</span><button data-addr="'+esc('/'+segs.slice(0,i+1).join('/'))+'">'+esc(sg)+'</button>').join('');
   else addr='<button data-addr="/home/anuj">Home</button>' + segs.map((sg,i)=>'<span class="fe-sep">›</span><button data-addr="'+esc('/home/anuj/'+segs.slice(0,i+1).join('/'))+'">'+esc(sg)+'</button>').join('');
-  const gridItems = items.map(f=>{ const isDir=isDirItem(f, path); const gi=fileGridIcon(f, isDir); return '<button class="file-item" data-f="'+esc(f)+'"><span class="ico">'+(gi||(isDir?icon('folder'):(f.endsWith('.pdf')?icon('doc'):icon('file'))))+'</span><span class="nm">'+esc(f)+(f.startsWith('.')?' (hidden)':'')+'</span></button>'; }).join('');
-  const thispc = '<div class="fe-sec"><div class="fe-sec-h">Devices and Drives</div><div class="fe-drive"><span class="fe-drive-ico"><img src="icons/win/drive.png" alt="" draggable="false"></span><span class="fe-drive-txt"><b>Browser storage</b><i class="fe-drive-bar"><i data-storage-bar style="width:0%"></i></i><em data-storage>Checking storage…</em></span></div></div>'
-    +'<div class="fe-sec"><div class="fe-sec-h">User Folders</div><div class="file-grid fe-userfolders">'
-    +[['Home','/home/anuj'],['Projects','/home/anuj/projects'],['Desktop','/home/anuj/Desktop'],['Experience','/home/anuj/experience'],['Skills','/home/anuj/skills']].map(([l,p])=>'<button class="file-item" data-nav-p="'+esc(p)+'"><span class="ico">'+(fileGridIcon(l, true)||icon('folder'))+'</span><span class="nm">'+l+'</span></button>').join('')
-    +'<button class="file-item" data-nav-resume="1"><span class="ico">'+icon('doc')+'</span><span class="nm">Anuj_Resume.pdf</span></button></div></div>';
-  body.innerHTML = '<div class="file-layout"><nav class="sidebar" aria-label="File locations"><div class="sb-h">Quick Access</div>'
-    +'<button data-p="/home/anuj">'+icon('home')+' Home</button><button data-p="/home/anuj/Desktop">'+icon('folder')+' Desktop</button><button data-p="/home/anuj">'+icon('doc')+' Documents</button><button data-p="/home/anuj/projects">'+icon('folder')+' Projects</button>'
-    +'<div class="sb-h">This PC</div><button data-thispc="1">'+icon('folder')+' This PC</button>'
-    +'<div class="sb-h">Places</div><button data-p="/root">'+icon('folder')+' /root</button><button data-p="/etc">'+icon('folder')+' /etc</button><button data-p="/var">'+icon('folder')+' /var</button><button data-trash="1">'+icon('trash')+' Trash</button></nav>'
-    +'<div class="file-main"><div class="fe-toolbar"><button class="fe-tbtn" data-nav="back" aria-label="Back">‹</button><button class="fe-tbtn" data-nav="fwd" aria-label="Forward">›</button><button class="fe-tbtn" data-nav="up" aria-label="Up">↑</button><button class="fe-tbtn" data-nav="refresh" aria-label="Refresh">⟳</button><button class="fe-tbtn" data-nav="home" aria-label="Home">⌂</button><div class="fe-addr">'+addr+'</div><input class="fe-search" id="fe-search" type="search" placeholder="Search" aria-label="Search this folder"></div>'
-    +'<div class="fe-cmdbar"><button class="btn small" data-cmd="new">'+icon('folder')+' New Folder</button><button class="btn small" data-cmd="share">'+icon('code')+' Share</button><button class="btn small" data-cmd="term">'+icon('terminal')+' Terminal Here</button><button class="btn small" data-cmd="ql">'+icon('search')+' Quick Look (Space)</button></div>'
-    +'<div class="fe-content">'+(isThisPC?thispc:'<div class="file-grid">'+(gridItems||'<p class="muted fe-empty">This folder is empty.</p>')+'</div>')+'</div>'
-    +'<div class="fe-status"><span>'+(isThisPC?'This PC':items.length+' item'+(items.length===1?'':'s'))+'</span><span class="fe-sel"></span></div></div>'
-    +'<aside id="file-preview" class="file-preview" hidden><p class="pv-empty">Select a file to preview it here.</p></aside></div>';
+  /* sidebar: Quick Access lists ONLY real home folders (no Downloads /
+     Documents — they do not exist in our VFS); This PC expands inline. */
+  const trashCount=feState.trash.length;
+  const sbFolder=(label, p)=>'<button data-p="'+esc(p)+'" class="'+(path===p?'on':'')+'"><span class="sb-ico">'+feFolderSVG(label)+'</span><span>'+esc(label)+'</span></button>';
+  const pcKids=win._fePcOpen
+    ? '<button data-thispc="1" class="'+(isThisPC?'on':'')+'"><span class="sb-ico"><img src="icons/win/drive.png" alt="" draggable="false"></span><span>Browser storage</span></button>'
+      +[['Home','/home/anuj'],['Projects','/home/anuj/projects'],['Desktop','/home/anuj/Desktop'],['Experience','/home/anuj/experience'],['Skills','/home/anuj/skills']].map(([l,p])=>'<button data-p="'+esc(p)+'" class="sb-sub'+(path===p?' on':'')+'"><span class="sb-ico">'+feFolderSVG(l)+'</span><span>'+esc(l)+'</span></button>').join('')
+    : '';
+  const side='<nav class="sidebar" aria-label="File locations"><div class="sb-h">Quick Access</div>'
+    +'<button data-p="/home/anuj" class="'+(path==='/home/anuj'?'on':'')+'">'+icon('home')+' <span>Home</span></button>'
+    +sbFolder('Desktop','/home/anuj/Desktop')+sbFolder('Projects','/home/anuj/projects')+sbFolder('Experience','/home/anuj/experience')+sbFolder('Skills','/home/anuj/skills')
+    +'<div class="sb-h">This PC</div>'
+    +'<button data-thispc="1" class="'+(isThisPC?'on':'')+'"><span class="sb-chev" data-pc-x="1">'+(win._fePcOpen?'⌄':'›')+'</span><span class="sb-ico">'+feFolderSVG('This PC')+'</span><span>This PC</span></button>'
+    +pcKids
+    +'<button data-st="External Storage"><span class="sb-ico">'+icon('folder')+'</span><span>External Storage</span></button>'
+    +'<button data-st="Network Locations"><span class="sb-ico">'+icon('folder')+'</span><span>Network Locations</span></button>'
+    +'<div class="sb-h">Places</div>'
+    +sbFolder('/root','/root')+sbFolder('/etc','/etc')+sbFolder('/var','/var')
+    +'<button data-trash="1" class="'+(isTrash?'on':'')+'">'+icon('trash')+' <span>Trash</span>'+(trashCount?'<b class="sb-count">'+trashCount+'</b>':'')+'</button></nav>';
+  body.innerHTML = '<div class="file-layout">'
+    + side
+    + '<div class="file-main"><div class="fe-toolbar">'
+    + '<button class="fe-tbtn" data-nav="back" aria-label="Back">‹</button><button class="fe-tbtn" data-nav="fwd" aria-label="Forward">›</button>'
+    + '<div class="fe-addr">'+addr+'</div>'
+    + '<button class="fe-tbtn fe-view" data-view="grid" title="Grid view" aria-label="Grid view">⊞</button>'
+    + '<button class="fe-tbtn fe-view" data-view="list" title="List view" aria-label="List view">☰</button>'
+    + '<button class="fe-tbtn fe-view" data-view="preview" title="Preview pane" aria-label="Preview pane">◫</button>'
+    + '<input class="fe-search" id="fe-search" type="search" placeholder="Search (Ctrl F)" aria-label="Search this folder" value="'+esc(win._feQuery||'')+'">'
+    + '</div>'
+    + '<div class="fe-cmdbar">'
+    + '<select id="fe-sort" aria-label="Sort by"><option value="n">Sort: Name</option><option value="m">Modified</option><option value="s">Size</option><option value="k">Kind</option></select>'
+    + '<button class="btn small" data-cmd="dir" title="Sort direction">↕</button>'
+    + '<button class="btn small" data-cmd="hidden" aria-pressed="false">Hidden</button>'
+    + '<span class="fe-cmdsp"></span>'
+    + '<button class="btn small" data-cmd="new">'+icon('folder')+' New Folder</button>'
+    + '<button class="btn small" data-cmd="share">'+icon('code')+' Share</button>'
+    + '<button class="btn small" data-cmd="term">'+icon('terminal')+' Terminal Here</button>'
+    + '<button class="btn small" data-cmd="ql">'+icon('search')+' Quick Look (Space)</button>'
+    + (isTrash?'<button class="btn small" data-cmd="emptytrash">'+icon('trash')+' Empty Trash</button>':'')
+    + '</div>'
+    + '<div class="fe-listhead" data-listhead><span data-k="n">Name</span><span data-k="m">Modified</span><span data-k="s">Size</span><span data-k="k">Kind</span></div>'
+    + '<div class="fe-content"></div>'
+    + '<div class="fe-status"><span data-fe-count></span><span class="fe-sel"></span></div></div>'
+    + '<aside id="file-preview" class="file-preview" hidden><p class="pv-empty">Select a file to preview it here.</p></aside></div>';
   win.querySelector('.win-title-text').textContent = 'Files — '+(isThisPC?'This PC':path);
-  const backBtn=body.querySelector('[data-nav="back"]'), fwdBtn=body.querySelector('[data-nav="fwd"]');
-  if(backBtn) backBtn.disabled=win._feIdx<=0;
-  if(fwdBtn) fwdBtn.disabled=win._feIdx>=(win._feHist.length-1);
-  if(backBtn) backBtn.onclick=()=>{ if(win._feIdx>0){ win._feIdx--; renderFilesBody(win, win._feHist[win._feIdx]); } };
-  if(fwdBtn) fwdBtn.onclick=()=>{ if(win._feIdx<win._feHist.length-1){ win._feIdx++; renderFilesBody(win, win._feHist[win._feIdx]); } };
-  const upBtn=body.querySelector('[data-nav="up"]');
-  if(upBtn) upBtn.onclick=()=>{ if(isThisPC) return; if(path==='/home/anuj'){ renderFiles(win,'thispc'); return; } const i=path.lastIndexOf('/'); renderFiles(win, i>0?path.slice(0,i):'/home/anuj'); };
-  const refBtn=body.querySelector('[data-nav="refresh"]');
-  if(refBtn) refBtn.onclick=()=>renderFilesBody(win, path);
-  const homeBtn=body.querySelector('[data-nav="home"]');
-  if(homeBtn) homeBtn.onclick=()=>renderFiles(win,'/home/anuj');
+  if(isTrash) win.querySelector('.win-title-text').textContent='Files — Trash';
+  /* toolbar: history + breadcrumb */
+  body.querySelector('[data-nav="back"]').disabled = win._feIdx<=0;
+  body.querySelector('[data-nav="fwd"]').disabled = win._feIdx>=win._feHist.length-1;
+  body.querySelector('[data-nav="back"]').onclick=()=>feHistGo(win,-1);
+  body.querySelector('[data-nav="fwd"]').onclick=()=>feHistGo(win,1);
   body.querySelectorAll('[data-addr]').forEach(b=>b.onclick=()=>renderFiles(win, b.dataset.addr));
-  body.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>renderFiles(win, b.dataset.p));
-  body.querySelectorAll('[data-thispc]').forEach(b=>b.onclick=()=>renderFiles(win,'thispc'));
-  body.querySelectorAll('[data-trash]').forEach(b=>b.onclick=()=>openTrash());
-  body.querySelectorAll('[data-nav-p]').forEach(b=>{ b.onclick=()=>{ body.querySelectorAll('.file-item').forEach(x=>x.classList.toggle('selected', x===b)); const sel=body.querySelector('.fe-sel'); if(sel) sel.textContent=b.querySelector('.nm').textContent; previewFolder(win, b.querySelector('.nm').textContent, b.dataset.navP); }; b.ondblclick=()=>renderFiles(win, b.dataset.navP); });
-  body.querySelectorAll('[data-nav-resume]').forEach(b=>{ b.onclick=()=>{ body.querySelectorAll('.file-item').forEach(x=>x.classList.toggle('selected', x===b)); const sel=body.querySelector('.fe-sel'); if(sel) sel.textContent='Anuj_Resume.pdf'; renderPreview(win, 'Anuj_Resume.pdf', '/home/anuj'); }; b.ondblclick=()=>openResume(); });
+  body.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
+    if(b.dataset.view==='preview'){ win._feShowP=win._feShowP===false; const pane=win.querySelector('#file-preview'); if(pane) pane.hidden=win._feShowP===false; }
+    else win._feView=b.dataset.view;
+    feRenderItems(win, path);
+  });
+  /* search: filters the current folder AND recurses into subfolders */
   const search=body.querySelector('#fe-search');
-  if(search) search.oninput=()=>{ const q=search.value.toLowerCase(); body.querySelectorAll('.file-grid .file-item').forEach(it=>{ it.style.display=it.textContent.toLowerCase().includes(q)?'':'none'; }); };
-  const cmdNew=body.querySelector('[data-cmd="new"]');
-  if(cmdNew) cmdNew.onclick=()=>{ if(isThisPC){ toast('Pick a folder first — New Folder works inside a folder.'); return; } const list=extraFolders[path]=extraFolders[path]||[]; let n='New Folder', i=2; while(fileList(path).includes(n)||list.includes(n)){ n='New Folder ('+(i++)+')'; } list.push(n); renderFiles(win, path); toast('Folder "'+n+'" created (this session).'); };
-  const cmdShare=body.querySelector('[data-cmd="share"]');
-  if(cmdShare) cmdShare.onclick=()=>{ const txt='Ciago OS — '+(isThisPC?'This PC':path); if(navigator.clipboard) navigator.clipboard.writeText(txt).then(()=>toast('Copied "'+txt+'" to the clipboard.')); else toast(txt); };
-  const cmdTerm=body.querySelector('[data-cmd="term"]');
-  if(cmdTerm) cmdTerm.onclick=()=>openTerminal();
-  const cmdQl=body.querySelector('[data-cmd="ql"]');
-  if(cmdQl) cmdQl.onclick=()=>{ const sel=body.querySelector('.file-item.selected'); if(!sel){ toast('Select a file first.'); return; } openQuickLook(sel.dataset.f, path); };
-  if(isThisPC && navigator.storage && navigator.storage.estimate){
-    navigator.storage.estimate().then(e=>{ const bar=body.querySelector('[data-storage-bar]'), lab=body.querySelector('[data-storage]'); if(!bar||!lab) return; const used=e.usage||0, quota=e.quota||0; const pct=quota?Math.min(100, Math.round(used/quota*100)):0; bar.style.width=pct+'%'; lab.textContent=(used/1048576).toFixed(1)+' MB of '+(quota/1073741824).toFixed(1)+' GB used — real browser storage estimate.'; }).catch(()=>{ const lab=body.querySelector('[data-storage]'); if(lab) lab.textContent='Storage estimate unavailable in this browser.'; });
+  if(search) search.oninput=()=>{ win._feQuery=search.value; feRenderItems(win, path); };
+  /* sidebar (delegated) + drag targets */
+  const sideEl=body.querySelector('.sidebar');
+  sideEl.addEventListener('click', e=>{
+    const x=e.target.closest('[data-pc-x]');
+    if(x){ win._fePcOpen=!win._fePcOpen; renderFilesBody(win, path); return; }
+    const st=e.target.closest('[data-st]');
+    if(st){ toast('No devices found'); return; }
+    const tr=e.target.closest('[data-trash]');
+    if(tr){ renderFiles(win,'trash'); return; }
+    const tp=e.target.closest('[data-thispc]');
+    if(tp){ renderFiles(win,'thispc'); return; }
+    const p=e.target.closest('[data-p]');
+    if(p){ renderFiles(win, p.dataset.p); return; }
+  });
+  sideEl.addEventListener('dragover', e=>{
+    const b=e.target.closest('[data-p]');
+    if(b&&win._feDrag&&win._feDrag.length){ e.preventDefault(); b.classList.add('drop'); }
+  });
+  sideEl.addEventListener('dragleave', e=>{ const b=e.target.closest('[data-p]'); if(b) b.classList.remove('drop'); });
+  sideEl.addEventListener('drop', e=>{
+    const b=e.target.closest('[data-p]'); if(!b) return;
+    e.preventDefault(); b.classList.remove('drop');
+    feMoveEntries(win, path, win._feDrag||[], b.dataset.p);
+  });
+  /* action bar */
+  const sortSel=body.querySelector('#fe-sort');
+  if(sortSel){ sortSel.value=win._feSort; sortSel.onchange=()=>{ win._feSort=sortSel.value; feRenderItems(win, path); }; }
+  const dirBtn=body.querySelector('[data-cmd="dir"]');
+  if(dirBtn){ dirBtn.textContent=win._feDir===1?'↑':'↓'; dirBtn.onclick=()=>{ win._feDir*=-1; dirBtn.textContent=win._feDir===1?'↑':'↓'; feRenderItems(win, path); }; }
+  const hidBtn=body.querySelector('[data-cmd="hidden"]');
+  if(hidBtn){ hidBtn.classList.toggle('on', !!win._feShowH); hidBtn.setAttribute('aria-pressed', String(!!win._feShowH)); hidBtn.onclick=()=>{ win._feShowH=!win._feShowH; feRenderItems(win, path); }; }
+  body.querySelector('[data-cmd="new"]').onclick=()=>feNewFolder(win, path);
+  body.querySelector('[data-cmd="share"]').onclick=()=>{
+    const p=win._feSel.size===1?feSelectedEntries(win)[0].name:path;
+    const text='Ciago OS — '+(win._feSel.size===1?(path==='/'?'':path)+'/'+p:path);
+    if(navigator.clipboard) navigator.clipboard.writeText(text).then(()=>toast('Copied: '+text)); else toast(text);
+  };
+  body.querySelector('[data-cmd="term"]').onclick=()=>openTerminal();
+  body.querySelector('[data-cmd="ql"]').onclick=()=>{
+    const sel=feSelectedEntries(win);
+    if(sel.length===1&&!sel[0].dir) openQuickLook(sel[0].orig, sel[0].origPath);
+    else toast('Select a file first.');
+  };
+  const emptyBtn=body.querySelector('[data-cmd="emptytrash"]');
+  if(emptyBtn) emptyBtn.onclick=()=>feEmptyTrash(win);
+  /* sortable list column header */
+  const lh=body.querySelector('[data-listhead]');
+  if(lh) lh.addEventListener('click', e=>{
+    const k=e.target.closest('[data-k]'); if(!k) return;
+    const key=k.dataset.k;
+    if(win._feSort===key) win._feDir*=-1; else { win._feSort=key; win._feDir=1; }
+    const ss=body.querySelector('#fe-sort'); if(ss) ss.value=key;
+    feRenderItems(win, path);
+  });
+  /* content: deselect on empty click, context menu, drag-and-drop */
+  const content=body.querySelector('.fe-content');
+  content.addEventListener('click', e=>{
+    const grid=content.querySelector('.file-grid');
+    if(e.target===grid){
+      win._feSel=new Set(); win._feLast=-1;
+      body.querySelectorAll('.file-item').forEach(x=>x.classList.remove('selected'));
+      const pane=win.querySelector('#file-preview'); if(pane) pane.hidden=true;
+      feStatus(win);
+    }
+  });
+  content.addEventListener('contextmenu', e=>{
+    e.preventDefault();
+    const it=e.target.closest('.file-item');
+    if(it){
+      const en=win._feItems[+it.dataset.i];
+      if(en){
+        if(!win._feSel.has(en.full)){
+          win._feSel=new Set([en.full]); win._feLast=+it.dataset.i;
+          feRefreshSel(win); feStatus(win);
+          if(en.special==='drive') previewDrive(win); else if(en.dir) previewFolder(win, en.name, en.nav); else renderPreview(win, en.name, en.effParent||path);
+        }
+        feMenu(win, path, e.clientX, e.clientY, feItemMenu(win, path, en));
+        return;
+      }
+    }
+    feMenu(win, path, e.clientX, e.clientY, feEmptyMenu(win, path));
+  });
+  content.addEventListener('dragstart', e=>{
+    const it=e.target.closest('.file-item'); if(!it) return;
+    const en=win._feItems[+it.dataset.i];
+    if(!en||en.special==='drive'||en.effParent==='thispc'){ e.preventDefault(); return; }
+    const sel=feSelectedEntries(win);
+    win._feDrag=(sel.length&&sel.some(x=>x.full===en.full))?sel:[en];
+    try{ e.dataTransfer.setData('text/plain','x'); e.dataTransfer.effectAllowed='move'; }catch(err){}
+  });
+  content.addEventListener('dragover', e=>{
+    const it=e.target.closest('.file-item'); if(!it) return;
+    const en=win._feItems[+it.dataset.i];
+    if(en&&en.dir&&en.special!=='drive'&&win._feDrag&&win._feDrag.length){ e.preventDefault(); it.classList.add('drop'); }
+  });
+  content.addEventListener('dragleave', e=>{ const it=e.target.closest('.file-item'); if(it) it.classList.remove('drop'); });
+  content.addEventListener('drop', e=>{
+    const it=e.target.closest('.file-item'); if(!it) return;
+    const en=win._feItems[+it.dataset.i];
+    if(!en||!en.dir||en.special==='drive') return;
+    e.preventDefault(); it.classList.remove('drop');
+    feMoveEntries(win, path, win._feDrag||[], en.nav);
+  });
+  /* window-scoped keyboard shortcuts (never global) */
+  if(!win._feKeys){ win._feKeys=true; win.addEventListener('keydown', e=>feKeyHandler(win, e)); }
+  feRenderItems(win, path);
+}
+
+/* Repair 20: the item grid / This PC sections / status are rendered by
+   feRenderItems so search, sort, view and structural changes can refresh
+   just the items without losing focus in the search box. */
+function feRenderItems(win, path){
+  const body=win.querySelector('.win-body'); if(!body) return;
+  feComputeItems(win, path);
+  const content=body.querySelector('.fe-content');
+  const listhead=body.querySelector('[data-listhead]');
+  const isThisPC=path==='thispc';
+  const isList=win._feView==='list';
+  if(listhead){
+    listhead.style.display=(isList&&!isThisPC)?'flex':'none';
+    listhead.querySelectorAll('[data-k]').forEach(s=>{
+      s.textContent=s.textContent.replace(/ [↑↓]$/,'')+(win._feSort===s.dataset.k?(win._feDir===1?' ↑':' ↓'):'');
+      s.classList.toggle('on', win._feSort===s.dataset.k);
+    });
   }
-  const grid=body.querySelector('.file-grid');
-  if(grid){
-    grid.addEventListener('click', e=>{ if(e.target===grid){ body.querySelectorAll('.file-item').forEach(x=>x.classList.remove('selected')); const pane=win.querySelector('#file-preview'); if(pane) pane.hidden=true; const sel=body.querySelector('.fe-sel'); if(sel) sel.textContent=''; } });
-    grid.addEventListener('keydown', e=>{ if(e.key===' '){ const sel=body.querySelector('.file-item.selected'); if(sel && !isDirItem(sel.dataset.f, path)){ e.preventDefault(); openQuickLook(sel.dataset.f, path); } } });
+  body.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on', (b.dataset.view==='preview')?win._feShowP!==false:win._feView===b.dataset.view));
+  const hidBtn=body.querySelector('[data-cmd="hidden"]'); if(hidBtn){ hidBtn.classList.toggle('on', !!win._feShowH); hidBtn.setAttribute('aria-pressed', String(!!win._feShowH)); }
+  if(!content) return;
+  const items=win._feItems||[];
+  let html='';
+  if(isThisPC){
+    const drive=items.find(x=>x.special==='drive');
+    const rest=items.filter(x=>x.special!=='drive');
+    html='<div class="fe-sec"><div class="fe-sec-h">Devices and Drives</div>'+(drive?feCell(win, drive, items.indexOf(drive)):'')+'</div>'
+      +'<div class="fe-sec"><div class="fe-sec-h">User Folders</div><div class="file-grid'+(isList?' fe-list':'')+'">'+rest.map(en=>feCell(win, en, items.indexOf(en))).join('')+'</div></div>';
+  } else {
+    html='<div class="file-grid'+(isList?' fe-list':'')+'">'+(items.map((en,i)=>feCell(win, en, i)).join('')||'<p class="muted fe-empty">'+(win._feQuery?'No matches for "'+esc(win._feQuery)+'"':'This folder is empty.')+'</p>')+'</div>';
   }
+  content.innerHTML=html;
   body.querySelectorAll('[data-f]').forEach(b=>{
     const f=b.dataset.f;
-    b.onclick=()=>{
-      body.querySelectorAll('.file-item').forEach(x=>x.classList.toggle('selected', x===b));
-      if(isDirItem(f, path)){ renderFiles(win, path+'/'+f); return; }
+    b.onclick=(e)=>{
+      const en=win._feItems[+b.dataset.i];
+      if(!en) return;
+      if(e.shiftKey && win._feLast>=0){
+        const a=Math.min(win._feLast, +b.dataset.i), c=Math.max(win._feLast, +b.dataset.i);
+        win._feSel=new Set(win._feItems.slice(a, c+1).map(x=>x.full));
+      } else if(e.ctrlKey||e.metaKey){
+        if(win._feSel.has(en.full)) win._feSel.delete(en.full); else win._feSel.add(en.full);
+        win._feLast=+b.dataset.i;
+      } else {
+        body.querySelectorAll('.file-item').forEach(x=>x.classList.toggle('selected', x===b));
+        win._feSel=new Set([en.full]);
+        win._feLast=+b.dataset.i;
+      }
+      body.querySelectorAll('.file-item').forEach(x=>{ const it=win._feItems[+x.dataset.i]; if(it) x.classList.toggle('selected', win._feSel.has(it.full)); });
+      feStatus(win);
+      if(win._feSel.size!==1) return;
+      if(en.special==='drive'){ previewDrive(win); return; }
+      if(en.dir){ previewFolder(win, f, en.nav); return; }
       renderPreview(win, f, path);
-      const sel=body.querySelector('.fe-sel'); if(sel){ const m=fileMeta(f, path); sel.textContent=f+' · '+m.size; }
     };
     b.ondblclick=()=>{
+      const en=win._feItems[+b.dataset.i];
+      if(!en||en.special==='drive') return;
+      if(en.dir){ renderFiles(win, en.nav); return; }
       if(f==='Anuj_Resume.pdf'){ openResume(); return; }
       if(f==='guestbook.log'){ openGuestbook(); return; }
       if(f.endsWith('.md')){ const pr=D.projects.find(x=>x.slug+'.md'===f); if(pr){ openProject(pr.slug); return; } }
+      openQuickLook(en.orig, en.origPath);
     };
   });
+  if(isThisPC) feStorageEstimate(win);
+  feRefreshSel(win);
+  feStatus(win);
 }
+
 function openQuickLook(name, path){
   closeQuickLook();
-  const m=fileMeta(name, path);
+  const r=feResolveFile(name, path);
+  const orig=r?r.orig:name, origPath=r?r.origPath:path;
+  const m=fileMeta(orig, origPath);
   const ov=document.createElement('div'); ov.id='quicklook'; ov.className='ql-overlay'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-label','Quick Look — '+name);
-  ov.innerHTML='<div class="ql-box"><button class="ql-close" aria-label="Close Quick Look">✕</button><div class="ql-head"><span class="pv-ico">'+icon('file')+'</span><div><b>'+esc(name)+'</b><span>'+esc(m.type)+' — '+esc(m.size)+'</span></div></div><div class="ql-code"><pre>'+highlightCode(fileContent(name, path), name)+'</pre></div></div>';
+  ov.innerHTML='<div class="ql-box"><button class="ql-close" aria-label="Close Quick Look">✕</button><div class="ql-head"><span class="pv-ico">'+icon('file')+'</span><div><b>'+esc(name)+'</b><span>'+esc(m.type)+' — '+esc(m.size)+'</span></div></div><div class="ql-code"><pre>'+highlightCode(fileContent(orig, origPath), name)+'</pre></div></div>';
   ov.addEventListener('click', e=>{ if(e.target===ov || e.target.closest('.ql-close')) closeQuickLook(); });
   document.body.appendChild(ov);
   const c=ov.querySelector('.ql-close'); if(c) c.focus();
