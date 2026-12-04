@@ -848,6 +848,8 @@ function wg2Toggle(open){
 }
 function toggleWidgets(){ wg2Toggle(); }
 function hideWidgets(){ wg2Toggle(false); }
+/* Repair 14c (user, 2026-12-04): after opening the widgets panel, a click anywhere outside it closes it — not just the taskbar Widgets button again. Exempts the panel itself (its Edit/remove/music/tasks controls) and the toggle button, whose own click must not close the panel it just opened. */
+document.addEventListener('click', e=>{ const p=wg2PanelEl(); if(p && p.classList.contains('open') && e.target.isConnected && !p.contains(e.target) && !e.target.closest('#taskbar-apps [data-open="widgets"]')) hideWidgets(); });
 function wg2Wire(){
   const p=wg2PanelEl(); if(!p || p._wired) return; p._wired=true;
   const edit=document.getElementById('wg2-edit');

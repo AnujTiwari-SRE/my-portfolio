@@ -3078,3 +3078,19 @@ describe('Repair round 14 (user, 2026-12-04 12:10 IST): real numbers in monitor,
     }
   });
 });
+
+describe('Repair round 14c — widgets panel closes on outside click', ()=>{
+  test('a document click closer closes the open panel on an outside click', ()=>{
+    const js = read('js/app.js');
+    const m=js.match(/document\.addEventListener\('click', e=>\{ const p=wg2PanelEl\(\); if\(p && p\.classList\.contains\('open'\)[^}]*hideWidgets\(\); \}\);/);
+    assert.ok(m, 'a document click closer for #widgets-panel exists and calls hideWidgets()');
+    assert.ok(m[0].includes("!p.contains(e.target)"), 'clicks inside the panel itself do not close it');
+    assert.ok(m[0].includes("!e.target.closest('#taskbar-apps [data-open=\"widgets\"]')"), 'the taskbar Widgets toggle button is exempt, so its own click does not close the panel it just opened');
+    assert.ok(m[0].includes('e.target.isConnected'), 'the closer guards on e.target.isConnected (Repair 11c detached-target rule)');
+  });
+  test('Escape and the W key still close/toggle the panel', ()=>{
+    const js = read('js/app.js');
+    assert.ok(js.includes("if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); hideWidgets(); }"), 'Escape still calls hideWidgets()');
+    assert.ok(js.includes("toggleWidgets()"), 'the W key still toggles the panel');
+  });
+});
