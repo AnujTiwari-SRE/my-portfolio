@@ -3006,8 +3006,8 @@ function browserBlockedHTML(url, reason){
 }
 function bindBrowserPane(win, pane){
   pane.querySelectorAll('[data-bm]').forEach(x=>x.onclick=()=>browserNav(win, x.dataset.bm));
-  pane.querySelectorAll('[data-br-retry]').forEach(x=>x.onclick=()=>{ const t=BR.tabs[BR.active]; if(t) browserNav(win, t.url, true); });
-  pane.querySelectorAll('[data-br-proxy]').forEach(x=>x.onclick=()=>{ const t=BR.tabs[BR.active]; if(t) browserNav(win, browserProxyURL(t.url)); });
+  pane.querySelectorAll('[data-br-retry]').forEach(x=>x.onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(t) browserNav(win, t.url, true); });
+  pane.querySelectorAll('[data-br-proxy]').forEach(x=>x.onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(t) browserNav(win, browserProxyURL(t.url)); });
 }
 /* Repair 40: HEAD-check the URL FIRST (the edge returns the real headers),
    following redirects client-side (up to 3 hops — each hop is re-validated by
@@ -3058,7 +3058,7 @@ function browserFillPane(win, tab){
   browserHeadCheck(url, 0).then(chk=>{
     if(settled) return;
     settled=true; clearTimeout(timer);
-    if(chk.blocked){ hideProg(); pane.innerHTML=browserBlockedHTML(url, chk.reason); bindBrowserPane(win,pane); return; }
+    if(chk.blocked){ /* Repair 45: the proxy is the DEFAULT — a site that blocks framing (or cannot be verified) goes straight through the proxy; do not ask via the card. browserNavTab re-fills the pane for the proxy URL, which skips the HEAD check and frames it; the tab title stays the real hostname and the URL bar shows the proxy URL. */ hideProg(); browserNavTab(win, tab.id, browserProxyURL(url)); return; }
     showFrame();
   }).catch(()=>{
     /* Repair 44: the check itself failed (no answer from the edge) — do not

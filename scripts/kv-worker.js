@@ -606,6 +606,23 @@ async function handleFeed(req, env, ctx) {
    are forwarded, and no form POSTs are proxied. The hostname is validated
    with resolvePublic() on EVERY hop, so a redirect can never reach a
    private/local host. Links are rewritten to stay inside the proxy. */
+/* Repair 45: storage/cookie shim for proxied pages. A proxied page renders in a
+   sandboxed iframe with an opaque origin (no allow-same-origin), so touching
+   localStorage / sessionStorage throws a SecurityError and can break the
+   site's JS init (GitHub's React/Turbo bundles touch all three). This tiny
+   inline script runs FIRST in <head> and shadows them with in-memory stores,
+   so page JS never throws. No persistence, no data leaves the tab. */
+const PROXY_SHIM = `<script>(function(){try{function ms(){var s={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(s,k)?s[k]:null;},setItem:function(k,v){s[String(k)]=String(v);},removeItem:function(k){delete s[String(k)];},clear:function(){for(var k in s){delete s[k];}},key:function(i){var a=Object.keys(s);return i>=0&&i<a.length?a[i]:null;},get length(){return Object.keys(s).length;}};}var _ls=ms(),_ss=ms();try{Object.defineProperty(window,'localStorage',{value:_ls,configurable:true,writable:true});}catch(e){try{window.localStorage=_ls;}catch(e2){}}try{Object.defineProperty(window,'sessionStorage',{value:_ss,configurable:true,writable:true});}catch(e){try{window.sessionStorage=_ss;}catch(e2){}}var _cj={};try{Object.defineProperty(document,'cookie',{configurable:true,get:function(){var a=[];for(var k in _cj){a.push(k+'='+_cj[k]);}return a.join('; ');},set:function(v){try{var f=String(v).split(';')[0];var i=f.indexOf('=');if(i>0){var n=f.slice(0,i).trim();var val=f.slice(i+1).trim();if(val){_cj[n]=val;}else{delete _cj[n];}}}catch(e){}}});}catch(e){}}catch(e){}})();</script>`;
+
+/* Repair 45: readable HTML error page for proxy failures. When the proxy cannot
+   serve a page, the client auto-proxies and the iframe shows this page — a
+   readable message with an "Open Externally" link — instead of raw JSON. */
+function proxyErrPage(reason, realUrl, status) {
+  const escH = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const body = '<!doctype html><html><head><meta charset="utf-8"><title>Ciago Proxy — page unavailable</title><style>body{font-family:system-ui,sans-serif;background:#17181f;color:#e8e8ea;margin:0;padding:48px 20px;text-align:center}h1{font-size:18px;margin:0 0 12px}p{color:#9a9aa3;font-size:14px;line-height:1.5}a{color:#22d3ee}</style></head><body><h1>This page could not be loaded through the Ciago Proxy</h1><p>' + escH(reason) + '</p><p><a href="' + escH(realUrl) + '" target="_blank" rel="noopener">Open Externally</a></p></body></html>';
+  return new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+}
+
 async function handleProxy(req, env, url) {
   if (req.method !== "GET") return jres({ error: "method not allowed" }, 405);
   const ip = clientIp(req);
@@ -620,28 +637,34 @@ async function handleProxy(req, env, url) {
   let r = null;
   for (let hop = 0; hop <= 5; hop++) {
     const res = await resolvePublic(cur.hostname);
-    if (!res.ok) return jres({ error: "proxy: " + res.reason }, 403);
+    if (!res.ok) return proxyErrPage("proxy: " + res.reason, pageUrl, 403);
     try {
       r = await fetch(cur.toString(), { method: "GET", redirect: "manual", signal: AbortSignal.timeout(8000) });
-    } catch (e) { return jres({ error: "proxy: " + e.message }, 502); }
+    } catch (e) { return proxyErrPage("proxy: " + e.message, pageUrl, 502); }
     const st = r.status;
     if (st === 301 || st === 302 || st === 303 || st === 307 || st === 308) {
       const loc = r.headers.get("location");
-      if (!loc || hop === 5) return jres({ error: "proxy: too many redirects" }, 502);
-      try { cur = new URL(loc, cur); } catch (e) { return jres({ error: "proxy: bad redirect" }, 502); }
-      if (cur.protocol !== "http:" && cur.protocol !== "https:") return jres({ error: "proxy: redirect to a non-http(s) URL" }, 403);
-      if (cur.username || cur.password) return jres({ error: "proxy: credentials in redirect URL are not allowed" }, 403);
+      if (!loc || hop === 5) return proxyErrPage("proxy: too many redirects", pageUrl, 502);
+      try { cur = new URL(loc, cur); } catch (e) { return proxyErrPage("proxy: bad redirect", pageUrl, 502); }
+      if (cur.protocol !== "http:" && cur.protocol !== "https:") return proxyErrPage("proxy: redirect to a non-http(s) URL", pageUrl, 403);
+      if (cur.username || cur.password) return proxyErrPage("proxy: credentials in redirect URL are not allowed", pageUrl, 403);
       continue;
     }
     break;
   }
-  if (!r) return jres({ error: "proxy: no response" }, 502);
+  if (!r) return proxyErrPage("proxy: no response", pageUrl, 502);
+  /* Repair 45: an upstream status outside 200-599 (LinkedIn answers 999, a bot
+     block) cannot be passed to new Response — Cloudflare throws. Treat it as
+     a clean 502 with a clear message, not a 500 crash. A 4xx/5xx status
+     inside 200-599 with text/html still serves the site's own error page
+     (status preserved) via the Response below. */
+  if (r.status < 200 || r.status > 599) return proxyErrPage("proxy: the site answered " + r.status + " (the site refused the request)", pageUrl, 502);
   const ct = r.headers.get("content-type") || "";
-  if (!ct.toLowerCase().includes("text/html")) return jres({ error: "proxy: only text/html is proxied (got " + ct.split(";")[0].trim() + ")" }, 415);
+  if (!ct.toLowerCase().includes("text/html")) return proxyErrPage("proxy: only text/html is proxied (got " + ct.split(";")[0].trim() + ")", pageUrl, 415);
   const escAttr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   const base = escAttr(cur.toString());
   const rw = new HTMLRewriter()
-    .on("head", { element(el) { el.prepend('<base href="' + base + '">', { html: true }); } })
+    .on("head", { element(el) { el.prepend('<base href="' + base + '">', { html: true }); /* Repair 45: the shim goes in after the base tag, so prepend puts it FIRST in <head> — it must run before the site's own scripts. */ el.prepend(PROXY_SHIM, { html: true }); } })
     .on("a", { element(el) {
       const href = el.getAttribute("href");
       if (!href || href.startsWith("#") || href.startsWith("javascript:") || href.startsWith("mailto:") || href.startsWith("tel:")) return;
