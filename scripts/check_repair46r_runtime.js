@@ -19,6 +19,10 @@ const D = {
   skills: JSON.parse(fs.readFileSync('data/skills.json', 'utf8')),
 };
 global.location = { origin: 'https://ciago-os.anuj-7af.workers.dev' };
+/* Repair 47: the hub terminal reads gitClones (phProjectDir) and termPath
+   (phTermPrompt) — both live outside the eval'd slice, so define them here. */
+let gitClones = [];
+function termPath(c) { return c === '/home/anuj' ? '~' : ('~' + c.slice(10)); }
 /* In-memory localStorage mock (CoveStack + KIRI state). */
 const store = {};
 global.localStorage = {
@@ -42,7 +46,7 @@ let hub = projectHubHTML('projects', 'local-ci', '');
 ok(hub.indexOf('Project: local-ci') !== -1, 'the hub shows the selected project section: local-ci');
 ok(hub.indexOf('Go') !== -1 && hub.indexOf('CI/CD') !== -1, 'the local-ci section shows its real stack chips (Go, CI/CD)');
 ok(hub.indexOf('https://github.com/Ciago-Technologies/local-ci') !== -1, 'the local-ci section links its real repo');
-ok(hub.indexOf('Local demo — builds run in your Terminal, not here.') !== -1, 'the build terminal is honest before any command');
+ok(hub.indexOf('class="ph-term-in"') !== -1, 'the build terminal is a live input (Repair 47 — the dead note is gone)');
 for (const p of D.projects) {
   ok(hub.indexOf('<option value="' + p.slug + '"') !== -1, 'the phone dropdown has the real project: ' + p.slug);
   ok(hub.indexOf('data-ph-proj="' + p.slug + '"') !== -1, 'the sidebar lists the real project: ' + p.slug);
@@ -52,18 +56,19 @@ ok(hub.indexOf('aero-desktop-ui') === -1 && hub.indexOf('neural-inference-hub') 
 hub = projectHubHTML('projects', 'osier', '');
 ok(hub.indexOf('Project: Osier') !== -1, 'switching to osier shows ITS section');
 ok(hub.indexOf('Project: local-ci') === -1, 'the old project section is gone after switching');
-ok(hub.indexOf('— no public repo link') !== -1, 'osier (private, no link) shows —, never an invented link');
+ok(hub.indexOf('Repo:') === -1, 'osier (private, no link) shows no Repo button, never an invented link');
 ok(hub.indexOf('private') !== -1, 'the osier visibility badge says private');
 hub = projectHubHTML('projects', 'campus-meet', '');
 ok(hub.indexOf('https://campusmeet.mycloud.works') !== -1, 'campus-meet shows its real live URL');
-ok(hub.indexOf('— no public repo link') !== -1, 'campus-meet (no public repo) shows —');
+ok(hub.indexOf('Repo:') === -1, 'campus-meet (no public repo) shows only the live link, no Repo button');
 hub = projectHubHTML('projects', 'wexra', '');
 ok(hub.indexOf('https://gitlab.com/ciago-technologies-group/wexra') !== -1, 'wexra shows its real GitLab URL');
-/* The build log appends the echo + honest note. */
-phLogPush('anuj@ciago-os ~/projects/wexra $ build wexra\nLocal demo — builds run in your Terminal, not here.');
+/* The build log appends the command echo, and the terminal card carries the
+   live-terminal note (Repair 47 — the dead note is gone). */
+phLogPush('anuj@ciago-os ~/projects/wexra $ ls');
 hub = projectHubHTML('projects', 'wexra', '');
-ok(hub.indexOf('$ build wexra') !== -1, 'Run/Build/Debug append the command echo to the build terminal');
-ok(hub.indexOf('Local demo — builds run in your Terminal, not here.') !== -1, 'the echo is followed by the honest note');
+ok(hub.indexOf('$ ls') !== -1, 'Run/Build/Debug append the command echo to the build terminal');
+ok(hub.indexOf('Live terminal') !== -1, 'the terminal card carries the live-terminal note');
 /* Sidebar search filters the list (sidebar only, not the main section). */
 hub = projectHubHTML('projects', 'local-ci', 'go');
 const side = hub.slice(hub.indexOf('<div class="ph-list">'), hub.indexOf('<h3>Server Environments</h3>'));
@@ -76,10 +81,10 @@ hub = projectHubHTML('packages', 'local-ci', '');
 ok(hub.indexOf('Package Management') !== -1 && hub.indexOf('elitesand') !== -1 && hub.indexOf('Actors') !== -1, 'Package Management lists the real stacks (elitesand: Rust, Actors, …)');
 hub = projectHubHTML('git', 'local-ci', '');
 ok(hub.indexOf('Git &amp; Repos') !== -1, 'the Git & Repos tab exists');
-ok(hub.indexOf('— no public repo link') !== -1, 'the Git tab shows — for osier / campus-meet');
+ok(hub.indexOf('— no public repo link') === -1 && hub.indexOf('Repo:') === -1, 'the Git tab shows a plain — for osier / campus-meet (Repair 47 — the note is gone)');
 hub = projectHubHTML('cicd', 'local-ci', '');
 ok(hub.indexOf('Deploy Ciago OS to Cloudflare Workers') !== -1, 'CI/CD names the real deploy workflow');
-ok(hub.indexOf('47530768825') !== -1, 'CI/CD names the real last deploy run (Repair 45)');
+ok(hub.indexOf('47535307795') !== -1, 'CI/CD names the real last deploy run (Repair 46 revised)');
 ok(hub.indexOf('AnujTiwari-SRE/my-portfolio') !== -1, 'CI/CD names the real repo');
 
 /* ================= Environments: droplets at the real demo rates + KIRI ================= */
@@ -177,6 +182,8 @@ const mkReq = (method, target) => ({
 });
 const mkUrl = (target) => new URL('https://ciago-os.anuj-7af.workers.dev/api/os/proxy?url=' + encodeURIComponent(target));
 
+/* Repair 46: browserProxyURL now guards via browserIsOwnOrigin — eval it first. */
+eval(js.slice(js.indexOf('function browserIsOwnOrigin'), js.indexOf('function browserProxyURL')));
 eval(js.slice(js.indexOf('function browserProxyURL'), js.indexOf('function browserHostInfo')));
 eval(js.slice(js.indexOf('function browserFrameBlocked(h){'), js.indexOf('let BR={tabs:[], active:0, next:1};')));
 eval(js.slice(js.indexOf('function browserBlockedHTML'), js.indexOf('function renderBrowser(win){')));

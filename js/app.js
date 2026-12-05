@@ -375,6 +375,7 @@ const ICONS={
  'refresh':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7.40625 1c-.613281.007812-1.234375.089844-1.847656.253906C2.285156 2.132812 0 5.109375 0 8.5s2.285156 6.367188 5.558594 7.242188c3.273437.878906 6.742187-.558594 8.4375-3.492188.277344-.480469.109375-1.089844-.367188-1.367188-.476562-.273437-1.089844-.109374-1.367187.367188-1.246094 2.160156-3.777344 3.207031-6.1875 2.5625C3.667969 13.167969 2 10.992188 2 8.5c0-2.496094 1.667969-4.667969 4.074219-5.3125 2.410156-.644531 4.941406.402344 6.1875 2.5625.058593.085938.125.164062.203125.226562l-.019532.015626L12.4375 6H11c-.550781 0-1 .449219-1 1 0 0 0 1 1 1h5V3s.003906-1-1-1c-.550781 0-1 .449219-1 1v1.6875l-.015625.011719-.011719.011719c-1.277344-2.179688-3.53125-3.519532-5.953125-3.691407C7.816406 1.003906 7.613281 1 7.40625 1m0 0"/></svg>',
  'grid':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M2 1c-.554688 0-1 .445312-1 1v4c0 .554688.445312 1 1 1h4c.554688 0 1-.445312 1-1V2c0-.554688-.445312-1-1-1zm8 0c-.554688 0-1 .445312-1 1v4c0 .554688.445312 1 1 1h4c.554688 0 1-.445312 1-1V2c0-.554688-.445312-1-1-1zM2 9c-.554688 0-1 .445312-1 1v4c0 .554688.445312 1 1 1h4c.554688 0 1-.445312 1-1v-4c0-.554688-.445312-1-1-1zm8 0c-.554688 0-1 .445312-1 1v4c0 .554688.445312 1 1 1h4c.554688 0 1-.445312 1-1v-4c0-.554688-.445312-1-1-1zm0 0"/></svg>',
  'code':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>',
+ 'hub':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2.1"/><circle cx="19" cy="5" r="2.1"/><circle cx="5" cy="19" r="2.1"/><circle cx="19" cy="19" r="2.1"/><path d="M10 10 6.7 6.7M14 10l3.3-3.3M10 14l-3.3 3.3M14 14l3.3 3.3"/></svg>',
  'file':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4.96875 1.003906c-1.644531 0-3 1.355469-3 3v9c0 1.644532 1.355469 3 3 3h6c1.644531 0 3-1.355468 3-3v-7.5c0-.265625-.105469-.519531-.292969-.707031l-3.5-3.5c-.1875-.1875-.441406-.292969-.707031-.292969zm0 2h4v1.5q0 1.5 1.5 1.5h1.5v7c0 .570313-.429688 1-1 1h-6c-.570312 0-1-.429687-1-1v-9c0-.570312.429688-1 1-1m0 0"/></svg>',
  'activity':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M9.5.5c-.550781 0-1 .449219-1 1 .003906.035156.007812.066406.015625.097656-.003906.003906-.011719.003906-.015625.003906.054688.210938-.011719.433594-.175781.574219-.058594.046875-.125.085938-.195313.109375-.285156.089844-.589844-.058594-.699218-.332031 0 0-.003907 0-.007813.003906-.015625-.03125-.035156-.0625-.054687-.089843-.199219-.273438-.523438-.429688-.863282-.410157-.191406.011719-.375.078125-.53125.191407-.445312.324218-.546875.949218-.222656 1.394531.023438.027343.050781.050781.074219.074219 0 .003906-.003907.007812-.007813.011718.164063.136719.238282.355469.1875.566406-.015625.070313-.046875.140626-.09375.199219-.175781.242188-.507812.300781-.757812.144531 0 0 0 .003907-.003906.003907-.03125-.015625-.0625-.027344-.09375-.039063-.089844-.03125-.1875-.046875-.28125-.046875-.445313-.015625-.84375.265625-.980469.691407-.171875.523437.117187 1.085937.640625 1.257812.035156.007812.066406.011719.101562.015625 0 .003906 0 .007813-.003906.015625.21875.011719.410156.144531.492188.347656.027343.066406.042968.140625.042968.214844 0 .300781-.238281.542969-.535156.5625.003906.003906.003906.007812.003906.015625-.035156.003906-.066406.007813-.101562.015625-.523438.171875-.8125.734375-.640625 1.261719.171875.523437.734375.8125 1.261719.640625.03125-.011719.0625-.023438.09375-.039063.003906.003907.003906.003907.003906.007813.085937-.054688.179687-.085938.277344-.089844.113281-.007812.222656.019531.320312.082031.0625.039063.121094.089844.164062.152344.175782.242187.125.574219-.101562.761719l.011719.011718c-.023438.023438-.050781.046876-.074219.074219-.324219.445313-.222656 1.070313.222656 1.398438.445313.324219 1.070313.222656 1.394532-.222657.019531-.027343.039062-.054687.054687-.085937.003906 0 .003906 0 .007813.003906.078124-.203125.261718-.34375.480468-.359375.074219-.007812.148438.003906.21875.027344.289063.089844.449219.394531.371094.679688.007812 0 .011719 0 .015625.003906-.007813.03125-.011719.066406-.015625.097656 0 .550781.449219 1 1 1s1-.449219 1-1c0-.035156-.003906-.066406-.007812-.101562h.003906c-.074219-.289063.089844-.589844.375-.683594q.111327-.035156.222656-.023438c.207031.015625.394531.152344.472656.359375.007813-.003906.011719-.007812.015625-.007812.015625.03125.03125.058593.046875.089843.328125.445313.953125.546876 1.398438.222657.445312-.328125.546875-.953125.21875-1.398438-.023438-.027343-.046875-.050781-.074219-.074219.003906-.003906.007813-.003906.011719-.007812-.226563-.191406-.273438-.527344-.097656-.769531.113281-.15625.296874-.238281.476562-.230469.097656.003906.195312.03125.28125.085938l.011719-.011719c.027343.015625.058593.03125.089843.046875.527344.171875 1.089844-.117188 1.261719-.640625.171875-.527344-.117187-1.089844-.640625-1.261719-.035156-.007812-.066406-.011719-.101562-.019531 0-.003907 0-.007813.003906-.011719-.296875-.019531-.535156-.265625-.535156-.566406 0-.296875.238281-.539063.535156-.558594-.003906-.003906-.003906-.011719-.003906-.015625.035156-.003906.066406-.007813.101562-.015625.523438-.171875.8125-.734375.640625-1.261719-.136719-.421875-.535156-.703125-.980469-.6875-.09375 0-.191406.015625-.28125.046875-.03125.015625-.0625.03125-.089843.046875-.003907-.003906-.007813-.007812-.011719-.015625-.246094.160156-.582031.101563-.757812-.144531-.175782-.238281-.128907-.574219.097656-.765625-.003906 0-.007813-.003906-.011719-.007812.027344-.023438.050781-.046876.074219-.074219.328125-.445313.226562-1.070313-.21875-1.398438-.15625-.109375-.339844-.175781-.53125-.1875-.339844-.019531-.664063.136719-.867188.410157-.015625.03125-.03125.058593-.046875.089843-.003906 0-.007812-.003906-.011719-.003906-.109374.273437-.414062.421875-.703124.328125-.285157-.089844-.445313-.394531-.371094-.679688h-.003906C10.496094 1.566406 10.5 1.535156 10.5 1.5c0-.550781-.449219-1-1-1m0 3.5C10.878906 4 12 5.121094 12 6.5S10.878906 9 9.5 9 7 7.878906 7 6.5 8.121094 4 9.5 4m-7.011719 6c-1.367187 0-2.5 1.132812-2.5 2.5s1.132813 2.5 2.5 2.5c1.367188 0 2.5-1.132812 2.5-2.5s-1.132812-2.5-2.5-2.5m0 2c.289063 0 .5.210938.5.5s-.210937.5-.5.5-.5-.210938-.5-.5.210938-.5.5-.5m0 0"/></svg>',
  'search':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6.5 0C2.921875 0 0 2.921875 0 6.5s2.921875 6.496094 6.5 6.496094c1.429688 0 2.753906-.464844 3.828125-1.253906l2.945313 2.945312c.957031.9375 2.363281-.5 1.40625-1.4375L11.75 10.320312C12.535156 9.246094 13 7.925781 13 6.5 13 2.921875 10.078125 0 6.5 0m0 2C8.996094 2 11 4.003906 11 6.5s-2.003906 4.496094-4.5 4.496094S2 8.996094 2 6.5 4.003906 2 6.5 2m0 0"/></svg>',
@@ -396,10 +397,10 @@ const AERO_GRAD={
  search:['#94A3B8','#475569'], music:['#FB7185','#BE123C'], resume:['#60A5FA','#1D4ED8'], widgets:['#22D3EE','#0284C7'],
  about:['#22D3EE','#2563EB'], settings:['#9CA3AF','#4B5563'], trash:['#9CA3AF','#4B5563'],
  doc:['#FFFFFF','#CBD5E1'],
- browser:['#38BDF8','#0369A1'], dbstudio:['#A78BFA','#6D28D9'], projecthub:['#22D3EE','#0E7490'], pdfviewer:['#F87171','#B91C1C']
+ browser:['#38BDF8','#0369A1'], dbstudio:['#A78BFA','#6D28D9'], projecthub:['#22D3EE','#8B5CF6'], pdfviewer:['#F87171','#B91C1C']
 };
-const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc',widgets:'grid',browser:'search',dbstudio:'chart',projecthub:'code',pdfviewer:'doc'};
-const APP_ICON_IMG={files:'icons/mac/finder.png',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/mac/spotify.png',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/mac/chatgpt.png',search:'icons/mac/raycast.png',widgets:'icons/win/widgets-white.png'};
+const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc',widgets:'grid',browser:'search',dbstudio:'chart',projecthub:'hub',pdfviewer:'doc'};
+const APP_ICON_IMG={browser:'icons/ciago-os-logo.png',files:'icons/mac/finder.png',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/mac/spotify.png',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/mac/chatgpt.png',search:'icons/mac/raycast.png',widgets:'icons/win/widgets-white.png'};
 function aeroIcon(id){ const img=APP_ICON_IMG[id]; if(img) return '<span class="aero-ico aero-img"><img src="'+img+'" alt="" draggable="false"></span>'; const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='doc'||id==='resume')?'#2563EB':'#fff'; const gl=icon(AERO_GLYPH[id]||'grid'); const g24=gl.includes('viewBox="0 0 24 24"'); return '<span class="aero-ico'+(g24?' aero-g24':'')+'" style="--g1:'+g[0]+';--g2:'+g[1]+';color:'+ink+'">'+gl+'</span>'; }
 function updateTray(){
   const w=$('#tray-wifi'), bt=$('#tray-batt'), v=$('#tray-vol');
@@ -719,45 +720,24 @@ function renderSideDock(){
        focus, an open icon menu and an active rename all count as "busy", so the
        dock never closes under the user's hands (Repairs 11f-11h). */
     let dockPinned=false, dockCloseT=null;
-    /* Repair 34: liquid edge bump opener (from the user's Sidebar Dock demo, in our colours). The bump is a spring-physics shape on the left edge that follows the pointer Y while dragging; hover grows it, drag or tap opens the dock. It hides when the dock is open. */
+    /* Repair 47: the dock opener is a thin 8px sliver peeking from the left
+       edge (from the user's peeking-dock demo, in our gradient) - the old
+       liquid edge bump (spring physics, 44-segment cosine polyline) is
+       gone. No glow, no grip line, no drag. Hover (or tap / Enter / Space)
+       opens the dock, exactly like before. It hides when the dock is open
+       or when a window overlaps its strip. */
     const edgeEl=document.getElementById('sd-edge'),
-          edgeHit=document.getElementById('sd-edge-hit'),
-          edgeFill=document.getElementById('sd-edge-fill'),
-          edgeLine=document.getElementById('sd-edge-line'),
-          edgeCv=document.getElementById('sd-edge-cv');
-    const EDGE_REST=32, EDGE_HOVER=44, EDGE_ARM=55;
-    let edgeD=EDGE_REST, edgeV=0, edgeCy=innerHeight/2, edgeCyt=edgeCy, edgeVy=0,
-        edgeDragD=EDGE_REST, edgeDrag=false, edgeHov=false, edgeHidden=false,
-        edgeRun=false, edgeLastT=0, edgeSx=0, edgeMoved=0;
-    const edgeReduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    function edgeDraw(){ const d=Math.max(edgeD,0), H=150+d*.9, sk=Math.max(-.3,Math.min(.3,edgeVy/1500)), Hu=H*(1+sk), Hl=H*(1-sk), N=44;
-      let p='M0 '+(edgeCy-Hu).toFixed(1);
-      for(let i=1;i<=N;i++){ const w=i/N; p+=' L'+(d*(1-Math.cos(Math.PI*w))/2).toFixed(1)+' '+(edgeCy-Hu*(1-w)).toFixed(1); }
-      for(let i=1;i<=N;i++){ const w=1-i/N; p+=' L'+(d*(1-Math.cos(Math.PI*w))/2).toFixed(1)+' '+(edgeCy+Hl*(1-w)).toFixed(1); }
-      if(edgeLine) edgeLine.setAttribute('d',p);
-      if(edgeFill) edgeFill.setAttribute('d',p+'Z');
-      const armed=edgeDrag&&edgeD>=EDGE_REST+30, s=.7+d/110+(armed?.15:0);
-      if(edgeCv){ edgeCv.setAttribute('transform','translate('+(d*.5+1)+' '+edgeCy+') scale('+s+')'); edgeCv.style.stroke=armed?'#fff':''; }
-      if(edgeHit) edgeHit.style.transform='translateY('+(edgeCy-130)+'px)'; }
-    function edgeTick(t){ const dt=Math.min((t-edgeLastT)/1000||.016,.032); edgeLastT=t;
-      const tg=edgeHidden?0:edgeDrag?edgeDragD:edgeHov?EDGE_HOVER:EDGE_REST,
-            k=edgeDrag?420:190, c=edgeDrag?34:15;
-      edgeV+=(-k*(edgeD-tg)-c*edgeV)*dt; edgeD+=edgeV*dt;
-      edgeVy+=(-120*(edgeCy-edgeCyt)-22*edgeVy)*dt; edgeCy+=edgeVy*dt;
-      edgeDraw();
-      if(edgeDrag||Math.abs(edgeD-tg)>.05||Math.abs(edgeV)>.5||Math.abs(edgeCy-edgeCyt)>.05||Math.abs(edgeVy)>.5) requestAnimationFrame(edgeTick);
-      else edgeRun=false; }
-    function edgeKick(){ if(edgeReduced){ edgeDraw(); return; } if(!edgeRun){ edgeRun=true; edgeLastT=performance.now(); requestAnimationFrame(edgeTick); } }
-    function edgeHide(v){ edgeHidden=v; if(edgeHit) edgeHit.setAttribute('aria-expanded', v?'true':'false'); edgeKick(); }
-    /* Repair 41: the bump is only visible on the homescreen and when no app
-       overlaps it. A maximized window covers the whole desktop, so it always
-       overlaps; a floating window only hides the bump when it actually
-       covers the bump's left-edge strip (x 0-64, the bump's height around
-       its centre). */
+          edgeHit=document.getElementById('sd-edge-hit');
     let edgeDockOpen=false, edgeOverlap=false;
+    function edgeHide(v){ if(edgeEl) edgeEl.style.opacity=v?'0':'1'; if(edgeHit){ edgeHit.style.pointerEvents=v?'none':''; edgeHit.setAttribute('aria-expanded', v?'true':'false'); } }
+    /* Repair 41: the sliver is only visible on the homescreen and when no
+       app overlaps it. A maximized window covers the whole desktop, so it
+       always overlaps; a floating window only hides the sliver when it
+       actually covers the sliver's left-edge strip (x 0-8, the sliver's
+       full height). */
     function edgeOverlapSync(){
       let hit=false;
-      const bx1=64, by0=edgeCy-150, by1=edgeCy+150;
+      const bx1=8, by0=16, by1=innerHeight-16;
       for(const id in windows){
         const w=windows[id];
         if(!w || w.style.display==='none' || w.classList.contains('closing')) continue;
@@ -768,12 +748,11 @@ function renderSideDock(){
     }
     function edgeSync(){ edgeHide(edgeDockOpen || edgeOverlap); }
     window._edgeOverlapSync=edgeOverlapSync;
-    const edgeMid=()=>innerHeight/2;
     const dockBusy=()=>dockPinned || document.activeElement===document.getElementById('sd-search') || (iconMenuEl() && iconMenuEl().classList.contains('open')) || !!document.querySelector('.dicon-rename');
     const dockSetOpen=open=>{
       const was=sd.classList.contains('open');
       sd.classList.toggle('open', open);
-      edgeDockOpen=open; edgeSync(); /* Repair 34+41: the bump hides when the dock is open OR an app overlaps it */
+      edgeDockOpen=open; edgeSync(); /* Repair 34+41+47: the sliver hides when the dock is open OR an app overlaps it */
       if(!open) dock.querySelectorAll('.sd-ico').forEach(x=>x.style.transform='');
       if(open && !was){ const list=document.getElementById('side-dock-items'); if(list){ list.classList.add('enter'); setTimeout(()=>list.classList.remove('enter'), 900); } }
     };
@@ -785,23 +764,20 @@ function renderSideDock(){
     sd.addEventListener('focusin', dockOpenNow);
     sd.addEventListener('focusout', ()=>{ if(!sd.matches(':hover')) dockScheduleClose(); });
     sd.addEventListener('click',e=>{ if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')) dockSetOpen(!sd.classList.contains('open')); }); /* Repair 11h: clicking the search box (or header) must not toggle the dock shut — the user clicks the search to type, and the menu stays open while they do; the pin button in the header has its own pin action (Repair 34) */
-    const pinBtn=document.getElementById('sd-pin'); /* Repair 34: the pin moved from the old handle into the panel header, so it is reachable while the dock is open (the bump hides when open). */
+    const pinBtn=document.getElementById('sd-pin'); /* Repair 34: the pin moved from the old handle into the panel header, so it is reachable while the dock is open (the sliver hides when open). */
     if(pinBtn) pinBtn.addEventListener('click',e=>{ e.stopPropagation(); dockPinned=!dockPinned; sd.classList.toggle('pinned', dockPinned); pinBtn.setAttribute('aria-label', dockPinned?'Unpin sidebar':'Keep sidebar open'); pinBtn.setAttribute('aria-pressed', dockPinned?'true':'false'); if(dockPinned) dockOpenNow(); else if(!sd.matches(':hover')) dockScheduleClose(); });
-    if(edgeHit){ /* Repair 34: the bump is the opener — hover grows it and opens the dock (its hit area sits above the dock's hover strip), drag follows the pointer Y, tap or a long drag opens it. */
-      edgeHit.addEventListener('pointerenter',()=>{ edgeHov=true; dockOpenNow(); edgeKick(); });
-      edgeHit.addEventListener('pointerleave',()=>{ edgeHov=false; edgeKick(); });
-      edgeHit.addEventListener('pointerdown',e=>{ edgeDrag=true; edgeSx=e.clientX; edgeMoved=0; edgeDragD=EDGE_REST; edgeCyt=e.clientY; edgeHit.setPointerCapture(e.pointerId); edgeKick(); });
-      edgeHit.addEventListener('pointermove',e=>{ if(!edgeDrag) return; const dx=Math.max(0,e.clientX-edgeSx); edgeMoved=Math.max(edgeMoved,dx,Math.abs(e.clientY-edgeCyt)); edgeDragD=EDGE_REST+62*(1-Math.exp(-dx/70)); edgeCyt=Math.min(Math.max(e.clientY,170),innerHeight-170); });
-      const edgeRelease=e=>{ if(!edgeDrag) return; edgeDrag=false; const dx=e.clientX-edgeSx; edgeCyt=edgeMid(); if(edgeMoved<5||dx>=EDGE_ARM){ dockSetOpen(true); } edgeKick(); };
-      edgeHit.addEventListener('pointerup',edgeRelease);
-      edgeHit.addEventListener('pointercancel',()=>{ edgeDrag=false; edgeCyt=edgeMid(); edgeKick(); });
+    if(edgeHit){ /* Repair 47: the sliver is the opener - hover opens the dock
+       (its hit area sits above the dock's hover strip), a click or
+       Enter/Space opens it too. No drag, no glow. */
+      edgeHit.addEventListener('pointerenter',()=>{ dockOpenNow(); });
+      edgeHit.addEventListener('click',()=>{ dockOpenNow(); });
       edgeHit.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); dockSetOpen(true); } });
     }
     /* Repair 37: on touch there is no hover-leave, so the dock stays open until the user taps anywhere outside it (or the bump). Escape closes it too. The pin, an open icon menu, an active rename and a focused search all count as busy and keep it open. */
     document.addEventListener('pointerdown',e=>{ if(!sd.classList.contains('open')) return; if(sd.contains(e.target)||(edgeHit&&edgeHit.contains(e.target))) return; if(!dockBusy()) dockSetOpen(false); });
     document.addEventListener('keydown',e=>{ if(e.key!=='Escape'||!sd.classList.contains('open')) return; if(e.target&&e.target.id==='sd-search') return; if(!dockBusy()) dockSetOpen(false); });
-    addEventListener('resize',()=>{ edgeCyt=edgeMid(); edgeKick(); edgeOverlapSync(); });
-    edgeDraw(); edgeKick(); edgeOverlapSync();
+    addEventListener('resize',()=>{ edgeOverlapSync(); });
+    edgeOverlapSync();
     const panel=document.getElementById('side-dock-panel');
     const coarsePointer=window.matchMedia('(pointer: coarse)').matches; /* Repair 16: on touch devices there is no hover, so the dock's hover-only effects (cursor spotlight, icon magnification) only cost frames — skip them entirely. The dock still opens on tap and rows still open on tap. */
     if(panel && !coarsePointer){ let spotCX=0, spotCY=0, spotPending=false; panel.addEventListener('pointermove',e=>{ spotCX=e.clientX; spotCY=e.clientY; if(spotPending) return; spotPending=true; requestAnimationFrame(()=>{ spotPending=false; const r=panel.getBoundingClientRect(); panel.style.setProperty('--mx',(spotCX-r.left)+'px'); panel.style.setProperty('--my',(spotCY-r.top)+'px'); }); }); } /* cursor spotlight (Repair 13; throttled to one style write per frame in Repair 15) */
@@ -2878,7 +2854,7 @@ function openProject(slug){
   const win=openWindow('proj-'+slug, p.name, '');
   const body=win.querySelector('.win-body');
   let links='';
-  if(p.githubUrl) links+='<a class="btn" href="'+p.githubUrl+'" target="_blank" rel="noopener">GitHub ↗</a> ';
+  if(p.githubUrl) links+='<a class="btn" href="'+p.githubUrl+'" target="_blank" rel="noopener">'+(p.githubUrl.indexOf('gitlab.com')>=0?'GitLab':'GitHub')+' ↗</a> ';
   if(p.liveUrl) links+='<a class="btn" href="'+p.liveUrl+'" target="_blank" rel="noopener">Live site ↗</a> ';
   if(p.visibility==='private'&&!p.liveUrl) links+='<span class="badge private">Private repo — no public link</span>';
   const howToPlay={'campus-meet':'How to play: Click Match on a profile, then Try /order/B-2002 as A for the IDOR lab.','linux-perf-doctor':'How to play: Pick a symptom, click Run diagnosis.','local-ci':'How to play: Change a Local value, tick a difference, click Run diff.','elitesand':'How to play: Click Run transaction — credits drop 100 → 75 each time.','covestack-cloud':'How to play: Click Create VM Instance (demo).','skills':'How to play: Pick a skill to see what it does.','shopping-app':'How to play: Click Add on products — cart total updates in ₹.','contribution-city':'How to play: Just view the sample city — taller = more contributions.'};
@@ -3003,12 +2979,63 @@ function browserHostInfo(url){
   let hue=0; for(let i=0;i<host.length;i++){ hue=(hue*31+host.charCodeAt(i))%360; }
   return {host:host, letter:letter, hue:hue};
 }
+/* Repair 47: browser favourites (the star in the address bar) + the
+   sidebar refresh. Favourites persist in localStorage; the sidebar's
+   Favorites section lists them, Recent History lists this session's tab
+   history (real URLs only, proxied entries shown as their real URL). */
+const BR_STAR_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
+function brFavs(){ try{ const f=JSON.parse(localStorage.getItem('ciago_browser_favs')||'null'); return Array.isArray(f)?f:[]; }catch(e){ return []; } }
+function brFavSave(f){ try{ localStorage.setItem('ciago_browser_favs', JSON.stringify(f)); }catch(e){} }
+function brIsFav(url){ return brFavs().includes(browserRealURL(url)); }
+function brFavToggle(url){
+  const real=browserRealURL(url); if(!real||real==='home') return false;
+  const f=brFavs(), i=f.indexOf(real);
+  if(i>=0) f.splice(i,1); else f.push(real);
+  brFavSave(f); return i<0;
+}
+function browserSideRefresh(win){
+  const b=win.querySelector('.win-body'); if(!b) return;
+  const favs=b.querySelector('#br-favs');
+  if(favs){
+    const f=brFavs();
+    favs.innerHTML=f.length? f.map(u=>{ const info=browserHostInfo(u); return '<button class="br-side-it" data-bm="'+esc(u)+'"><span class="br-ico" style="background:hsl('+info.hue+',70%,45%)">'+esc(info.letter)+'</span><span>'+esc(info.host)+'</span></button>'; }).join('') : '<p class="muted">No favourites yet — tap the star in the address bar to save this page.</p>';
+  }
+  const hist=b.querySelector('#br-hist');
+  if(hist){
+    const t=BR.tabs.find(x=>x.id===BR.active);
+    const seen=[];
+    (t?t.hist:[]).filter(u=>u!=='home').slice().reverse().forEach(u=>{ const r=browserRealURL(u); if(!seen.includes(r)) seen.push(r); });
+    hist.innerHTML=seen.length? seen.slice(0,8).map(u=>{ const info=browserHostInfo(u); return '<button class="br-side-it" data-bm="'+esc(u)+'"><span class="br-ico" style="background:hsl('+info.hue+',70%,45%)">'+esc(info.letter)+'</span><span>'+esc(info.host)+'</span></button>'; }).join('') : '<p class="muted">No pages yet — navigate to a site.</p>';
+  }
+  const star=b.querySelector('[data-br="star"]');
+  if(star){ const t=BR.tabs.find(x=>x.id===BR.active); const on=!!(t&&t.url!=='home'&&brIsFav(t.url)); star.classList.toggle('on', on); star.setAttribute('title', on?'Remove bookmark':'Bookmark this page'); }
+}
 let BR={tabs:[], active:0, next:1};
 function browserHomeHTML(){
-  return '<div class="br-home"><h2>Ciago Browser</h2><p class="muted">Local demo browser — pages open in a sandboxed frame. Sites that block embedding show a preview card instead of a blank frame.</p><div class="br-tiles">'+BROWSER_BOOKMARKS.map(b=>{
+  const h=new Date().getHours();
+  const greet=h<5?'Good night':h<12?'Good morning':h<17?'Good afternoon':h<22?'Good evening':'Good night';
+  const first=(D.profile.name||'Ciago').split(' ')[0];
+  const now=new Date();
+  const clock=now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});
+  const date=now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'});
+  const tiles=BROWSER_BOOKMARKS.map(b=>{
     const info=browserHostInfo(b[1]);
     return '<button class="br-tile" data-bm="'+esc(b[1])+'"><span class="br-ico" style="background:hsl('+info.hue+',70%,45%)">'+esc(info.letter)+'</span><span class="br-tile-t"><b>'+esc(b[0])+'</b><i>'+esc(info.host)+'</i></span></button>';
-  }).join('')+'</div><p class="muted">Type a URL or a search in the address bar — searches go to DuckDuckGo.</p></div>';
+  }).join('')
+    +'<button class="br-tile" data-br-app="dbstudio">'+aeroIcon('dbstudio')+'<span class="br-tile-t"><b>DB Studio</b><i>Query the portfolio data</i></span></button>'
+    +'<button class="br-tile" data-br-app="files">'+aeroIcon('files')+'<span class="br-tile-t"><b>This PC</b><i>Files · /home/anuj</i></span></button>';
+  const newest=(D.projects||[]).slice().sort((a,b)=>(b.id||0)-(a.id||0)).slice(0,2);
+  const os=D.opensource||{};
+  return '<div class="br-home"><div class="br-hero"><div class="br-greet">'+esc(greet)+', '+esc(first)+'</div>'
+    +'<div class="br-clock">'+esc(clock)+' · '+esc(date)+' · '+esc(D.profile.location||'')+'</div>'
+    +'<div class="br-search"><input id="br-home-q" placeholder="Search the web or type a URL..." aria-label="Search the web or type a URL"></div></div>'
+    +'<div class="br-tiles">'+tiles+'</div>'
+    +'<div class="br-feeds"><h3>Feeds &amp; Highlights</h3>'
+    +'<div class="br-feed"><b>Latest deploy — Repair 46 revised is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47535307795 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47535307795">Open run</button></div>'
+    +newest.map(p=>'<div class="br-feed"><b>Newest project: '+esc(p.name)+'</b><span>'+esc(p.tagline||'')+'</span>'+(p.githubUrl?'<button class="btn small ghost" data-bm="'+esc(p.githubUrl)+'">Open repo</button>':'<span class="muted">Private repo — no public link</span>')+'</div>').join('')
+    +'<div class="br-feed"><b>Open source</b><span>'+(os.opened||0)+' PRs opened · '+(os.merged||0)+' merged · goal '+(os.goalMerged||100)+' merged</span><button class="btn small ghost" data-br-app="opensource">Open PR board</button></div>'
+    +'</div><p class="muted">Local demo browser — pages open in a sandboxed frame. Sites that block embedding are auto-proxied through the Ciago proxy.</p>'
+    +'<p class="muted">Ciago Browser · Privately powered by CIAGO</p></div>';
 }
 function browserBlockedHTML(url, reason){
   let host=url; try{ host=new URL(url).hostname; }catch(e){}
@@ -3017,8 +3044,11 @@ function browserBlockedHTML(url, reason){
 }
 function bindBrowserPane(win, pane){
   pane.querySelectorAll('[data-bm]').forEach(x=>x.onclick=()=>browserNav(win, x.dataset.bm));
+  pane.querySelectorAll('[data-br-app]').forEach(x=>x.onclick=()=>{ const a=x.dataset.brApp; if(a==='dbstudio') openDBStudio(); else if(a==='files') openFiles('/home/anuj'); else if(a==='opensource') route('opensource'); });
+  const hq=pane.querySelector('#br-home-q');
+  if(hq) hq.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); browserNav(win, browserNavURL(hq.value)); } });
   pane.querySelectorAll('[data-br-retry]').forEach(x=>x.onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(t) browserNav(win, t.url, true); });
-  pane.querySelectorAll('[data-br-proxy]').forEach(x=>x.onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(t) browserNav(win, browserProxyURL(t.url)); });
+  pane.querySelectorAll('[data-br-proxy]').forEach(x=>x.onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(t) browserNav(win, browserProxyURL(t.url), false, true); });
 }
 /* Repair 40: HEAD-check the URL FIRST (the edge returns the real headers),
    following redirects client-side (up to 3 hops — each hop is re-validated by
@@ -3073,7 +3103,7 @@ function browserFillPane(win, tab){
   browserHeadCheck(url, 0).then(chk=>{
     if(settled) return;
     settled=true; clearTimeout(timer);
-    if(chk.blocked){ /* Repair 45: the proxy is the DEFAULT — a site that blocks framing (or cannot be verified) goes straight through the proxy; do not ask via the card. browserNavTab re-fills the pane for the proxy URL, which skips the HEAD check and frames it; the tab title stays the real hostname and the URL bar shows the proxy URL. */ hideProg(); browserNavTab(win, tab.id, browserProxyURL(url)); return; }
+    if(chk.blocked){ /* Repair 45: the proxy is the DEFAULT — a site that blocks framing (or cannot be verified) goes straight through the proxy; do not ask via the card. browserNavTab re-fills the pane for the proxy URL, which skips the HEAD check and frames it; the tab title stays the real hostname and the URL bar shows the proxy URL. */ hideProg(); browserNavTab(win, tab.id, browserProxyURL(url), false, true); return; }
     showFrame();
   }).catch(()=>{
     /* Repair 44: the check itself failed (no answer from the edge) — do not
@@ -3094,13 +3124,20 @@ function renderBrowser(win){
     const info=isHome?null:browserHostInfo(t.url);
     const ico=info?'<span class="br-ico" style="background:hsl('+info.hue+',70%,45%)">'+esc(info.letter)+'</span>':'';
     return '<button class="br-tab'+(t.id===BR.active?' on':'')+'" data-tab="'+t.id+'">'+ico+'<span class="br-tab-t">'+esc(browserTabTitle(t))+'</span>'+(BR.tabs.length>1?' <span data-close="'+t.id+'" title="Close tab">×</span>':'')+'</button>';
-  }).join('');
+  }).join('')+'<button class="btn small br-newtab" data-br="newtab" title="New tab">+</button>';
   tabsEl.querySelectorAll('[data-tab]').forEach(el=>el.onclick=e=>{
     const cl=e.target.closest('[data-close]');
     if(cl){ e.stopPropagation(); const id=+cl.dataset.close; const i=BR.tabs.findIndex(t=>t.id===id); if(i<0) return; const pane=bodyEl.querySelector('#br-pane-'+id); if(pane) pane.remove(); BR.tabs.splice(i,1); if(!BR.tabs.length){ BR.tabs=[{id:BR.next++,url:'home',title:'Home',hist:['home'],hi:0}]; } if(!BR.tabs.some(t=>t.id===BR.active)) BR.active=BR.tabs[BR.tabs.length-1].id; renderBrowser(win); return; }
     BR.active=+el.dataset.tab; renderBrowser(win);
   });
   const t=BR.tabs.find(x=>x.id===BR.active);
+  /* Repair 47: Back/Forward are disabled at the ends of the tab's history. */
+  const backBtn=b.querySelector('[data-br="back"]'), fwdBtn=b.querySelector('[data-br="fwd"]');
+  if(backBtn) backBtn.disabled=!(t&&t.hi>0);
+  if(fwdBtn) fwdBtn.disabled=!(t&&t.hi<t.hist.length-1);
+  const nt=tabsEl.querySelector('[data-br="newtab"]');
+  if(nt) nt.onclick=()=>browserNewTab(win);
+  browserSideRefresh(win);
   if(urlInp) urlInp.value=(t&&t.url!=='home')?t.url:'';
   bodyEl.querySelectorAll('.br-pane').forEach(p=>p.style.display='none');
   if(!t) return;
@@ -3110,17 +3147,22 @@ function renderBrowser(win){
   if(!pane.dataset.filled){ pane.dataset.filled='1'; browserFillPane(win, t); }
   else brProgress(win,false);
 }
-function browserNavTab(win, tabId, url, force){
+function browserNavTab(win, tabId, url, force, replace){
   const t=BR.tabs.find(x=>x.id===tabId); if(!t) return;
   BR.active=tabId;
   if(!force && t.url===url){ renderBrowser(win); return; }
   t.url=url; t.title=browserTabTitle(t);
-  t.hist=t.hist.slice(0,t.hi+1); t.hist.push(url); t.hi=t.hist.length-1;
+  /* Repair 47: replace overwrites the current entry instead of pushing.
+     The auto-proxy uses it: pushing the proxy URL as a NEW entry meant Back
+     stepped to the real URL, which re-proxied and re-pushed, so Back never
+     left the page (and Forward had nowhere to go). */
+  if(replace){ t.hist[t.hi]=url; }
+  else { t.hist=t.hist.slice(0,t.hi+1); t.hist.push(url); t.hi=t.hist.length-1; }
   const pane=win.querySelector('#br-pane-'+t.id);
   if(pane){ delete pane.dataset.filled; }
   renderBrowser(win);
 }
-function browserNav(win, url, force){ const t=BR.tabs.find(x=>x.id===BR.active); if(t) browserNavTab(win, t.id, url, force); }
+function browserNav(win, url, force, replace){ const t=BR.tabs.find(x=>x.id===BR.active); if(t) browserNavTab(win, t.id, url, force, replace); }
 function browserHist(win, dir){
   const t=BR.tabs.find(x=>x.id===BR.active); if(!t) return;
   const ni=t.hi+dir; if(ni<0||ni>=t.hist.length) return;
@@ -3136,19 +3178,32 @@ function openBrowser(){
   win._browserBuilt=true;
   const b=win.querySelector('.win-body');
   b.classList.add('br-body-wrap');
-  b.innerHTML='<div class="br-bar">'
+  b.innerHTML='<div class="br-layout">'
+    +'<aside class="br-side" id="br-side">'
+    +'<div class="br-side-sec"><h3><span class="br-side-ico">'+BR_STAR_SVG+'</span><span class="br-side-lbl">Favorites</span></h3><div id="br-favs"></div></div>'
+    +'<div class="br-side-sec"><h3><span class="br-side-ico">'+icon('clock')+'</span><span class="br-side-lbl">Recent History</span></h3><div id="br-hist"></div></div>'
+    +'<div class="br-side-sec"><h3><span class="br-side-ico">'+icon('file')+'</span><span class="br-side-lbl">Bookmark Manager</span></h3><div class="br-bmarks-list">'+BROWSER_BOOKMARKS.map(bm=>{ const info=browserHostInfo(bm[1]); return '<button class="br-side-it" data-bm="'+esc(bm[1])+'"><span class="br-ico" style="background:hsl('+info.hue+',70%,45%)">'+esc(info.letter)+'</span><span>'+esc(bm[0])+'</span></button>'; }).join('')+'</div></div>'
+    +'<div class="br-side-sec"><h3><span class="br-side-ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 21h16"/></svg></span><span class="br-side-lbl">System Downloads</span></h3><p class="muted">No downloads in this session. Files you download (Export CSV in DB Studio, the Resume PDF) go to your device\u2019s Downloads folder.</p></div>'
+    +'<div class="br-side-sec"><h3><span class="br-side-ico">'+icon('shield')+'</span><span class="br-side-lbl">Secure Hub</span></h3><p class="br-secure-on">Shield on</p><p class="muted">Framing check (HEAD) before every page · blocked sites auto-proxy · sandboxed frame (scripts + forms only, no same-origin). No blocked count is kept.</p></div>'
+    +'</aside>'
+    +'<div class="br-main">'
+    +'<div class="br-tabs" id="br-tabs"></div>'
+    +'<div class="br-bar">'
+    +'<button class="btn small" data-br="side" title="Toggle sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>'
     +'<button class="btn small" data-br="back" title="Back">\u2190</button>'
     +'<button class="btn small" data-br="fwd" title="Forward">\u2192</button>'
     +'<button class="btn small" data-br="reload" title="Reload">\u21bb</button>'
     +'<button class="btn small" data-br="home" title="Home">\u2302</button>'
-    +'<input id="br-url" placeholder="Search or type a URL…" aria-label="Address bar">'
+    +'<span class="br-lock" title="Connection">'+icon('lock')+'</span>'
+    +'<input id="br-url" placeholder="Search or type a URL\u2026" aria-label="Address bar">'
+    +'<button class="btn small br-star" data-br="star" title="Bookmark this page">'+BR_STAR_SVG+'</button>'
     +'<button class="btn small" data-br="go">Go</button>'
-    +'<button class="btn small" data-br="newtab" title="New tab">+</button>'
     +'</div>'
+    +'<div class="br-bmarks" id="br-bmarks">'+BROWSER_BOOKMARKS.map(bm=>{ const info=browserHostInfo(bm[1]); return '<button class="br-bmark" data-bm="'+esc(bm[1])+'"><span class="br-ico" style="background:hsl('+info.hue+',70%,45%)">'+esc(info.letter)+'</span>'+esc(bm[0])+'</button>'; }).join('')+'</div>'
     +'<div class="br-progress" id="br-progress" style="display:none"><i></i></div>'
-    +'<div class="br-tabs" id="br-tabs"></div>'
     +'<div class="br-body" id="br-body"></div>'
-    +'<p class="muted br-note">Local demo browser — not a full browser. Pages render in a sandboxed frame; sites that block embedding show a preview card.</p>';
+    +'<p class="muted br-note">Local demo browser — not a full browser. Pages render in a sandboxed frame; sites that block embedding are auto-proxied.</p>'
+    +'</div></div>';
   if(!BR.tabs.length){ BR.tabs=[{id:BR.next++,url:'home',title:'Home',hist:['home'],hi:0}]; BR.active=BR.tabs[0].id; }
   const urlInp=b.querySelector('#br-url');
   const go=()=>{ const u=browserNavURL(urlInp.value); browserNav(win,u); };
@@ -3158,7 +3213,14 @@ function openBrowser(){
   b.querySelector('[data-br="fwd"]').onclick=()=>browserHist(win,1);
   b.querySelector('[data-br="reload"]').onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(t) browserNav(win,t.url,true); };
   b.querySelector('[data-br="home"]').onclick=()=>browserNav(win,'home');
-  b.querySelector('[data-br="newtab"]').onclick=()=>browserNewTab(win);
+  b.querySelector('[data-br="side"]').onclick=()=>{
+    if(window.matchMedia('(max-width: 479px)').matches){ win.classList.toggle('br-side-open'); }
+    else { win.classList.toggle('br-side-collapsed'); }
+  };
+  b.querySelector('[data-br="star"]').onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(!t||t.url==='home'){ toast('Navigate to a page first, then tap the star to bookmark it.'); return; } const added=brFavToggle(t.url); browserSideRefresh(win); toast(added?'Bookmarked '+browserRealURL(t.url):'Removed bookmark.'); };
+  b.querySelectorAll('#br-bmarks [data-bm]').forEach(x=>x.onclick=()=>browserNav(win, x.dataset.bm));
+  const sideEl=b.querySelector('#br-side');
+  if(sideEl) sideEl.addEventListener('click',e=>{ const bm=e.target.closest('[data-bm]'); if(bm){ browserNav(win, bm.dataset.bm); if(win.classList.contains('br-side-open')) win.classList.remove('br-side-open'); } });
   /* Polish: Ctrl+L focuses the address bar, Ctrl+T opens a new tab — only
      while the Browser window is focused (focusedWin is the open window). */
   win.addEventListener('keydown',e=>{
@@ -3304,6 +3366,29 @@ function dbResultsHTML(r, ms, page){
     +slice.map(row=>'<tr>'+r.cols.map(c=>cell(c,row[c])).join('')+'</tr>').join('')+'</tbody></table>'
     +'<div class="db-pager"><button class="btn small ghost" data-db-page="prev"'+(p===0?' disabled':'')+'>Prev</button><span>Page '+(p+1)+' of '+pages+' (Show '+a+'-'+z+')</span><button class="btn small ghost" data-db-page="next"'+(p>=pages-1?' disabled':'')+'>Next</button></div>';
 }
+/* Repair 47: the little query-plan tree diagram (top-right in the
+   reference) - a small inline SVG built from the REAL parsed query: root =
+   SELECT, child = FROM <real table>, child = WHERE <real condition> if
+   present, child = LIMIT if present. Real labels only, no fictional node
+   names. */
+function dbPlanSVG(info){
+  if(!info||!info.ok) return '';
+  const kids=['FROM '+info.table];
+  if(info.where&&info.where!=='—') kids.push('WHERE '+info.where);
+  if(info.limit&&info.limit!=='—') kids.push('LIMIT '+info.limit);
+  const trunc=s=>s.length>32? s.slice(0,31)+'…' : s;
+  const rows=['SELECT'].concat(kids.map(trunc));
+  const W=230, rh=22, gap=12, top=6;
+  const H=top+rows.length*rh+(rows.length-1)*gap+6;
+  let out='<svg class="db-plan-svg" viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Query plan tree">';
+  rows.forEach((label,i)=>{
+    const y=top+i*(rh+gap), w=Math.min(210, label.length*6.2+18), x=(W-w)/2;
+    if(i>0){ const py=top+(i-1)*(rh+gap)+rh; out+='<line x1="115" y1="'+py+'" x2="115" y2="'+y+'" stroke="rgba(34,211,238,.55)" stroke-width="1.2"/>'; }
+    out+='<rect x="'+x.toFixed(1)+'" y="'+y+'" width="'+w.toFixed(1)+'" height="'+rh+'" rx="6" fill="rgba(34,211,238,'+(i===0?'.18':'.12')+')" stroke="#22d3ee"/>';
+    out+='<text x="115" y="'+(y+15)+'" text-anchor="middle" font-size="11"'+(i===0?' font-weight="700"':'')+' fill="#e5e7eb">'+esc(label)+'</text>';
+  });
+  return out+'</svg>';
+}
 /* Repair 46 revised: the connections tree — one honest local node
    (ciago_local, in-memory); Views / Functions have none in this demo. */
 function dbTreeHTML(){
@@ -3312,10 +3397,13 @@ function dbTreeHTML(){
     +'<div class="db-node"><span class="db-dot"></span> ciago_local (in-memory)</div>'
     +'<div class="db-node db-ind1">Databases</div>'
     +'<div class="db-node db-ind2">portfolio</div>'
-    +'<div class="db-node db-ind3">Tables</div>'
+    +'<div class="db-node db-ind3">Schemas</div>'
+    +'<div class="db-node db-ind4">public</div>'
+    +'<div class="db-node db-ind5">Tables</div>'
     +Object.entries(T).map(([t,def])=>'<button class="db-tbl" data-dbt="'+t+'" title="SELECT * FROM '+t+'">'+esc(t)+'<span class="db-count">'+def.rows.length+'</span></button>'+def.cols.map(c=>'<button class="db-col" data-dbc="'+t+'.'+c+'" title="Insert column '+c+'">'+esc(c)+'</button>').join('')).join('')
-    +'<div class="db-node db-ind3">Views</div><div class="db-node db-ind4 muted">— none in this local demo</div>'
-    +'<div class="db-node db-ind3">Functions</div><div class="db-node db-ind4 muted">— none in this local demo</div></div>';
+    +'<div class="db-node db-ind5">Views</div><div class="db-node db-ind6 muted">— none in this local demo</div>'
+    +'<div class="db-node db-ind5">Functions</div><div class="db-node db-ind6 muted">— none in this local demo</div>'
+    +'<div class="db-node db-ind5">Relational Views</div><div class="db-node db-ind6 muted">— none in this local demo</div></div>';
 }
 let dbPage=0, dbTermLines=[], dbCurrentTable='projects';
 function dbTermPush(line){
@@ -3326,10 +3414,11 @@ function openDBStudio(){
   const win=openWindow('dbstudio','DB Studio','');
   const b=win.querySelector('.win-body');
   b.classList.add('db-body-wrap');
-  b.innerHTML='<div class="db-wrap" data-mtab="editor"><aside class="db-side"><h3>Schema</h3>'
+  b.innerHTML='<div class="db-wrap" data-mtab="editor"><aside class="db-side">'
     +'<input class="db-tree-search" placeholder="Search schemas, tables, queries...">'
     +'<div id="db-schema" class="db-tree-body">'+dbTreeHTML()+'</div>'
-    +'<h3>History</h3><div id="db-hist" class="db-hist-list"></div></aside>'
+    +'<h3>History</h3><div id="db-hist" class="db-hist-list"></div>'
+    +'<div class="db-side-foot"><div class="db-side-icons"><button class="db-side-ico" data-db-side="sync" title="Sync Schema" aria-label="Sync Schema">'+icon('refresh')+'</button><button class="db-side-ico" data-db-side="new" title="New query" aria-label="New query">'+icon('file')+'</button><button class="db-side-ico" data-db-side="csv" title="Export CSV" aria-label="Export CSV">'+icon('grid')+'</button></div><div class="db-pill">In-memory · Real portfolio data</div></div></aside>'
     +'<div class="db-main">'
     +'<div class="db-mtabs"><button class="db-mtab on" data-db-mtab="editor">Query Editor</button><button class="db-mtab" data-db-mtab="tree">Tables &amp; Views</button><button class="db-mtab" data-db-mtab="schema">Schema Config</button><button class="db-mtab" data-db-mtab="logs">Console Logs</button></div>'
     +'<div class="db-tabs"><span class="db-qtab on">query.sql</span></div>'
@@ -3359,7 +3448,7 @@ function openDBStudio(){
   const renderPlan=(info, returned, ms)=>{
     const el=b.querySelector('#db-plan'); if(!el) return;
     if(!info.ok){ el.innerHTML='<h3>Query Plan &amp; Stats</h3><p><span class="err">'+esc(info.error)+'</span></p>'; return; }
-    el.innerHTML='<h3>Query Plan &amp; Stats</h3><table><tbody>'
+    el.innerHTML='<h3>Query Plan &amp; Stats</h3>'+dbPlanSVG(info)+'<table><tbody>'
       +'<tr><th>Table</th><td>'+esc(info.table)+'</td></tr>'
       +'<tr><th>Columns</th><td>'+esc(info.cols)+'</td></tr>'
       +'<tr><th>WHERE</th><td>'+esc(info.where)+'</td></tr>'
@@ -3406,6 +3495,12 @@ function openDBStudio(){
     out.innerHTML='<h3>Benchmark — local in-browser (200 runs of this query)</h3><p><b>'+r.ops.toLocaleString()+' ops/sec</b> · p50 '+r.p50.toFixed(3)+' ms · p95 '+r.p95.toFixed(3)+' ms · p99 '+r.p99.toFixed(3)+' ms · min '+r.min.toFixed(3)+' ms · max '+r.max.toFixed(3)+' ms</p><div class="db-hist">'+bins.map(n=>'<i style="height:'+Math.max(4,Math.round(n/mx*100))+'%" title="'+n+' runs"></i>').join('')+'</div><p class="muted">Measures this tab\u2019s JavaScript engine, not a server. Histogram: 8 bins from fastest to slowest run.</p>';
   };
   b.querySelector('#db-csv').onclick=()=>{ if(!lastRes||!lastRes.rows.length){ toast('No rows to export — run a query first.'); return; } dbDownloadCSV(lastRes); toast('Exported '+lastRes.rows.length+' row(s) as dbstudio-result.csv.'); };
+  b.querySelectorAll('[data-db-side]').forEach(x=>x.onclick=()=>{
+    const a=x.dataset.dbSide;
+    if(a==='sync'){ b.querySelectorAll('.db-tree-body').forEach(el=>{ el.innerHTML=dbTreeHTML(); }); toast('Schema synced from the in-memory tables.'); }
+    else if(a==='new'){ qBox.value=''; syncEditor(); qBox.focus(); }
+    else if(a==='csv'){ if(!lastRes||!lastRes.rows.length){ toast('No rows to export — run a query first.'); return; } dbDownloadCSV(lastRes); toast('Exported '+lastRes.rows.length+' row(s) as dbstudio-result.csv.'); }
+  });
   /* Delegated clicks: the body is re-rendered on every open, so drop the
      previous handler before binding the fresh one (same pattern as the
      tree/search handlers below). */
@@ -3452,25 +3547,102 @@ function phSelected(){
   return list.find(x=>x.slug===phSel)||list[0]||null;
 }
 function phLogPush(line){ phLog.push(line); if(phLog.length>40) phLog=phLog.slice(-40); }
+/* Repair 47: the Integrated Build Terminal is LIVE. It runs commands through
+   the same runCmd the Terminal app uses, in the selected project's folder.
+   The log is kept as plain-text lines in phLog (so it survives a re-render);
+   runCmd prints into a persistent detached element (phTermOut) and the live
+   <pre> shows its HTML. The hub terminal keeps its own cwd (phCwd); the
+   main Terminal's cwd is saved and restored around each command, and its
+   title is re-synced afterwards. */
+let phTermOut=null, phCwd='/home/anuj/projects', phCwdSlug=null;
+function phProjectDir(p){ return gitClones.includes(p.slug)? '/home/anuj/projects/'+p.slug : '/home/anuj/projects'; }
+function phEnsureCwd(p){ if(!p) return; if(phCwdSlug!==p.slug){ phCwd=phProjectDir(p); phCwdSlug=p.slug; } }
+function phTermPrompt(){ return 'anuj@ciago-os '+termPath(phCwd)+' $ '; }
+function phSyncTermLog(){
+  if(!phTermOut) return;
+  const lines=(phTermOut.textContent||'').split('\n');
+  if(lines.length&&lines[lines.length-1]==='') lines.pop();
+  phLog=lines.slice(-40);
+}
+function phExec(cmd){
+  const raw=(cmd||'').trim(); if(!raw) return;
+  if(typeof document==='undefined') return; /* node harness: no DOM */
+  if(!phTermOut) phTermOut=document.createElement('pre');
+  const first=raw.split(/\s+/)[0];
+  print(phTermOut, phTermPrompt()+esc(raw)+'\n');
+  if(first==='exit'){ print(phTermOut, 'exit — the Integrated Build Terminal stays open; close the Project Hub window to leave.\n'); }
+  else if(first==='btop'){ print(phTermOut, 'btop opens in the Terminal app — use Debug, or type btop in the Terminal.\n'); }
+  else {
+    const oldCwd=cwd; cwd=phCwd;
+    runCmd(phTermOut, raw);
+    phCwd=cwd; cwd=oldCwd;
+    if(typeof setTermTitle==='function') setTermTitle();
+  }
+  phSyncTermLog();
+  /* Async commands (curl, systemctl status, neofetch) print later into the
+     same detached element - pick up their output once, in place, without
+     rebuilding the input the user may be typing in. */
+  setTimeout(()=>{ phSyncTermLog(); const live=document.querySelector('.ph-term'); if(live) live.innerHTML=phTermOut.innerHTML; }, 900);
+}
+function phRefreshTermLive(){
+  if(typeof document==='undefined') return;
+  const live=document.querySelector('.ph-term');
+  if(live&&phTermOut) live.innerHTML=phTermOut.innerHTML;
+  else if(live) live.textContent=phLog.join('\n');
+  const pr=document.querySelector('.ph-term-prompt');
+  if(pr) pr.textContent=phTermPrompt();
+  const inp=document.querySelector('.ph-term-in');
+  if(inp) inp.focus();
+}
+function phBuildTool(p){
+  const s=(p.stack||[]).join(' ').toLowerCase();
+  if(/\bgo\b/.test(s)) return 'go build ./...';
+  if(/rust/.test(s)) return 'cargo build';
+  if(/python/.test(s)) return 'python -m build';
+  if(/react|next\.js|typescript|javascript|styled components|framer/.test(s)) return 'npm run build';
+  if(/java/.test(s)) return './gradlew build';
+  return '';
+}
+function phRunAction(p, action){
+  phEnsureCwd(p);
+  const dir=phProjectDir(p), cloned=gitClones.includes(p.slug);
+  if(action==='run'){
+    if(p.liveUrl) dbOpenUrlInBrowser(p.liveUrl);
+    phExec('cd '+dir+(cloned?' && git status && ls':' && ls'));
+    if(!p.liveUrl) phExec('echo '+p.slug+' has no live URL — the listing above is the real project state.');
+  } else if(action==='build'){
+    phExec('cd '+dir+' && git status && ls');
+    const tool=phBuildTool(p);
+    if(tool) phExec('echo build tool: '+tool+' — run it in your local terminal (this demo terminal has no npm/cargo/make)');
+    else phExec('echo no standard build tool detected for this stack — check the repo README for the build command');
+  } else if(action==='debug'){
+    openTerminal();
+    const out=document.querySelector('#term-out');
+    if(out){ print(out, kaliPromptHTML(cwd,termRoot)+'cd '+dir+'\n'); runCmd(out,'cd '+dir); out.scrollTop=out.scrollHeight; }
+    phExec('echo debug: opened the Terminal at '+dir+' — set breakpoints there');
+  }
+  phRefreshTermLive();
+}
 function phProjectHTML(p){
+  phEnsureCwd(p);
   const repo=p.githubUrl||null;
   const stack=(p.stack||[]).map(x=>'<span class="ph-chip">'+esc(x)+'</span>').join('');
-  const log=phLog.length? phLog.map(l=>esc(l)).join('\n') : 'No commands yet — Run, Build or Debug appends here.\nLocal demo — builds run in your Terminal, not here.';
+  const log=phLog.length? phLog.map(l=>esc(l)).join('\n') : 'Type a command below, or click Run, Build or Debug.';
   return '<h2 class="ph-title">Project: '+esc(p.name)+' <span class="ph-badge">'+esc(p.visibility||'—')+'</span></h2>'
     +'<p class="ph-tagline">'+esc(p.tagline||'')+'</p>'
     +'<p>'+esc(p.description||'')+'</p>'
     +'<div class="ph-chips">'+stack+'</div>'
-    +'<p class="ph-links">Live: '+(p.liveUrl?'<a href="#" data-ph-open="'+esc(p.liveUrl)+'">'+esc(p.liveUrl)+'</a>':'—')+' · Repo: '+(repo?'<a href="#" data-ph-open="'+esc(repo)+'">'+esc(repo)+'</a>':'—')+'</p>'
+    +'<p class="ph-links">Live: '+(p.liveUrl?'<a href="#" data-ph-open="'+esc(p.liveUrl)+'">'+esc(p.liveUrl)+'</a>':'—')+(repo?' · Repo: <a href="#" data-ph-open="'+esc(repo)+'">'+esc(repo)+'</a>':'')+'</p>'
     +'<div class="ph-actions"><button class="btn" data-ph-run="run">Run Project</button><button class="btn" data-ph-run="build">Build</button><button class="btn" data-ph-run="debug">Debug</button><button class="btn ghost" data-ph-act="vscode">Open in VS Code</button><button class="btn ghost" data-ph-act="termhere">Open in Terminal</button></div>'
-    +'<div class="ph-status"><div><span class="muted">Git:</span> '+(repo?'<a href="#" data-ph-open="'+esc(repo)+'">'+esc(repo)+'</a>':'— no public repo link')+'</div>'
+    +'<div class="ph-status"><div><span class="muted">Git:</span> '+(repo?'<a href="#" data-ph-open="'+esc(repo)+'">'+esc(repo)+'</a>':'—')+'</div>'
     +'<div><span class="muted">Last Build:</span> — <span class="muted">(local demo — no build history in this tab)</span></div>'
     +'<div><span class="muted">Port:</span> — <span class="muted">(local demo)</span></div>'
     +'<div><span class="muted">CPU / RAM:</span> — <span class="muted">(local demo — not measured per project)</span></div></div>'
     +'<div class="ph-grid"><div class="ph-card"><h3>Git Source Control</h3>'
-    +'<p>Remote: '+(repo?'<a href="#" data-ph-open="'+esc(repo)+'">'+esc(repo)+'</a>':'— no public repo link')+'</p>'
+    +'<p>Remote: '+(repo?'<a href="#" data-ph-open="'+esc(repo)+'">'+esc(repo)+'</a>':'—')+'</p>'
     +'<p class="muted">Commit history lives in the repository — open it to see the real commits.</p>'
     +(repo?'<p><button class="btn small" data-ph-open="'+esc(repo)+'">Open repository</button></p>':'')
-    +'</div><div class="ph-card"><h3>Integrated Build Terminal</h3><pre class="ph-term">'+log+'\nanuj@ciago-os ~/projects/'+esc(p.slug)+' $ _</pre></div></div>'
+    +'</div><div class="ph-card"><h3>Integrated Build Terminal</h3><pre class="ph-term">'+log+'</pre><div class="ph-term-line"><span class="ph-term-prompt">'+esc(phTermPrompt())+'</span><input class="ph-term-in" placeholder="Type a command — try: ls" aria-label="Integrated Build Terminal input" autocomplete="off" spellcheck="false"></div><p class="muted">Live terminal — commands run through the same runner as the Terminal app (ls, cd, git status, pwd, cat).</p></div></div>'
     +'<div class="ph-card"><h3>Project Assets &amp; Quick Access</h3><div class="ph-assets">'
     +'<button class="ph-asset" data-ph-asset="/home/anuj/projects">'+esc(p.slug)+'.md</button>'
     +'<button class="ph-asset" data-ph-asset="/home/anuj/projects/'+esc(p.slug)+'">README.md</button>'
@@ -3483,14 +3655,14 @@ function phPackagesHTML(){
 function phGitHTML(){
   return '<h2 class="ph-title">Git &amp; Repos</h2><p class="muted">Real repository and live links for all projects. Osier is private on GitLab and campus-meet has no public repo — both show —, never an invented link.</p>'
     +'<table class="ph-table"><thead><tr><th>Project</th><th>Repository</th><th>Live</th></tr></thead><tbody>'
-    +phProjects().map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+(p.githubUrl?'<a href="#" data-ph-open="'+esc(p.githubUrl)+'">'+esc(p.githubUrl)+'</a>':'— no public repo link')+'</td><td>'+(p.liveUrl?'<a href="#" data-ph-open="'+esc(p.liveUrl)+'">'+esc(p.liveUrl)+'</a>':'—')+'</td></tr>').join('')
+    +phProjects().map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+(p.githubUrl?'<a href="#" data-ph-open="'+esc(p.githubUrl)+'">'+esc(p.githubUrl)+'</a>':'—')+'</td><td>'+(p.liveUrl?'<a href="#" data-ph-open="'+esc(p.liveUrl)+'">'+esc(p.liveUrl)+'</a>':'—')+'</td></tr>').join('')
     +'</tbody></table>';
 }
 function phCicdHTML(){
   return '<h2 class="ph-title">CI/CD Actions</h2><p class="muted">The real deploy pipeline that ships this site — nothing here is simulated.</p>'
     +'<div class="ph-card"><b>Deploy Ciago OS to Cloudflare Workers</b><p>GitHub Actions · AnujTiwari-SRE/my-portfolio</p>'
-    +'<p>Last known deploy: <b>Repair 45</b> · run <b>47530768825</b> · <b>success</b></p>'
-    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47530768825">Open run 47530768825 in the Browser</button></p></div>';
+    +'<p>Last known deploy: <b>Repair 46 revised</b> · run <b>47535307795</b> · <b>success</b></p>'
+    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47535307795">Open run 47535307795 in the Browser</button></p></div>';
 }
 /* Pure render of the whole hub body for a given state — openProjectHub wires
    events around it, and the Node runtime check calls it directly. */
@@ -3536,6 +3708,10 @@ function openProjectHub(tab){
       const f=phFilter.toLowerCase();
       b.querySelectorAll('[data-ph-proj]').forEach(el=>{ el.style.display=(!f||el.textContent.toLowerCase().includes(f))?'':'none'; });
     };
+    const tin=b.querySelector('.ph-term-in');
+    if(tin) tin.onkeydown=(e)=>{
+      if(e.key==='Enter'){ const cmd=tin.value; tin.value=''; const p=phSelected(); if(p) phEnsureCwd(p); phExec(cmd); phRefreshTermLive(); }
+    };
   };
   b._phRender=render;
   if(!b.dataset.phBound){
@@ -3545,7 +3721,7 @@ function openProjectHub(tab){
       const pr=e.target.closest('[data-ph-proj]'); if(pr){ phSel=pr.dataset.phProj; b._phRender(); return; }
       const op=e.target.closest('[data-ph-open]'); if(op){ e.preventDefault(); dbOpenUrlInBrowser(op.dataset.phOpen); return; }
       const as=e.target.closest('[data-ph-asset]'); if(as){ openFiles(as.dataset.phAsset); return; }
-      const rn=e.target.closest('[data-ph-run]'); if(rn){ const p=phSelected(); if(p){ phLogPush('anuj@ciago-os ~/projects/'+p.slug+' $ '+rn.dataset.phRun+' '+p.slug+'\nLocal demo — builds run in your Terminal, not here.'); b._phRender(); } return; }
+      const rn=e.target.closest('[data-ph-run]'); if(rn){ const p=phSelected(); if(p) phRunAction(p, rn.dataset.phRun); return; }
       const ac=e.target.closest('[data-ph-act]'); if(ac){ const a=ac.dataset.phAct;
         if(a==='new'){ toast('Projects are defined in data/projects.json — add one there and redeploy.'); }
         else if(a==='import'){ openTerminal(); toast('Type git clone <repo> in the Terminal to import a repository.'); }

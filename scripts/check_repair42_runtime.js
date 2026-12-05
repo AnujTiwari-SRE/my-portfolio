@@ -11,6 +11,8 @@ const wk = fs.readFileSync('scripts/kv-worker.js', 'utf8');
 
 /* ================= 1. Proxy URL helpers (client) ================= */
 global.location = { origin: 'https://ciago-os.anuj-7af.workers.dev' };
+/* Repair 46: browserProxyURL now guards via browserIsOwnOrigin — eval it first. */
+eval(js.slice(js.indexOf('function browserIsOwnOrigin'), js.indexOf('function browserProxyURL')));
 const clientSrc = js.slice(js.indexOf('function browserProxyURL'), js.indexOf('function browserHostInfo'));
 eval(clientSrc);
 ok(browserProxyURL('https://github.com/AnujTiwari-SRE') === 'https://ciago-os.anuj-7af.workers.dev/api/os/proxy?url=https%3A%2F%2Fgithub.com%2FAnujTiwari-SRE', 'proxy URL builder encodes the target');
@@ -63,6 +65,10 @@ const fetch = async (u, o) => {
   if (u === 'https://file.example/doc.pdf') return new Response('%PDF-1.4', { status: 200, headers: { 'content-type': 'application/pdf' } });
   return new Response('not found', { status: 404, headers: { 'content-type': 'text/html' } });
 };
+/* Repair 45: handleProxy now renders errors via proxyErrPage (defined just
+   before handleProxy in the worker) — eval it too. */
+eval(wk.slice(wk.indexOf('function proxyErrPage'), wk.indexOf('async function handleProxy')));
+eval(wk.slice(wk.indexOf('const PROXY_SHIM = '), wk.indexOf('function proxyErrPage')).replace('const PROXY_SHIM = ', 'global.PROXY_SHIM = '));
 const proxySrc = wk.slice(wk.indexOf('async function handleProxy'), wk.indexOf('async function handleApiOs'));
 eval(proxySrc);
 const mkReq = (method, target) => ({

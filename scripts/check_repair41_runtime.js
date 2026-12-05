@@ -10,7 +10,7 @@ const js = fs.readFileSync('js/app.js', 'utf8');
 /* --- source-level: the hooks are in place --- */
 ok(js.includes('function edgeOverlapSync(){'), 'edgeOverlapSync exists');
 ok(js.includes('function edgeSync(){ edgeHide(edgeDockOpen || edgeOverlap); }'), 'edgeSync hides the bump on dock-open OR overlap');
-ok(js.includes("function updateTaskbar(){ syncDockDots(); if(window._edgeOverlapSync) window._edgeOverlapSync(); }"), 'updateTaskbar re-checks overlap on visibility changes');
+ok(js.includes("function updateTaskbar(){ renderTaskbarApps(); syncDockDots(); if(window._edgeOverlapSync) window._edgeOverlapSync(); }"), 'updateTaskbar re-checks overlap on visibility changes');
 ok(js.includes("window._edgeOverlapSync=edgeOverlapSync;"), 'the sync is exposed to the window lifecycle');
 ok(!js.includes('edgeHide(open);'), 'the old dock-only hide call is gone (replaced by edgeSync)');
 
@@ -20,7 +20,9 @@ ok(!js.includes('edgeHide(open);'), 'the old dock-only hide call is gone (replac
 const fnStart = js.indexOf('    function edgeOverlapSync(){');
 const fnEnd = js.indexOf('    function edgeSync()', fnStart);
 const fnText = js.slice(fnStart, fnEnd).trim();
-let edgeCy = 400; // bump centre (viewport 800px tall)
+let edgeCy = 400; // (Repair 47: unused now — the sliver strip is fixed at
+// x 0-8, y 16..innerHeight-16, not centred on the pointer)
+global.innerHeight = 800; // viewport 800px tall, so the strip spans y 16..784
 let edgeOverlap = false;
 let edgeHidden = false;
 let edgeHitCalls = [];
@@ -53,12 +55,12 @@ edgeOverlap = false;
 const closing = rect(0, 0, 1920, 1020); closing.classList = { contains: (c) => c === 'closing' };
 global.windows = { files: closing };
 ok(runSync() === false, 'closing window: bump visible');
-// 7. A window just right of the bump strip (x starts at 64) does not overlap.
+// 7. A window just right of the sliver strip (x starts at 8) does not overlap.
 edgeOverlap = false;
-global.windows = { notes: rect(64, 0, 900, 800) };
-ok(runSync() === false, 'window starting exactly at x=64 (just right of the strip): bump visible');
-// 8. A window above the bump strip (ends at y=250, strip starts at 250) does not overlap.
+global.windows = { notes: rect(8, 0, 900, 800) };
+ok(runSync() === false, 'window starting exactly at x=8 (just right of the strip): sliver visible');
+// 8. A window above the sliver strip (ends at y=16, strip starts at 16) does not overlap.
 edgeOverlap = false;
-global.windows = { notes: rect(0, 0, 800, 250) };
-ok(runSync() === false, 'window ending exactly at the strip top (y=250): bump visible');
+global.windows = { notes: rect(0, 0, 800, 16) };
+ok(runSync() === false, 'window ending exactly at the strip top (y=16): sliver visible');
 console.log('\nAll Repair 41 runtime checks passed (' + pass + ' checks).');

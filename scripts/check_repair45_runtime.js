@@ -11,7 +11,7 @@ const js = fs.readFileSync('js/app.js', 'utf8');
 const wk = fs.readFileSync('scripts/kv-worker.js', 'utf8');
 
 /* --- source-level: the pieces are in place --- */
-ok(js.includes('browserNavTab(win, tab.id, browserProxyURL(url))'), 'blocked sites auto-proxy to the proxy URL');
+ok(js.includes('browserNavTab(win, tab.id, browserProxyURL(url), false, true)'), 'blocked sites auto-proxy to the proxy URL (replace, so Back works — Repair 47)');
 ok(!js.includes('BR.tabs[BR.active]'), 'no handler indexes tabs by id (the dead-button bug is gone)');
 ok(wk.includes('if (r.status < 200 || r.status > 599)'), 'the worker guards upstream statuses outside 200-599');
 ok(wk.includes('function proxyErrPage(reason, realUrl, status)'), 'the HTML error-page helper exists');
@@ -78,6 +78,8 @@ const mkUrl = (target) => new URL('https://ciago-os.anuj-7af.workers.dev/api/os/
 global.location = { origin: 'https://ciago-os.anuj-7af.workers.dev' };
 const escStart = js.indexOf('const esc = ') + 'const esc = '.length;
 const esc = eval(js.slice(escStart, js.indexOf('\n', escStart)));
+/* Repair 46: browserProxyURL now guards via browserIsOwnOrigin — eval it first. */
+eval(js.slice(js.indexOf('function browserIsOwnOrigin'), js.indexOf('function browserProxyURL')));
 eval(js.slice(js.indexOf('function browserProxyURL'), js.indexOf('function browserHostInfo')));
 /* Eval the browser helpers WITHOUT js/app.js's own `let BR` (it sits between
    browserHostInfo and browserBlockedHTML). If the eval declared BR, the

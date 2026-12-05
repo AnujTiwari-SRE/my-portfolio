@@ -72,12 +72,12 @@ describe('profile.json', () => {
 describe('projects.json — 10 projects', () => {
   const EXPECTED = [
     { slug: 'campus-meet', liveUrl: 'https://campusmeet.mycloud.works', githubUrl: null },
-    { slug: 'linux-perf-doctor', githubUrl: 'https://github.com/AnujTiwari-Student/linux-perf-doctor' },
+    { slug: 'linux-perf-doctor', githubUrl: 'https://gitlab.com/ciago-technologies-group/linux-perf-doctor' },
     { slug: 'local-ci', githubUrl: 'https://github.com/Ciago-Technologies/local-ci' },
     { slug: 'elitesand', githubUrl: 'https://github.com/Ciago-Technologies/elitesand' },
     { slug: 'covestack-cloud', githubUrl: 'https://github.com/Ciago-Technologies/covestack-cloud' },
     { slug: 'skills', githubUrl: 'https://github.com/ciago-labs/skills' },
-    { slug: 'shopping-app', githubUrl: 'https://github.com/AnujTiwari-Student/Shopping-App' },
+    { slug: 'shopping-app', liveUrl: 'https://shopify-shopping-app-react.netlify.app/', githubUrl: null },
     { slug: 'contribution-city', githubUrl: 'https://github.com/AnujTiwari-Student/contribution-city' },
     { slug: 'osier', githubUrl: null },
     { slug: 'wexra', githubUrl: 'https://gitlab.com/ciago-technologies-group/wexra' },
@@ -111,12 +111,16 @@ describe('projects.json — 10 projects', () => {
     // campus-meet is private, so it links to the live site, not GitHub.
     assert.equal(bySlug['campus-meet'].githubUrl, null);
     assert.equal(bySlug['campus-meet'].liveUrl, 'https://campusmeet.mycloud.works');
-    // Every public project must have a GitHub or GitLab URL.
+    // shopping-app is live-only (user, 2026-12-05): no repo link.
+    assert.equal(bySlug['shopping-app'].githubUrl, null);
+    assert.equal(bySlug['shopping-app'].liveUrl, 'https://shopify-shopping-app-react.netlify.app/');
+    // Every public project must have a GitHub/GitLab URL or a live URL
+    // (shopping-app is live-only, so a live URL alone is enough).
     for (const p of projects) {
       if (p.visibility === 'public') {
         assert.ok(
-          typeof p.githubUrl === 'string' && (p.githubUrl.startsWith('https://github.com/') || p.githubUrl.startsWith('https://gitlab.com/')),
-          `${p.slug}: public project needs a github.com or gitlab.com URL`,
+          (typeof p.githubUrl === 'string' && (p.githubUrl.startsWith('https://github.com/') || p.githubUrl.startsWith('https://gitlab.com/'))) || typeof p.liveUrl === 'string',
+          `${p.slug}: public project needs a github.com/gitlab.com URL or a live URL`,
         );
       }
     }
@@ -1750,12 +1754,14 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
     assert.ok(html.includes('id="task-start"'), 'Start is the leftmost taskbar item');
     // Repair 17 added the island's tablet sizing at 1199px; the OLD 1199px rule this
     // test guards was the taskbar LABEL breakpoint. It is gone: the 1199px
-    // breakpoints left are the island's and Repair 46 revised's (Project Hub /
-    // DB Studio responsive layout), and no 1199px rule touches the taskbar.
+    // breakpoints left are the island's, Repair 46 revised's (Project Hub /
+    // DB Studio responsive layout) and Repair 47's (the browser icon rail),
+    // and no 1199px rule touches the taskbar.
     const m1199 = css.split('max-width:1199px');
-    assert.equal(m1199.length - 1, 2, 'exactly two 1199px breakpoints remain (island + Repair 46 revised)');
+    assert.equal(m1199.length - 1, 3, 'exactly three 1199px breakpoints remain (island + Repair 46 revised + Repair 47 browser rail)');
     assert.ok(m1199[1].includes('#dyn-island'), 'the first 1199px breakpoint is the island tablet sizing, not a taskbar label rule');
     assert.ok(m1199[2].includes('.db-side{display:none}'), 'the second 1199px breakpoint is the Repair 46 revised responsive layout');
+    assert.ok(m1199[3].includes('.br-side{width:56px;'), 'the third 1199px breakpoint is the Repair 47 browser icon rail');
   });
 });
 
@@ -2405,7 +2411,7 @@ describe('Repair round 7 (user, 2026-12-03 20:54 IST): dock polish, Start menu, 
   test('dock: visible handle, capped magnification, roomier items', () => {
     const css = read('css/styles.css'); const js = read('js/app.js'); const html = read('index.html');
     assert.ok(css.includes('translate(calc(-100% - 8px),-50%)'), 'the collapsed dock hides the panel and leaves the 32px tab visible (Repair 13)');
-    assert.ok(html.includes('id="sd-edge"') && html.includes('id="sd-edge-hit"') && css.includes('#sd-edge{'), 'a real bump element (not a pseudo-element) marks the hidden dock (Repair 34: liquid edge bump)');
+    assert.ok(html.includes('id="sd-edge"') && html.includes('id="sd-edge-hit"') && css.includes('#sd-edge{'), 'a real sliver element (not a pseudo-element) marks the hidden dock (Repair 47: 8px sliver)');
     assert.ok(css.includes('#side-dock::after'), 'an invisible hover catcher makes the thin edge easy to hit');
     assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'magnification is capped at 1.28x so a hovered icon cannot cover its neighbours');
     assert.ok(css.includes('#side-dock-items{display:flex;flex-direction:column;gap:4px'), 'dock rows are spaced 4px apart (Repair 13)');
@@ -2459,10 +2465,10 @@ describe('Repair round 7 (user, 2026-12-03 20:54 IST): dock polish, Start menu, 
 describe('Repair round 7b (user, 2026-12-03 21:21 IST): visible dock handle, terminal command chaining', () => {
   test('dock handle is a real element above the glass panel', () => {
     const html = read('index.html'); const css = read('css/styles.css');
-    assert.ok(html.includes('id="sd-edge"') && html.includes('id="sd-edge-hit"'), 'the bump svg and its hit area exist in the markup (Repair 34)');
-    assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%'), 'the bump sits on the left edge of the screen, full height (Repair 34)');
+    assert.ok(html.includes('id="sd-edge"') && html.includes('id="sd-edge-hit"'), 'the sliver and its hit area exist in the markup (Repair 47)');
+    assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px'), 'the sliver sits on the left edge of the screen, full height (Repair 47)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'the loud gradient border is gone — the handle is a minimal glass pill (Repair 11)');
-    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:260px'), 'the bump hit area is a 46x260 grab target on the left edge (Repair 34)');
+    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px'), 'the sliver hit area is a 24px-wide full-height strip on the left edge (Repair 47)');
     assert.ok(css.includes('z-index:2'), 'the handle paints above the panel');
     assert.ok(!css.includes('#side-dock::before'), 'the invisible ::before tab is gone');
   });
@@ -2525,11 +2531,11 @@ describe('Repair round 8 (user, 2026-12-03 21:53 IST): GNOME/Fedora window anima
   });
   test('dock redesign: frosted-glass handle with a thin accent line and a chevron that flips', () => {
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
-    assert.ok(html.includes('<svg id="sd-edge"'), 'the opener is one svg drawing the bump fill + gradient line + chevron, not a text character (Repair 34)');
+    assert.ok(html.includes('<div id="sd-edge"'), 'the opener is an 8px sliver div, not a text character (Repair 47)');
     assert.ok(!html.includes('aria-hidden="true">›</div>'), 'the old text-chevron handle is gone');
-    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:260px'), 'the bump hit area is a 46x260 grab target on the left edge (Repair 34)');
+    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px'), 'the sliver hit area is a 24px-wide full-height strip on the left edge (Repair 47)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'no gradient border on the handle any more');
-    assert.ok(css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'the bump glows in the Ciago accent cyan, not copper (Repair 34)');
+    assert.ok(!css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'the sliver has no glow (Repair 47) — the accent cyan is only the gradient and the focus ring');
     assert.ok(!css.includes('@keyframes dockGlow'), 'the old dockGlow keyframe is gone');
     assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}') && css.includes('#side-dock.open ~ #sd-edge-hit{pointer-events:none}'), 'the bump hides (and its hit area disables) when the dock is open (Repair 34)');
     assert.ok(css.includes('#side-dock-panel{') && html.includes('id="side-dock-panel"'), 'the dock is a floating glass card (Repair 11)');
@@ -2620,9 +2626,9 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
     const html = read('index.html'); const css = read('css/styles.css');
     assert.ok(css.includes('translate(calc(-100% - 8px),-50%)'), 'the collapsed dock shows the 32px tab (Repair 13)');
     assert.ok(!css.includes('#side-dock-handle') && !html.includes('side-dock-handle'), 'the old handle is gone entirely (Repair 34: liquid edge bump replaces it)');
-    assert.ok(html.includes('id="sdEdgeGrad"') && html.includes('id="sd-edge-fill"') && html.includes('id="sd-edge-line"') && html.includes('url(#sdEdgeGrad)'), 'the opener is a liquid edge bump with a translucent fill and a cyan->violet gradient line (Repair 34)');
-    assert.ok(html.includes('id="sd-edge-cv"') && html.includes("M-3.5 -8L4.5 0L-3.5 8"), 'the bump has a chevron (>) in our cyan, no circles (Repair 34)');
-    assert.ok(html.includes('<path id="sd-edge-cv" fill="none" stroke="#22d3ee"'), 'the chevron is a single chevron in our cyan #22d3ee (Repair 34)');
+    assert.ok(css.includes('background:linear-gradient(180deg,#22d3ee,#8b5cf6)') && !html.includes('id="sdEdgeGrad"') && !html.includes('id="sd-edge-fill"') && !html.includes('id="sd-edge-line"'), 'the opener is an 8px sliver in our cyan->violet gradient, no svg bump (Repair 47)');
+    assert.ok(!html.includes('id="sd-edge-cv"'), 'the sliver has no chevron and no grip line (Repair 47)');
+    assert.ok(!html.includes('sd-grip') && !css.includes('sd-grip'), 'no grip element anywhere (Repair 47)');
     assert.ok(!css.includes('animation:dockGlow'), 'no breathing glow any more');
     assert.ok(css.includes('inset 0 1px 0 rgba(255,255,255,.1)'), 'the open panel has a soft top highlight');
     // Repair 28: the opener ::before is back as the 1px gradient border (asserted above) — the old solid 2px accent line it replaced is gone, so the "no ::before" check no longer applies.
@@ -2688,7 +2694,7 @@ describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGP
     assert.ok(css.includes('.sd-item{position:relative;background:transparent;border:0;padding:9px 12px 9px 10px;cursor:pointer;display:flex;align-items:center;gap:14px'), 'items are rows (icon + name + type), not bare icons');
     assert.ok(js.includes('function sdTypeLabel(name, isDir)'), 'each row shows a file type (Folder, PDF document, Markdown, Text file…)');
     assert.ok(js.includes("sq.addEventListener('input'"), 'typing in the search filters the rows');
-    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:260px'), 'the bump hit area is a 46x260 grab target on the left edge (Repair 34)');
+    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px'), 'the sliver hit area is a 24px-wide full-height strip on the left edge (Repair 47)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box') && !css.includes('@keyframes dockGlow'), 'no gradient border, no breathing glow');
     assert.ok(!js.includes('<div class="sd-cap">Applications</div>'), 'the old Applications caption is gone (the header replaces it)');
     assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'the RocketDock magnification is kept (same idea, modern look)');
@@ -2923,7 +2929,7 @@ describe('Repair round 13 (user, 2026-12-04 11:52 IST): new dock layout, widgets
     assert.ok(!css.includes('#ff8a4c') && !css.includes('#ff9a5c') && !js.includes('#ff8a4c') && !js.includes('#ff9a5c'), 'no copper anywhere — the demo\'s #ff8a4c / #ff9a5c are not used');
     assert.ok(css.includes('background:rgba(35,38,51,.78)') && css.includes('backdrop-filter:blur(24px) saturate(1.4)'), 'the dock glass is the Ciago Aero glass');
     assert.ok(css.includes('.sd-item.sel::before') && css.includes('background:var(--accent)'), 'the selected row keeps its accent left bar, in the Ciago accent');
-    assert.ok(css.includes('rgba(34,211,238,.65)') && css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'the search focus ring and the bump glow use the accent cyan (Repair 34)');
+    assert.ok(css.includes('rgba(34,211,238,.65)') && !css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'the search focus ring uses the accent cyan; the sliver has no glow (Repair 47)');
     assert.ok(!css.includes('"Sora"') && !js.includes('fonts.googleapis.com/css2?family=Sora'), 'the demo\'s Sora font is not used — the existing Adwaita Sans stays');
   });
   test("dock icons are the existing PNG packs, not the demo's inline SVG tiles", () => {
@@ -3711,9 +3717,9 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     });
     test('the dock opener is refactored — translucent, gradient border, cyan, roomier', ()=>{
       const html = read('index.html');
-      assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%') && css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:260px'), 'the opener is the full-height edge svg with a 46x260 hit area (Repair 34)');
-      assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%;pointer-events:none;overflow:visible;z-index:39;filter:drop-shadow(0 0 8px rgba(34,211,238,.3));transition:opacity .3s}'), 'the bump is translucent with a cyan glow, pointer-events none (Repair 34)');
-      assert.ok(html.includes('<stop offset="0" stop-color="#22d3ee"/>') && html.includes('<stop offset="1" stop-color="#8b5cf6"/>') && html.includes('fill="rgba(35,38,51,.78)"'), 'the bump gradient is our cyan->violet and the fill is our dark glass (Repair 34)');
+      assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px') && css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px'), 'the opener is the 8px sliver with a 24px hit area (Repair 47)');
+      assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:calc(100vh - 32px'), 'the sliver is an 8px gradient strip, pointer-events none (Repair 47)');
+      assert.ok(css.includes('background:linear-gradient(180deg,#22d3ee,#8b5cf6)'), 'the sliver gradient is our cyan->violet (Repair 47)');
       assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}') && css.includes('#side-dock.open ~ #sd-edge-hit{pointer-events:none}'), 'the bump hides when the dock is open (Repair 34)');
       assert.ok(css.includes('#side-dock-panel{position:relative;width:332px;'), 'the dock panel itself is untouched (only the opener changed)');
       assert.ok(css.includes('.sd-item{position:relative;background:transparent;border:0;padding:9px 12px 9px 10px;'), 'the dock rows are untouched');
@@ -3900,36 +3906,39 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     });
   });
 
-  // ------------------------------------------------ Repair round 34 (2026-12-04)
-  describe('Repair round 34: liquid edge bump opener (from the user\'s Sidebar Dock demo, in our colours)', ()=>{
+  // ------------------------------------------------ Repair round 34 (2026-12-04) — the liquid
+  // edge bump was REPLACED by the 8px sliver in Repair 47 (2026-12-05).
+  describe('Repair round 34 + Repair 47: the dock opener (liquid bump replaced by the 8px sliver)', ()=>{
     const js = read('js/app.js');
     const css = read('css/styles.css');
     const html = read('index.html');
-    test('the bump markup is the demo\'s opener, in our colours', ()=>{
-      assert.ok(html.includes('<svg id="sd-edge"'), 'the bump svg exists');
-      assert.ok(html.includes('id="sd-edge-fill"') && html.includes('fill="rgba(35,38,51,.78)"'), 'the fill is our dark glass rgba(35,38,51,.78), not the demo\'s rgba(12,9,26,.85)');
-      assert.ok(html.includes('id="sdEdgeGrad"') && html.includes('<stop offset="0" stop-color="#22d3ee"/>') && html.includes('<stop offset="1" stop-color="#8b5cf6"/>'), 'the gradient line is our cyan #22d3ee -> violet #8b5cf6 (two stops), not the demo\'s three-stop #00e5ff->#b46bff->#00e5ff');
-      assert.ok(html.includes('id="sd-edge-line"') && html.includes('stroke="url(#sdEdgeGrad)"'), 'the line uses our gradient');
-      assert.ok(html.includes('id="sd-edge-cv"') && html.includes('stroke="#22d3ee"') && html.includes('M-3.5 -8L4.5 0L-3.5 8'), 'the chevron is a > in our cyan #22d3ee, not the demo\'s #00e5ff');
-      assert.ok(html.includes('<div id="sd-edge-hit" role="button" tabindex="0" aria-label="Open dock"></div>'), 'the invisible hit area exists and is a button');
+    test('the sliver markup is a plain div, in our gradient (Repair 47)', ()=>{
+      assert.ok(html.includes('<div id="sd-edge" aria-hidden="true"></div>'), 'the opener is a div, not an svg');
+      assert.ok(!html.includes('<svg id="sd-edge"') && !html.includes('id="sdEdgeGrad"') && !html.includes('id="sd-edge-fill"') && !html.includes('id="sd-edge-line"') && !html.includes('id="sd-edge-cv"'), 'no svg bump, no gradient def, no fill/line/chevron elements');
       assert.ok(!html.includes('rgba(12,9,26') && !html.includes('#00e5ff') && !html.includes('#b46bff'), 'none of the demo\'s colours appear anywhere in the markup');
       assert.ok(!html.includes('linear-gradient(180deg,#1a0b3a'), 'the demo\'s purple-pink page background is not copied');
+      assert.ok(html.includes('<div id="sd-edge-hit" role="button" tabindex="0" aria-label="Open dock"></div>'), 'the invisible hit area exists and is a button');
     });
-    test('the bump styles hide it when the dock is open', ()=>{
-      assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%;pointer-events:none;overflow:visible;z-index:39;filter:drop-shadow(0 0 8px rgba(34,211,238,.3));transition:opacity .3s}'), 'the bump is fixed on the left edge, full height, with a cyan glow');
-      assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}'), 'the bump fades out when the dock is open');
-      assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:260px;z-index:41;cursor:grab;touch-action:none}'), 'the hit area is a 46x260 grab target');
+    test('the sliver styles hide it when the dock is open (Repair 47)', ()=>{
+      assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:calc(100vh - 32px'), 'the sliver is fixed on the left edge, 8px wide, full height');
+      assert.ok(css.includes('background:linear-gradient(180deg,#22d3ee,#8b5cf6)'), 'the sliver gradient is our cyan #22d3ee -> violet #8b5cf6');
+      assert.ok(!css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'the sliver has no glow');
+      assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}'), 'the sliver fades out when the dock is open');
+      assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px'), 'the hit area is a 24px-wide full-height strip');
       assert.ok(css.includes('#side-dock.open ~ #sd-edge-hit{pointer-events:none}'), 'the hit area disables when the dock is open');
       assert.ok(!css.includes('#side-dock-handle') && !css.includes('sd-breathe') && !css.includes('sd-nudge'), 'the old handle rules and its breathe/nudge keyframes are gone');
     });
-    test('the bump spring physics is the demo\'s, wired to our dock', ()=>{
-      assert.ok(js.includes('const EDGE_REST=32, EDGE_HOVER=44, EDGE_ARM=55;'), 'REST 32, HOVER 44, ARM 55 — the NEW demo\'s constants (Repair 37)');
-      assert.ok(js.includes('function edgeDraw()') && js.includes('function edgeTick(t)') && js.includes('function edgeKick()') && js.includes('function edgeHide(v)'), 'draw/tick/kick/hide are present');
-      assert.ok(js.includes('edgeDockOpen=open; edgeSync();'), 'dockSetOpen hides/shows the bump from every open/close path (via edgeSync, which also hides it on overlap — Repair 41)');
-      assert.ok(js.includes("edgeHit.addEventListener('pointerenter'") && js.includes("edgeHit.addEventListener('pointerdown'") && js.includes("edgeHit.addEventListener('pointermove'") && js.includes("edgeHit.addEventListener('pointerup'"), 'the hit area has pointerenter/down/move/up handlers');
-      assert.ok(js.includes('if(edgeMoved<5||dx>=EDGE_ARM)'), 'a tap (moved<5) or a drag past ARM opens the dock');
-      assert.ok(js.includes('const edgeReduced=window.matchMedia(\'(prefers-reduced-motion: reduce)\').matches;'), 'reduced motion skips the spring loop');
-      assert.ok(js.includes('edgeDraw(); edgeKick();'), 'the bump is drawn once at startup');
+    test('the sliver has no spring physics and no drag — hover/click opens the dock (Repair 47)', ()=>{
+      assert.ok(!js.includes('const EDGE_REST=32, EDGE_HOVER=44, EDGE_ARM=55;'), 'the spring constants are gone');
+      assert.ok(!js.includes('function edgeDraw()') && !js.includes('function edgeTick(t)') && !js.includes('function edgeKick()') && !js.includes('edgeDrag'), 'no draw/tick/kick/drag — no animation loop, no per-frame work');
+      assert.ok(js.includes('function edgeHide(v){ if(edgeEl) edgeEl.style.opacity='), 'edgeHide sets the sliver opacity directly');
+      assert.ok(js.includes('function edgeOverlapSync(){'), 'the overlap sync is kept (Repair 41 behaviour)');
+      assert.ok(js.includes('const bx1=8, by0=16, by1=innerHeight-16;'), 'the overlap strip is the sliver geometry: x 0-8, y 16..innerHeight-16');
+      assert.ok(js.includes('edgeDockOpen=open; edgeSync();'), 'dockSetOpen hides/shows the sliver from every open/close path (via edgeSync, which also hides it on overlap — Repair 41)');
+      assert.ok(js.includes("edgeHit.addEventListener('pointerenter',()=>{ dockOpenNow(); });"), 'hover on the sliver still opens the dock');
+      assert.ok(js.includes("edgeHit.addEventListener('click',()=>{ dockOpenNow(); });"), 'a click on the sliver opens the dock too');
+      assert.ok(!js.includes("edgeHit.addEventListener('pointerdown'") && !js.includes("edgeHit.addEventListener('pointermove'"), 'no drag handlers on the hit area');
+      assert.ok(js.includes('edgeOverlapSync();'), 'the sliver is synced once at startup');
     });
     test('the pin button lives in the panel header and toggles the pinned class', ()=>{
       assert.ok(html.includes('id="sd-pin"') && html.includes('class="sd-pin"'), 'the pin button exists');
@@ -4070,26 +4079,22 @@ describe('Repair round 37: lag (all screens) + island toast overlap + new-demo o
     assert.ok(css.includes('#toasts{position:fixed;top:64px'), 'the CSS default toast top (64px desktop) is unchanged');
     assert.ok(!js.includes('ISL_ACT[ISL_CUR].h+12') || js.includes('positionToasts'), 'the island heights and padding are untouched by the toast fix');
   });
-  test('Part C: the opener is the NEW demo curve (cosine polyline + skew), smaller chevron, REST 32 / HOVER 44', ()=>{
-    assert.ok(js.includes('const EDGE_REST=32, EDGE_HOVER=44, EDGE_ARM=55;'), 'REST 32, HOVER 44, ARM 55 — the new demo constants');
-    assert.ok(js.includes('H=150+d*.9'), 'the bump is taller (H=150+d*.9, the new demo)');
-    assert.ok(js.includes('Math.max(-.3,Math.min(.3,edgeVy/1500))'), 'the skew comes from vertical velocity (the new demo liquid tilt)');
-    assert.ok(js.includes('N=44') && js.includes('Math.cos(Math.PI*w)'), 'the curve is a 44-segment cosine polyline, not the old cubic Bezier');
-    assert.ok(!js.includes('H=100+d*.5'), 'the old Bezier height is gone');
-    assert.ok(js.includes("const armed=edgeDrag&&edgeD>=EDGE_REST+30, s=.7+d/110+(armed?.15:0);"), 'the chevron scale base is 0.7 (a little smaller than the demo 0.9, as the user asked twice)');
-    assert.ok(js.includes("edgeHit.style.transform='translateY('+(edgeCy-130)+'px)'"), 'the hit area is 260px tall (cy-130)');
-    assert.ok(js.includes('edgeCyt=Math.min(Math.max(e.clientY,170),innerHeight-170);'), 'the drag clamp is [170, innerHeight-170]');
-    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:260px'), 'the hit-area CSS is 260px tall');
-    assert.ok(html.includes('fill="rgba(35,38,51,.78)"') && html.includes('stop-color="#22d3ee"') && html.includes('stop-color="#8b5cf6"'), 'our colours, not the demo purple-pink palette');
+  test('Part C: the opener is the 8px sliver (Repair 47 replaces the NEW demo curve)', ()=>{
+    assert.ok(!js.includes('const EDGE_REST=32, EDGE_HOVER=44, EDGE_ARM=55;'), 'the spring constants are gone');
+    assert.ok(!js.includes('H=150+d*.9') && !js.includes('N=44') && !js.includes('Math.cos(Math.PI*w)'), 'no cosine polyline, no skew, no drag clamp');
+    assert.ok(!js.includes('edgeCyt') && !js.includes('edgeCy') && !js.includes('edgeHov'), 'no pointer-Y tracking state');
+    assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:calc(100vh - 32px'), 'the sliver is 8px wide, full height, in our gradient');
+    assert.ok(css.includes('background:linear-gradient(180deg,#22d3ee,#8b5cf6)'), 'our colours, not the demo purple-pink palette');
     assert.ok(!html.includes('rgba(12,9,26') && !html.includes('#00e5ff') && !html.includes('#b46bff'), 'no demo colours in the markup');
+    assert.ok(!css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'no glow on the sliver');
   });
   test('Part C: on coarse pointers the dock stays open until tapped elsewhere (no auto-close)', ()=>{
     assert.ok(js.includes("const dockScheduleClose=()=>{ if(window.matchMedia('(pointer: coarse)').matches) return;"), 'dockScheduleClose returns early on coarse pointers');
-    assert.ok(js.includes("document.addEventListener('pointerdown',e=>{ if(!sd.classList.contains('open')) return; if(sd.contains(e.target)||(edgeHit&&edgeHit.contains(e.target))) return; if(!dockBusy()) dockSetOpen(false); });"), 'a tap outside the dock (and outside the bump) closes it');
+    assert.ok(js.includes("document.addEventListener('pointerdown',e=>{ if(!sd.classList.contains('open')) return; if(sd.contains(e.target)||(edgeHit&&edgeHit.contains(e.target))) return; if(!dockBusy()) dockSetOpen(false); });"), 'a tap outside the dock (and outside the sliver) closes it');
     assert.ok(js.includes("document.addEventListener('keydown',e=>{ if(e.key!=='Escape'||!sd.classList.contains('open')) return;"), 'Escape closes the dock');
     assert.ok(js.includes("if(e.target&&e.target.id==='sd-search') return;"), 'Escape while typing in the dock search does not close the dock');
-    assert.ok(js.includes("edgeHit.addEventListener('pointerenter',()=>{ edgeHov=true; dockOpenNow(); edgeKick(); });"), 'hover on the bump still opens the dock');
-    assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}'), 'the bump still hides when the dock is open');
+    assert.ok(js.includes("edgeHit.addEventListener('pointerenter',()=>{ dockOpenNow(); });"), 'hover on the sliver still opens the dock');
+    assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}'), 'the sliver still hides when the dock is open');
   });
   test('Part D: the Action Center never touches the top; only the notification list scrolls', ()=>{
     assert.ok(css.includes('max-height:calc(100vh - 92px)'), 'the panel max-height leaves a 24px top gap (68px bottom + 24px top)');
@@ -4285,7 +4290,8 @@ describe('Step 5 — Browser, DB Studio, CoveStack, PDF viewer', () => {
       assert.ok(js.includes(`['${label}','${id}'`), `AG_APPS missing ${label}`);
       assert.ok(js.includes(`if(id==='${id}') return open`), `route missing ${id}`);
     }
-    assert.ok(js.includes("browser:'search',dbstudio:'chart',projecthub:'code',pdfviewer:'doc'"), 'the four apps use existing icon glyphs (search/chart/code/doc)');
+    assert.ok(js.includes("browser:'search',dbstudio:'chart',projecthub:'hub',pdfviewer:'doc'"), 'the four apps use existing icon glyphs (search/chart/hub/doc) — the hub is a custom inline SVG, not the generic code glyph');
+    assert.ok(js.includes("browser:'icons/ciago-os-logo.png'"), 'the browser icon is the Ciago logo, the same asset as the OS launcher');
     assert.ok(js.includes("browser:['#38BDF8','#0369A1']"), 'browser gradient exists');
     assert.ok(js.includes('function openBrowser(') && js.includes('function openDBStudio(') && js.includes('function openCoveStack(') && js.includes('function openPDFViewer('), 'all four open functions exist');
   });
@@ -4367,7 +4373,7 @@ describe('Repair 40 — Step 5 follow-ups: PDF jumps, Browser framing race, mobi
     const fillFn = js.slice(js.indexOf('function browserFillPane'), js.indexOf('function renderBrowser'));
     assert.ok(!fillFn.includes('if(done) return;') && !fillFn.includes('let done=false'), 'the done-flag race that suppressed the preview card is gone from browserFillPane');
     assert.ok(js.includes("pane.innerHTML='<p class=\"muted\">Loading '+esc(browserRealURL(url))+'…</p>';"), 'the pane shows Loading until the HEAD verdict (the real URL, so a proxied tab shows the site, not the proxy URL)');
-    assert.ok(js.includes("browserNavTab(win, tab.id, browserProxyURL(url))"), 'a blocked site is auto-proxied (Repair 45: the proxy is the default, no card, no asking)');
+    assert.ok(js.includes("browserNavTab(win, tab.id, browserProxyURL(url), false, true)"), 'a blocked site is auto-proxied (Repair 45: the proxy is the default, no card, no asking)');
     assert.ok(js.includes("pane.innerHTML='<iframe sandbox=\"allow-scripts allow-forms\" src=\"'+esc(url)+'\""), 'a framable site gets the iframe only after the check');
   });
   test('Browser toolbar wraps on narrow screens so the URL bar fits', () => {
@@ -4393,7 +4399,7 @@ describe('Repair 41 — side-dock edge bump hides when an app overlaps it', () =
     assert.ok(js.includes("el._maxAnim=null; if(window._edgeOverlapSync) window._edgeOverlapSync(); };"), 'the maximize animation end re-checks');
     assert.ok(js.includes("if(el._wob){ el._wob.dragging=false; } if(window._edgeOverlapSync) window._edgeOverlapSync(); });"), 'drag end re-checks');
     assert.ok(js.includes("document.removeEventListener('pointerup',up); if(window._edgeOverlapSync) window._edgeOverlapSync(); };"), 'resize end re-checks');
-    assert.ok(js.includes("addEventListener('resize',()=>{ edgeCyt=edgeMid(); edgeKick(); edgeOverlapSync(); });"), 'viewport resize re-checks');
+    assert.ok(js.includes("addEventListener('resize',()=>{ edgeOverlapSync(); });"), 'viewport resize re-checks');
   });
 });
 
@@ -4485,7 +4491,7 @@ describe('Repair 42 — Browser proxy + taskbar right-click menu', () => {
     assert.ok(js.includes('data-br-proxy="1">Open via Ciago Proxy</button>'), 'the preview card has an "Open via Ciago Proxy" button');
     assert.ok(js.includes('Proxy mode renders the page; login and features that call the site'), 'the card carries the honest proxy note');
     assert.ok(js.includes('Open Externally</a>') && js.includes('data-br-retry="1">Try again</button>'), '"Open Externally" and "Try again" are kept');
-    assert.ok(js.includes("browserNav(win, browserProxyURL(t.url))"), 'the proxy button navigates the tab to the proxy URL');
+    assert.ok(js.includes("browserNav(win, browserProxyURL(t.url), false, true)"), 'the proxy button navigates the tab to the proxy URL');
     assert.ok(js.includes("return origin+'/api/os/proxy?url='+encodeURIComponent(url);"), 'the proxy URL builder encodes the target');
     assert.ok(js.includes("if(u.pathname==='/api/os/proxy')"), 'the real URL is recovered from a proxy URL');
     assert.ok(js.includes('try{ return new URL(browserRealURL(t.url)).hostname; }catch(e){ return t.url; }'), 'the tab title is the REAL hostname while proxied');
@@ -4645,7 +4651,7 @@ describe('Repair 45 — the Ciago proxy is the DEFAULT (no card, no asking)', ()
   const thenFn = fillFn.slice(fillFn.indexOf('.then(chk=>{'), fillFn.indexOf('}).catch(()=>{'));
   const catchFn = fillFn.slice(fillFn.indexOf('}).catch(()=>{'));
   test('a blocked site is auto-proxied — the tab navigates to the proxy URL, no card', () => {
-    assert.ok(thenFn.includes('browserNavTab(win, tab.id, browserProxyURL(url))'), 'a blocked site navigates the tab straight to the proxy URL');
+    assert.ok(thenFn.includes('browserNavTab(win, tab.id, browserProxyURL(url), false, true)'), 'a blocked site navigates the tab straight to the proxy URL');
     assert.ok(!thenFn.includes('browserBlockedHTML'), 'the blocked path never renders the preview card');
     assert.ok(thenFn.includes('hideProg();'), 'the progress bar is hidden before navigating');
     assert.ok(thenFn.includes('showFrame();'), 'a framable site still frames directly');
@@ -4701,7 +4707,7 @@ describe('Repair 45 — the Ciago proxy is the DEFAULT (no card, no asking)', ()
     assert.ok(!js.includes('BR.tabs[BR.active]'), 'no handler indexes the tabs array by the tab id anywhere');
     const bind = js.slice(js.indexOf('function bindBrowserPane'), js.indexOf('/* Repair 40:'));
     assert.ok(bind.includes("pane.querySelectorAll('[data-br-retry]').forEach(x=>x.onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(t) browserNav(win, t.url, true); });"), 'Try again resolves the active tab by id');
-    assert.ok(bind.includes("pane.querySelectorAll('[data-br-proxy]').forEach(x=>x.onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(t) browserNav(win, browserProxyURL(t.url)); });"), 'Open via Ciago Proxy resolves the active tab by id');
+    assert.ok(bind.includes("pane.querySelectorAll('[data-br-proxy]').forEach(x=>x.onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(t) browserNav(win, browserProxyURL(t.url), false, true); });"), 'Open via Ciago Proxy resolves the active tab by id');
   });
 });
 
@@ -4721,7 +4727,7 @@ describe('Repair 46 — the site\'s own origin is never proxied', () => {
     assert.ok(skip !== -1 && own !== -1, 'both the proxy skip and the own-origin frame exist');
     assert.ok(own > skip, 'the own-origin check runs after the proxy-URL skip');
     assert.ok(own < fillFn.indexOf('browserHeadCheck(url, 0)'), 'the own-origin check runs BEFORE the HEAD check');
-    assert.ok(fillFn.indexOf('browserHeadCheck(url, 0)') < fillFn.indexOf('browserNavTab(win, tab.id, browserProxyURL(url))'), 'the HEAD check and auto-proxy still follow for external sites');
+    assert.ok(fillFn.indexOf('browserHeadCheck(url, 0)') < fillFn.indexOf('browserNavTab(win, tab.id, browserProxyURL(url), false, true)'), 'the HEAD check and auto-proxy still follow for external sites');
   });
   test('browserProxyURL never builds a proxy URL for a same-origin target', () => {
     const fn = js.slice(js.indexOf('function browserProxyURL'), js.indexOf('function browserRealURL'));
@@ -4745,7 +4751,7 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     const fillFn = js.slice(js.indexOf('function browserFillPane'), js.indexOf('function renderBrowser'));
     const own = fillFn.indexOf('if(browserIsOwnOrigin(url)){ showFrame(); return; }');
     assert.ok(own !== -1 && own < fillFn.indexOf('browserHeadCheck(url, 0)'), 'own-origin frames before the HEAD check');
-    assert.ok(fillFn.indexOf('browserHeadCheck(url, 0)') < fillFn.indexOf('browserNavTab(win, tab.id, browserProxyURL(url))'), 'external blocked still auto-proxies after the HEAD check');
+    assert.ok(fillFn.indexOf('browserHeadCheck(url, 0)') < fillFn.indexOf('browserNavTab(win, tab.id, browserProxyURL(url), false, true)'), 'external blocked still auto-proxies after the HEAD check');
     assert.ok(js.includes('if(browserIsOwnOrigin(url)) return url;'), 'browserProxyURL still guards own-origin targets');
     const wk = read('scripts/kv-worker.js');
     assert.ok(wk.includes('if (pageUrl.hostname === url.hostname) return proxyErrPage('), 'the worker still refuses its own hostname');
@@ -4754,8 +4760,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
   test('Project Hub is registered as app id projecthub (route, gradient, glyph)', () => {
     assert.ok(js.includes("['Project Hub','projecthub','projecthub']"), 'AG_APPS lists Project Hub as projecthub');
     assert.ok(js.includes("if(id==='projecthub') return openProjectHub();"), 'route opens the Project Hub');
-    assert.ok(js.includes("projecthub:['#22D3EE','#0E7490']"), 'the hub keeps the CoveStack cyan gradient');
-    assert.ok(js.includes("projecthub:'code'"), 'the hub reuses the existing code glyph');
+    assert.ok(js.includes("projecthub:['#22D3EE','#8B5CF6']"), 'the hub uses the Ciago gradient (cyan -> violet), not the old CoveStack cyan');
+    assert.ok(js.includes("projecthub:'hub'"), 'the hub uses the custom hub glyph');
+    assert.ok(js.includes("'hub':'<svg"), 'the hub glyph is a custom inline SVG (central node + spokes)');
     assert.ok(js.includes('function openProjectHub('), 'openProjectHub exists');
     assert.ok(!js.includes("['CoveStack','covestack','covestack']"), 'the old CoveStack app registration is gone');
     assert.ok(js.includes('function openProjectHub(tab)'), 'openProjectHub takes an optional starting tab');
@@ -4784,8 +4791,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes("Project: '+esc(p.name)+'"), 'the section title is that project\'s real name');
     assert.ok(js.includes("esc(p.visibility||'—')"), 'the visibility badge comes from real data');
     assert.ok(js.includes('data-ph-run='), 'Run / Build / Debug buttons exist');
-    assert.ok(js.includes('Local demo — builds run in your Terminal, not here.'), 'Run/Build/Debug append the honest note, never a fake result');
-    assert.ok(js.includes('— no public repo link'), 'projects without a repo show —, never an invented link');
+    assert.ok(!js.includes('Local demo — builds run in your Terminal, not here.'), 'the dead Local demo note is gone — Run/Build/Debug do real work now');
+    assert.ok(js.includes('class="ph-term-in"') && js.includes('phExec('), 'the Integrated Build Terminal is a live input wired to runCmd');
+    assert.ok(!js.includes('— no public repo link'), 'the no-repo note is gone — projects without a repo show only the Live link (no Repo button, no note)');
     assert.ok(js.includes('Last Build:</span> —'), 'Last Build shows — (no invented build time)');
     assert.ok(js.includes('Port:</span> —'), 'Port shows — (no invented port)');
     assert.ok(js.includes('CPU / RAM:</span> —'), 'CPU/RAM show — (no invented metrics)');
@@ -4811,9 +4819,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47530768825'), 'CI/CD names the real last deploy run (Repair 45)');
+    assert.ok(js.includes('47535307795'), 'CI/CD names the real last deploy run (Repair 46 revised)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47530768825'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47535307795'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -4895,5 +4903,102 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(css.includes('.ph-proj-sel{display:block}'), 'the phone dropdown shows at phone width');
     assert.ok(css.includes('.ph-side{display:none}'), 'the Project Hub sidebar hides on phones');
     assert.ok(css.includes('.db-side{display:none}'), 'the DB Studio tree hides on tablets');
+  });
+});
+
+describe('Repair 47 — Project Hub terminal, DB Studio sidebar + graph, browser redesign, 8px dock sliver', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const html = read('index.html');
+  const projects = readJson('data/projects.json');
+  const bySlug = Object.fromEntries(projects.map((p) => [p.slug, p]));
+
+  test('1. the Project Hub terminal is live: an input wired to runCmd, Run/Build/Debug do real work', () => {
+    assert.ok(js.includes('function phExec(cmd)'), 'phExec runs a command through runCmd');
+    assert.ok(js.includes('runCmd(phTermOut, raw)'), 'the integrated terminal uses the same runner as the Terminal app');
+    assert.ok(js.includes('class="ph-term-in"'), 'there is a live input line in the terminal card');
+    assert.ok(js.includes('phTermPrompt()'), 'the prompt shows the project folder (anuj@ciago-os ~/projects/<slug> $)');
+    assert.ok(js.includes('function phRunAction(p, action)'), 'Run/Build/Debug go through one real action');
+    assert.ok(js.includes("dbOpenUrlInBrowser(p.liveUrl)"), 'Run opens the live URL in the Ciago Browser when the project has one');
+    assert.ok(js.includes("phExec('cd '+dir"), 'Run/Build cd to the real project folder and show its real state');
+    assert.ok(js.includes('function phBuildTool(p)'), 'Build names the real build tool for the project stack');
+    assert.ok(js.includes('run it in your local terminal'), 'Build is honest about what the demo terminal cannot do');
+    assert.ok(js.includes('openTerminal()'), 'Debug opens the real Terminal app at the project folder');
+    assert.ok(!js.includes('Local demo — builds run in your Terminal, not here.'), 'the dead note is gone');
+    assert.ok(!js.includes('anuj@ciago-os ~/projects/'), 'no dead prompt text remains');
+  });
+
+  test('2. linux-perf-doctor links to GitLab, and the Projects app labels it GitLab', () => {
+    assert.equal(bySlug['linux-perf-doctor'].githubUrl, 'https://gitlab.com/ciago-technologies-group/linux-perf-doctor');
+    assert.ok(js.includes("(p.githubUrl.indexOf('gitlab.com')>=0?'GitLab':'GitHub')"), 'the repo button label follows the host (GitLab for GitLab URLs)');
+  });
+
+  test('3. the DB Studio sidebar matches the image layout with real data, and the plan panel has a real SVG tree', () => {
+    assert.ok(js.includes('Search schemas, tables, queries...'), 'the search box is first, with the image placeholder');
+    assert.ok(js.includes('Connections'), 'the Connections section exists');
+    assert.ok(js.includes('db-ind5') && js.includes('db-ind6'), 'the tree has the deeper indents (Tables / Views / Functions / Relational Views)');
+    assert.ok(js.includes('Relational Views'), 'Relational Views is in the tree');
+    assert.ok(js.includes('class="db-side-foot"') && js.includes('class="db-pill"'), 'the bottom icon buttons and the pill exist');
+    assert.ok(js.includes('In-memory · Real portfolio data'), 'the pill is honest about the local demo');
+    assert.ok(js.includes('function dbPlanSVG(info)'), 'the query-plan SVG builder exists');
+    assert.ok(js.includes('dbPlanSVG(info)'), 'the plan panel renders the SVG tree');
+    assert.ok(js.includes('no server cost model'), 'the Cost analysis text is kept (real row count + exec ms)');
+    assert.ok(css.includes('.db-side{width:200px;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden;padding:12px;border-right:1px solid var(--border);background:rgba(35,38,51,.72)}'), 'the sidebar background is translucent dark glass');
+    const r47 = css.slice(css.indexOf('Repair 47 - Browser Aero layout'));
+    assert.ok(!r47.includes('backdrop-filter'), 'the new Repair 47 CSS has no backdrop-filter blur');
+    assert.ok(!r47.includes('@keyframes'), 'the new Repair 47 CSS adds no animations');
+  });
+
+  test('4. the Project Hub has a custom hub icon in the Ciago gradient', () => {
+    assert.ok(js.includes("projecthub:'hub'"), 'AG_APPS uses the hub glyph');
+    assert.ok(js.includes("'hub':'<svg"), 'the hub mark is a custom inline SVG (central node + spokes)');
+    assert.ok(js.includes("projecthub:['#22D3EE','#8B5CF6']"), 'the hub gradient is the Ciago gradient');
+    assert.ok(!js.includes("projecthub:'code'"), 'the generic code glyph is gone from the hub');
+  });
+
+  test('5. campus-meet and shopping-app have live links only (no repo link in data or UI)', () => {
+    assert.equal(bySlug['campus-meet'].githubUrl, null);
+    assert.equal(bySlug['campus-meet'].liveUrl, 'https://campusmeet.mycloud.works');
+    assert.equal(bySlug['shopping-app'].githubUrl, null);
+    assert.equal(bySlug['shopping-app'].liveUrl, 'https://shopify-shopping-app-react.netlify.app/');
+    assert.ok(!js.includes('— no public repo link'), 'the UI never shows a no-repo note');
+    assert.ok(js.includes("(repo?' · Repo:"), 'the Project Hub links line only shows a Repo link when a repo exists');
+  });
+
+  test('6. browser Back/Forward step through a tab history and disable at the ends', () => {
+    assert.ok(js.includes('function browserNavTab(win, tabId, url, force, replace)'), 'browserNavTab takes a replace flag');
+    assert.ok(js.includes('t.hist[t.hi]=url;'), 'a replace navigation overwrites the current history entry instead of pushing');
+    assert.ok(js.includes('browserNavTab(win, tab.id, browserProxyURL(url), false, true)'), 'the auto-proxy replaces the entry, so Back lands on the real URL');
+    assert.ok(js.includes('function browserHist(win, dir)'), 'browserHist steps the history index');
+    assert.ok(js.includes('backBtn.disabled=!(t&&t.hi>0)'), 'Back disables at the first entry');
+    assert.ok(js.includes('fwdBtn.disabled=!(t&&t.hi<t.hist.length-1)'), 'Forward disables at the last entry');
+  });
+
+  test('7. the browser has the Aero layout (sidebar, tab bar, bookmarks bar, start page) and the Ciago logo icon', () => {
+    assert.ok(js.includes("['Ciago Browser','browser','browser']"), 'the name stays Ciago Browser');
+    assert.ok(js.includes("browser:'icons/ciago-os-logo.png'"), 'the browser icon is the Ciago logo (same asset as the OS launcher)');
+    assert.ok(js.includes('id="br-side"') && js.includes('Favorites') && js.includes('Recent History') && js.includes('Bookmark Manager') && js.includes('System Downloads') && js.includes('Secure Hub'), 'the left sidebar has all five sections');
+    assert.ok(js.includes('Shield on') && js.includes('No blocked count is kept'), 'Secure Hub shows the real state with no invented blocked count');
+    assert.ok(js.includes('id="br-bmarks"'), 'the bookmarks bar exists');
+    assert.ok(js.includes('class="br-greet"') && js.includes('Good evening') && js.includes('Good morning'), 'the start page greets by the real time of day');
+    assert.ok(js.includes('id="br-home-q"'), 'the start page has a search bar');
+    assert.ok(js.includes('Feeds &amp; Highlights'), 'the start page has a Feeds & Highlights panel');
+    assert.ok(js.includes('data-br="side"') && js.includes('br-side-collapsed') && js.includes('br-side-open'), 'the sidebar collapses to a rail on tablet and an overlay on phones');
+    assert.ok(css.includes('.br-layout{display:flex;flex:1;min-height:0;position:relative}'), 'the browser layout styles exist');
+    assert.ok(css.includes('.br-side{width:220px'), 'the sidebar is 220px on desktop');
+    assert.ok(js.includes('Local demo browser'), 'the browser is still labelled as a local demo');
+  });
+
+  test('8. the dock opener is an 8px sliver in our gradient, no glow, no grip, and it hides on overlap', () => {
+    assert.ok(html.includes('<div id="sd-edge" aria-hidden="true"></div>'), 'the opener is a plain div');
+    assert.ok(!html.includes('<svg id="sd-edge"'), 'the svg bump is gone');
+    assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px'), 'the sliver is 8px wide, full height');
+    assert.ok(css.includes('background:linear-gradient(180deg,#22d3ee,#8b5cf6)'), 'the sliver gradient is ours (cyan -> violet)');
+    assert.ok(!css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'no glow on the sliver');
+    assert.ok(!html.includes('sd-grip') && !css.includes('sd-grip'), 'no grip line');
+    assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}'), 'the sliver hides when the dock is open');
+    assert.ok(js.includes('const bx1=8, by0=16, by1=innerHeight-16;'), 'the overlap strip matches the sliver geometry');
+    assert.ok(js.includes("edgeHit.addEventListener('pointerenter',()=>{ dockOpenNow(); });"), 'hover opens the dock, exactly like before');
+    assert.ok(js.includes('function edgeOverlapSync(){') && js.includes('function edgeSync(){ edgeHide(edgeDockOpen || edgeOverlap); }'), 'the Repair 41 hide rules are kept');
   });
 });
