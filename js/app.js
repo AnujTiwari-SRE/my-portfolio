@@ -820,6 +820,17 @@ function renderSideDock(){
 }
 function iconMenuEl(){ return document.getElementById('icon-menu'); }
 function hideIconMenu(){ const m=iconMenuEl(); if(m) m.classList.remove('open'); const sd=document.getElementById('side-dock'); if(sd) sd.classList.remove('menu-open'); /* Repair 11f: show the dock again when the menu closes */ }
+/* Repair 43: one shared placer for every #icon-menu opener. It runs AFTER
+   innerHTML is set and the open class is added (so the menu is visible and
+   measurable) and uses the menu's REAL size — the old hardcoded 220px clamp
+   pushed a 2-item (~100px) taskbar menu ~120px too high when right-clicking
+   at the bottom of the screen. */
+function placeIconMenu(x, y){
+  const m=iconMenuEl(); if(!m) return;
+  const mw=m.offsetWidth||220, mh=m.offsetHeight||120;
+  m.style.left=Math.min(Math.max(x, 8), innerWidth-mw-8)+'px';
+  m.style.top=Math.min(Math.max(y, 8), innerHeight-mh-8)+'px';
+}
 function openIconMenu(path, x, y){
   const m=iconMenuEl(); if(!m) return;
   const sd=document.getElementById('side-dock'); if(sd) sd.classList.add('menu-open'); /* Repair 11f/11g: hide the dock handle while the menu is open (11g: only the handle — the panel and search box stay, so the user can type while the menu is open) */
@@ -831,7 +842,7 @@ function openIconMenu(path, x, y){
   if(isTrash) items+='<button data-a="empty">'+icon('trash')+' Empty Trash</button>';
   else items+='<button data-a="trash">'+icon('trash')+' Move to Trash</button>';
   m.innerHTML=items; m.classList.add('open');
-  m.style.left=Math.min(x, innerWidth-240)+'px'; m.style.top=Math.min(y, innerHeight-220)+'px';
+  placeIconMenu(x, y);
   m.querySelectorAll('button').forEach(b=>b.onclick=()=>{ hideIconMenu(); iconMenuAction(b.dataset.a, path); });
 }
 function iconMenuAction(a, path){
@@ -1636,7 +1647,7 @@ function openTaskbarMenu(appId, x, y){
   else items+='<button data-a="pin">'+icon('grid')+' Pin to taskbar</button>';
   if(hasWin) items+='<button data-a="close">'+icon('trash')+' Close window</button>';
   m.innerHTML=items; m.classList.add('open');
-  m.style.left=Math.min(x, innerWidth-240)+'px'; m.style.top=Math.min(y, innerHeight-220)+'px';
+  placeIconMenu(x, y);
   m.querySelectorAll('button').forEach(b=>b.onclick=()=>{ hideIconMenu(); taskbarMenuAction(b.dataset.a, appId); });
 }
 function taskbarMenuAction(a, appId){
@@ -1658,12 +1669,43 @@ function buildDock(){
     e.preventDefault(); /* right-clicking ChatGPT/Widgets shows no menu (and no browser menu) */
     openTaskbarMenu(b.dataset.open, e.clientX, e.clientY);
   });
+  /* Repair 43: one delegated right-click on the launcher — renderAppGrid()
+     rebuilds innerHTML each time it opens, so a per-render binding would be
+     lost. Only app items show a menu; the search box, user footer and power
+     buttons keep the browser menu. */
+  const grid=appGridEl();
+  if(grid) grid.addEventListener('contextmenu', e=>{
+    const b=e.target.closest('.ag-tile[data-open], .ag-az-row[data-open]');
+    if(!b) return;
+    e.preventDefault();
+    openStartMenu(b.dataset.open, !!b.closest('.ag-recent-apps'), e.clientX, e.clientY);
+  });
   const startBtn=document.getElementById('task-start');
   if(startBtn) startBtn.addEventListener('contextmenu', e=>e.preventDefault()); /* the logo shows no menu */
 }
 /* ---------- Activities overview / App Grid ---------- */
 const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','doc'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings'],['Ciago Browser','browser','browser'],['DB Studio','dbstudio','dbstudio'],['CoveStack','covestack','covestack'],['Anuj_Resume.pdf','pdfviewer','pdfviewer']];
 const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music'];
+/* ---------- Repair 43: Start menu pins + right-click menu ---------- */
+/* The pinned apps grid is dynamic: the pinned-start list lives in
+   localStorage (ciago_start_pinned) and defaults to AG_PINNED in its
+   current order. Unpinning never removes the app from AG_APPS or from the
+   alphabetical list. */
+let START_PINS=null;
+function getStartPins(){
+  if(START_PINS) return START_PINS;
+  try{ const p=JSON.parse(localStorage.getItem('ciago_start_pinned')||'null'); if(Array.isArray(p) && p.length){ START_PINS=p.filter(id=>AG_APPS.some(a=>a[1]===id)); return START_PINS; } }catch(e){}
+  START_PINS=[...AG_PINNED];
+  return START_PINS;
+}
+function setStartPins(list){ START_PINS=list; try{ localStorage.setItem('ciago_start_pinned', JSON.stringify(list)); }catch(e){} }
+function startIsPinned(id){ return getStartPins().includes(id); }
+function pinStartApp(id){ const pins=getStartPins(); if(!pins.includes(id)){ pins.push(id); setStartPins(pins); } renderAppGrid(); }
+function unpinStartApp(id){ const pins=getStartPins(); const i=pins.indexOf(id); if(i>=0){ pins.splice(i,1); setStartPins(pins); } renderAppGrid(); }
+function removeRecentApp(id){ RECENT_APPS=RECENT_APPS.filter(x=>x!==id); try{ localStorage.setItem('ciago_recent_apps', JSON.stringify(RECENT_APPS)); }catch(e){} renderAppGrid(); }
+/* App id -> window id: only resume (the PDF viewer) and search differ. */
+function startWindowId(id){ return {resume:'pdfviewer', search:'filesearch'}[id]||id; }
+function startHasWindow(id){ const w=windows[startWindowId(id)]; return !!w && w.style.display!=='none' && !w.classList.contains('closing'); }
 let RECENT=[];
 try{ RECENT=JSON.parse(localStorage.getItem('ciago_recent')||'[]'); }catch(e){ RECENT=[]; }
 function pushRecent(kind, label, slug){ RECENT=RECENT.filter(r=>!(r.kind===kind&&r.label===label)); RECENT.unshift({kind:kind,label:label,slug:slug}); RECENT=RECENT.slice(0,6); try{ localStorage.setItem('ciago_recent', JSON.stringify(RECENT)); }catch(e){} }
@@ -1680,7 +1722,7 @@ function renderAppGrid(){
   const sorted=[...AG_APPS].sort((a,b)=>a[0].localeCompare(b[0]));
   let azHtml='', curL='';
   sorted.forEach(([l,id,key])=>{ const L=l[0].toUpperCase(); if(L!==curL){ curL=L; azHtml+='<div class="ag-az-h">'+L+'</div>'; } const ico=key==='avatar'?'<img class="ag-avatar ag-az-av" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(key); azHtml+='<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+l+'</span></button>'; });
-  const pinnedTiles=AG_PINNED.map(id=>{ const a=AG_APPS.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-tile" data-open="'+id+'" title="'+a[0]+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
+  const pinnedTiles=getStartPins().map(id=>{ const a=AG_APPS.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-tile" data-open="'+id+'" title="'+a[0]+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
   const recentRows=RECENT_APPS.map(id=>{ const a=AG_APPS.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar ag-az-av" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
   g.innerHTML='<div class="ag-panel ag-launch-panel">'
     +'<div class="ag-search"><input id="ag-input" placeholder="Search" aria-label="Search applications"></div>'
@@ -1701,6 +1743,35 @@ function renderAppGrid(){
   inp.onkeydown=e=>{ if(e.key==='Enter'){ const first=g.querySelector('#ag-az-list .ag-az-row:not([style*="none"])'); if(first){ hideAppGrid(); route(first.dataset.open); } } };
 }
 document.addEventListener('click', e=>{ const g=appGridEl(); if(g && g.classList.contains('open') && e.target===g) hideAppGrid(); });
+function startMenuItems(id, isRecent){
+  const items=[{a:'open', label:'Open'}];
+  const tbPinned=getTaskbarPins().includes(id);
+  items.push({a: tbPinned?'unpin-taskbar':'pin-taskbar', label: tbPinned?'Remove from taskbar':'Pin to taskbar'});
+  const stPinned=startIsPinned(id);
+  items.push({a: stPinned?'unpin-start':'pin-start', label: stPinned?'Unpin from Start':'Pin to Start'});
+  if(isRecent) items.push({a:'remove-recent', label:'Remove from recent'});
+  if(startHasWindow(id)) items.push({a:'close', label:'Close window'});
+  return items;
+}
+function openStartMenu(appId, isRecent, x, y){
+  if(overviewOpen) return; /* never open while the overview is open */
+  if(!AG_APPS.some(a=>a[1]===appId)) return; /* only real apps */
+  const m=iconMenuEl(); if(!m) return;
+  const items=startMenuItems(appId, isRecent);
+  m.innerHTML=items.map(it=>'<button data-a="'+it.a+'">'+icon(it.a==='open'?'file':(it.a==='close'||it.a==='remove-recent')?'trash':'grid')+' '+it.label+'</button>').join('');
+  m.classList.add('open');
+  placeIconMenu(x, y);
+  m.querySelectorAll('button').forEach(b=>b.onclick=()=>{ hideIconMenu(); startMenuAction(b.dataset.a, appId); });
+}
+function startMenuAction(a, appId){
+  if(a==='open'){ hideAppGrid(); route(appId); }
+  else if(a==='pin-taskbar') pinTaskbarApp(appId);
+  else if(a==='unpin-taskbar') unpinTaskbarApp(appId);
+  else if(a==='pin-start') pinStartApp(appId);
+  else if(a==='unpin-start') unpinStartApp(appId);
+  else if(a==='remove-recent') removeRecentApp(appId);
+  else if(a==='close'){ const wid=startWindowId(appId); if(windows[wid]) closeWin(wid); }
+}
 function route(id){
   if(AG_APPS.some(a=>a[1]===id)) pushRecentApp(id);
   if(id==='terminal') return openTerminal();

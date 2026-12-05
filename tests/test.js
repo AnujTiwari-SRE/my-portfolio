@@ -4516,3 +4516,70 @@ describe('Repair 42 — Browser proxy + taskbar right-click menu', () => {
     assert.ok(js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music'];"), 'the app-grid pinned list is unchanged');
   });
 });
+
+describe('Repair 43 — Start menu right-click menu', () => {
+  const js = read('js/app.js');
+  test('one delegated contextmenu on #app-grid (survives renderAppGrid rebuilds)', () => {
+    assert.ok(js.includes("grid.addEventListener('contextmenu', e=>{"), 'a delegated contextmenu is attached to the grid container');
+    assert.ok(js.includes("const b=e.target.closest('.ag-tile[data-open], .ag-az-row[data-open]');"), 'it only fires on app items (tiles + alphabetical/recent rows)');
+    assert.ok(js.includes("openStartMenu(b.dataset.open, !!b.closest('.ag-recent-apps'), e.clientX, e.clientY);"), 'it passes the app id and whether the row is a recent-apps row');
+    assert.ok(js.includes("if(!b) return;"), 'right-clicking the search box, footer or power buttons shows no menu');
+    const buildDock = js.slice(js.indexOf('function buildDock()'), js.indexOf('/* ---------- Activities overview / App Grid ---------- */'));
+    assert.ok(buildDock.includes("grid.addEventListener('contextmenu'"), 'the handler is attached once in buildDock, not on every render');
+  });
+  test('the menu offers Open / Pin to taskbar / Pin to Start / Remove from recent / Close window', () => {
+    assert.ok(js.includes("function startMenuItems(id, isRecent){"), 'startMenuItems builds the item list');
+    assert.ok(js.includes("const items=[{a:'open', label:'Open'}];"), 'Open is always offered');
+    assert.ok(js.includes("label: tbPinned?'Remove from taskbar':'Pin to taskbar'"), 'Pin to taskbar / Remove from taskbar depend on the taskbar pins');
+    assert.ok(js.includes("label: stPinned?'Unpin from Start':'Pin to Start'"), 'Pin to Start / Unpin from Start depend on the Start pins');
+    assert.ok(js.includes("if(isRecent) items.push({a:'remove-recent', label:'Remove from recent'});"), 'Remove from recent is only offered for recent-apps rows');
+    assert.ok(js.includes("if(startHasWindow(id)) items.push({a:'close', label:'Close window'});"), 'Close window is only offered when the app has an open window');
+    assert.ok(js.includes("function openStartMenu(appId, isRecent, x, y){"), 'openStartMenu opens the #icon-menu at the cursor');
+    assert.ok(js.includes("if(overviewOpen) return;"), 'the menu never opens while the overview is open');
+    assert.ok(js.includes("if(!AG_APPS.some(a=>a[1]===appId)) return;"), 'the menu only ever lists apps that exist in AG_APPS');
+  });
+  test('the Start pinned list persists under ciago_start_pinned and defaults to AG_PINNED', () => {
+    assert.ok(js.includes("localStorage.getItem('ciago_start_pinned')"), 'the Start pinned list is read from localStorage');
+    assert.ok(js.includes("localStorage.setItem('ciago_start_pinned', JSON.stringify(list))"), 'the Start pinned list is written to localStorage');
+    assert.ok(js.includes('START_PINS=[...AG_PINNED];'), 'the default Start pinned list is AG_PINNED in its current order');
+    assert.ok(js.includes('function pinStartApp(id)') && js.includes('function unpinStartApp(id)'), 'pin/unpin Start helpers exist');
+    assert.ok(js.includes("const pinnedTiles=getStartPins().map(id=>{"), 'renderAppGrid renders the Pinned grid from the dynamic list, not the fixed AG_PINNED');
+    assert.ok(js.includes("function removeRecentApp(id){ RECENT_APPS=RECENT_APPS.filter(x=>x!==id);"), 'Remove from recent drops the id from RECENT_APPS');
+    assert.ok(js.includes("localStorage.setItem('ciago_recent_apps', JSON.stringify(RECENT_APPS))"), 'Remove from recent persists the shortened recent list');
+  });
+  test('Close window maps the app id to its real window id', () => {
+    assert.ok(js.includes("function startWindowId(id){ return {resume:'pdfviewer', search:'filesearch'}[id]||id; }"), 'resume opens the pdfviewer window and search opens the filesearch window');
+    assert.ok(js.includes("function startHasWindow(id){ const w=windows[startWindowId(id)];"), 'the open-window check uses the mapped window id');
+    assert.ok(js.includes("else if(a==='close'){ const wid=startWindowId(appId); if(windows[wid]) closeWin(wid); }"), 'Close window closes the mapped window');
+    assert.ok(js.includes("if(a==='open'){ hideAppGrid(); route(appId); }"), 'Open hides the launcher and routes, like a left-click');
+    assert.ok(js.includes("else if(a==='pin-taskbar') pinTaskbarApp(appId);"), 'Pin to taskbar reuses the Repair 42 helper');
+    assert.ok(js.includes("else if(a==='unpin-taskbar') unpinTaskbarApp(appId);"), 'Remove from taskbar reuses the Repair 42 helper');
+  });
+  test('unpinning from Start leaves the app openable from the alphabetical list', () => {
+    const unpin = js.slice(js.indexOf('function unpinStartApp'), js.indexOf('function removeRecentApp'));
+    assert.ok(unpin.includes('pins.splice(i,1)'), 'unpin only removes the id from the Start pins');
+    assert.ok(!unpin.includes('AG_APPS'), 'unpin never touches AG_APPS');
+    assert.ok(js.includes("sorted.forEach(([l,id,key])=>"), 'the alphabetical list is built from AG_APPS, so an unpinned app stays listed there');
+  });
+});
+
+describe('Repair 43 — one shared menu placer (no more hardcoded 220px clamp)', () => {
+  const js = read('js/app.js');
+  test('placeIconMenu exists and measures the real menu size', () => {
+    assert.ok(js.includes('function placeIconMenu(x, y){'), 'the shared placer exists');
+    assert.ok(js.includes('const mw=m.offsetWidth||220, mh=m.offsetHeight||120;'), 'it reads the menu\'s actual size via offsetWidth/offsetHeight');
+    assert.ok(js.includes("m.style.left=Math.min(Math.max(x, 8), innerWidth-mw-8)+'px';"), 'left clamps to the cursor, shifting only as far as the real width requires');
+    assert.ok(js.includes("m.style.top=Math.min(Math.max(y, 8), innerHeight-mh-8)+'px';"), 'top clamps to the cursor, shifting only as far as the real height requires');
+  });
+  test('all three #icon-menu openers call the helper; the hardcoded 220 clamp is gone', () => {
+    assert.ok(!js.includes('innerHeight-220'), 'no hardcoded 220px height clamp remains anywhere');
+    const openers = ['iconMenuAction(b.dataset.a, path)', 'taskbarMenuAction(b.dataset.a, appId)', 'startMenuAction(b.dataset.a, appId)'];
+    openers.forEach((sig) => {
+      const i = js.indexOf(sig);
+      assert.ok(i > 0, 'opener for ' + sig + ' exists');
+      const before = js.slice(Math.max(0, i - 400), i);
+      assert.ok(before.includes('placeIconMenu(x, y);'), 'the opener positions via placeIconMenu: ' + sig);
+    });
+    assert.ok(js.includes('function placeIconMenu(x, y){'), 'the helper is defined once and shared');
+  });
+});
