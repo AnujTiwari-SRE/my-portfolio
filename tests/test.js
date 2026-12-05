@@ -569,7 +569,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes("ts.onclick=()=>toggleAppGrid()"), 'the Ciago logo (task-start) opens the App Grid overlay');
     assert.ok(js.includes('function toggleAppGrid()'), 'the App Grid overlay still exists');
     assert.ok(js.includes('function syncDockDots()'), 'dock dots sync focused/running/minimized state');
-    assert.ok(js.includes("aria-label=\"'+l+'\""), 'dock items carry aria-labels (the custom tip shows them; the native title tooltip no longer doubles them)');
+    assert.ok(js.includes("aria-label=\"'+esc(taskbarLabelFor(id))+'\""), 'dock items carry aria-labels (the custom tip shows them; the native title tooltip no longer doubles them)');
     assert.ok(css.includes('#taskbar{display:none'), 'the old bottom taskbar strip is gone — the dock + top-bar clock replace it');
     assert.ok(js.includes("$('#clock')"), 'top-bar clock still shows the date');
     assert.ok(css.includes('#taskbar{height:calc(54px + env(safe-area-inset-bottom, 0px));gap:6px;padding:0 8px}'), 'small screens keep the bottom taskbar with smaller icons (height folds the safe-area inset in, Repair 11b)');
@@ -2164,8 +2164,8 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(!js.includes("['README.txt','readme']"), 'README.txt is not on the taskbar — it lives on the desktop');
     assert.ok(!js.includes('data-apps="1"'), 'no Show Applications grid button on the taskbar');
     assert.ok(js.includes("ts.onclick=()=>toggleAppGrid()"), 'the Ciago logo opens the app grid, like the Windows Start button');
-    assert.ok(js.includes("['Home','home']"), 'Home (Files) stays pinned');
-    assert.ok(js.includes("['Contact','contact']"), 'Contact stays pinned');
+    assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','calc','notes','calendar','monitor','music','contact'];") && js.includes("home:'Home'"), 'Home (Files) stays pinned (Repair 42: the taskbar default list)');
+    assert.ok(js.includes("contact:'Contact'"), 'Contact stays pinned (Repair 42: the taskbar default list)');
   });
 });
 
@@ -2949,7 +2949,7 @@ describe('Repair round 13 (user, 2026-12-04 11:52 IST): new dock layout, widgets
     assert.ok(html.includes('id="widgets-panel"') && html.includes('id="wg2-grid"') && html.includes('id="wg2-edit"') && html.includes('id="wg2-add"'), 'the panel shell exists with grid, Edit button and add-back list');
     assert.ok(css.includes('#widgets-panel{position:fixed') && css.includes('z-index:8400') && css.includes('transform:translateX(calc(100% + 24px))'), 'the panel slides in from the right, above windows (z 8400) and below the icon menu (z 9000)');
     assert.ok(css.includes('#widgets-panel.open{transform:none;opacity:1;pointer-events:auto}'), 'open slides it in');
-    assert.ok(js.includes("['Widgets','widgets']") && js.includes("widgets:'widgets'") && js.includes("if(id==='widgets') return toggleWidgets();"), 'the taskbar button uses the existing buildDock list + aeroIcon (cyan gradient tile, grid glyph)');
+    assert.ok(js.includes("const TASKBAR_FIXED=['copilot','widgets'];") && js.includes("widgets:'widgets'") && js.includes("if(id==='widgets') return toggleWidgets();"), 'the taskbar button uses the existing buildDock list + aeroIcon (cyan gradient tile, grid glyph)');
     assert.ok(js.includes("e.key==='w'") && js.includes('toggleWidgets()'), 'W toggles the panel');
     assert.ok(js.includes('hideWidgets()') && js.includes('function hideWidgets()'), 'Escape closes it');
     assert.ok(!js.includes('wg2Toggle(true)'), 'the panel never auto-opens on load (the demo did — the user did not ask for it)');
@@ -4364,7 +4364,7 @@ describe('Repair 40 — Step 5 follow-ups: PDF jumps, Browser framing race, mobi
     assert.ok(js.includes("browserHeadCheck(url, 0).then(chk=>{"), 'browserFillPane HEAD-checks before creating the iframe');
     const fillFn = js.slice(js.indexOf('function browserFillPane'), js.indexOf('function renderBrowser'));
     assert.ok(!fillFn.includes('if(done) return;') && !fillFn.includes('let done=false'), 'the done-flag race that suppressed the preview card is gone from browserFillPane');
-    assert.ok(js.includes("pane.innerHTML='<p class=\"muted\">Loading '+esc(url)+'…</p>';"), 'the pane shows Loading until the HEAD verdict');
+    assert.ok(js.includes("pane.innerHTML='<p class=\"muted\">Loading '+esc(browserRealURL(url))+'…</p>';"), 'the pane shows Loading until the HEAD verdict (the real URL, so a proxied tab shows the site, not the proxy URL)');
     assert.ok(js.includes("pane.innerHTML=browserBlockedHTML(url, chk.reason); bindBrowserPane(win,pane);"), 'a blocked site gets the preview card');
     assert.ok(js.includes("pane.innerHTML='<iframe sandbox=\"allow-scripts allow-forms\" src=\"'+esc(url)+'\""), 'a framable site gets the iframe only after the check');
   });
@@ -4385,7 +4385,7 @@ describe('Repair 41 — side-dock edge bump hides when an app overlaps it', () =
     assert.ok(js.includes("if(hit!==edgeOverlap){ edgeOverlap=hit; edgeSync(); }"), 'the bump only re-renders when the overlap state changes');
   });
   test('the sync runs whenever a window settles (open/close/max/drag/resize)', () => {
-    assert.ok(js.includes("function updateTaskbar(){ syncDockDots(); if(window._edgeOverlapSync) window._edgeOverlapSync(); }"), 'visibility changes (open/close/minimize/restore) re-check via updateTaskbar');
+    assert.ok(js.includes("function updateTaskbar(){ renderTaskbarApps(); syncDockDots(); if(window._edgeOverlapSync) window._edgeOverlapSync(); }"), 'visibility changes (open/close/minimize/restore) re-check via updateTaskbar');
     const maxHits = (js.match(/window\._edgeOverlapSync\) window\._edgeOverlapSync\(\); return;/g) || []).length;
     assert.ok(maxHits >= 2, 'maximize/unmaximize paths re-check (found ' + maxHits + ')');
     assert.ok(js.includes("el._maxAnim=null; if(window._edgeOverlapSync) window._edgeOverlapSync(); };"), 'the maximize animation end re-checks');
@@ -4459,5 +4459,60 @@ describe('Step 5 polish — PDF pager, Browser polish, DB Studio polish, CoveSta
     assert.ok(js.includes('cs-pill cs-run') && js.includes('cs-pill cs-prov') && js.includes('cs-pill cs-stop'), 'running is green, provisioning amber, stopped grey');
     assert.ok(js.includes('cs-spin'), 'the provisioning pill has a spinner');
     assert.ok(css.includes('.cs-strip{') && css.includes('.cs-pill{') && css.includes('.cs-run{') && css.includes('.cs-prov{') && css.includes('.cs-stop{'), 'the strip and pills have styles');
+  });
+});
+
+describe('Repair 42 — Browser proxy + taskbar right-click menu', () => {
+  const js = read('js/app.js');
+  const wk = read('scripts/kv-worker.js');
+  test('the worker has a GET /api/os/proxy route, SSRF-guarded and HTML-only', () => {
+    assert.ok(wk.includes('if (p === "/api/os/proxy") return handleProxy(req, env, url);'), 'the proxy route is registered');
+    assert.ok(wk.includes('async function handleProxy(req, env, url) {'), 'handleProxy exists');
+    assert.ok(wk.includes('if (req.method !== "GET") return jres({ error: "method not allowed" }, 405);'), 'only GET is proxied (no form POSTs)');
+    assert.ok(wk.includes('rateLimited(ip, "proxy", 10, 60 * 1000)'), 'the proxy is rate-limited (10/min per IP)');
+    assert.ok(wk.includes('const res = await resolvePublic(cur.hostname);'), 'every hop is validated with resolvePublic (SSRF guard, incl. redirects)');
+    assert.ok(wk.includes('if (!ct.toLowerCase().includes("text/html")) return jres({ error: "proxy: only text/html is proxied (got "'), 'non-HTML responses return a 415 naming the type');
+    assert.ok(wk.includes('headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }'), 'the proxied response sets its own content-type and forwards NO X-Frame-Options / CSP');
+    assert.ok(!wk.includes('x-frame-options') || wk.indexOf('x-frame-options') < wk.indexOf('handleProxy'), 'no X-Frame-Options is set anywhere near the proxy handler');
+    assert.ok(wk.includes("el.prepend('<base href=\"' + base + '\">', { html: true });"), 'a <base> tag is injected as the first child of <head>');
+    assert.ok(wk.includes('el.setAttribute("href", "/api/os/proxy?url=" + encodeURIComponent(abs));'), 'links are rewritten to stay inside the proxy');
+    assert.ok(wk.includes('hop === 5') && wk.includes('redirect: "manual"'), 'redirects are followed manually, max 5 hops');
+    assert.ok(wk.includes('best-effort demo proxy'), 'the route is labelled best-effort/demo');
+  });
+  test('the blocked card offers the proxy, keeps the other actions, and is honest', () => {
+    assert.ok(js.includes('data-br-proxy="1">Open via Ciago Proxy</button>'), 'the preview card has an "Open via Ciago Proxy" button');
+    assert.ok(js.includes('Proxy mode renders the page; login and features that call the site'), 'the card carries the honest proxy note');
+    assert.ok(js.includes('Open Externally</a>') && js.includes('data-br-retry="1">Try again</button>'), '"Open Externally" and "Try again" are kept');
+    assert.ok(js.includes("browserNav(win, browserProxyURL(t.url))"), 'the proxy button navigates the tab to the proxy URL');
+    assert.ok(js.includes("return origin+'/api/os/proxy?url='+encodeURIComponent(url);"), 'the proxy URL builder encodes the target');
+    assert.ok(js.includes("if(u.pathname==='/api/os/proxy')"), 'the real URL is recovered from a proxy URL');
+    assert.ok(js.includes('try{ return new URL(browserRealURL(t.url)).hostname; }catch(e){ return t.url; }'), 'the tab title is the REAL hostname while proxied');
+    assert.ok(js.includes("if(browserRealURL(url)!==url){ showFrame(); return; }"), 'a proxied page skips the HEAD check (it is always framable)');
+  });
+  test('the taskbar renders a dynamic pinned list persisted in ciago_pinned', () => {
+    assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','calc','notes','calendar','monitor','music','contact'];"), 'the default is the current taskbar (Home, Terminal, Calculator, Notes, Calendar, Monitor, Music, Contact)');
+    assert.ok(js.includes("localStorage.getItem('ciago_pinned')") && js.includes("localStorage.setItem('ciago_pinned'"), 'pins persist under ciago_pinned');
+    assert.ok(js.includes('function renderTaskbarApps(){'), 'renderTaskbarApps exists');
+    assert.ok(js.includes("const ids=[...pins, ...running, ...TASKBAR_FIXED];"), 'the taskbar is pinned + running + the fixed ChatGPT/Widgets buttons');
+    assert.ok(js.includes("if(cur.length===ids.length && cur.every((v,i)=>v===ids[i])) return;"), 'the taskbar only re-renders when the icon set changes');
+    assert.ok(js.includes("function updateTaskbar(){ renderTaskbarApps(); syncDockDots();"), 'updateTaskbar re-renders the taskbar apps');
+    assert.ok(js.includes("const startBtn=document.getElementById('task-start');"), 'the logo gets a contextmenu handler');
+  });
+  test('the taskbar right-click menu has Open / Pin / Remove / Close and the right guards', () => {
+    assert.ok(js.includes('function openTaskbarMenu(appId, x, y){'), 'openTaskbarMenu exists');
+    assert.ok(js.includes("if(overviewOpen) return; /* never open while the overview is open */"), 'the menu never opens while the overview is open');
+    assert.ok(js.includes("if(!taskbarIsApp(appId)) return; /* ChatGPT / Widgets / logo: no menu */"), 'ChatGPT and Widgets show no menu');
+    assert.ok(js.includes('data-a="open">') && js.includes(' Open</button>'), 'the menu has Open');
+    assert.ok(js.includes('Pin to taskbar</button>') && js.includes('Remove from taskbar</button>'), 'the menu has Pin to taskbar / Remove from taskbar');
+    assert.ok(js.includes('Close window</button>'), 'the menu has Close window');
+    assert.ok(js.includes("const hasWin=!!w && w.style.display!=='none' && !w.classList.contains('closing');"), 'Close window only shows when the app has an open window');
+    assert.ok(js.includes("dock.addEventListener('contextmenu'"), 'the taskbar uses a delegated contextmenu handler');
+    assert.ok(js.includes("e.preventDefault(); /* right-clicking ChatGPT/Widgets shows no menu (and no browser menu) */"), 'right-clicking ChatGPT/Widgets suppresses the browser menu too');
+    assert.ok(js.includes("function taskbarMenuAction(a, appId){") && js.includes("else if(a==='pin') pinTaskbarApp(appId);") && js.includes("else if(a==='unpin') unpinTaskbarApp(appId);"), 'choosing an item runs the pin/unpin action');
+  });
+  test('removing a pin does not remove the app from the launcher', () => {
+    const unpin = js.slice(js.indexOf('function unpinTaskbarApp'), js.indexOf('function openTaskbarMenu'));
+    assert.ok(!unpin.includes('AG_APPS'), 'unpin only touches ciago_pinned, never AG_APPS');
+    assert.ok(js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music'];"), 'the app-grid pinned list is unchanged');
   });
 });

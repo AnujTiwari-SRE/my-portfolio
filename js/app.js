@@ -1568,18 +1568,98 @@ function syncDockDots(){
     b.classList.toggle('minimized', min);
   });
 }
-function updateTaskbar(){ syncDockDots(); if(window._edgeOverlapSync) window._edgeOverlapSync(); }
+function updateTaskbar(){ renderTaskbarApps(); syncDockDots(); if(window._edgeOverlapSync) window._edgeOverlapSync(); }
 function showPowerSplash(){ const s=document.getElementById('power-splash'); if(!s) return; hideAppGrid(); hideCcPanel(); hideNotifBar();
   s.innerHTML='<div class="pw-inner"><img src="icons/ciago-os-logo.png" alt="Ciago OS"><h2>Powering Down…</h2><p class="muted">Saving your session…</p></div>'; s.style.display='flex';
   setTimeout(()=>{ if(s.style.display==='none') return; s.innerHTML='<div class="pw-inner"><img src="icons/ciago-os-logo.png" alt="Ciago OS"><h2>Ciago OS is off.</h2><p>Your progress is saved on this device.</p><button class="btn" onclick="location.reload()">Power on again</button> <button class="btn ghost" id="pw-back">Back to desktop</button></div>'; const b=s.querySelector('#pw-back'); if(b) b.onclick=()=>{ s.style.display='none'; }; }, 1400); }
 const DOCK_ICONS={home:'files',terminal:'terminal',calc:'calc',notes:'notes',calendar:'calendar',monitor:'monitor',music:'music',contact:'avatar',copilot:'copilot',widgets:'widgets'};
+/* ---------- Repair 42: taskbar pins + right-click menu ---------- */
+/* The taskbar default is the CURRENT taskbar (Home, Terminal, Calculator,
+   Notes, Calendar, Monitor, Music, Contact) — the user chose those icons
+   explicitly, so AG_PINNED (the app-grid pinned list) is not the default.
+   ChatGPT + Widgets are fixed taskbar buttons, not apps in AG_APPS: they are
+   not pinnable and show no menu. */
+const TASKBAR_DEFAULT=['home','terminal','calc','notes','calendar','monitor','music','contact'];
+const TASKBAR_LABELS={home:'Home',terminal:'Terminal',calc:'Calculator',notes:'Notes',calendar:'Calendar',monitor:'Monitor',music:'Music',contact:'Contact'};
+const TASKBAR_FIXED=['copilot','widgets'];
+let TASKBAR_PINS=null;
+function getTaskbarPins(){
+  if(TASKBAR_PINS) return TASKBAR_PINS;
+  try{ const p=JSON.parse(localStorage.getItem('ciago_pinned')||'null'); if(Array.isArray(p) && p.length){ TASKBAR_PINS=p; return p; } }catch(e){}
+  TASKBAR_PINS=[...TASKBAR_DEFAULT];
+  return TASKBAR_PINS;
+}
+function setTaskbarPins(list){ TASKBAR_PINS=list; try{ localStorage.setItem('ciago_pinned', JSON.stringify(list)); }catch(e){} }
+function taskbarLabelFor(id){ if(TASKBAR_LABELS[id]) return TASKBAR_LABELS[id]; const a=AG_APPS.find(x=>x[1]===id); return a?a[0]:id; }
+function taskbarIconFor(id){
+  const k=DOCK_ICONS[id] || (AG_APPS.find(x=>x[1]===id)||[])[2] || 'grid';
+  if(k==='avatar') return '<img class="dock-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="" draggable="false">';
+  return aeroIcon(k);
+}
+function taskbarWindowId(id){ return {home:'files'}[id]||id; }
+function taskbarIdForWindow(wid){ return wid==='files'?'home':wid; }
+function taskbarIsApp(id){ return TASKBAR_DEFAULT.includes(id) || AG_APPS.some(a=>a[1]===id); }
+function renderTaskbarApps(){
+  const dock=$('#taskbar-apps'); if(!dock) return;
+  const pins=getTaskbarPins();
+  /* Running-but-unpinned apps appear too (like a real OS) — that is what
+     makes "Pin to taskbar" reachable for an app that is open but not pinned. */
+  const running=[];
+  Object.keys(windows).forEach(wid=>{
+    const w=windows[wid];
+    if(!w || w.style.display==='none' || w.classList.contains('closing')) return;
+    const tid=taskbarIdForWindow(wid);
+    if(!taskbarIsApp(tid)) return;
+    if(!pins.includes(tid) && !running.includes(tid)) running.push(tid);
+  });
+  const ids=[...pins, ...running, ...TASKBAR_FIXED];
+  /* Only touch the DOM when the set of icons changed — updateTaskbar runs on
+     every focus change, and re-rendering then would churn the taskbar. */
+  const cur=[...dock.querySelectorAll('.dock-item')].map(b=>b.dataset.open);
+  if(cur.length===ids.length && cur.every((v,i)=>v===ids[i])) return;
+  dock.innerHTML=ids.map(id=>'<button class="dock-item" data-open="'+id+'" aria-label="'+esc(taskbarLabelFor(id))+'"><span class="ico">'+taskbarIconFor(id)+'</span></button>').join('');
+  syncDockDots();
+}
+function pinTaskbarApp(id){ const pins=getTaskbarPins(); if(!pins.includes(id)){ pins.push(id); setTaskbarPins(pins); } renderTaskbarApps(); }
+function unpinTaskbarApp(id){ const pins=getTaskbarPins(); const i=pins.indexOf(id); if(i>=0){ pins.splice(i,1); setTaskbarPins(pins); } renderTaskbarApps(); }
+function openTaskbarMenu(appId, x, y){
+  if(overviewOpen) return; /* never open while the overview is open */
+  if(!taskbarIsApp(appId)) return; /* ChatGPT / Widgets / logo: no menu */
+  const m=iconMenuEl(); if(!m) return;
+  const pins=getTaskbarPins();
+  const isPinned=pins.includes(appId);
+  const wid=taskbarWindowId(appId);
+  const w=windows[wid];
+  const hasWin=!!w && w.style.display!=='none' && !w.classList.contains('closing');
+  let items='<button data-a="open">'+icon('file')+' Open</button>';
+  if(isPinned) items+='<button data-a="unpin">'+icon('grid')+' Remove from taskbar</button>';
+  else items+='<button data-a="pin">'+icon('grid')+' Pin to taskbar</button>';
+  if(hasWin) items+='<button data-a="close">'+icon('trash')+' Close window</button>';
+  m.innerHTML=items; m.classList.add('open');
+  m.style.left=Math.min(x, innerWidth-240)+'px'; m.style.top=Math.min(y, innerHeight-220)+'px';
+  m.querySelectorAll('button').forEach(b=>b.onclick=()=>{ hideIconMenu(); taskbarMenuAction(b.dataset.a, appId); });
+}
+function taskbarMenuAction(a, appId){
+  if(a==='open') route(appId);
+  else if(a==='pin') pinTaskbarApp(appId);
+  else if(a==='unpin') unpinTaskbarApp(appId);
+  else if(a==='close'){ const wid=taskbarWindowId(appId); if(windows[wid]) closeWin(wid); }
+}
 function buildDock(){
-  const items=[['Home','home'],['Terminal','terminal'],['Calculator','calc'],['Notes','notes'],['Calendar','calendar'],['Monitor','monitor'],['Music','music'],['Contact','contact'],['ChatGPT','copilot'],['Widgets','widgets']];
-  $('#taskbar-apps').innerHTML = items.map(([l,id])=>{ const k=DOCK_ICONS[id]; const ico=k==='avatar'?'<img class="dock-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="'+l+'" draggable="false">':aeroIcon(k); return '<button class="dock-item" data-open="'+id+'" aria-label="'+l+'"><span class="ico">'+ico+'</span></button>'; }).join('');
+  renderTaskbarApps(); /* Repair 42: the taskbar is the dynamic pinned list (+ running apps + the fixed ChatGPT/Widgets buttons) */
   const dock=$('#taskbar-apps'), tip=$('#dock-tip');
   dock.onmouseover=(e)=>{ const b=e.target.closest('.dock-item'); if(!b||!tip) return; const r=b.getBoundingClientRect(); tip.textContent=b.getAttribute('aria-label')||''; tip.style.top=(r.top-8)+'px'; tip.classList.add('show'); const hw=tip.offsetWidth/2; tip.style.left=Math.max(hw+8,Math.min(innerWidth-hw-8,r.left+r.width/2))+'px'; };
   dock.onmouseout=(e)=>{ if(tip && !e.relatedTarget?.closest?.('.dock-item')) tip.classList.remove('show'); };
-  document.querySelectorAll('#taskbar-apps [data-open]').forEach(b=>b.onclick=()=>route(b.dataset.open));
+  /* Repair 42: one delegated click + one delegated right-click, so re-rendering
+     the taskbar never drops the handlers. */
+  dock.onclick=(e)=>{ const b=e.target.closest('.dock-item'); if(!b) return; route(b.dataset.open); };
+  dock.addEventListener('contextmenu', e=>{
+    const b=e.target.closest('.dock-item'); if(!b) return;
+    e.preventDefault(); /* right-clicking ChatGPT/Widgets shows no menu (and no browser menu) */
+    openTaskbarMenu(b.dataset.open, e.clientX, e.clientY);
+  });
+  const startBtn=document.getElementById('task-start');
+  if(startBtn) startBtn.addEventListener('contextmenu', e=>e.preventDefault()); /* the logo shows no menu */
 }
 /* ---------- Activities overview / App Grid ---------- */
 const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','doc'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings'],['Ciago Browser','browser','browser'],['DB Studio','dbstudio','dbstudio'],['CoveStack','covestack','covestack'],['Anuj_Resume.pdf','pdfviewer','pdfviewer']];
@@ -2803,6 +2883,24 @@ function browserFrameBlocked(h){
   }
   return {blocked:false, reason:''};
 }
+/* Repair 42: proxy mode — a blocked site is re-served from our own origin
+   (which sets no framing headers), so it renders inside the Browser. The tab
+   keeps the REAL hostname as its title; the URL bar shows the proxy URL. */
+function browserProxyURL(url){
+  const origin=(typeof location!=='undefined' && location.origin)?location.origin:'https://ciago-os.anuj-7af.workers.dev';
+  return origin+'/api/os/proxy?url='+encodeURIComponent(url);
+}
+function browserRealURL(url){
+  try{
+    const base=(typeof location!=='undefined' && location.origin)?location.origin:'https://ciago-os.anuj-7af.workers.dev';
+    const u=new URL(url, base);
+    if(u.pathname==='/api/os/proxy'){
+      const t=u.searchParams.get('url');
+      if(t) return t;
+    }
+  }catch(e){}
+  return url;
+}
 function browserNavURL(raw){
   const q=(raw||'').trim();
   if(!q) return 'home';
@@ -2812,7 +2910,7 @@ function browserNavURL(raw){
 }
 function browserTabTitle(t){
   if(!t||t.url==='home') return 'Home';
-  try{ return new URL(t.url).hostname; }catch(e){ return t.url; }
+  try{ return new URL(browserRealURL(t.url)).hostname; }catch(e){ return t.url; }
 }
 /* Polish: a tab / home tile shows the hostname's first letter on a colour
    derived from the hostname (deterministic, so a site keeps its colour). */
@@ -2833,11 +2931,12 @@ function browserHomeHTML(){
 function browserBlockedHTML(url, reason){
   let host=url; try{ host=new URL(url).hostname; }catch(e){}
   const r=reason||'X-Frame-Options / CSP frame-ancestors';
-  return '<div class="br-blocked"><span class="br-badge">Blocked</span><h3>'+esc(host)+'</h3><p>'+esc(url)+'</p><p class="br-reason">'+esc(r)+'</p><p class="muted">This site blocks embedding, so it cannot render inside Ciago Browser. Nothing is broken — the site refuses to be framed.</p><a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener">Open Externally</a> <button class="btn ghost" data-br-retry="1">Try again</button></div>';
+  return '<div class="br-blocked"><span class="br-badge">Blocked</span><h3>'+esc(host)+'</h3><p>'+esc(url)+'</p><p class="br-reason">'+esc(r)+'</p><p class="muted">This site blocks embedding, so it cannot render inside Ciago Browser. Nothing is broken — the site refuses to be framed.</p><a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener">Open Externally</a> <button class="btn" data-br-proxy="1">Open via Ciago Proxy</button> <button class="btn ghost" data-br-retry="1">Try again</button><p class="muted">Proxy mode renders the page; login and features that call the site\u2019s own API may not work.</p></div>';
 }
 function bindBrowserPane(win, pane){
   pane.querySelectorAll('[data-bm]').forEach(x=>x.onclick=()=>browserNav(win, x.dataset.bm));
   pane.querySelectorAll('[data-br-retry]').forEach(x=>x.onclick=()=>{ const t=BR.tabs[BR.active]; if(t) browserNav(win, t.url, true); });
+  pane.querySelectorAll('[data-br-proxy]').forEach(x=>x.onclick=()=>{ const t=BR.tabs[BR.active]; if(t) browserNav(win, browserProxyURL(t.url)); });
 }
 /* Repair 40: HEAD-check the URL FIRST (the edge returns the real headers),
    following redirects client-side (up to 3 hops — each hop is re-validated by
@@ -2867,10 +2966,13 @@ function browserFillPane(win, tab){
      progress bar of a newer navigation in the same window. */
   win._brProgTok=(win._brProgTok||0)+1; const tok=win._brProgTok;
   const hideProg=()=>{ if(win._brProgTok===tok) brProgress(win,false); };
-  pane.innerHTML='<p class="muted">Loading '+esc(url)+'…</p>';
+  pane.innerHTML='<p class="muted">Loading '+esc(browserRealURL(url))+'…</p>';
   brProgress(win,true);
   let settled=false;
   const showFrame=()=>{ pane.innerHTML='<iframe sandbox="allow-scripts allow-forms" src="'+esc(url)+'" style="width:100%;height:100%;border:0" title="Browser tab"></iframe>'; const fr=pane.querySelector('iframe'); if(fr) fr.addEventListener('load',()=>{ setTimeout(hideProg, 300); }); setTimeout(hideProg, 10000); };
+  /* Repair 42: a proxied page is served from our own origin with no framing
+     headers, so it is always framable — skip the HEAD check and frame it. */
+  if(browserRealURL(url)!==url){ showFrame(); return; }
   const timer=setTimeout(()=>{ if(!settled){ settled=true; hideProg(); pane.innerHTML=browserBlockedHTML(url,'no response within 6s — the site may block embedding or be unreachable'); bindBrowserPane(win,pane); } }, 6000);
   browserHeadCheck(url, 0).then(chk=>{
     if(settled) return;

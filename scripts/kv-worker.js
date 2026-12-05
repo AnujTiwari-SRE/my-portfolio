@@ -599,11 +599,67 @@ async function handleFeed(req, env, ctx) {
   return jres({ ok: true, cached: false, stale: false, updated: feed.t, commits: feed.commits, health: feed.health });
 }
 
+/* ---------- /api/os/proxy — best-effort demo proxy for the Ciago Browser ----------
+   Renders a page that blocks embedding by re-serving its HTML from our own
+   origin (which sets no framing headers, so the page can be framed). GET
+   only, text/html only. No cookies, Authorization, or any request headers
+   are forwarded, and no form POSTs are proxied. The hostname is validated
+   with resolvePublic() on EVERY hop, so a redirect can never reach a
+   private/local host. Links are rewritten to stay inside the proxy. */
+async function handleProxy(req, env, url) {
+  if (req.method !== "GET") return jres({ error: "method not allowed" }, 405);
+  const ip = clientIp(req);
+  if (rateLimited(ip, "proxy", 10, 60 * 1000)) return jres({ error: "rate limited — try again in a minute" }, 429);
+  const target = url.searchParams.get("url") || "";
+  let pageUrl;
+  try { pageUrl = new URL(target); } catch (e) { return jres({ error: "bad URL" }, 400); }
+  if (pageUrl.protocol !== "http:" && pageUrl.protocol !== "https:") return jres({ error: "only http(s) allowed" }, 403);
+  if (pageUrl.username || pageUrl.password) return jres({ error: "credentials in URL are not allowed" }, 403);
+  // Follow redirects manually (max 5 hops), re-validating each hop's hostname.
+  let cur = pageUrl;
+  let r = null;
+  for (let hop = 0; hop <= 5; hop++) {
+    const res = await resolvePublic(cur.hostname);
+    if (!res.ok) return jres({ error: "proxy: " + res.reason }, 403);
+    try {
+      r = await fetch(cur.toString(), { method: "GET", redirect: "manual", signal: AbortSignal.timeout(8000) });
+    } catch (e) { return jres({ error: "proxy: " + e.message }, 502); }
+    const st = r.status;
+    if (st === 301 || st === 302 || st === 303 || st === 307 || st === 308) {
+      const loc = r.headers.get("location");
+      if (!loc || hop === 5) return jres({ error: "proxy: too many redirects" }, 502);
+      try { cur = new URL(loc, cur); } catch (e) { return jres({ error: "proxy: bad redirect" }, 502); }
+      if (cur.protocol !== "http:" && cur.protocol !== "https:") return jres({ error: "proxy: redirect to a non-http(s) URL" }, 403);
+      if (cur.username || cur.password) return jres({ error: "proxy: credentials in redirect URL are not allowed" }, 403);
+      continue;
+    }
+    break;
+  }
+  if (!r) return jres({ error: "proxy: no response" }, 502);
+  const ct = r.headers.get("content-type") || "";
+  if (!ct.toLowerCase().includes("text/html")) return jres({ error: "proxy: only text/html is proxied (got " + ct.split(";")[0].trim() + ")" }, 415);
+  const escAttr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const base = escAttr(cur.toString());
+  const rw = new HTMLRewriter()
+    .on("head", { element(el) { el.prepend('<base href="' + base + '">', { html: true }); } })
+    .on("a", { element(el) {
+      const href = el.getAttribute("href");
+      if (!href || href.startsWith("#") || href.startsWith("javascript:") || href.startsWith("mailto:") || href.startsWith("tel:")) return;
+      try {
+        const abs = new URL(href, cur).toString();
+        if (/^https?:/.test(abs)) el.setAttribute("href", "/api/os/proxy?url=" + encodeURIComponent(abs));
+      } catch (e) {}
+    } });
+  const out = new Response(r.body, { status: r.status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  return rw.transform(out);
+}
+
 async function handleApiOs(req, env, url, ctx) {
   const p = url.pathname;
   if (p === "/api/os/sysinfo") return handleSysinfo(req, env);
   if (p === "/api/os/guestbook") return handleGuestbook(req, env);
   if (p === "/api/os/net") return handleNet(req, env);
+  if (p === "/api/os/proxy") return handleProxy(req, env, url);
   if (p === "/api/os/mail") return handleMail(req, env);
   if (p === "/api/os/wall") return handleWall(req, env);
   if (p === "/api/os/ip") return handleIp();
