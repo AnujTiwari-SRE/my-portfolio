@@ -749,12 +749,31 @@ function renderSideDock(){
       else edgeRun=false; }
     function edgeKick(){ if(edgeReduced){ edgeDraw(); return; } if(!edgeRun){ edgeRun=true; edgeLastT=performance.now(); requestAnimationFrame(edgeTick); } }
     function edgeHide(v){ edgeHidden=v; if(edgeHit) edgeHit.setAttribute('aria-expanded', v?'true':'false'); edgeKick(); }
+    /* Repair 41: the bump is only visible on the homescreen and when no app
+       overlaps it. A maximized window covers the whole desktop, so it always
+       overlaps; a floating window only hides the bump when it actually
+       covers the bump's left-edge strip (x 0-64, the bump's height around
+       its centre). */
+    let edgeDockOpen=false, edgeOverlap=false;
+    function edgeOverlapSync(){
+      let hit=false;
+      const bx1=64, by0=edgeCy-150, by1=edgeCy+150;
+      for(const id in windows){
+        const w=windows[id];
+        if(!w || w.style.display==='none' || w.classList.contains('closing')) continue;
+        const r=w.getBoundingClientRect();
+        if(r.left<bx1 && r.right>0 && r.top<by1 && r.bottom>by0){ hit=true; break; }
+      }
+      if(hit!==edgeOverlap){ edgeOverlap=hit; edgeSync(); }
+    }
+    function edgeSync(){ edgeHide(edgeDockOpen || edgeOverlap); }
+    window._edgeOverlapSync=edgeOverlapSync;
     const edgeMid=()=>innerHeight/2;
     const dockBusy=()=>dockPinned || document.activeElement===document.getElementById('sd-search') || (iconMenuEl() && iconMenuEl().classList.contains('open')) || !!document.querySelector('.dicon-rename');
     const dockSetOpen=open=>{
       const was=sd.classList.contains('open');
       sd.classList.toggle('open', open);
-      edgeHide(open); /* Repair 34: the bump hides when the dock is open */
+      edgeDockOpen=open; edgeSync(); /* Repair 34+41: the bump hides when the dock is open OR an app overlaps it */
       if(!open) dock.querySelectorAll('.sd-ico').forEach(x=>x.style.transform='');
       if(open && !was){ const list=document.getElementById('side-dock-items'); if(list){ list.classList.add('enter'); setTimeout(()=>list.classList.remove('enter'), 900); } }
     };
@@ -781,8 +800,8 @@ function renderSideDock(){
     /* Repair 37: on touch there is no hover-leave, so the dock stays open until the user taps anywhere outside it (or the bump). Escape closes it too. The pin, an open icon menu, an active rename and a focused search all count as busy and keep it open. */
     document.addEventListener('pointerdown',e=>{ if(!sd.classList.contains('open')) return; if(sd.contains(e.target)||(edgeHit&&edgeHit.contains(e.target))) return; if(!dockBusy()) dockSetOpen(false); });
     document.addEventListener('keydown',e=>{ if(e.key!=='Escape'||!sd.classList.contains('open')) return; if(e.target&&e.target.id==='sd-search') return; if(!dockBusy()) dockSetOpen(false); });
-    addEventListener('resize',()=>{ edgeCyt=edgeMid(); edgeKick(); });
-    edgeDraw(); edgeKick();
+    addEventListener('resize',()=>{ edgeCyt=edgeMid(); edgeKick(); edgeOverlapSync(); });
+    edgeDraw(); edgeKick(); edgeOverlapSync();
     const panel=document.getElementById('side-dock-panel');
     const coarsePointer=window.matchMedia('(pointer: coarse)').matches; /* Repair 16: on touch devices there is no hover, so the dock's hover-only effects (cursor spotlight, icon magnification) only cost frames — skip them entirely. The dock still opens on tap and rows still open on tap. */
     if(panel && !coarsePointer){ let spotCX=0, spotCY=0, spotPending=false; panel.addEventListener('pointermove',e=>{ spotCX=e.clientX; spotCY=e.clientY; if(spotPending) return; spotPending=true; requestAnimationFrame(()=>{ spotPending=false; const r=panel.getBoundingClientRect(); panel.style.setProperty('--mx',(spotCX-r.left)+'px'); panel.style.setProperty('--my',(spotCY-r.top)+'px'); }); }); } /* cursor spotlight (Repair 13; throttled to one style write per frame in Repair 15) */
@@ -1330,7 +1349,7 @@ function toggleMaxSpring(id){
   const el=windows[id]; if(!el) return;
   if(el._maxAnim){ el._maxAnim.cancel(); el._maxAnim=null; }
   if(el._wob) wobbleTeardown(el,true);
-  if(REDUCED_MOTION){ el.classList.toggle('max'); return; }
+  if(REDUCED_MOTION){ el.classList.toggle('max'); if(window._edgeOverlapSync) window._edgeOverlapSync(); return; }
   const r0=el.getBoundingClientRect();
   const maximizing=!el.classList.contains('max');
   let r1;
@@ -1352,7 +1371,7 @@ function toggleMaxSpring(id){
      nothing — but the FLIP still ran (a layout + layer promotion for a
      transform that goes nowhere), which is the hitch felt as lag.
      If the rect barely moved, just toggle the class and stop. */
-  if(Math.abs(r0.width-r1.width)<2 && Math.abs(r0.height-r1.height)<2 && Math.abs(r0.left-r1.left)<2 && Math.abs(r0.top-r1.top)<2){ el.classList.toggle('max'); return; }
+  if(Math.abs(r0.width-r1.width)<2 && Math.abs(r0.height-r1.height)<2 && Math.abs(r0.left-r1.left)<2 && Math.abs(r0.top-r1.top)<2){ el.classList.toggle('max'); if(window._edgeOverlapSync) window._edgeOverlapSync(); return; }
   const dx=r0.left-r1.left, dy=r0.top-r1.top, sx=r0.width/r1.width, sy=r0.height/r1.height;
   el.style.transformOrigin='top left';
   el.style.willChange='transform';
@@ -1366,7 +1385,7 @@ function toggleMaxSpring(id){
   const anim=el.animate([{transform:from,offset:0},{transform:mid,offset:0.45},{transform:'none',offset:1}],{duration:250,easing:'cubic-bezier(0.22,1,0.36,1)',fill:'backwards'});
   el._maxAnim=anim;
   const done=()=>{ el.classList.toggle('max'); /* apply the layout now that the window is visually there */
-    el.style.transform=''; el.style.transformOrigin=''; el.style.willChange=''; el.style.backdropFilter=savedBlur||''; el.style.webkitBackdropFilter=savedBlurW||''; el._maxAnim=null; };
+    el.style.transform=''; el.style.transformOrigin=''; el.style.willChange=''; el.style.backdropFilter=savedBlur||''; el.style.webkitBackdropFilter=savedBlurW||''; el._maxAnim=null; if(window._edgeOverlapSync) window._edgeOverlapSync(); };
   anim.onfinish=done; anim.oncancel=done;
 }
 /* Open / close: quick scale + fade (WAAPI, so a re-open mid-close reverses instead of recreating). */
@@ -1500,7 +1519,7 @@ function openWindow(id,title,html,w,h){
   if(grip){ grip.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); const sx=e.clientX, sy=e.clientY, ow=el.offsetWidth, oh=el.offsetHeight;
     if(el._wob) wobbleTeardown(el,true);
     const mv=ev=>{ el.style.width=Math.max(320,Math.min(innerWidth-16,ow+ev.clientX-sx))+'px'; el.style.height=Math.max(200,Math.min(innerHeight-96,oh+ev.clientY-sy))+'px'; };
-    const up=()=>{ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); };
+    const up=()=>{ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); if(window._edgeOverlapSync) window._edgeOverlapSync(); };
     document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up); }); }
   el.addEventListener('mousedown',()=>focusWin(id));
   const bar=el.querySelector('.win-title'); let sx,sy,ox,oy,drag=false,dragArmed=false,snapSide=null,dx=0,dy=0;
@@ -1521,10 +1540,10 @@ function openWindow(id,title,html,w,h){
       if(snapSide==='center'){ el.style.left='33.33%'; el.style.width='33.33%'; }
       else if(wide){ el.style.left=snapSide==='left'?'0px':'66.66%'; el.style.width='33.33%'; }
       else { el.style.left=snapSide==='left'?'0px':'50%'; el.style.width='50%'; }
-      el.style.top='30px'; el.style.height='calc(100vh - 30px)'; focusWin(id); showSnap(null); return; }
+      el.style.top='30px'; el.style.height='calc(100vh - 30px)'; focusWin(id); showSnap(null); if(window._edgeOverlapSync) window._edgeOverlapSync(); return; }
     showSnap(null);
-    if(REDUCED_MOTION){ el.style.left=Math.max(0,ox+dx)+'px'; el.style.top=Math.max(0,oy+dy)+'px'; el.style.transform=''; return; }
-    if(el._wob){ el._wob.dragging=false; } }); /* Repair 12: the tile wobble settles in its frame loop (velocity + rest error) — no forced timeout */
+    if(REDUCED_MOTION){ el.style.left=Math.max(0,ox+dx)+'px'; el.style.top=Math.max(0,oy+dy)+'px'; el.style.transform=''; if(window._edgeOverlapSync) window._edgeOverlapSync(); return; }
+    if(el._wob){ el._wob.dragging=false; } if(window._edgeOverlapSync) window._edgeOverlapSync(); }); /* Repair 12: the tile wobble settles in its frame loop (velocity + rest error) — no forced timeout */
   updateTaskbar(); return el;
 }
 function focusWin(id){ const el=windows[id]; if(!el)return; focusedWin=id; el.style.zIndex=++zTop; document.querySelectorAll('.task-btn[data-win]').forEach(b=>b.classList.toggle('active', b.dataset.win===id)); syncDockDots(); }
@@ -1549,7 +1568,7 @@ function syncDockDots(){
     b.classList.toggle('minimized', min);
   });
 }
-function updateTaskbar(){ syncDockDots(); }
+function updateTaskbar(){ syncDockDots(); if(window._edgeOverlapSync) window._edgeOverlapSync(); }
 function showPowerSplash(){ const s=document.getElementById('power-splash'); if(!s) return; hideAppGrid(); hideCcPanel(); hideNotifBar();
   s.innerHTML='<div class="pw-inner"><img src="icons/ciago-os-logo.png" alt="Ciago OS"><h2>Powering Down…</h2><p class="muted">Saving your session…</p></div>'; s.style.display='flex';
   setTimeout(()=>{ if(s.style.display==='none') return; s.innerHTML='<div class="pw-inner"><img src="icons/ciago-os-logo.png" alt="Ciago OS"><h2>Ciago OS is off.</h2><p>Your progress is saved on this device.</p><button class="btn" onclick="location.reload()">Power on again</button> <button class="btn ghost" id="pw-back">Back to desktop</button></div>'; const b=s.querySelector('#pw-back'); if(b) b.onclick=()=>{ s.style.display='none'; }; }, 1400); }

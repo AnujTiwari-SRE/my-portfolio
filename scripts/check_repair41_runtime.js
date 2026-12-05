@@ -1,0 +1,64 @@
+/* Runtime check for Repair 41 (side-dock edge bump hides when an app overlaps it).
+   Extracts the real edgeOverlapSync from js/app.js and runs it against mock
+   windows. Run: node scripts/check_repair41_runtime.js */
+const fs = require('fs');
+const assert = require('node:assert');
+let pass = 0;
+function ok(c, msg) { assert.ok(c, msg); pass++; console.log('PASS  ' + msg); }
+const js = fs.readFileSync('js/app.js', 'utf8');
+
+/* --- source-level: the hooks are in place --- */
+ok(js.includes('function edgeOverlapSync(){'), 'edgeOverlapSync exists');
+ok(js.includes('function edgeSync(){ edgeHide(edgeDockOpen || edgeOverlap); }'), 'edgeSync hides the bump on dock-open OR overlap');
+ok(js.includes("function updateTaskbar(){ syncDockDots(); if(window._edgeOverlapSync) window._edgeOverlapSync(); }"), 'updateTaskbar re-checks overlap on visibility changes');
+ok(js.includes("window._edgeOverlapSync=edgeOverlapSync;"), 'the sync is exposed to the window lifecycle');
+ok(!js.includes('edgeHide(open);'), 'the old dock-only hide call is gone (replaced by edgeSync)');
+
+/* --- behaviour: run the REAL edgeOverlapSync with mock windows --- */
+/* Extract the real function (it closes over edgeCy / edgeOverlap / edgeSync /
+   inside renderSideDock) and eval it in a scope that provides those locals. */
+const fnStart = js.indexOf('    function edgeOverlapSync(){');
+const fnEnd = js.indexOf('    function edgeSync()', fnStart);
+const fnText = js.slice(fnStart, fnEnd).trim();
+let edgeCy = 400; // bump centre (viewport 800px tall)
+let edgeOverlap = false;
+let edgeHidden = false;
+let edgeHitCalls = [];
+function edgeHide(v) { edgeHidden = v; edgeHitCalls.push(v); }
+function edgeSync() { edgeHide(edgeOverlap); } // dock closed in this harness
+global.windows = {};
+eval(fnText); // defines edgeOverlapSync in this scope
+const runSync = () => { edgeOverlapSync(); return edgeOverlap; };
+const rect = (l, t, r, b) => ({ getBoundingClientRect: () => ({ left: l, top: t, right: r, bottom: b }), style: { display: 'flex' }, classList: { contains: () => false } });
+// 1. Homescreen: no windows -> bump visible (no overlap).
+global.windows = {};
+ok(runSync() === false, 'homescreen (no windows): bump visible');
+// 2. Maximized window (covers the whole desktop) -> overlap -> bump hidden.
+global.windows = { files: rect(0, 0, 1920, 1020) };
+ok(runSync() === true, 'maximized window (full desktop): bump hidden');
+// 3. Floating window in the centre, not touching the left edge -> bump visible.
+edgeOverlap = false;
+global.windows = { calc: rect(700, 300, 1020, 700) };
+ok(runSync() === false, 'floating window clear of the left edge: bump visible');
+// 4. Floating window dragged over the left edge (covers the bump strip) -> hidden.
+global.windows = { files: rect(0, 250, 800, 900) };
+ok(runSync() === true, 'window covering the left edge: bump hidden');
+// 5. Minimized window (display none) does not count -> bump visible again.
+edgeOverlap = false;
+const minWin = rect(0, 0, 1920, 1020); minWin.style.display = 'none';
+global.windows = { files: minWin };
+ok(runSync() === false, 'minimized window (display none): bump visible');
+// 6. A closing window does not count.
+edgeOverlap = false;
+const closing = rect(0, 0, 1920, 1020); closing.classList = { contains: (c) => c === 'closing' };
+global.windows = { files: closing };
+ok(runSync() === false, 'closing window: bump visible');
+// 7. A window just right of the bump strip (x starts at 64) does not overlap.
+edgeOverlap = false;
+global.windows = { notes: rect(64, 0, 900, 800) };
+ok(runSync() === false, 'window starting exactly at x=64 (just right of the strip): bump visible');
+// 8. A window above the bump strip (ends at y=250, strip starts at 250) does not overlap.
+edgeOverlap = false;
+global.windows = { notes: rect(0, 0, 800, 250) };
+ok(runSync() === false, 'window ending exactly at the strip top (y=250): bump visible');
+console.log('\nAll Repair 41 runtime checks passed (' + pass + ' checks).');

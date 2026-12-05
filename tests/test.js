@@ -3923,7 +3923,7 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     test('the bump spring physics is the demo\'s, wired to our dock', ()=>{
       assert.ok(js.includes('const EDGE_REST=32, EDGE_HOVER=44, EDGE_ARM=55;'), 'REST 32, HOVER 44, ARM 55 — the NEW demo\'s constants (Repair 37)');
       assert.ok(js.includes('function edgeDraw()') && js.includes('function edgeTick(t)') && js.includes('function edgeKick()') && js.includes('function edgeHide(v)'), 'draw/tick/kick/hide are present');
-      assert.ok(js.includes('edgeHide(open);'), 'dockSetOpen hides/shows the bump from every open/close path');
+      assert.ok(js.includes('edgeDockOpen=open; edgeSync();'), 'dockSetOpen hides/shows the bump from every open/close path (via edgeSync, which also hides it on overlap — Repair 41)');
       assert.ok(js.includes("edgeHit.addEventListener('pointerenter'") && js.includes("edgeHit.addEventListener('pointerdown'") && js.includes("edgeHit.addEventListener('pointermove'") && js.includes("edgeHit.addEventListener('pointerup'"), 'the hit area has pointerenter/down/move/up handlers');
       assert.ok(js.includes('if(edgeMoved<5||dx>=EDGE_ARM)'), 'a tap (moved<5) or a drag past ARM opens the dock');
       assert.ok(js.includes('const edgeReduced=window.matchMedia(\'(prefers-reduced-motion: reduce)\').matches;'), 'reduced motion skips the spring loop');
@@ -4368,5 +4368,27 @@ describe('Repair 40 — Step 5 follow-ups: PDF jumps, Browser framing race, mobi
   });
   test('Browser toolbar wraps on narrow screens so the URL bar fits', () => {
     assert.ok(css.includes('@media (max-width:700px){.br-bar{flex-wrap:wrap}.br-bar input{flex:1 1 100%;order:9}}'), 'the URL input drops to its own row on phones');
+  });
+});
+
+describe('Repair 41 — side-dock edge bump hides when an app overlaps it', () => {
+  const js = read('js/app.js');
+  test('the bump hides on overlap, not only when the dock is open', () => {
+    assert.ok(js.includes('function edgeOverlapSync(){'), 'edgeOverlapSync exists');
+    assert.ok(js.includes('function edgeSync(){ edgeHide(edgeDockOpen || edgeOverlap); }'), 'edgeSync combines dock-open OR overlap');
+    assert.ok(js.includes('edgeDockOpen=open; edgeSync();'), 'dockSetOpen feeds the combined sync');
+    assert.ok(js.includes("window._edgeOverlapSync=edgeOverlapSync;"), 'the sync is reachable from the window lifecycle');
+    assert.ok(js.includes("if(r.left<bx1 && r.right>0 && r.top<by1 && r.bottom>by0){ hit=true; break; }"), 'a window intersecting the bump strip counts as overlap');
+    assert.ok(js.includes("if(!w || w.style.display==='none' || w.classList.contains('closing')) continue;"), 'hidden/closing windows do not count as overlap');
+    assert.ok(js.includes("if(hit!==edgeOverlap){ edgeOverlap=hit; edgeSync(); }"), 'the bump only re-renders when the overlap state changes');
+  });
+  test('the sync runs whenever a window settles (open/close/max/drag/resize)', () => {
+    assert.ok(js.includes("function updateTaskbar(){ syncDockDots(); if(window._edgeOverlapSync) window._edgeOverlapSync(); }"), 'visibility changes (open/close/minimize/restore) re-check via updateTaskbar');
+    const maxHits = (js.match(/window\._edgeOverlapSync\) window\._edgeOverlapSync\(\); return;/g) || []).length;
+    assert.ok(maxHits >= 2, 'maximize/unmaximize paths re-check (found ' + maxHits + ')');
+    assert.ok(js.includes("el._maxAnim=null; if(window._edgeOverlapSync) window._edgeOverlapSync(); };"), 'the maximize animation end re-checks');
+    assert.ok(js.includes("if(el._wob){ el._wob.dragging=false; } if(window._edgeOverlapSync) window._edgeOverlapSync(); });"), 'drag end re-checks');
+    assert.ok(js.includes("document.removeEventListener('pointerup',up); if(window._edgeOverlapSync) window._edgeOverlapSync(); };"), 'resize end re-checks');
+    assert.ok(js.includes("addEventListener('resize',()=>{ edgeCyt=edgeMid(); edgeKick(); edgeOverlapSync(); });"), 'viewport resize re-checks');
   });
 });
