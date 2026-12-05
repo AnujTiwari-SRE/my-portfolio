@@ -2405,14 +2405,21 @@ function renderFilesBody(win, path){
   else addr='<button data-addr="/home/anuj">Home</button>' + segs.map((sg,i)=>'<span class="fe-sep">›</span><button data-addr="'+esc('/home/anuj/'+segs.slice(0,i+1).join('/'))+'">'+esc(sg)+'</button>').join('');
   /* sidebar: Quick Access lists ONLY real home folders (no Downloads /
      Documents — they do not exist in our VFS); This PC expands inline. */
+  if(win._fePcOpen===undefined) win._fePcOpen=true;
   const trashCount=feState.trash.length;
   const sbFolder=(label, p)=>'<button data-p="'+esc(p)+'" class="'+(path===p?'on':'')+'"><span class="sb-ico">'+feFolderSVG(label)+'</span><span>'+esc(label)+'</span></button>';
-  /* Repair 38: no 'This PC' row/heading and no duplicate sub-folders —
-     Browser storage is the main storage entry, always visible. */
+  /* Repair 38b: only the 'This PC' button row is gone. The 'This PC' heading
+     stays, and Browser storage is the main list WITH the sub-list (pcKids),
+     expanded/collapsed by its chevron. */
+  const pcKids=win._fePcOpen
+    ? [['Home','/home/anuj'],['Projects','/home/anuj/projects'],['Desktop','/home/anuj/Desktop'],['Experience','/home/anuj/experience'],['Skills','/home/anuj/skills']].map(([l,p])=>'<button data-p="'+esc(p)+'" class="sb-sub'+(path===p?' on':'')+'"><span class="sb-ico">'+feFolderSVG(l)+'</span><span>'+esc(l)+'</span></button>').join('')
+    : '';
   const side='<nav class="sidebar" aria-label="File locations"><div class="sb-h">Quick Access</div>'
     +'<button data-p="/home/anuj" class="'+(path==='/home/anuj'?'on':'')+'">'+icon('home')+' <span>Home</span></button>'
     +sbFolder('Desktop','/home/anuj/Desktop')+sbFolder('Projects','/home/anuj/projects')+sbFolder('Experience','/home/anuj/experience')+sbFolder('Skills','/home/anuj/skills')
-    +'<button data-thispc="1" class="'+(isThisPC?'on':'')+'"><span class="sb-ico"><img src="icons/win/drive.png" alt="" draggable="false"></span><span>Browser storage</span></button>'
+    +'<div class="sb-h">This PC</div>'
+    +'<button data-thispc="1" class="'+(isThisPC?'on':'')+'"><span class="sb-chev" data-pc-x="1">'+(win._fePcOpen?'\u2304':'\u203a')+'</span><span class="sb-ico"><img src="icons/win/drive.png" alt="" draggable="false"></span><span>Browser storage</span></button>'
+    +pcKids
     +'<button data-st="External Storage"><span class="sb-ico">'+icon('folder')+'</span><span>External Storage</span></button>'
     +'<button data-st="Network Locations"><span class="sb-ico">'+icon('folder')+'</span><span>Network Locations</span></button>'
     +'<div class="sb-h">Places</div>'
@@ -2466,6 +2473,8 @@ function renderFilesBody(win, path){
     if(st){ toast('No devices found'); return; }
     const tr=e.target.closest('[data-trash]');
     if(tr){ renderFiles(win,'trash'); return; }
+    const x=e.target.closest('[data-pc-x]');
+    if(x){ win._fePcOpen=!win._fePcOpen; renderFilesBody(win, path); return; }
     const tp=e.target.closest('[data-thispc]');
     if(tp){ renderFiles(win,'thispc'); return; }
     const p=e.target.closest('[data-p]');

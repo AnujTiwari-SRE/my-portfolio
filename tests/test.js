@@ -3413,7 +3413,7 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(js.includes('data-p="/home/anuj"') && js.includes("sbFolder('Desktop','/home/anuj/Desktop')") && js.includes("sbFolder('Projects','/home/anuj/projects')") && js.includes("sbFolder('Experience','/home/anuj/experience')") && js.includes("sbFolder('Skills','/home/anuj/skills')"), 'Quick Access lists only the real home folders');
       assert.ok(!js.includes("'/home/anuj/Downloads'") && !js.includes("'/home/anuj/Documents'") && !js.includes("'/home/anuj/Music'") && !js.includes("'/home/anuj/Pictures'") && !js.includes("'/home/anuj/Videos'"), 'no Downloads/Documents/Music/Pictures/Videos entries pointing at paths that do not exist in the VFS');
       assert.ok(js.includes("toast('No devices found')"), 'External Storage / Network Locations are honest stubs');
-      assert.ok(!js.includes('data-pc-x'), 'no This PC expand chevron');
+      assert.ok(js.includes('data-pc-x'), 'Browser storage has an expand chevron for its sub-list');
       assert.ok(js.includes('data-thispc'), 'Browser storage still navigates to the thispc view');
     });
     test('preview pane still renders all seven Information rows and all four Quick Actions', ()=>{
@@ -4130,14 +4130,16 @@ describe('Repair 38 — Terminal here cwd, sidebar, single-layer wobble, GitLab'
     assert.ok(!js.includes("{label:'Terminal here', fn:()=>openTerminal()}"), 'no Terminal-here action still opens the terminal without setting cwd');
   });
 
-  test('Part 2: no This PC sidebar row/heading, Browser storage is the top-level storage entry', () => {
+  test('Part 2 (Repair 38b): only the This PC button row is gone — heading stays, Browser storage is the main list WITH the sub-list', () => {
     const js = read('js/app.js');
-    assert.ok(!js.includes("'<div class=\"sb-h\">This PC</div>'"), 'no This PC sidebar heading');
-    assert.ok(!js.includes("feFolderSVG('This PC')"), 'no This PC sidebar button');
-    assert.ok(!js.includes('data-pc-x'), 'no This PC expand chevron');
-    assert.ok(!js.includes('_fePcOpen'), 'the This PC toggle state is gone');
+    assert.ok(!js.includes("This PC</span></button>"), 'no This PC sidebar button row');
+    assert.ok(!js.includes("feFolderSVG('This PC')"), 'no This PC folder icon in the sidebar');
+    assert.ok(js.includes("'<div class=\"sb-h\">This PC</div>'"), 'the This PC heading stays');
+    assert.ok(js.includes('data-pc-x'), 'Browser storage has an expand chevron');
+    assert.ok(js.includes('_fePcOpen'), 'the expand/collapse toggle state is back');
+    assert.ok(js.includes("const pcKids=win._fePcOpen"), 'the sub-list (Home/Projects/Desktop/Experience/Skills) is back under Browser storage');
     assert.ok(js.includes("data-thispc=\"1\"") && js.includes('Browser storage'), 'a Browser storage button exists');
-    assert.ok(js.includes("'<button data-thispc=\"1\" class=\"'+(isThisPC?'on':'')+'\"><span class=\"sb-ico\"><img src=\"icons/win/drive.png\" alt=\"\" draggable=\"false\"></span><span>Browser storage</span></button>'"), 'Browser storage is a top-level button (drive icon, data-thispc=1)');
+    assert.ok(js.includes('<span class="sb-chev" data-pc-x="1">'), 'the chevron sits on the Browser storage row');
     assert.ok(js.includes("data-st=\"External Storage\"") && js.includes("data-st=\"Network Locations\""), 'External Storage and Network Locations stay');
     assert.ok(js.includes("'<div class=\"sb-h\">Places</div>'"), 'Places section stays');
     assert.ok(js.includes("if(path==='thispc')"), 'the thispc VIEW itself still exists');

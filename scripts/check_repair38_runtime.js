@@ -116,10 +116,13 @@ pts = polyPts(el);
 const settledDev = Math.max(...pts.map(([x, y], i) => Math.max(Math.abs(x - restRing[i][0]), Math.abs(y - restRing[i][1]))));
 ok(settledDev < 1, 'Part 3: settled polygon is back to the rest rectangle (max deviation ' + settledDev.toFixed(2) + 'px)');
 
-/* ---------- Part 2: sidebar (source) ---------- */
-ok(!src.includes("'<div class=\"sb-h\">This PC</div>'"), 'Part 2: no This PC sidebar heading');
-ok(!src.includes("feFolderSVG('This PC')") && !src.includes('data-pc-x'), 'Part 2: no This PC button or expand chevron');
-ok(!src.includes('_fePcOpen'), 'Part 2: _fePcOpen toggle state is gone');
+/* ---------- Part 2: sidebar (source) — Repair 38b: only the This PC button
+   row is gone; heading stays, Browser storage is the main list WITH the
+   sub-list ---------- */
+ok(src.includes("'<div class=\"sb-h\">This PC</div>'"), 'Part 2: the This PC heading stays');
+ok(!src.includes("This PC</span></button>") && !src.includes("feFolderSVG('This PC')"), 'Part 2: no This PC button row');
+ok(src.includes('data-pc-x') && src.includes('_fePcOpen'), 'Part 2: Browser storage has an expand chevron + toggle state');
+ok(src.includes('const pcKids'), 'Part 2: the sub-list (Home/Projects/Desktop/Experience/Skills) is back under Browser storage');
 ok(src.includes('Browser storage') && src.includes('data-thispc'), 'Part 2: Browser storage button present');
 ok(src.includes("if(path==='thispc')"), 'Part 2: the thispc VIEW still exists');
 
