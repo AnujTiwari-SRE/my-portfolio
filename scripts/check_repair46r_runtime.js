@@ -33,6 +33,9 @@ global.localStorage = {
 const escStart = js.indexOf('const esc = ') + 'const esc = '.length;
 const esc = eval(js.slice(escStart, js.indexOf('\n', escStart)));
 
+/* Repair 49: dbTreeHTML now calls icon() for the tree-row icons — eval
+   the real ICONS + icon() first (same as the Repair 49 harness). */
+eval(js.slice(js.indexOf('const ICONS={'), js.indexOf('/* ---------- Aero icons'))); // eslint-disable-line no-eval
 /* --- Eval the real DB layer (dbTables..dbTermPush) --- */
 eval(js.slice(js.indexOf('function dbTables(){'), js.indexOf('function openDBStudio(){')));
 /* --- Eval the real CoveStack helpers (rates..covestackNodes + covestackMount) --- */
@@ -84,7 +87,7 @@ ok(hub.indexOf('Git &amp; Repos') !== -1, 'the Git & Repos tab exists');
 ok(hub.indexOf('— no public repo link') === -1 && hub.indexOf('Repo:') === -1, 'the Git tab shows a plain — for osier / campus-meet (Repair 47 — the note is gone)');
 hub = projectHubHTML('cicd', 'local-ci', '');
 ok(hub.indexOf('Deploy Ciago OS to Cloudflare Workers') !== -1, 'CI/CD names the real deploy workflow');
-ok(hub.indexOf('47546953476') !== -1, 'CI/CD names the real last deploy run (Repair 47)');
+ok(hub.indexOf('47552550849') !== -1, 'CI/CD names the real last deploy run (Repair 48)');
 ok(hub.indexOf('AnujTiwari-SRE/my-portfolio') !== -1, 'CI/CD names the real repo');
 
 /* ================= Environments: droplets at the real demo rates + KIRI ================= */

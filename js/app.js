@@ -378,6 +378,10 @@ const ICONS={
  'grid':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M2 1c-.554688 0-1 .445312-1 1v4c0 .554688.445312 1 1 1h4c.554688 0 1-.445312 1-1V2c0-.554688-.445312-1-1-1zm8 0c-.554688 0-1 .445312-1 1v4c0 .554688.445312 1 1 1h4c.554688 0 1-.445312 1-1V2c0-.554688-.445312-1-1-1zM2 9c-.554688 0-1 .445312-1 1v4c0 .554688.445312 1 1 1h4c.554688 0 1-.445312 1-1v-4c0-.554688-.445312-1-1-1zm8 0c-.554688 0-1 .445312-1 1v4c0 .554688.445312 1 1 1h4c.554688 0 1-.445312 1-1v-4c0-.554688-.445312-1-1-1zm0 0"/></svg>',
  'code':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>',
  'hub':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2.1"/><circle cx="19" cy="5" r="2.1"/><circle cx="5" cy="19" r="2.1"/><circle cx="19" cy="19" r="2.1"/><path d="M10 10 6.7 6.7M14 10l3.3-3.3M10 14l-3.3 3.3M14 14l3.3 3.3"/></svg>',
+ 'dbtable':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 10h17M3.5 14.5h17M9.5 10v9"/></svg>',
+ 'viewPlus':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8.5v7M8.5 12h7"/></svg>',
+ 'fx':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="16.5" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">Fx</text></svg>',
+ 'copy':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5v-3a2 2 0 0 0-2-2h-9a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>',
  'file':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4.96875 1.003906c-1.644531 0-3 1.355469-3 3v9c0 1.644532 1.355469 3 3 3h6c1.644531 0 3-1.355468 3-3v-7.5c0-.265625-.105469-.519531-.292969-.707031l-3.5-3.5c-.1875-.1875-.441406-.292969-.707031-.292969zm0 2h4v1.5q0 1.5 1.5 1.5h1.5v7c0 .570313-.429688 1-1 1h-6c-.570312 0-1-.429687-1-1v-9c0-.570312.429688-1 1-1m0 0"/></svg>',
  'activity':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M9.5.5c-.550781 0-1 .449219-1 1 .003906.035156.007812.066406.015625.097656-.003906.003906-.011719.003906-.015625.003906.054688.210938-.011719.433594-.175781.574219-.058594.046875-.125.085938-.195313.109375-.285156.089844-.589844-.058594-.699218-.332031 0 0-.003907 0-.007813.003906-.015625-.03125-.035156-.0625-.054687-.089843-.199219-.273438-.523438-.429688-.863282-.410157-.191406.011719-.375.078125-.53125.191407-.445312.324218-.546875.949218-.222656 1.394531.023438.027343.050781.050781.074219.074219 0 .003906-.003907.007812-.007813.011718.164063.136719.238282.355469.1875.566406-.015625.070313-.046875.140626-.09375.199219-.175781.242188-.507812.300781-.757812.144531 0 0 0 .003907-.003906.003907-.03125-.015625-.0625-.027344-.09375-.039063-.089844-.03125-.1875-.046875-.28125-.046875-.445313-.015625-.84375.265625-.980469.691407-.171875.523437.117187 1.085937.640625 1.257812.035156.007812.066406.011719.101562.015625 0 .003906 0 .007813-.003906.015625.21875.011719.410156.144531.492188.347656.027343.066406.042968.140625.042968.214844 0 .300781-.238281.542969-.535156.5625.003906.003906.003906.007812.003906.015625-.035156.003906-.066406.007813-.101562.015625-.523438.171875-.8125.734375-.640625 1.261719.171875.523437.734375.8125 1.261719.640625.03125-.011719.0625-.023438.09375-.039063.003906.003907.003906.003907.003906.007813.085937-.054688.179687-.085938.277344-.089844.113281-.007812.222656.019531.320312.082031.0625.039063.121094.089844.164062.152344.175782.242187.125.574219-.101562.761719l.011719.011718c-.023438.023438-.050781.046876-.074219.074219-.324219.445313-.222656 1.070313.222656 1.398438.445313.324219 1.070313.222656 1.394532-.222657.019531-.027343.039062-.054687.054687-.085937.003906 0 .003906 0 .007813.003906.078124-.203125.261718-.34375.480468-.359375.074219-.007812.148438.003906.21875.027344.289063.089844.449219.394531.371094.679688.007812 0 .011719 0 .015625.003906-.007813.03125-.011719.066406-.015625.097656 0 .550781.449219 1 1 1s1-.449219 1-1c0-.035156-.003906-.066406-.007812-.101562h.003906c-.074219-.289063.089844-.589844.375-.683594q.111327-.035156.222656-.023438c.207031.015625.394531.152344.472656.359375.007813-.003906.011719-.007812.015625-.007812.015625.03125.03125.058593.046875.089843.328125.445313.953125.546876 1.398438.222657.445312-.328125.546875-.953125.21875-1.398438-.023438-.027343-.046875-.050781-.074219-.074219.003906-.003906.007813-.003906.011719-.007812-.226563-.191406-.273438-.527344-.097656-.769531.113281-.15625.296874-.238281.476562-.230469.097656.003906.195312.03125.28125.085938l.011719-.011719c.027343.015625.058593.03125.089843.046875.527344.171875 1.089844-.117188 1.261719-.640625.171875-.527344-.117187-1.089844-.640625-1.261719-.035156-.007812-.066406-.011719-.101562-.019531 0-.003907 0-.007813.003906-.011719-.296875-.019531-.535156-.265625-.535156-.566406 0-.296875.238281-.539063.535156-.558594-.003906-.003906-.003906-.011719-.003906-.015625.035156-.003906.066406-.007813.101562-.015625.523438-.171875.8125-.734375.640625-1.261719-.136719-.421875-.535156-.703125-.980469-.6875-.09375 0-.191406.015625-.28125.046875-.03125.015625-.0625.03125-.089843.046875-.003907-.003906-.007813-.007812-.011719-.015625-.246094.160156-.582031.101563-.757812-.144531-.175782-.238281-.128907-.574219.097656-.765625-.003906 0-.007813-.003906-.011719-.007812.027344-.023438.050781-.046876.074219-.074219.328125-.445313.226562-1.070313-.21875-1.398438-.15625-.109375-.339844-.175781-.53125-.1875-.339844-.019531-.664063.136719-.867188.410157-.015625.03125-.03125.058593-.046875.089843-.003906 0-.007812-.003906-.011719-.003906-.109374.273437-.414062.421875-.703124.328125-.285157-.089844-.445313-.394531-.371094-.679688h-.003906C10.496094 1.566406 10.5 1.535156 10.5 1.5c0-.550781-.449219-1-1-1m0 3.5C10.878906 4 12 5.121094 12 6.5S10.878906 9 9.5 9 7 7.878906 7 6.5 8.121094 4 9.5 4m-7.011719 6c-1.367187 0-2.5 1.132812-2.5 2.5s1.132813 2.5 2.5 2.5c1.367188 0 2.5-1.132812 2.5-2.5s-1.132812-2.5-2.5-2.5m0 2c.289063 0 .5.210938.5.5s-.210937.5-.5.5-.5-.210938-.5-.5.210938-.5.5-.5m0 0"/></svg>',
  'search':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6.5 0C2.921875 0 0 2.921875 0 6.5s2.921875 6.496094 6.5 6.496094c1.429688 0 2.753906-.464844 3.828125-1.253906l2.945313 2.945312c.957031.9375 2.363281-.5 1.40625-1.4375L11.75 10.320312C12.535156 9.246094 13 7.925781 13 6.5 13 2.921875 10.078125 0 6.5 0m0 2C8.996094 2 11 4.003906 11 6.5s-2.003906 4.496094-4.5 4.496094S2 8.996094 2 6.5 4.003906 2 6.5 2m0 0"/></svg>',
@@ -3055,7 +3059,7 @@ function browserHomeHTML(){
     +'<div class="br-search"><input id="br-home-q" placeholder="Search the web or type a URL..." aria-label="Search the web or type a URL"></div></div>'
     +'<div class="br-tiles">'+tiles+'</div>'
     +'<div class="br-feeds"><h3>Feeds &amp; Highlights</h3>'
-    +'<div class="br-feed"><b>Latest deploy — Repair 47 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47546953476 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47546953476">Open run</button></div>'
+    +'<div class="br-feed"><b>Latest deploy — Repair 48 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47552550849 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47552550849">Open run</button></div>'
     +newest.map(p=>'<div class="br-feed"><b>Newest project: '+esc(p.name)+'</b><span>'+esc(p.tagline||'')+'</span>'+(p.githubUrl?'<button class="btn small ghost" data-bm="'+esc(p.githubUrl)+'">Open repo</button>':'<span class="muted">Private repo — no public link</span>')+'</div>').join('')
     +'<div class="br-feed"><b>Open source</b><span>'+(os.opened||0)+' PRs opened · '+(os.merged||0)+' merged · goal '+(os.goalMerged||100)+' merged</span><button class="btn small ghost" data-br-app="opensource">Open PR board</button></div>'
     +'</div><p class="muted">Local demo browser — pages open in a sandboxed frame. Sites that block embedding are auto-proxied through the Ciago proxy.</p>'
@@ -3329,8 +3333,12 @@ function dbPushHistory(sql){
 }
 function dbInsertColumn(box, table, col){
   const q=box.value;
-  const m=q.match(/^select\s+\*\s+from\s+([a-z_]+)\s*;?\s*$/i);
-  if(m && m[1].toLowerCase()===table){ box.value='SELECT '+col+' FROM '+table; box.focus(); return; }
+  /* Repair 49: the old star case only matched when the query ENDED after
+     the table name, so "SELECT * FROM projects LIMIT 5" fell through to the
+     raw cursor insert and glued the column onto "LIMIT 5". The star case
+     now keeps any trailing clause (WHERE / LIMIT / ;) after the table. */
+  const m=q.match(/^select\s+\*\s+from\s+([a-z_]+)([\s\S]*)$/i);
+  if(m && m[1].toLowerCase()===table){ box.value='SELECT '+col+' FROM '+table+(m[2]||''); box.focus(); return; }
   const m2=q.match(/^select\s+(.+?)\s+from\s+([a-z_]+)([\s\S]*)$/i);
   if(m2 && m2[2].toLowerCase()===table){
     const list=m2[1].split(',').map(s=>s.trim().toLowerCase());
@@ -3340,10 +3348,17 @@ function dbInsertColumn(box, table, col){
       box.focus(); return;
     }
   }
+  /* Repair 49 fallback: insert at the cursor with a space separator when
+     the preceding character is not whitespace, a comma or "(", and a space
+     after when the following character is a word character or "*" — words
+     can never glue together, at the end of the query or in the middle. */
   const s=box.selectionStart||0, e=box.selectionEnd||0;
-  box.value=q.slice(0,s)+col+q.slice(e);
+  const before=q.slice(0,s), after=q.slice(e);
+  const sepB=(s>0 && !/[\s,(]/.test(before[s-1])) ? ' ' : '';
+  const sepA=(after && /[A-Za-z0-9_*]/.test(after[0])) ? ' ' : '';
+  box.value=before+sepB+col+sepA+after;
   box.focus();
-  try{ box.setSelectionRange(s+col.length, s+col.length); }catch(err){}
+  try{ box.setSelectionRange(s+sepB.length+col.length+sepA.length, s+sepB.length+col.length+sepA.length); }catch(err){}
 }
 /* Repair 44: open a DB Studio result URL inside the Ciago Browser app (same
    OS, no new tab) — openBrowser() opens/focuses the app, browserNav() then
@@ -3424,21 +3439,28 @@ function dbTreeHTML(){
   const T=dbTables();
   const chev=(id)=>'<button class="db-chev" data-dbtoggle="'+id+'" aria-label="Collapse or expand" aria-expanded="'+(dbCollapsed[id]?'false':'true')+'"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
   const grp=(id, head, kids)=>'<div class="db-group'+(dbCollapsed[id]?' collapsed':'')+'" data-dbg="'+id+'"><div class="db-node db-parent">'+chev(id)+head+'</div><div class="db-children">'+kids+'</div></div>';
+  /* Repair 49: every tree row carries the icon from the reference image —
+     database for Databases / portfolio, purple branch for Schemas, purple
+     grid for public, blue folder for Tables, blue table for each table,
+     circle-plus for Views, blue Fx for Functions, copy for Relational
+     Views. Columns keep plain text (no icon in the image); the green dot
+     on the connection stays. */
+  const ic=(n,cls)=>'<span class="db-ic'+(cls?' '+cls:'')+'">'+icon(n)+'</span>';
   const tables=Object.entries(T).map(([t,def])=>grp('tbl:'+t,
-    '<button class="db-tbl" data-dbt="'+t+'" title="SELECT * FROM '+t+'">'+esc(t)+'<span class="db-count">'+def.rows.length+'</span></button>',
+    '<button class="db-tbl" data-dbt="'+t+'" title="SELECT * FROM '+t+'">'+ic('dbtable','db-ic-blue')+esc(t)+'<span class="db-count">'+def.rows.length+'</span></button>',
     def.cols.map(c=>'<button class="db-col" data-dbc="'+t+'.'+c+'" title="Insert column '+c+'">'+esc(c)+'</button>').join(''))).join('');
   const none='<div class="db-node muted">— none in this local demo</div>';
   return '<div class="db-tree">'
     +grp('conn','<span class="db-conn">Connections</span>',
       grp('local','<span class="db-dot"></span> ciago_local (in-memory)',
-        grp('dbs','Databases',
-          grp('portfolio','portfolio',
-            grp('schemas','Schemas',
-              grp('public','public',
-                grp('tables','Tables',tables)
-                +grp('views','Views',none)
-                +grp('funcs','Functions',none)
-                +grp('relviews','Relational Views',none)
+        grp('dbs',ic('database')+'Databases',
+          grp('portfolio',ic('database')+'portfolio',
+            grp('schemas',ic('branch','db-ic-purple')+'Schemas',
+              grp('public',ic('grid','db-ic-purple')+'public',
+                grp('tables',ic('folder')+'Tables',tables)
+                +grp('views',ic('viewPlus')+'Views',none)
+                +grp('funcs',ic('fx','db-ic-blue')+'Functions',none)
+                +grp('relviews',ic('copy')+'Relational Views',none)
               )
             )
           )
@@ -3731,8 +3753,8 @@ function phGitHTML(){
 function phCicdHTML(){
   return '<h2 class="ph-title">CI/CD Actions</h2><p class="muted">The real deploy pipeline that ships this site — nothing here is simulated.</p>'
     +'<div class="ph-card"><b>Deploy Ciago OS to Cloudflare Workers</b><p>GitHub Actions · AnujTiwari-SRE/my-portfolio</p>'
-    +'<p>Last known deploy: <b>Repair 47</b> · run <b>47546953476</b> · <b>success</b></p>'
-    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47546953476">Open run 47546953476 in the Browser</button></p></div>';
+    +'<p>Last known deploy: <b>Repair 48</b> · run <b>47552550849</b> · <b>success</b></p>'
+    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47552550849">Open run 47552550849 in the Browser</button></p></div>';
 }
 /* Pure render of the whole hub body for a given state — openProjectHub wires
    events around it, and the Node runtime check calls it directly. */

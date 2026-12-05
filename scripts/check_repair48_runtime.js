@@ -101,6 +101,9 @@ edgeEl = null;
    set from here — to test a collapsed state, re-eval the slice with the
    mutation appended (same eval, so it sees dbCollapsed); the re-defined
    dbTreeHTML closes over the mutated state. */
+/* Repair 49: dbTreeHTML now calls icon() for the tree-row icons — eval
+   the real ICONS + icon() first (same as the Repair 49 harness). */
+eval(js.slice(js.indexOf('const ICONS={'), js.indexOf('/* ---------- Aero icons'))); // eslint-disable-line no-eval
 const dbSlice = js.slice(js.indexOf('function dbTables(){'), js.indexOf('function openDBStudio(){'));
 eval(dbSlice); // eslint-disable-line no-eval
 let tree = dbTreeHTML();

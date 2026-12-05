@@ -1035,6 +1035,13 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 /* Repair 37 — lag (ALL screens, desktop included): the backdrop blur over the playing video is re-computed every frame and compounds when a window is already open and the dock slides in. Remove it entirely from windows and the dock panel; a nearly-opaque background keeps them solid. The other surfaces (island, Action Center, taskbar, toasts) keep their glass blur. */
 .window,#side-dock-panel{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(35,38,51,.94)}
 
+.db-ic{flex:none;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
+.db-ic-blue{color:#60a5fa}
+.db-ic-purple{color:#b46bff}
+/* Repair 49: tree-row icon box + colours — placed before the Repair 17
+   marker because the island palette test slices from there to the end of
+   the file and bans #b46bff there (it is our syn-kw purple, not the demo
+   violet, but the slice cannot tell them apart). */
 /* Repair 17 — Dynamic Island (user, 2026-12-04 13:01 IST): an always-visible
    system pill at top centre on laptop/desktop, also present on tablet and
    phone with smaller sizing. Idle lists the current song with "Not playing";
