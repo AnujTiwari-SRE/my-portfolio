@@ -4274,3 +4274,73 @@ describe('Step 4 — Terminal tools: git, kiri, curl, hidden CTF', () => {
     assert.ok(readme.length > 100 && !/shadow\.bak|9090|CTF/i.test(readme), 'the README does not reveal the CTF');
   });
 });
+
+describe('Step 5 — Browser, DB Studio, CoveStack, PDF viewer', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  test('the four apps are registered in AG_APPS + route + icons', () => {
+    for (const [label, id] of [['Ciago Browser', 'browser'], ['DB Studio', 'dbstudio'], ['CoveStack', 'covestack'], ['Anuj_Resume.pdf', 'pdfviewer']]) {
+      assert.ok(js.includes(`['${label}','${id}'`), `AG_APPS missing ${label}`);
+      assert.ok(js.includes(`if(id==='${id}') return open`), `route missing ${id}`);
+    }
+    assert.ok(js.includes("browser:'search',dbstudio:'chart',covestack:'droplet',pdfviewer:'doc'"), 'the four apps use existing icon glyphs (search/chart/droplet/doc)');
+    assert.ok(js.includes("browser:['#38BDF8','#0369A1']"), 'browser gradient exists');
+    assert.ok(js.includes('function openBrowser(') && js.includes('function openDBStudio(') && js.includes('function openCoveStack(') && js.includes('function openPDFViewer('), 'all four open functions exist');
+  });
+  test('Browser: sandboxed iframe, blocked-framing card, real header check, DuckDuckGo search', () => {
+    assert.ok(js.includes('<iframe sandbox="allow-scripts allow-forms"'), 'pages render in a sandboxed iframe (no allow-same-origin)');
+    assert.ok(js.includes('function browserFrameBlocked('), 'the framing-block detector exists');
+    assert.ok(js.includes("h['x-frame-options']") && js.includes('frame-ancestors'), 'the detector reads X-Frame-Options and CSP frame-ancestors');
+    assert.ok(js.includes('browserBlockedHTML'), 'the blocked-framing preview card exists');
+    assert.ok(js.includes('Open Externally'), 'the card has an Open Externally button');
+    assert.ok(js.includes('target="_blank" rel="noopener"'), 'external links use target _blank + noopener');
+    assert.ok(js.includes('https://duckduckgo.com/?q='), 'bare words search via DuckDuckGo');
+    assert.ok(js.includes('function browserNavURL('), 'the URL normaliser exists');
+    assert.ok(js.includes('Ciago Technologies') && js.includes('https://ciagotech.com'), 'bookmarks use the real links');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE'), 'GitHub bookmark is the real SRE account');
+    assert.ok(js.includes('Local demo browser'), 'the browser is labelled as a local demo');
+    assert.ok(js.includes('data-br="back"') && js.includes('data-br="fwd"') && js.includes('data-br="reload"') && js.includes('data-br="home"'), 'back/forward/reload/home buttons exist');
+    assert.ok(js.includes('function browserHist('), 'per-tab history exists');
+  });
+  test('DB Studio: real SQL parser over the real data + real benchmark', () => {
+    assert.ok(js.includes('function dbTables(') && js.includes('function dbQuery(') && js.includes('function dbBench('), 'the SQL layer exists');
+    assert.ok(js.includes("cols:['slug','name','stack','url']") && js.includes("cols:['period','role','company']") && js.includes("cols:['name','category']"), 'the three tables use the real columns');
+    assert.ok(js.includes('SELECT <cols|*> FROM <table>'), 'the parser usage names the grammar');
+    assert.ok(js.includes('unknown table') && js.includes('unknown column'), 'unknown table/column print real errors naming the valid ones');
+    assert.ok(js.includes('performance.now()'), 'the benchmark measures with performance.now()');
+    assert.ok(js.includes('p50') && js.includes('p95') && js.includes('p99') && js.includes('ops/sec'), 'the benchmark shows ops/sec + p50/p95/p99');
+    assert.ok(js.includes('db-hist'), 'the benchmark has a bar histogram');
+    assert.ok(js.includes('Local in-browser benchmark') || js.includes('local in-browser'), 'the benchmark is labelled as local');
+    assert.ok(js.includes("SELECT slug, stack FROM projects WHERE stack LIKE"), 'an example query exercises WHERE + LIKE');
+  });
+  test('CoveStack: persisted state, real VPC pool, kiri sync, honest labels', () => {
+    assert.ok(js.includes("localStorage.getItem('ciago_covestack')"), 'CoveStack state persists under ciago_covestack');
+    assert.ok(js.includes('function covestackCreate(') && js.includes('function covestackSetStatus(') && js.includes('function covestackDelete(') && js.includes('function covestackNodes('), 'the CoveStack state helpers exist');
+    assert.ok(js.includes('10.0.0.0/24') && js.includes('10.0.1.0/24'), 'droplets get a real VPC CIDR from a fixed pool');
+    assert.ok(js.includes("localStorage.getItem('ciago_kiri')"), 'the k3d nodes read kiri state (sync with kiri)');
+    assert.ok(js.includes('kiri k8s up'), 'a down cluster points at kiri k8s up');
+    assert.ok(js.includes('covestack-cloud'), 'the k8s status names the real CoveStack control plane');
+    assert.ok(js.includes('no real infrastructure is provisioned here'), 'CoveStack is labelled as a local demo');
+    assert.ok(js.includes('provisioning') && js.includes("setTimeout"), 'a new droplet provisions, then flips to running');
+    assert.ok(js.includes('fetchSysinfo()'), 'Health reuses the edge health data');
+  });
+  test('PDF viewer: built-in viewer with #zoom/#page, jump links, download; openResume rewired', () => {
+    assert.ok(js.includes('function pdfViewerURL('), 'the PDF fragment builder exists');
+    assert.ok(js.includes("public/Anuj_Resume.pdf#zoom="), 'zoom uses the #zoom= fragment');
+    assert.ok(js.includes("'&page='"), 'jump links use the #page= fragment');
+    assert.ok(js.includes('PDF_SECTIONS'), 'the section jump list exists');
+    assert.ok(js.includes("['Summary',1]") && js.includes("['Experience',1]") && js.includes("['Education',1]") && js.includes("['Skills',2]") && js.includes("['Projects',2]"), 'the jump links are the real resume sections');
+    assert.ok(js.includes('download="Anuj_Resume.pdf"'), 'a Download button links the PDF');
+    assert.ok(js.includes('<iframe id="pdf-frame"'), 'the PDF renders in the built-in viewer iframe');
+    assert.ok(js.includes("function openResume(){ pushRecent('file','Anuj_Resume.pdf','resume'); openPDFViewer(); }"), 'openResume opens the viewer (and keeps its pushRecent call)');
+    assert.ok(css.includes('.pdf-side') && css.includes('.pdf-frame'), 'the viewer has sidebar + frame CSS');
+  });
+  test('terminal: browser, dbstudio, covestack, pdf commands registered', () => {
+    for (const cmd of ['browser', 'dbstudio', 'covestack', 'pdf']) {
+      assert.ok(js.includes(`case '${cmd}':`), `terminal has no case '${cmd}'`);
+      assert.ok(js.includes(`'${cmd}'`), `COMMANDS missing ${cmd}`);
+    }
+    assert.ok(js.includes('browser, dbstudio, covestack, pdf'), 'help lists the four new app commands');
+    assert.ok(js.includes("Opened Ciago Browser.") && js.includes("Opened DB Studio.") && js.includes("Opened CoveStack.") && js.includes("Opened Anuj_Resume.pdf."), 'each command prints that it opened its app');
+  });
+});

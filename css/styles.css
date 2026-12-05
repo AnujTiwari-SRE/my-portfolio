@@ -1219,3 +1219,27 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .fe-ctxmenu hr{border:0;border-top:1px solid rgba(255,255,255,.1);margin:5px 4px}
 .file-item.drop{outline:1px dashed var(--accent);outline-offset:2px}
 .file-layout .sidebar button.drop{outline:1px dashed var(--accent);outline-offset:1px}
+
+/* ---------- Step 5 — Browser, DB Studio, CoveStack, PDF viewer (no blur, no animation) ---------- */
+.win-body.br-body-wrap,.win-body.pdf-body-wrap{padding:0;display:flex;flex-direction:column;overflow:hidden}
+.br-bar{display:flex;gap:6px;padding:10px 12px;align-items:center;flex-shrink:0}
+.br-bar input{flex:1;min-width:0}
+.br-tabs{display:flex;gap:4px;padding:0 12px 8px;flex-shrink:0;overflow-x:auto}
+.br-tab{flex-shrink:0;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:var(--text);border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.br-tab.on{background:rgba(34,211,238,.18);border-color:rgba(34,211,238,.5)}
+.br-tab span{color:var(--muted);margin-left:6px}
+.br-body{flex:1;min-height:0;position:relative}
+.br-pane{position:absolute;inset:0;display:none;overflow:auto;padding:12px}
+.br-pane iframe{width:100%;height:100%;border:0;display:block}
+.br-note{padding:8px 12px;flex-shrink:0;margin:0}
+.br-marks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.br-blocked{max-width:520px;margin:40px auto;text-align:center}
+.br-blocked h3{margin-bottom:4px}
+.db-hist{display:flex;align-items:flex-end;gap:2px;height:48px;margin-top:8px}
+.db-hist i{flex:1;background:var(--green);min-height:2px}
+.pdf-bar{display:flex;gap:8px;align-items:center;padding:10px 12px;flex-shrink:0}
+.pdf-main{flex:1;min-height:0;display:flex}
+.pdf-side{width:220px;flex-shrink:0;overflow:auto;padding:12px;border-right:1px solid var(--border)}
+.pdf-side .btn{display:block;width:100%;text-align:left;margin-top:6px}
+.pdf-frame{flex:1;min-width:0}
+.pdf-frame iframe{width:100%;height:100%;border:0;display:block}
