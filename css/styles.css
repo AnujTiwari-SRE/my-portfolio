@@ -1280,3 +1280,18 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .pdf-sep{width:1px;height:20px;background:var(--border);margin:0 2px;flex-shrink:0}
 .pdf-side .btn.on{background:rgba(34,211,238,.18);border-color:rgba(34,211,238,.5)}
 @media (prefers-reduced-motion: reduce){.br-progress i{animation:none;width:100%}.cs-spin{animation:none}}
+
+/* ---------- Repair 44 — DB Studio polish (scoped to .db-*, no blur, no animation) ---------- */
+.db-tbl{display:flex;align-items:center;gap:6px}
+.db-count{margin-left:auto;font-size:11px;font-weight:400;color:var(--muted);background:rgba(255,255,255,.07);border:1px solid var(--border);border-radius:999px;padding:1px 8px;flex-shrink:0}
+.db-q:focus{border-color:#22d3ee;outline:none;box-shadow:0 0 0 1px #22d3ee}
+.db-examples{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.db-status{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:999px;padding:4px 12px;font-size:12px;margin:10px 0 4px}
+.db-res{width:100%;border-collapse:collapse;margin-top:6px;font-size:13px}
+.db-res th{position:sticky;top:0;background:var(--panel);text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);z-index:1}
+.db-res td{padding:7px 10px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:top}
+.db-res tbody tr:nth-child(even){background:rgba(255,255,255,.03)}
+.db-res tbody tr:hover{background:rgba(34,211,238,.08)}
+.db-res td.db-slug{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.db-res a.db-link{color:#22d3ee;text-decoration:none;word-break:break-all}
+.db-res a.db-link:hover{text-decoration:underline}

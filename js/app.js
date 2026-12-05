@@ -3016,15 +3016,25 @@ function bindBrowserPane(win, pane){
    load event (which fires even for Chrome's "refused to connect" error page)
    suppress the preview card via a done flag — so blocked sites showed the raw
    browser error instead of the card. */
+/* Repair 44: some sites (e.g. LinkedIn) reject HEAD with 405/999, so the edge
+   returns {"error":...} with NO headers. That used to throw, and the .catch()
+   in browserFillPane framed the site anyway — Chrome then showed its raw
+   "refused to connect" page. A check that cannot be verified is treated as
+   blocked: the preview card is honest about it and offers the proxy, which
+   fetches with GET server-side and can render such sites. */
 function browserHeadCheck(url, hops){
   return fetch('/api/os/net',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tool:'curl',target:url})}).then(r=>r.json()).then(d=>{
-    if(!d || !d.headers) throw new Error('no headers');
+    if(!d || !d.headers){
+      const st=(d && d.status)||0;
+      return {blocked:true, reason: st ? 'the site answered '+st+' to the embedding check' : 'the site did not answer the embedding check — it may block embedding or reject the check'};
+    }
     const st=d.status||0;
     if((st===301||st===302||st===307||st===308) && d.headers.location && (hops||0)<3){
       let next=d.headers.location;
       try{ next=new URL(next, url).toString(); }catch(e){ return browserFrameBlocked(d.headers); }
       return browserHeadCheck(next, (hops||0)+1);
     }
+    if(st && (st<200 || st>=400)) return {blocked:true, reason:'the site answered '+st+' to the embedding check'};
     return browserFrameBlocked(d.headers);
   });
 }
@@ -3051,9 +3061,13 @@ function browserFillPane(win, tab){
     if(chk.blocked){ hideProg(); pane.innerHTML=browserBlockedHTML(url, chk.reason); bindBrowserPane(win,pane); return; }
     showFrame();
   }).catch(()=>{
+    /* Repair 44: the check itself failed (no answer from the edge) — do not
+       frame the site blindly, or Chrome shows its raw "refused to connect"
+       page for sites that block embedding. Show the preview card instead;
+       it offers the proxy as the way in. */
     if(settled) return;
     settled=true; clearTimeout(timer);
-    showFrame();
+    hideProg(); pane.innerHTML=browserBlockedHTML(url,'could not verify whether this site allows embedding — the site did not answer the check'); bindBrowserPane(win,pane);
   });
 }
 function renderBrowser(win){
@@ -3230,19 +3244,27 @@ function dbInsertColumn(box, table, col){
   box.focus();
   try{ box.setSelectionRange(s+col.length, s+col.length); }catch(err){}
 }
+/* Repair 44: open a DB Studio result URL inside the Ciago Browser app (same
+   OS, no new tab) — openBrowser() opens/focuses the app, browserNav() then
+   navigates its active tab to the URL. */
+function dbOpenUrlInBrowser(url){
+  openBrowser();
+  const w=windows['browser'];
+  if(w) browserNav(w, url);
+}
 function openDBStudio(){
   const win=openWindow('dbstudio','DB Studio','');
   const b=win.querySelector('.win-body');
   b.classList.add('db-body-wrap');
   const T=dbTables();
   b.innerHTML='<div class="db-wrap"><aside class="db-side"><h3>Schema</h3><div id="db-schema">'
-    +Object.entries(T).map(([t,def])=>'<button class="db-tbl" data-dbt="'+t+'" title="SELECT * FROM '+t+'">'+esc(t)+'</button>'+def.cols.map(c=>'<button class="db-col" data-dbc="'+t+'.'+c+'" title="Insert column '+c+'">'+esc(c)+'</button>').join('')).join('')
+    +Object.entries(T).map(([t,def])=>'<button class="db-tbl" data-dbt="'+t+'" title="SELECT * FROM '+t+'">'+esc(t)+'<span class="db-count">'+def.rows.length+'</span></button>'+def.cols.map(c=>'<button class="db-col" data-dbc="'+t+'.'+c+'" title="Insert column '+c+'">'+esc(c)+'</button>').join('')).join('')
     +'</div><h3>History</h3><div id="db-hist"></div></aside>'
     +'<div class="db-main"><h2>DB Studio</h2><p class="muted">EliteQL/SQL over your real portfolio data — in-memory, in this tab. Click a table or column on the left to build a query.</p>'
-    +'<label>Query</label><textarea id="db-q" rows="3" style="width:100%">SELECT * FROM projects LIMIT 5</textarea>'
+    +'<label>Query</label><textarea id="db-q" class="db-q" rows="3" style="width:100%">SELECT * FROM projects LIMIT 5</textarea>'
     +'<p><button class="btn" id="db-run">Run query</button> <button class="btn ghost" id="db-bench">Benchmark (200 runs)</button> <button class="btn ghost" id="db-csv">Export CSV</button></p>'
-    +'<p class="muted">Examples: '
-    +['SELECT * FROM projects LIMIT 5','SELECT slug, stack FROM projects WHERE stack LIKE \'%Go%\'','SELECT * FROM experience','SELECT name FROM skills WHERE category = \'Backend\' LIMIT 10'].map(q=>'<button class="btn small ghost" data-dbq="'+esc(q)+'">'+esc(q)+'</button>').join(' ')+'</p>'
+    +'<div class="db-examples"><span class="muted">Examples:</span> '
+    +['SELECT * FROM projects LIMIT 5','SELECT slug, stack FROM projects WHERE stack LIKE \'%Go%\'','SELECT * FROM experience','SELECT name FROM skills WHERE category = \'Backend\' LIMIT 10'].map(q=>'<button class="btn small ghost" data-dbq="'+esc(q)+'">'+esc(q)+'</button>').join(' ')+'</div>'
     +'<div id="db-out"></div><div id="db-bench-out"></div></div></div>';
   let lastRes=null;
   const qBox=b.querySelector('#db-q');
@@ -3254,7 +3276,11 @@ function openDBStudio(){
   const run=()=>{ const sql=qBox.value; const t0=performance.now(); const r=dbQuery(sql); const ms=performance.now()-t0; dbPushHistory(sql); const out=b.querySelector('#db-out');
     if(!r.ok){ lastRes=null; out.innerHTML='<p><span class="err">'+esc(r.error)+'</span></p>'; dbRenderHistory(); return; }
     lastRes={cols:r.cols, rows:r.rows};
-    out.innerHTML='<p><b>'+r.rows.length+' row(s)</b> · '+ms.toFixed(2)+' ms</p><table><thead><tr>'+r.cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+r.rows.map(row=>'<tr>'+r.cols.map(c=>'<td>'+esc(String(row[c]==null?'':row[c]))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+    /* Repair 44: url cells are links that open in the Ciago Browser app;
+       slug cells are monospace; the table is a styled .db-res. */
+    const cell=(c,v)=>{ const s=String(v==null?'':v); if(c==='url' && /^https?:\/\//.test(s)) return '<td><a class="db-link" href="'+esc(s)+'" data-dblink="'+esc(s)+'" title="Open in Ciago Browser">'+esc(s)+'</a></td>'; if(c==='slug') return '<td class="db-slug">'+esc(s)+'</td>'; return '<td>'+esc(s)+'</td>'; };
+    out.innerHTML='<div class="db-status"><b>'+r.rows.length+' row(s)</b> · '+ms.toFixed(2)+' ms</div><table class="db-res"><thead><tr>'+r.cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+r.rows.map(row=>'<tr>'+r.cols.map(c=>cell(c,row[c])).join('')+'</tr>').join('')+'</tbody></table>';
+    out.querySelectorAll('[data-dblink]').forEach(x=>x.onclick=(e)=>{ e.preventDefault(); dbOpenUrlInBrowser(x.dataset.dblink); });
     dbRenderHistory();
   };
   b.querySelector('#db-run').onclick=run;
