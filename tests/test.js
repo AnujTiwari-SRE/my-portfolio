@@ -4186,3 +4186,31 @@ describe('Repair 38 — Terminal here cwd, sidebar, single-layer wobble, GitLab'
     assert.ok(o.summary.includes('11 GitHub + 5 GitLab'), 'summary mentions GitHub + GitLab');
   });
 });
+
+describe('Repair 39 — Activities overview: windows sharp, bright and clickable', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  test('the overview overlay sits BELOW the desktop, with no blur', () => {
+    assert.ok(css.includes('#overview{position:fixed;left:0;right:0;top:0;bottom:60px;z-index:1;background:rgba(8,10,16,.55)}'), 'overview is z-index 1 (below #desktop z-index 2), dim only');
+    assert.ok(!css.includes('#overview{position:fixed;left:0;right:0;top:0;bottom:60px;z-index:4999'), 'the old z-index 4999 overlay is gone');
+    assert.ok(!/#overview\{[^}]*backdrop-filter/.test(css), 'no backdrop-filter blur on the overview (windows stay sharp, lag-free)');
+    assert.ok(css.includes('#desktop{display:none;height:100vh;flex-direction:column;position:relative;z-index:2}'), '#desktop is still z-index 2, above the overlay');
+  });
+  test('opening the overview hides the island/toasts and installs background-close; closing restores them', () => {
+    assert.ok(js.includes("document.body.classList.add('ov-open')"), 'openOverview marks the body');
+    assert.ok(js.includes("document.body.classList.remove('ov-open')"), 'closeOverview unmarks the body');
+    assert.ok(css.includes("body.ov-open #dyn-island,body.ov-open #toasts{display:none}"), 'the island and toasts hide while the overview is open (no covering the search)');
+    assert.ok(js.includes("document.addEventListener('click', ovBgClose, true)"), 'openOverview installs the background-close handler');
+    assert.ok(js.includes("document.removeEventListener('click', ovBgClose, true)"), 'closeOverview removes it');
+  });
+  test('ovBgClose: window / overview-UI / taskbar clicks are left alone, empty desktop closes', () => {
+    assert.ok(js.includes('function ovBgClose(e){'), 'the handler exists');
+    assert.ok(js.includes("if(e.target.closest('.window')||e.target.closest('#overview')||e.target.closest('#taskbar')) return;"), 'clicks on a window, the overview UI or the taskbar are left alone');
+    assert.ok(js.includes('closeOverview();') && js.includes('e.stopPropagation();'), 'a background click closes the overview');
+  });
+  test('windows still get their overview slot transform and click-to-switch', () => {
+    assert.ok(js.includes("el.style.zIndex=5000+i;"), 'windows keep their slot z-index inside #desktop');
+    assert.ok(js.includes("el._ovClick=()=>closeOverview(id);"), 'clicking a window still switches to it');
+    assert.ok(js.includes("el.classList.add('ov');"), 'windows still get the ov class');
+  });
+});

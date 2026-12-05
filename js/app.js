@@ -1370,6 +1370,8 @@ function openOverview(){
   if(!list.length){ toast('No open windows — open an app first.'); return; }
   const ov=document.getElementById('overview'); if(!ov) return;
   overviewOpen=true; overviewWins=list.map(([id,el])=>({id,el}));
+  document.body.classList.add('ov-open');
+  document.addEventListener('click', ovBgClose, true);
   const btn=document.getElementById('task-overview'); if(btn) btn.classList.add('active');
   ov.style.display='block';
   if(!ov._wired){ ov._wired=true; ov.addEventListener('click',e=>{ if(e.target===ov) closeOverview(); }); }
@@ -1428,6 +1430,8 @@ function openOverview(){
 function closeOverview(focusId){
   if(!overviewOpen) return;
   overviewOpen=false;
+  document.body.classList.remove('ov-open');
+  document.removeEventListener('click', ovBgClose, true);
   const ov=document.getElementById('overview'); if(ov) ov.style.display='none';
   const btn=document.getElementById('task-overview'); if(btn) btn.classList.remove('active');
   const labels=document.getElementById('ov-labels'); if(labels) labels.innerHTML='';
@@ -1445,6 +1449,12 @@ function closeOverview(focusId){
   overviewWins=[];
   if(focusId) focusWin(focusId);
   updateTaskbar();
+}
+function ovBgClose(e){
+  if(!overviewOpen) return;
+  if(e.target.closest('.window')||e.target.closest('#overview')||e.target.closest('#taskbar')) return;
+  e.stopPropagation();
+  closeOverview();
 }
 function toggleOverview(){ overviewOpen?closeOverview():openOverview(); }
 /* ---------- window manager ---------- */
