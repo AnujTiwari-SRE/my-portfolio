@@ -9,6 +9,23 @@ let windows = {}, zTop = 10, winCount = 0, termHist = [], histIdx = -1, cwd = '/
 const $ = s => document.querySelector(s);
 const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function saveFlags(){ localStorage.setItem('ciago_flags', JSON.stringify(flags)); checkHackerComplete(); }
+/* Step 4 — hidden CTF state. Separate from the Hacker Mode flags
+   (ciago_flags); the CTF is its own chain and is never mentioned in
+   help or the README. */
+let ctf = {shadow:false,nmap:false,jwt:false,root:false};
+try{ const _c=JSON.parse(localStorage.getItem('ciago_ctf')||'null'); if(_c) ctf={shadow:!!_c.shadow,nmap:!!_c.nmap,jwt:!!_c.jwt,root:!!_c.root}; }catch(e){}
+function saveCtf(){ try{ localStorage.setItem('ciago_ctf', JSON.stringify(ctf)); }catch(e){} }
+/* Step 4 — kiri (local demo containers) state. */
+let kiriState = {containers:[],cluster:false,next:1};
+try{ const _k=JSON.parse(localStorage.getItem('ciago_kiri')||'null'); if(_k) kiriState={containers:_k.containers||[],cluster:!!_k.cluster,next:_k.next||1}; }catch(e){}
+function saveKiri(){ try{ localStorage.setItem('ciago_kiri', JSON.stringify(kiriState)); }catch(e){} }
+/* Step 4 — git clones (VFS folders under ~/projects/<slug>). */
+let gitClones = [];
+try{ const _g=JSON.parse(localStorage.getItem('ciago_git_clones')||'null'); if(Array.isArray(_g)) gitClones=_g; }catch(e){}
+function saveGitClones(){ try{ localStorage.setItem('ciago_git_clones', JSON.stringify(gitClones)); }catch(e){} }
+/* Step 4 — the CTF token. A real decodable JWT (decode-only, like the
+   jwt command); its payload names the next step. */
+const CTF_JWT='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdGVwIjoibm1hcCBsb2NhbGhvc3QiLCJwb3J0Ijo5MDkwfQ.Y2lhZ28tY3RmLWRlbW8';
 function dndOn(){ try{ return JSON.parse(localStorage.getItem('ciago_cc')||'{}').dnd===true; }catch(e){ return false; } }
 let NOTIFS=[];
 try{ NOTIFS=JSON.parse(localStorage.getItem('ciago_notifs')||'[]'); }catch(e){ NOTIFS=[]; }
@@ -1758,7 +1775,7 @@ const VFS = {
  '/home/anuj/skills': ['languages.txt','tools.txt'],
  '/': ['root','etc','var','home'],
  '/root': ['.bashrc','.profile','notes.txt','todo.md'],
- '/etc': ['hostname','hosts','resolv.conf','fstab','os-release','passwd','group','timezone','locale.conf','sudoers','ssh','nginx','systemd'],
+ '/etc': ['hostname','hosts','resolv.conf','fstab','os-release','passwd','shadow.bak','group','timezone','locale.conf','sudoers','ssh','nginx','systemd'],
  '/etc/ssh': ['sshd_config','ssh_config'],
  '/etc/nginx': ['nginx.conf','mime.types'],
  '/etc/systemd': ['ciago-os.service','system.conf'],
@@ -1773,8 +1790,9 @@ let SSH_KEYS=null;
 try{ SSH_KEYS=JSON.parse(localStorage.getItem('ciago_ssh')||'null'); }catch(e){ SSH_KEYS=null; }
 function saveSsh(){ try{ localStorage.setItem('ciago_ssh', JSON.stringify(SSH_KEYS)); }catch(e){} }
 function fileList(path){
+  gitClonesEnsure();
   if(path==='/home/anuj/.ssh') return SSH_KEYS?['id_'+SSH_KEYS.type, 'id_'+SSH_KEYS.type+'.pub']:[];
-  if(path==='/home/anuj/projects') return D.projects.map(p=>p.slug+'.md');
+  if(path==='/home/anuj/projects') return D.projects.map(p=>p.slug+'.md').concat(gitClones);
   if(path.indexOf('/home/anuj/Desktop')===0) return deskList(path);
   return VFS[path]||[];
 }
@@ -1801,6 +1819,7 @@ function fileContent(name, path){
   if(name==='jio.log'||name==='microtex.log'||name==='synapsesphere.log'){ const e=D.experience.find(x=>x.company.toLowerCase().includes(name.split('.')[0])); if(e) return e.period+' | '+e.role+' — '+e.company+'\n'+e.points.map(x=>'  - '+x).join('\n'); return '(empty file)'; }
   if(name==='languages.txt') return (D.skills.languages||D.skills.Languages||[]).join(', ')||Object.entries(D.skills).map(([k,v])=>k+': '+v.join(', ')).join('\n');
   if(name==='tools.txt') return (D.skills.tools||D.skills.Tools||[]).join(', ')||'(see skills.json)';
+  if(path.indexOf('/home/anuj/projects/')===0&&name==='README.md'){ const sg=path.split('/').pop(); const pr=D.projects.find(x=>x.slug===sg); if(pr) return '# '+pr.name+'\n\n'+pr.tagline+'\n\n'+pr.description+'\n\nStack: '+pr.stack.join(', ')+'\n'+(pr.githubUrl?'Repo: '+pr.githubUrl+'\n':'')+'(local demo clone — a VFS folder with the project README, not a real git checkout)\n'; }
   if(name.endsWith('.md')){ const pr=D.projects.find(x=>x.slug+'.md'===name); if(pr) return '# '+pr.name+'\n\n'+pr.tagline+'\n\n'+pr.description+'\n\nStack: '+pr.stack.join(', ')+'\nVisibility: '+pr.visibility+(pr.githubUrl?'\nGitHub: '+pr.githubUrl:'')+(pr.liveUrl?'\nLive: '+pr.liveUrl:''); }
   if(path==='/etc'&&name==='hostname') return 'ciago-os\n';
   if(path==='/etc'&&name==='hosts') return '127.0.0.1 localhost\n127.0.1.1 ciago-os\n::1 localhost ip6-localhost ip6-loopback\n';
@@ -1808,6 +1827,7 @@ function fileContent(name, path){
   if(path==='/etc'&&name==='fstab') return '# /etc/fstab — static filesystem info\nUUID=ciago-root / ext4 defaults 0 1\nUUID=ciago-boot /boot ext4 defaults 0 2\n';
   if(path==='/etc'&&name==='os-release') return 'NAME="Ciago OS"\nVERSION="1.0 (Aero)"\nID=ciago-os\nPRETTY_NAME="Ciago OS 1.0 — Aero"\nHOME_URL="https://ciagotech.com"\n';
   if(path==='/etc'&&name==='passwd') return 'root:x:0:0:root:/root:/bin/bash\nanuj:x:1000:1000:Anuj Kumar Tiwari:/home/anuj:/bin/bash\n';
+  if(path==='/etc'&&name==='shadow.bak'){ if(!ctf.shadow){ ctf.shadow=true; saveCtf(); } return 'root:$6$ciago$demoNotARealHash:19700:0:99999:7:::\n# recovered backup — do not delete\n# a token was left in this file by mistake:\n# JWT: '+CTF_JWT+'\n'; }
   if(path==='/etc'&&name==='group') return 'root:x:0:\nsudo:x:27:anuj\nanuj:x:1000:\n';
   if(path==='/etc'&&name==='timezone') return 'Asia/Kolkata\n';
   if(path==='/etc'&&name==='locale.conf') return 'LANG=en_IN.UTF-8\n';
@@ -3625,7 +3645,7 @@ function kbType(ch){
 }
 
 /* ---------- Terminal ---------- */
-const COMMANDS=['help','whoami','neofetch','fastfetch','ls','cd','pwd','cat','tree','open','projects','experience','skills','education','contact','resume','clear','date','echo','sudo','exit','nmap','dig','nslookup','curl','systemctl','sendmail','mail','wall','touch','mkdir','rm','matrix','hack','defend','scheduler','git','idor','ls -a','ls -la','calc','notes','calendar','monitor','search','music','control','dnf','ask','explain','secaudit','ssh-keygen','jwt','sha256sum','journalctl','dmesg','session','btop'];
+const COMMANDS=['help','whoami','neofetch','fastfetch','ls','cd','pwd','cat','tree','open','projects','experience','skills','education','contact','resume','clear','date','echo','sudo','su','exit','nmap','dig','nslookup','curl','systemctl','sendmail','mail','wall','touch','mkdir','rm','matrix','hack','defend','scheduler','git','kiri','idor','ls -a','ls -la','calc','notes','calendar','monitor','search','music','control','dnf','ask','explain','secaudit','ssh-keygen','jwt','sha256sum','journalctl','dmesg','session','btop'];
 /* ---------- Terminal: Kali Linux Zsh + QTerminal-style interface (Libadwaita frame) ---------- */
 let termRoot=false, termTheme=localStorage.getItem('ciago_term_theme')||'kali';
 let termTabs=[], termActive=0;
@@ -4072,12 +4092,12 @@ async function journalctlCmd(out, args){
   }catch(e){ print(out,'<span class="err">journalctl: journal unreachable</span>\n'); }
 }
 
-async function apiNet(out, tool, target){
+async function apiNet(out, tool, target, silent){
   try{ const r=await fetch('/api/os/net',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tool:tool,target:target})});
     const d=await r.json();
-    if(!r.ok){ print(out,'<span class="err">'+esc(d.error||('request failed ('+r.status+')'))+'</span>\n'); return; }
+    if(!r.ok){ if(!silent) print(out,'<span class="err">'+esc(d.error||('request failed ('+r.status+')'))+'</span>\n'); return; }
     print(out, esc(d.output||JSON.stringify(d))+'\n');
-  }catch(e){ print(out,'<span class="err">network error: '+esc(e.message)+'</span>\n'); }
+  }catch(e){ if(!silent) print(out,'<span class="err">network error: '+esc(e.message)+'</span>\n'); }
 }
 let btopIv=null, btopSel=0, btopPaused=false;
 async function openBtop(out){
@@ -4165,6 +4185,131 @@ function splitCommands(raw){ /* Repair 7b: split on && and ; outside quotes, so 
   if(cur.trim()||!parts.length) parts.push(cur);
   return parts.map(p=>p.trim()).filter(Boolean);
 }
+/* ---------- Step 4 — git / kiri / hidden CTF helpers ---------- */
+function gitClonesEnsure(){ gitClones.forEach(s=>{ const p='/home/anuj/projects/'+s; if(!Object.prototype.hasOwnProperty.call(VFS,p)) VFS[p]=['README.md']; }); }
+function clonableList(){ return D.projects.filter(p=>p.githubUrl).map(p=>'  '+p.slug+'  '+p.githubUrl).join('\n'); }
+function gitClone(out, target){
+  const norm=s=>String(s||'').toLowerCase().replace(/\.git$/,'').replace(/\/$/,'');
+  let pr=D.projects.find(p=>p.slug===norm(target));
+  if(!pr){ const u=norm(target); pr=D.projects.find(p=>norm(p.githubUrl)===u); }
+  if(!pr){ print(out,'<span class="err">git clone: '+esc(target)+' — not a known repo.</span>\nClonable (public) repos:\n'+clonableList()+'\n'); return; }
+  const url=pr.githubUrl;
+  if(!url){ print(out,'<span class="err">git clone: '+pr.slug+' is private — no remote URL to clone from.</span>\nClonable (public) repos:\n'+clonableList()+'\n'); return; }
+  if(gitClones.includes(pr.slug)){ print(out, pr.slug+' is already cloned at ~/projects/'+pr.slug+'\n'); return; }
+  gitClones.push(pr.slug); saveGitClones(); gitClonesEnsure();
+  print(out,'Cloning into \'projects/'+pr.slug+'\'...\n(local demo clone — a VFS folder with the project README, not a real git checkout)\nDone. Open it: cd ~/projects/'+pr.slug+'  or  open files\n');
+}
+function gitCmd(out, args){
+  const sub=args[0]||'';
+  const REMOTES=[['origin','https://github.com/AnujTiwari-SRE/my-portfolio'],['gitlab','https://gitlab.com/anujtiwari-sre/ciago-os-portfolio'],['bitbucket','https://bitbucket.org/anujtiwari-sre/ciago-os-portfolio']];
+  if(sub==='status'){
+    const renamed=Object.keys(feState.names).length, goneN=Object.keys(feState.gone).length, movedN=Object.keys(feState.moved).length, trashed=feState.trash.length;
+    const lines=['On branch main','Your branch is up to date with \'origin/main\'.',''];
+    const dirty=renamed+goneN+movedN+trashed+gitClones.length;
+    if(!dirty){ lines.push('nothing to commit, working tree clean'); }
+    else{
+      if(gitClones.length){ lines.push('Untracked files:'); gitClones.forEach(s=>lines.push('  (local clone) '+s+'/')); lines.push(''); }
+      if(renamed){ lines.push('Renamed:'); Object.entries(feState.names).forEach(([o,n])=>lines.push('  '+o+' -> '+n)); lines.push(''); }
+      if(goneN){ lines.push('Deleted:'); Object.keys(feState.gone).forEach(o=>lines.push('  '+o)); lines.push(''); }
+      if(movedN){ lines.push('Moved:'); Object.entries(feState.moved).forEach(([o,n])=>lines.push('  '+o+' -> '+n)); lines.push(''); }
+      if(trashed){ lines.push('Trashed:'); feState.trash.forEach(t=>lines.push('  '+(t.full||t.orig||t.name))); lines.push(''); }
+      lines.push('Changes not staged for commit (session overlay — reload to reset).');
+    }
+    lines.push('Projects: '+D.projects.length+' repos tracked in data/projects.json');
+    print(out, lines.join('\n')+'\n'); return;
+  }
+  if(sub==='log'){
+    if(args[1]==='--career'){ print(out, D.experience.slice().reverse().map(e=>e.period+'  '+e.role+' @ '+e.company).join('\n')+'\n'); return; }
+    const lines=['Portfolio history (from the resume — real entries, no invented hashes):',''];
+    D.experience.slice().reverse().forEach(e=>{ lines.push('commit '+e.company.toLowerCase().replace(/[^a-z0-9]+/g,'-')+' ('+e.period+')'); lines.push('Author: Anuj Kumar Tiwari <'+(D.profile.email||'atpay2901@gmail.com')+'>'); lines.push('    '+e.role+' @ '+e.company); if(e.points&&e.points[0]) lines.push('    '+e.points[0]); lines.push(''); });
+    lines.push('Repos: '+D.projects.map(p=>p.slug).join(', '));
+    print(out, lines.join('\n')+'\n'); return;
+  }
+  if(sub==='branch'){ print(out,'* main\n'); return; }
+  if(sub==='remote'){
+    if(args[1]==='-v'){ print(out, REMOTES.map(([n,u])=>n+'\t'+u+' (fetch)\n'+n+'\t'+u+' (push)').join('\n')+'\n'); return; }
+    print(out, REMOTES.map(([n])=>n).join('\n')+'\n'); return;
+  }
+  if(sub==='diff'){
+    const renamed=Object.keys(feState.names), gone=Object.keys(feState.gone), moved=Object.keys(feState.moved);
+    if(!renamed.length&&!gone.length&&!moved.length&&!feState.trash.length&&!gitClones.length){ print(out,'no changes\n'); return; }
+    const lines=[];
+    renamed.forEach(o=>lines.push('diff --git a/'+o+' b/'+feState.names[o]+'\nrename from '+o+'\nrename to '+feState.names[o]));
+    gone.forEach(o=>lines.push('diff --git a/'+o+' b/'+o+'\ndeleted file '+o));
+    moved.forEach(o=>lines.push('diff --git a/'+o+' b/'+feState.moved[o]+'\nrename from '+o+'\nrename to '+feState.moved[o]));
+    feState.trash.forEach(t=>lines.push('diff --git a/'+(t.full||t.orig||t.name)+' b/'+(t.full||t.orig||t.name)+'\ndeleted file '+(t.full||t.orig||t.name)+' (trashed)'));
+    gitClones.forEach(s=>lines.push('diff --git a/projects/'+s+' b/projects/'+s+'\nnew file (local clone, untracked) '+s+'/'));
+    print(out, lines.join('\n')+'\n'); return;
+  }
+  if(sub==='clone'){ const target=args[1]; if(!target){ print(out,'usage: git clone <project-slug|url>\nClonable (public) repos:\n'+clonableList()+'\n'); return; } gitClone(out, target); return; }
+  print(out,'usage: git status | git log [--career] | git branch | git remote -v | git diff | git clone <project-slug|url>\n');
+}
+function kiriLogsFor(c){
+  const base=String(c.image||'').split(':')[0];
+  const map={
+    'ciago-os':['ciago-os: edge up — TLS 1.3, KV ciago-os-assets','ciago-os: guestbook: entries loaded','ciago-os: listening on :8787'],
+    'covestack-cloud':['covestack: control plane up','covestack: node local registered','covestack: 0 droplets running'],
+    'local-ci':['local-ci: runner ready','local-ci: no jobs queued','local-ci: diff engine idle'],
+    'linux-perf-doctor':['perf-doctor: reading /proc + PSI','perf-doctor: no pressure detected','perf-doctor: diagnosis complete']
+  };
+  const lines=map[base]||[base+': container started',base+': ready',base+': listening'];
+  return lines.map(l=>c.id+'  '+l).join('\n');
+}
+function kiriCmd(out, args){
+  const sub=args[0]||'';
+  const images=['ciago-os:latest'].concat(D.projects.map(p=>p.slug+':latest'));
+  const findC=q=>kiriState.containers.find(c=>c.id===q||c.name===q);
+  if(sub==='ps'){
+    const run=kiriState.containers.filter(c=>c.status==='running');
+    const stopped=kiriState.containers.filter(c=>c.status!=='running').length;
+    if(!run.length){ print(out,'(no containers running — local demo containers only)'+(stopped?' — '+stopped+' stopped':'')+'\nTry: kiri run ciago-os\n'); return; }
+    print(out,'CONTAINER ID   NAME                  IMAGE                    STATUS\n'+run.map(c=>c.id.padEnd(15,' ')+c.name.padEnd(22,' ')+c.image.padEnd(25,' ')+c.status).join('\n')+'\n(local demo containers — they run in this tab only)\n'); return;
+  }
+  if(sub==='images'){
+    print(out,'REPOSITORY           TAG\n'+images.map(i=>{ const [r,t]=i.split(':'); return r.padEnd(21,' ')+t; }).join('\n')+'\n(local images — built from the real project list in data/projects.json)\n'); return;
+  }
+  if(sub==='run'){
+    const imgRaw=args[1];
+    if(!imgRaw){ print(out,'usage: kiri run <image> — try: kiri run ciago-os\nImages: '+images.join(', ')+'\n'); return; }
+    const img=imgRaw.includes(':')?imgRaw:imgRaw+':latest';
+    if(!images.includes(img)){ print(out,'<span class="err">kiri run: image not found: '+esc(imgRaw)+'</span>\nImages: '+images.join(', ')+'\n'); return; }
+    const n=kiriState.next++;
+    const id='c'+n;
+    const name=img.split(':')[0]+'-'+n;
+    kiriState.containers.push({id:id, name:name, image:img, status:'running', started:Date.now()});
+    saveKiri();
+    print(out,id+'  '+name+'  ('+img+') — running\n(local demo container — it runs in this tab only, no real cloud)\n'); return;
+  }
+  if(sub==='stop'){
+    const q=args[1];
+    if(!q){ print(out,'usage: kiri stop <id|name>\n'); return; }
+    const c=findC(q);
+    if(!c){ print(out,'<span class="err">kiri stop: no such container: '+esc(q)+'</span>\n'); return; }
+    c.status='stopped'; saveKiri();
+    print(out,c.id+'  '+c.name+' — stopped\n'); return;
+  }
+  if(sub==='logs'){
+    const q=args[1];
+    if(!q){ print(out,'usage: kiri logs <id|name>\n'); return; }
+    const c=findC(q);
+    if(!c){ print(out,'<span class="err">kiri logs: no such container: '+esc(q)+'</span>\n'); return; }
+    print(out, kiriLogsFor(c)+'\n(local demo container — logs are simulated)\n'); return;
+  }
+  if(sub==='k8s'){
+    if(args[1]==='status'){
+      if(!kiriState.cluster){ print(out,'CoveStack local cluster: DOWN\nRun: kiri k8s up\n'); return; }
+      const run=kiriState.containers.filter(c=>c.status==='running');
+      print(out,'CoveStack local cluster: UP (control plane: covestack-cloud)\nNodes: 1 (local, this tab)\nPods: '+run.length+' running'+(run.length?(' — '+run.map(c=>c.name).join(', ')):'')+'\n(local demo cluster — no real cloud)\n'); return;
+    }
+    if(args[1]==='up'){
+      if(kiriState.cluster){ print(out,'CoveStack local cluster is already up.\n'); return; }
+      kiriState.cluster=true; saveKiri();
+      print(out,'CoveStack local cluster is up.\nControl plane: covestack-cloud (local demo)\nNode: local (this tab) — 1 node, 0 pods yet. Run: kiri run ciago-os\n'); return;
+    }
+    print(out,'usage: kiri k8s status | kiri k8s up\n'); return;
+  }
+  print(out,'usage: kiri ps | kiri images | kiri run <image> | kiri stop <id|name> | kiri logs <id|name> | kiri k8s status|up\n(local demo containers — they run in this tab only)\n');
+}
 function runCmd(out, raw){
   const parts=splitCommands(raw);
   if(parts.length>1){ parts.forEach(p=>runCmdOne(out,p)); return; }
@@ -4175,7 +4320,7 @@ function runCmdOne(out, raw){
   const p=D.profile;
   switch(cmd){
     case '': break;
-    case 'help': print(out,'Commands: help, whoami, neofetch, fastfetch, ls (-la), cd, pwd, cat &lt;file&gt;, tree, open &lt;id|name&gt;, projects, experience, skills, education, contact, resume, scheduler, git log --career, idor, sudo, sudo su, exit, nmap &lt;host&gt;, dig &lt;domain&gt;, curl ifconfig.me, curl -I &lt;url&gt;, systemctl status, sendmail &lt;to&gt; \'&lt;subject&gt;\' \'&lt;msg&gt;\', mail, who, wall \'&lt;msg&gt;\', touch/mkdir/rm (~/Desktop), matrix, hack, defend, btop, clear, date, echo\nEdge: dnf list|search|info|install &lt;repo&gt;, ask \'&lt;question&gt;\', explain \'&lt;command&gt;\', secaudit &lt;domain&gt;, ssh-keygen -t ed25519|ecdsa, jwt decode &lt;token&gt;, sha256sum &lt;file|string&gt;, journalctl [-n N] [-r], dmesg, session share\nApps: calc, notes, calendar, monitor, search &lt;text&gt;, music, control\nChain commands with && or ; — they run in order (try: cd /etc && cat hostname)\nFull guide: cat instruction.txt  (also in Files → instruction.txt)\n'); break;
+    case 'help': print(out,'Commands: help, whoami, neofetch, fastfetch, ls (-la), cd, pwd, cat &lt;file&gt;, tree, open &lt;id|name&gt;, projects, experience, skills, education, contact, resume, scheduler, git status|log|branch|remote -v|diff|clone <repo>, idor, sudo, sudo su, su root, exit, nmap &lt;host&gt;, dig &lt;domain&gt;, curl ifconfig.me, curl -I &lt;url&gt;, curl -s &lt;url&gt;, curl &lt;url&gt;, systemctl status, sendmail &lt;to&gt; \'&lt;subject&gt;\' \'&lt;msg&gt;\', mail, who, wall \'&lt;msg&gt;\', touch/mkdir/rm (~/Desktop), matrix, hack, defend, kiri ps|images|run|stop|logs|k8s, btop, clear, date, echo\nEdge: dnf list|search|info|install &lt;repo&gt;, ask \'&lt;question&gt;\', explain \'&lt;command&gt;\', secaudit &lt;domain&gt;, ssh-keygen -t ed25519|ecdsa, jwt decode &lt;token&gt;, sha256sum &lt;file|string&gt;, journalctl [-n N] [-r], dmesg, session share\nApps: calc, notes, calendar, monitor, search &lt;text&gt;, music, control\nChain commands with && or ; — they run in order (try: cd /etc && cat hostname)\nFull guide: cat instruction.txt  (also in Files → instruction.txt)\n'); break;
     case 'hi': print(out,'<span class="err">zsh: command not found: hi</span>  (try <b>help</b> or <b>echo hi</b>)\n'); break;
     case 'whoami': print(out,'anuj — '+esc(p.name)+', '+esc(p.title)+', '+esc(p.location)+'\nFounder, Ciago Technologies (2026–Present)\n'); break;
     case 'neofetch': case 'fastfetch': printFetch(out); break;
@@ -4184,7 +4329,7 @@ function runCmdOne(out, raw){
       else print(out, list.join('  ')+'\n');
       if(showHidden&&cwd==='/home/anuj'&&!flags.flag){ print(out,'<span class="dim">Hint: .flag.txt is hidden here. Try: cat .flag.txt</span>\n'); } break; }
     case 'pwd': print(out, cwd+'\n'); break;
-    case 'cd': { const dest=(arg||'').replace(/^~\//,'/home/anuj/').replace(/^~$/,'/home/anuj');
+    case 'cd': { gitClonesEnsure(); const dest=(arg||'').replace(/^~\//,'/home/anuj/').replace(/^~$/,'/home/anuj');
       if(!arg||dest==='/home/anuj'){ cwd='/home/anuj'; }
       else if(dest==='/home/anuj/projects'||arg==='projects'){ cwd='/home/anuj/projects'; }
       else if(dest==='/home/anuj/experience'||arg==='experience'){ cwd='/home/anuj/experience'; }
@@ -4230,7 +4375,12 @@ function runCmdOne(out, raw){
       break; }
     case 'sudo': if(arg==='su'){ termRoot=true; flags.root=true; saveFlags(); setTermTitle(); print(out,'<span class="ok">root session — you are now root@ciago. Type exit to return to anuj.</span>\n'); } else { flags.root=true; saveFlags(); print(out,'<span class="ok">[sudo] root access granted. Challenge 3/3 complete.</span>\n'); } break;
     case 'exit': if(termRoot){ termRoot=false; setTermTitle(); print(out,'logout — back to anuj@ciago.\n'); } else { print(out,'exit — closing this terminal tab.\n'); closeTermTab(termActive); } break;
-    case 'nmap': { const host=arg||'localhost'; apiNet(out,'nmap',host); break; }
+    case 'nmap': { const host=(arg||'localhost').toLowerCase();
+      if(host==='localhost'||host==='127.0.0.1'||host==='ciago.local'||host==='::1'){
+        if(!ctf.nmap){ ctf.nmap=true; saveCtf(); }
+        print(out,'Starting Nmap 7.94 ( https://nmap.org )\nNmap scan report for localhost (127.0.0.1)\nHost is up (0.00042s latency).\n\nPORT     STATE SERVICE\n22/tcp   open  ssh\n80/tcp   open  http-portfolio\n443/tcp  open  https\n8080/tcp open  projects-api\n9090/tcp open  ctf-service\n\nNmap done: 1 IP address (1 host up) scanned in 0.42 seconds\nNote: simulated scan — no real packets sent.\n'); break;
+      }
+      apiNet(out,'nmap',host); break; }
     case 'matrix': print(out,'010101 001110 101010 011100 110010\n(wake up, Neo… just kidding — this is a demo. Try: defend)\n'); break;
     case 'hack': print(out,'Hack the right way: this OS has 3 safe challenges.\n1. ls -a ~  then cat .flag.txt\n2. Open campus-meet → IDOR lab\n3. sudo\nNo real sites are involved.\n'); break;
     case 'idor': openProject('campus-meet'); print(out,'Opened campus-meet — scroll to the IDOR lab (fake data only).\n'); break;
@@ -4239,7 +4389,11 @@ function runCmdOne(out, raw){
     case 'curl': {
       if(arg==='ifconfig.me'||arg==='ifconfig.me/ip'||arg==='https://ifconfig.me'||arg==='https://ifconfig.me/ip'){ fetch('/api/os/ip').then(r=>r.json()).then(d=>{ if(d.ip) print(out, d.ip+'\n'); else print(out,'<span class="err">curl: could not reach ifconfig.me</span>\n'); }).catch(e=>print(out,'<span class="err">curl: '+esc(e.message)+'</span>\n')); break; }
       if(arg.indexOf('-I ')===0||arg.indexOf('--head ')===0){ const u=arg.replace(/^(-I|--head)\s+/,'').trim(); if(!u){ print(out,'usage: curl -I <url>\n'); break; } apiNet(out,'curl',u); break; }
-      print(out,'usage: curl ifconfig.me | curl -I <url>\n'); break; }
+      if(arg.indexOf('-s ')===0||arg==='-s'){ const u=arg.replace(/^-s\s*/,'').trim(); if(!u){ break; }
+        if(u==='ifconfig.me'||u==='ifconfig.me/ip'||u==='https://ifconfig.me'||u==='https://ifconfig.me/ip'){ fetch('/api/os/ip').then(r=>r.json()).then(d=>{ if(d.ip) print(out, d.ip+'\n'); }).catch(()=>{}); break; }
+        apiNet(out,'curl',u,true); break; }
+      if(arg){ apiNet(out,'curl',arg); break; }
+      print(out,'usage: curl ifconfig.me | curl -I <url> | curl -s <url> | curl <url>\n'); break; }
     case 'dig': case 'nslookup': { if(!arg){ print(out,'usage: dig <domain> — try: dig example.com\n'); break; } apiNet(out,'dig',arg); break; }
     case 'systemctl': { if(arg.indexOf('status')===0){ fetchSysinfo().then(s=>{ const lines=['● ciago-os.service — Ciago OS Edge Desktop','   Loaded: loaded (/etc/systemd/system/ciago-os.service; enabled)','   Active: active (running)','   Edge: '+(s.colo||'—')+' · '+(s.country||'—')+' · TLS '+(s.tls||'—')]; (s.health||[]).forEach(h=>lines.push('   '+(h.status==='up'?'●':'○')+' '+h.name+': '+h.status+(h.status==='up'?' ('+h.ms+' ms)':''))); print(out, lines.join('\n')+'\n'); }); break; } print(out,'usage: systemctl status\n'); break; }
     case 'sendmail': { sendMailCmd(out, arg); break; }
@@ -4258,6 +4412,7 @@ function runCmdOne(out, raw){
       const d=jwtDecode(args[1]);
       if(!d){ print(out,'<span class="err">jwt: not a valid JWT (need header.payload.signature)</span>\n'); break; }
       let html='Header:\n'+esc(JSON.stringify(d.h,null,2))+'\n\nPayload:\n'+esc(JSON.stringify(d.p,null,2))+'\n';
+      if(d.p&&d.p.step==='nmap localhost'&&d.p.port===9090){ if(!ctf.jwt){ ctf.jwt=true; saveCtf(); } html+='<span class="ok">Token decoded — this is the CTF token.</span>\nNext: the service on 9090/tcp trusts only root. Become root to finish.\n'; }
       if(d.p.exp){ const expMs=d.p.exp*1000; const left=expMs-Date.now(); html+='\n'+(left<0?'<span style="color:#f87171">EXPIRED</span> '+esc(new Date(expMs).toLocaleString('en-IN')):'Valid until '+esc(new Date(expMs).toLocaleString('en-IN'))+' ('+Math.floor(left/3600000)+'h left)'); }
       if(d.p.iat) html+='\nIssued: '+esc(new Date(d.p.iat*1000).toLocaleString('en-IN'));
       html+='\nSignature: '+esc(d.sig.slice(0,24))+'… (not verified — decode only)';
@@ -4281,7 +4436,18 @@ function runCmdOne(out, raw){
     case 'session': {
       if(args[0]==='share'){ shareWorkspace(out); break; }
       print(out,'usage: session share — save this desktop layout and get a shareable link\n'); break; }
-    case 'git': if(raw.includes('log')){ print(out, D.experience.slice().reverse().map(e=>e.period+'  '+e.role+' @ '+e.company).join('\n')+'\n'); } else print(out,'usage: git log --career\n'); break;
+    case 'git': gitCmd(out, args); break;
+    case 'kiri': kiriCmd(out, args); break;
+    case 'su': {
+      const target=(arg||'root').trim();
+      if(target!=='root'){ print(out,'<span class="err">su: unknown user: '+esc(target)+'</span>\n'); break; }
+      if(!ctf.shadow){ print(out,'su: root needs proof — something was left in /etc. Find it first.\n'); break; }
+      if(!ctf.nmap){ print(out,'su: a service is listening on this box. Find the open port first.\n'); break; }
+      if(!ctf.jwt){ print(out,'su: decode the token you found — it names the next step.\n'); break; }
+      termRoot=true; ctf.root=true; saveCtf(); setTermTitle();
+      setWallpaper('assassin');
+      print(out,'<span class="ok">ROOT — Ciago OS CTF complete. You are now root@ciago.</span>\nSecret wallpaper unlocked: Cyber Assassin.\n');
+      break; }
     case 'launch': if(arg==='projects'){ openProjects(); print(out,'Opened Projects GUI.\n'); } else print(out,'usage: launch projects\n'); break;
     default: print(out,'<span class="err">zsh: command not found: '+esc(cmd)+'</span>  (try help)\n');
   }

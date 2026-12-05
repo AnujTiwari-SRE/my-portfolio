@@ -2438,7 +2438,7 @@ describe('Repair round 7 (user, 2026-12-03 20:54 IST): dock polish, Start menu, 
   });
   test('/etc holds config files and /var holds logs (and more)', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes("'/etc': ['hostname','hosts','resolv.conf','fstab','os-release','passwd','group','timezone','locale.conf','sudoers','ssh','nginx','systemd']"), '/etc lists real config files and directories');
+    assert.ok(js.includes("'/etc': ['hostname','hosts','resolv.conf','fstab','os-release','passwd','shadow.bak','group','timezone','locale.conf','sudoers','ssh','nginx','systemd']"), '/etc lists real config files and directories');
     assert.ok(js.includes("'/var/log': ['syslog','auth.log','kern.log','boot.log','dpkg.log','nginx','guestbook.log','changelog.log']"), '/var/log lists real log files');
     assert.ok(js.includes("'/var/log/nginx': ['access.log','error.log']"), 'nginx logs live under /var/log/nginx');
     assert.ok(js.includes("'/root': ['.bashrc','.profile','notes.txt','todo.md']"), '/root has files too');
@@ -3518,7 +3518,8 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(!js.includes("function feBaseList(path){\n  if(path.indexOf('/home/anuj/Desktop')===0) return deskList(path);"), 'the old VFS-direct feBaseList is gone');
     });
     test('fileList still owns every special case feBaseList needs', ()=>{
-      assert.ok(js.includes("if(path==='/home/anuj/projects') return D.projects.map(p=>p.slug+'.md');"), 'Projects resolves to the 10 project .md files via fileList');
+      assert.ok(js.includes("if(path==='/home/anuj/projects') return D.projects.map(p=>p.slug+'.md').concat(gitClones);"), 'Projects resolves to the 10 project .md files via fileList (plus any local git clones)');
+      assert.ok(js.includes("function fileList(path){\n  gitClonesEnsure();"), 'fileList ensures clone folders exist before listing');
       assert.ok(js.includes("if(path==='/home/anuj/.ssh') return SSH_KEYS?['id_'+SSH_KEYS.type, 'id_'+SSH_KEYS.type+'.pub']:[];"), '.ssh still resolves via fileList');
       assert.ok(js.includes("if(path.indexOf('/home/anuj/Desktop')===0) return deskList(path);"), 'Desktop still resolves via fileList');
       assert.ok(js.includes("return VFS[path]||[];"), 'plain VFS paths still resolve via fileList');
@@ -4212,5 +4213,64 @@ describe('Repair 39 — Activities overview: windows sharp, bright and clickable
     assert.ok(js.includes("el.style.zIndex=5000+i;"), 'windows keep their slot z-index inside #desktop');
     assert.ok(js.includes("el._ovClick=()=>closeOverview(id);"), 'clicking a window still switches to it');
     assert.ok(js.includes("el.classList.add('ov');"), 'windows still get the ov class');
+  });
+});
+
+describe('Step 4 — Terminal tools: git, kiri, curl, hidden CTF', () => {
+  const js = read('js/app.js');
+  test('git: subcommands exist (status/log/branch/remote/diff/clone) with the real remotes', () => {
+    assert.ok(js.includes("case 'git': gitCmd(out, args);"), 'git dispatches to gitCmd');
+    assert.ok(js.includes('function gitCmd(out, args){'), 'gitCmd exists');
+    assert.ok(js.includes('function gitClone(out, target){'), 'gitClone exists');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio'), 'origin remote is the real GitHub repo');
+    assert.ok(js.includes('https://gitlab.com/anujtiwari-sre/ciago-os-portfolio'), 'gitlab remote is real');
+    assert.ok(js.includes('https://bitbucket.org/anujtiwari-sre/ciago-os-portfolio'), 'bitbucket remote is real');
+    assert.ok(js.includes("On branch main") && js.includes('nothing to commit, working tree clean'), 'git status shows the branch and the clean state');
+    assert.ok(js.includes('git clone <project-slug|url>'), 'git clone usage exists');
+    assert.ok(js.includes('(local demo clone'), 'clones are labelled as local demo copies');
+    assert.ok(js.includes("D.experience.slice().reverse().map(e=>e.period+'  '+e.role+' @ '+e.company)"), 'git log --career output is unchanged');
+  });
+  test('kiri: command exists with ps/images/run/stop/logs/k8s and persisted state', () => {
+    assert.ok(js.includes("case 'kiri': kiriCmd(out, args);"), 'kiri dispatches to kiriCmd');
+    assert.ok(js.includes('function kiriCmd(out, args){'), 'kiriCmd exists');
+    assert.ok(js.includes("localStorage.getItem('ciago_kiri')"), 'kiri state persists under ciago_kiri');
+    assert.ok(js.includes('CoveStack local cluster'), 'k8s status names the real CoveStack control plane');
+    assert.ok(js.includes('local demo container'), 'kiri containers are labelled as local demo');
+    assert.ok(js.includes("const COMMANDS=[") && js.includes("'kiri'") && js.includes("'su'"), 'kiri and su are in the COMMANDS list');
+  });
+  test('curl: -s and plain URL work via apiNet, ifconfig.me and -I unchanged', () => {
+    assert.ok(js.includes('function apiNet(out, tool, target, silent){'), 'apiNet takes a silent flag');
+    assert.ok(js.includes("apiNet(out,'curl',u,true)"), 'curl -s uses the silent apiNet path');
+    assert.ok(js.includes("if(arg){ apiNet(out,'curl',arg); break; }"), 'plain curl <url> uses apiNet');
+    assert.ok(js.includes("curl ifconfig.me") && js.includes("curl -I"), 'curl ifconfig.me and curl -I still exist');
+  });
+  test('hidden CTF: shadow.bak in /etc, real JWT, nmap 9090, su root gate, assassin wallpaper', () => {
+    assert.ok(js.includes("'/etc': ['hostname','hosts','resolv.conf','fstab','os-release','passwd','shadow.bak'"), 'shadow.bak is in the /etc VFS list');
+    assert.ok(js.includes("localStorage.getItem('ciago_ctf')"), 'CTF state uses its own ciago_ctf key, not the Hacker Mode flags');
+    assert.ok(js.includes("localStorage.getItem('ciago_git_clones')"), 'clones persist under ciago_git_clones');
+    const m = js.match(/const CTF_JWT='([^']+)'/);
+    assert.ok(m, 'the CTF JWT token exists');
+    const parts = m[1].split('.');
+    assert.equal(parts.length, 3, 'CTF token has three parts');
+    const pay = JSON.parse(Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+    assert.equal(pay.step, 'nmap localhost', 'JWT payload names nmap localhost');
+    assert.equal(pay.port, 9090, 'JWT payload names port 9090');
+    assert.ok(js.includes('9090/tcp open'), 'nmap localhost lists 9090/tcp as open');
+    assert.ok(js.includes("case 'su':"), 'su command exists');
+    assert.ok(js.includes("setWallpaper('assassin')"), 'CTF success applies the assassin (secret) wallpaper');
+    assert.ok(js.includes('ROOT — Ciago OS CTF complete'), 'root badge line exists');
+    assert.ok(js.includes('something was left in /etc'), 'su hints at the missing step without giving the solution');
+  });
+  test('help lists the new commands without revealing the CTF', () => {
+    assert.ok(js.includes('git status|log|branch|remote -v|diff|clone'), 'help lists the git subcommands');
+    assert.ok(js.includes('kiri ps|images|run|stop|logs|k8s'), 'help lists kiri');
+    assert.ok(js.includes('curl -s'), 'help lists curl -s');
+    assert.ok(js.includes('su root'), 'help lists su root');
+    const helpLine = js.split('\n').find((l) => l.includes("case 'help'"));
+    assert.ok(helpLine && !/shadow|9090|CTF|ctf/i.test(helpLine), 'help does not reveal the CTF');
+    const readmeStart = js.indexOf('const INSTRUCTION_TXT = `');
+    const readmeEnd = js.indexOf('`;', readmeStart);
+    const readme = js.slice(readmeStart, readmeEnd);
+    assert.ok(readme.length > 100 && !/shadow\.bak|9090|CTF/i.test(readme), 'the README does not reveal the CTF');
   });
 });
