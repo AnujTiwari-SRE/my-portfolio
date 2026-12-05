@@ -12,7 +12,7 @@ const css = fs.readFileSync('css/styles.css', 'utf8');
 const fillFn = js.slice(js.indexOf('function browserFillPane'), js.indexOf('function renderBrowser'));
 ok(!fillFn.includes('let done=false') && !fillFn.includes("if(done) return;"), 'browserFillPane has no done-flag race');
 ok(fillFn.includes('browserHeadCheck(url, 0).then'), 'browserFillPane HEAD-checks before creating the iframe');
-ok(!fillFn.includes("fr.addEventListener('load'"), 'no iframe load listener can suppress the card');
+ok(fillFn.includes("fr.addEventListener('load',()=>{ setTimeout(hideProg, 300); })") && !fillFn.includes('finish'), 'the iframe load listener only hides the progress bar — it cannot suppress the card');
 ok(js.includes("const pdfLoad=(url)=>{ frame.src='about:blank'; setTimeout(()=>{ frame.src=url; }, 60); };"), 'PDF jumps/zoom force a real reload via about:blank');
 ok(css.includes('@media (max-width:700px){.br-bar{flex-wrap:wrap}.br-bar input{flex:1 1 100%;order:9}}'), 'browser toolbar wraps on phones');
 

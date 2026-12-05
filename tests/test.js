@@ -4329,7 +4329,9 @@ describe('Step 5 — Browser, DB Studio, CoveStack, PDF viewer', () => {
     assert.ok(js.includes("public/Anuj_Resume.pdf#zoom="), 'zoom uses the #zoom= fragment');
     assert.ok(js.includes("'&page='"), 'jump links use the #page= fragment');
     assert.ok(js.includes('PDF_SECTIONS'), 'the section jump list exists');
-    assert.ok(js.includes("['Summary',1]") && js.includes("['Experience',1]") && js.includes("['Education',1]") && js.includes("['Skills',2]") && js.includes("['Projects',2]"), 'the jump links are the real resume sections');
+    assert.ok(js.includes("['Summary',1]") && js.includes("['Skills',1]") && js.includes("['Experience',1]") && js.includes("['Projects',1]") && js.includes("['Leadership',2]") && js.includes("['Education',2]"), 'the jump links are the real resume sections (corrected mapping: p1 Summary/Skills/Experience/Projects, p2 Leadership/Education)');
+    const iS = js.indexOf("['Summary',1]"), iSk = js.indexOf("['Skills',1]"), iE = js.indexOf("['Experience',1]"), iP = js.indexOf("['Projects',1]"), iL = js.indexOf("['Leadership',2]"), iEd = js.indexOf("['Education',2]");
+    assert.ok(iS > 0 && iS < iSk && iSk < iE && iE < iP && iP < iL && iL < iEd, 'the sections are in PDF order');
     assert.ok(js.includes('download="Anuj_Resume.pdf"'), 'a Download button links the PDF');
     assert.ok(js.includes('<iframe id="pdf-frame"'), 'the PDF renders in the built-in viewer iframe');
     assert.ok(js.includes("function openResume(){ pushRecent('file','Anuj_Resume.pdf','resume'); openPDFViewer(); }"), 'openResume opens the viewer (and keeps its pushRecent call)');
@@ -4351,7 +4353,7 @@ describe('Repair 40 — Step 5 follow-ups: PDF jumps, Browser framing race, mobi
   test('PDF jump/zoom force a real reload (fragment-only src changes are ignored by the viewer)', () => {
     assert.ok(js.includes("const pdfLoad=(url)=>{ frame.src='about:blank'; setTimeout(()=>{ frame.src=url; }, 60); };"), 'pdfLoad reloads via about:blank so #page= / #zoom= are honoured');
     assert.ok(js.includes("pdfLoad(pdfViewerURL(pdfZoom, +x.dataset.page))"), 'jump buttons use pdfLoad');
-    assert.ok(js.includes("pdfLoad(pdfViewerURL(pdfZoom))"), 'zoom apply uses pdfLoad');
+    assert.ok(js.includes("pdfLoad(pdfViewerURL(pdfZoom, pdfPage))"), 'zoom apply uses pdfLoad and keeps the current page');
     assert.ok(js.includes("jumpBtns.forEach(y=>y.classList.remove('on')); x.classList.add('on')"), 'the clicked jump button is highlighted');
     assert.ok(js.includes("function pdfViewerURL(zoom, page)"), 'pdfViewerURL still builds #zoom= / #page= fragments');
   });
@@ -4390,5 +4392,72 @@ describe('Repair 41 — side-dock edge bump hides when an app overlaps it', () =
     assert.ok(js.includes("if(el._wob){ el._wob.dragging=false; } if(window._edgeOverlapSync) window._edgeOverlapSync(); });"), 'drag end re-checks');
     assert.ok(js.includes("document.removeEventListener('pointerup',up); if(window._edgeOverlapSync) window._edgeOverlapSync(); };"), 'resize end re-checks');
     assert.ok(js.includes("addEventListener('resize',()=>{ edgeCyt=edgeMid(); edgeKick(); edgeOverlapSync(); });"), 'viewport resize re-checks');
+  });
+});
+
+describe('Step 5 polish — PDF pager, Browser polish, DB Studio polish, CoveStack polish', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  test('PDF viewer: Prev/Next + Page X / 2, clamped 1–2, zoom keeps the page', () => {
+    assert.ok(js.includes('const PDF_PAGES=2;'), 'the PDF has 2 pages');
+    assert.ok(js.includes('function pdfPageClamp(p)'), 'the page clamp helper exists');
+    assert.ok(js.includes("data-pdf=\"prev\"") && js.includes("data-pdf=\"next\""), 'Prev / Next buttons exist in the toolbar');
+    assert.ok(js.includes('id="pdf-page-lbl"'), 'a Page X / 2 indicator exists');
+    assert.ok(js.includes("const pdfGoPage=(p)=>{ pdfPage=pdfPageClamp(p);"), 'Prev/Next go through the clamped page setter');
+    assert.ok(js.includes("pdfGoPage(pdfPage-1)") && js.includes("pdfGoPage(pdfPage+1)"), 'Prev decrements and Next increments');
+    assert.ok(js.includes("pdfLoad(pdfViewerURL(pdfZoom, pdfPage))"), 'a page move reloads at the new page');
+    assert.ok(js.includes("pdfPage=1; /* a fresh open always starts on page 1 */"), 'a fresh open starts on page 1');
+    assert.ok(js.includes('Jumps land on the section'), 'the sidebar is honest that a jump lands on the page, not the section');
+    assert.ok(css.includes('.pdf-side .btn.on{'), 'the active jump button has a visible highlight style');
+    assert.ok(css.includes('.pdf-sep{'), 'the toolbar has a separator before the pager');
+  });
+  test('Browser: loading progress bar, hostname tabs with a coloured initial, Ctrl+L / Ctrl+T, bookmark tiles, Blocked badge', () => {
+    assert.ok(js.includes('function brProgress(win, on)'), 'the progress bar toggle exists');
+    assert.ok(js.includes('id="br-progress"'), 'the progress bar element exists in the Browser window');
+    assert.ok(js.includes('brProgress(win,true)') && js.includes('hideProg()'), 'the bar shows while loading and hides when the page settles');
+    assert.ok(css.includes('.br-progress{') && css.includes('@keyframes br-prog'), 'the progress bar has an indeterminate transform-only animation');
+    assert.ok(js.includes('function browserHostInfo(url)'), 'the hostname/initial helper exists');
+    assert.ok(js.includes("const letter=(bare[0]||'?').toUpperCase();"), 'the initial is the hostname first letter');
+    assert.ok(js.includes('class="br-ico"'), 'tabs and tiles show the coloured initial');
+    assert.ok(js.includes('esc(browserTabTitle(t))'), 'tab titles show the hostname, not the raw URL');
+    assert.ok(css.includes('.br-ico{') && css.includes('.br-tab-t{'), 'the tab icon + title have styles');
+    assert.ok(js.includes('function browserNewTab(win)'), 'new tabs go through one helper');
+    assert.ok(js.includes("if(focusedWin!=='browser') return;"), 'the keyboard shortcuts only fire while the Browser is focused');
+    assert.ok(js.includes("e.key==='l'||e.key==='L'") && js.includes('urlInp.focus()'), 'Ctrl+L focuses the address bar');
+    assert.ok(js.includes("e.key==='t'||e.key==='T'") && js.includes('browserNewTab(win)'), 'Ctrl+T opens a new tab');
+    assert.ok(js.includes('class="br-tiles"') && js.includes('class="br-tile"'), 'the home page is bookmark tiles, not pills');
+    assert.ok(js.includes('class="br-tile-t"'), 'each tile shows the site name + hostname');
+    assert.ok(!js.includes('class="br-marks"'), 'the old pill container is gone from the home page');
+    assert.ok(js.includes('class="br-badge"') && js.includes('>Blocked</span>'), 'the preview card has a Blocked badge');
+    assert.ok(js.includes('class="br-reason"'), 'the block reason is shown prominently');
+    assert.ok(css.includes('.br-badge{') && css.includes('.br-reason{') && css.includes('.br-tiles{'), 'the badge, reason and tiles have styles');
+  });
+  test('DB Studio: schema sidebar, query history, exec time + row count, Export CSV', () => {
+    assert.ok(js.includes('class="db-side"') && js.includes('id="db-schema"'), 'a schema sidebar exists');
+    assert.ok(js.includes('class="db-tbl"') && js.includes('class="db-col"'), 'the sidebar lists tables and their columns');
+    assert.ok(js.includes('function dbInsertColumn(box, table, col)'), 'clicking a column inserts it into the query');
+    assert.ok(js.includes("qBox.value='SELECT * FROM '+x.dataset.dbt"), 'clicking a table inserts SELECT * FROM it');
+    assert.ok(js.includes('let dbHistory=[];') && js.includes('function dbPushHistory(sql)'), 'query history exists');
+    assert.ok(js.includes('.slice(0,8)'), 'history keeps the last 8 queries');
+    assert.ok(js.includes('id="db-hist"') && js.includes('class="db-hist-it"'), 'history is listed and clickable to re-run');
+    assert.ok(js.includes("r.rows.length+' row(s)</b>") && js.includes("ms.toFixed(2)+' ms</p>"), 'every result shows its row count and measured exec time');
+    assert.ok(js.includes('function dbToCSV(cols, rows)') && js.includes('function dbDownloadCSV(res)'), 'the CSV exporter exists');
+    assert.ok(js.includes('id="db-csv"') && js.includes('Export CSV'), 'an Export CSV button exists');
+    assert.ok(js.includes('dbstudio-result.csv'), 'the export downloads a real CSV file');
+    assert.ok(css.includes('.db-side{') && css.includes('.db-wrap{') && css.includes('.db-hist-it{'), 'the sidebar, layout and history have styles');
+  });
+  test('CoveStack: summary strip with real demo-rate cost, droplet detail, status pills', () => {
+    assert.ok(js.includes('function covestackCost(droplets)'), 'the cost estimator exists');
+    assert.ok(js.includes('COVESTACK_RATES={small:{vcpu:1,ram:1,rate:0.02},medium:{vcpu:2,ram:4,rate:0.05},large:{vcpu:4,ram:8,rate:0.10}}'), 'the demo rates are fixed per size (small $0.02/h, medium $0.05/h, large $0.10/h)');
+    assert.ok(js.includes('hourly*730'), 'the monthly estimate uses 730 hours');
+    assert.ok(js.includes('class="cs-strip"') && js.includes('estimated, demo rates'), 'a summary strip shows droplets/running/vCPUs/~$/mo, labelled as estimated demo rates');
+    assert.ok(js.includes('function covestackIp(cidr, num)') && js.includes('ip:covestackIp(cidr, s.next)'), 'droplets get an assigned IP in their VPC subnet');
+    assert.ok(js.includes('function covestackUptime(created)'), 'uptime is computed from the real creation time');
+    assert.ok(js.includes('data-cs-view=') && js.includes('id="cs-back"'), 'clicking a droplet opens a detail view with a Back button');
+    assert.ok(js.includes('<th>IP address</th>') && js.includes('<th>Uptime</th>') && js.includes('<th>VPC CIDR</th>'), 'the detail view shows project/size/CIDR/IP/status/uptime');
+    assert.ok(js.includes('function covestackStatusPill(st)'), 'status pills exist');
+    assert.ok(js.includes('cs-pill cs-run') && js.includes('cs-pill cs-prov') && js.includes('cs-pill cs-stop'), 'running is green, provisioning amber, stopped grey');
+    assert.ok(js.includes('cs-spin'), 'the provisioning pill has a spinner');
+    assert.ok(css.includes('.cs-strip{') && css.includes('.cs-pill{') && css.includes('.cs-run{') && css.includes('.cs-prov{') && css.includes('.cs-stop{'), 'the strip and pills have styles');
   });
 });

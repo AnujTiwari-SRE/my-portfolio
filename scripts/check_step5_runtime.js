@@ -76,6 +76,7 @@ eval(extractDecl(js, 'function dbBench('));
 eval(extractDecl(js, 'function covestackLoad('));
 eval(extractDecl(js, 'function covestackSave('));
 eval(extractDecl(js, 'function covestackCreate('));
+eval(extractDecl(js, 'function covestackIp(')); /* polish: covestackCreate now assigns an IP via covestackIp */
 eval(extractDecl(js, 'function covestackSetStatus('));
 eval(extractDecl(js, 'function covestackDelete('));
 eval(extractDecl(js, 'function covestackNodes('));
@@ -141,7 +142,7 @@ ok(nodes.up === true && nodes.containers.length === 1 && nodes.containers[0].nam
 ok(pdfViewerURL(100) === 'public/Anuj_Resume.pdf#zoom=100', 'zoom 100 builds #zoom=100');
 ok(pdfViewerURL(150, 2) === 'public/Anuj_Resume.pdf#zoom=150&page=2', 'zoom 150 + page 2 builds #zoom=150&page=2');
 ok(pdfViewerURL('fit') === 'public/Anuj_Resume.pdf#zoom=fit', 'fit builds #zoom=fit');
-ok(Array.isArray(PDF_SECTIONS) && PDF_SECTIONS.length === 5 && PDF_SECTIONS[0][0] === 'Summary' && PDF_SECTIONS[4][0] === 'Projects', 'the 5 jump sections are the real resume sections (Summary..Projects)');
+ok(Array.isArray(PDF_SECTIONS) && PDF_SECTIONS.length === 6 && PDF_SECTIONS[0][0] === 'Summary' && PDF_SECTIONS[5][0] === 'Education' && JSON.stringify(PDF_SECTIONS) === JSON.stringify([['Summary',1],['Skills',1],['Experience',1],['Projects',1],['Leadership',2],['Education',2]]), 'the 6 jump sections are the real resume sections in PDF order (Summary..Education)');
 ok(PDF_SECTIONS.every(s => s[1] === 1 || s[1] === 2), 'every jump target is page 1 or 2 (the PDF has 2 pages)');
 
 /* ---------- Browser: detector + URL normaliser ---------- */
