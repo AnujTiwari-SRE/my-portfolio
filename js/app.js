@@ -396,9 +396,9 @@ const AERO_GRAD={
  search:['#94A3B8','#475569'], music:['#FB7185','#BE123C'], resume:['#60A5FA','#1D4ED8'], widgets:['#22D3EE','#0284C7'],
  about:['#22D3EE','#2563EB'], settings:['#9CA3AF','#4B5563'], trash:['#9CA3AF','#4B5563'],
  doc:['#FFFFFF','#CBD5E1'],
- browser:['#38BDF8','#0369A1'], dbstudio:['#A78BFA','#6D28D9'], covestack:['#22D3EE','#0E7490'], pdfviewer:['#F87171','#B91C1C']
+ browser:['#38BDF8','#0369A1'], dbstudio:['#A78BFA','#6D28D9'], projecthub:['#22D3EE','#0E7490'], pdfviewer:['#F87171','#B91C1C']
 };
-const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc',widgets:'grid',browser:'search',dbstudio:'chart',covestack:'droplet',pdfviewer:'doc'};
+const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc',widgets:'grid',browser:'search',dbstudio:'chart',projecthub:'code',pdfviewer:'doc'};
 const APP_ICON_IMG={files:'icons/mac/finder.png',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/mac/spotify.png',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/mac/chatgpt.png',search:'icons/mac/raycast.png',widgets:'icons/win/widgets-white.png'};
 function aeroIcon(id){ const img=APP_ICON_IMG[id]; if(img) return '<span class="aero-ico aero-img"><img src="'+img+'" alt="" draggable="false"></span>'; const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='doc'||id==='resume')?'#2563EB':'#fff'; const gl=icon(AERO_GLYPH[id]||'grid'); const g24=gl.includes('viewBox="0 0 24 24"'); return '<span class="aero-ico'+(g24?' aero-g24':'')+'" style="--g1:'+g[0]+';--g2:'+g[1]+';color:'+ink+'">'+gl+'</span>'; }
 function updateTray(){
@@ -1684,7 +1684,7 @@ function buildDock(){
   if(startBtn) startBtn.addEventListener('contextmenu', e=>e.preventDefault()); /* the logo shows no menu */
 }
 /* ---------- Activities overview / App Grid ---------- */
-const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','doc'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings'],['Ciago Browser','browser','browser'],['DB Studio','dbstudio','dbstudio'],['CoveStack','covestack','covestack'],['Anuj_Resume.pdf','pdfviewer','pdfviewer']];
+const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','doc'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings'],['Ciago Browser','browser','browser'],['DB Studio','dbstudio','dbstudio'],['Project Hub','projecthub','projecthub'],['Anuj_Resume.pdf','pdfviewer','pdfviewer']];
 const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music'];
 /* ---------- Repair 43: Start menu pins + right-click menu ---------- */
 /* The pinned apps grid is dynamic: the pinned-start list lives in
@@ -1792,7 +1792,7 @@ function route(id){
   if(id==='music') return openMusic();
   if(id==='browser') return openBrowser();
   if(id==='dbstudio') return openDBStudio();
-  if(id==='covestack') return openCoveStack();
+  if(id==='projecthub') return openProjectHub();
   if(id==='pdfviewer') return openPDFViewer();
   if(id==='copilot'){ hideCcPanel(); return toggleCopilot(); }
   if(id==='widgets') return toggleWidgets();
@@ -2957,7 +2957,18 @@ function browserFrameBlocked(h){
 /* Repair 42: proxy mode — a blocked site is re-served from our own origin
    (which sets no framing headers), so it renders inside the Browser. The tab
    keeps the REAL hostname as its title; the URL bar shows the proxy URL. */
+/* Repair 46: the site's own origin — SAMEORIGIN framing is allowed by
+   definition, so our own pages are never HEAD-checked or proxied. The
+   worker returns a 404 text/plain when it fetches its own URL, which used
+   to trip the auto-proxy into a 415 ("only text/html is proxied"). */
+function browserIsOwnOrigin(url){
+  try{
+    const origin=(typeof location!=='undefined' && location.origin)?location.origin:'https://ciago-os.anuj-7af.workers.dev';
+    return new URL(url).origin===origin;
+  }catch(e){ return false; }
+}
 function browserProxyURL(url){
+  if(browserIsOwnOrigin(url)) return url; /* never proxy our own origin — frame it directly */
   const origin=(typeof location!=='undefined' && location.origin)?location.origin:'https://ciago-os.anuj-7af.workers.dev';
   return origin+'/api/os/proxy?url='+encodeURIComponent(url);
 }
@@ -3054,6 +3065,10 @@ function browserFillPane(win, tab){
   /* Repair 42: a proxied page is served from our own origin with no framing
      headers, so it is always framable — skip the HEAD check and frame it. */
   if(browserRealURL(url)!==url){ showFrame(); return; }
+  /* Repair 46: our own origin frames directly — skip the HEAD check AND the
+     auto-proxy. X-Frame-Options: SAMEORIGIN explicitly allows same-origin
+     framing; that is exactly this case. */
+  if(browserIsOwnOrigin(url)){ showFrame(); return; }
   const timer=setTimeout(()=>{ if(!settled){ settled=true; hideProg(); pane.innerHTML=browserBlockedHTML(url,'no response within 6s — the site may block embedding or be unreachable'); bindBrowserPane(win,pane); } }, 6000);
   browserHeadCheck(url, 0).then(chk=>{
     if(settled) return;
@@ -3252,38 +3267,134 @@ function dbOpenUrlInBrowser(url){
   const w=windows['browser'];
   if(w) browserNav(w, url);
 }
+/* Repair 46 revised: SQL syntax highlighting reuses the File Explorer
+   preview token colours (.syn-kw pink, .syn-str green, .syn-const orange). */
+function dbHighlightSQL(sql){
+  const KW=/\b(SELECT|FROM|WHERE|JOIN|INNER|LEFT|RIGHT|FULL|OUTER|CROSS|ON|AND|OR|NOT|IN|IS|NULL|LIKE|BETWEEN|ORDER|BY|GROUP|HAVING|LIMIT|OFFSET|ASC|DESC|AS|DISTINCT|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|DROP|UNION|ALL|CASE|WHEN|THEN|ELSE|END|EXISTS)\b/gi;
+  const hiLine=(line)=>{
+    const t=esc(line);
+    let out='', last=0, m;
+    const re=/'(?:[^']|'')*'/g;
+    const plain=x=>x.replace(KW,'<span class="syn-kw">$1</span>').replace(/\b(\d+(?:\.\d+)?)\b/g,'<span class="syn-const">$1</span>');
+    while((m=re.exec(t))){ out+=plain(t.slice(last,m.index)); out+='<span class="syn-str">'+m[0]+'</span>'; last=m.index+m[0].length; }
+    return out+plain(t.slice(last));
+  };
+  return (sql||'').split('\n').map(ln=>ln.trim().startsWith('--')?'<span class="syn-pre">'+esc(ln)+'</span>':hiLine(ln)).join('\n');
+}
+/* Repair 46 revised: real parse info for Explain Plan / the Query Plan &
+   Stats panel — table, columns, WHERE, row count. No invented cost. */
+function dbExplainInfo(sql){
+  const q=(sql||'').trim();
+  const m=q.match(/^select\s+(.+?)\s+from\s+([a-z_]+)(?:\s+where\s+(.+?))?(?:\s+limit\s+(\d+))?\s*;?$/i);
+  if(!m) return {ok:false, error:'could not parse — use: SELECT <cols|*> FROM <table> [WHERE <col> LIKE \'%x%\' | = \'x\' | > n] [LIMIT n]'};
+  const T=dbTables(); const table=m[2].toLowerCase();
+  if(!T[table]) return {ok:false, error:'unknown table "'+table+'" — tables: projects, experience, skills'};
+  return {ok:true, table:table, cols:m[1].trim(), where:(m[3]||'—'), limit:(m[4]||'—'), rows:T[table].rows.length};
+}
+/* Repair 46 revised: results table (15 rows/page) with a TEXT type under
+   every header — all in-memory values are strings, so TEXT is honest. */
+function dbResultsHTML(r, ms, page){
+  const per=15, total=r.rows.length, pages=Math.max(1, Math.ceil(total/per));
+  const p=Math.max(0, Math.min(pages-1, page||0));
+  const a=total? p*per+1 : 0, z=Math.min(total,(p+1)*per);
+  const slice=r.rows.slice(p*per,(p+1)*per);
+  const cell=(c,v)=>{ const s=String(v==null?'':v); if(c==='url' && /^https?:\/\//.test(s)) return '<td><a class="db-link" href="'+esc(s)+'" data-dblink="'+esc(s)+'" title="Open in Ciago Browser">'+esc(s)+'</a></td>'; if(c==='slug') return '<td class="db-slug">'+esc(s)+'</td>'; return '<td>'+esc(s)+'</td>'; };
+  return '<div class="db-status"><b>'+r.rows.length+' row(s)</b> · '+ms.toFixed(2)+' ms</div>'
+    +'<table class="db-res"><thead><tr>'+r.cols.map(c=>'<th>'+esc(c)+'<span class="db-type">TEXT</span></th>').join('')+'</tr></thead><tbody>'
+    +slice.map(row=>'<tr>'+r.cols.map(c=>cell(c,row[c])).join('')+'</tr>').join('')+'</tbody></table>'
+    +'<div class="db-pager"><button class="btn small ghost" data-db-page="prev"'+(p===0?' disabled':'')+'>Prev</button><span>Page '+(p+1)+' of '+pages+' (Show '+a+'-'+z+')</span><button class="btn small ghost" data-db-page="next"'+(p>=pages-1?' disabled':'')+'>Next</button></div>';
+}
+/* Repair 46 revised: the connections tree — one honest local node
+   (ciago_local, in-memory); Views / Functions have none in this demo. */
+function dbTreeHTML(){
+  const T=dbTables();
+  return '<div class="db-tree"><div class="db-conn">Connections</div>'
+    +'<div class="db-node"><span class="db-dot"></span> ciago_local (in-memory)</div>'
+    +'<div class="db-node db-ind1">Databases</div>'
+    +'<div class="db-node db-ind2">portfolio</div>'
+    +'<div class="db-node db-ind3">Tables</div>'
+    +Object.entries(T).map(([t,def])=>'<button class="db-tbl" data-dbt="'+t+'" title="SELECT * FROM '+t+'">'+esc(t)+'<span class="db-count">'+def.rows.length+'</span></button>'+def.cols.map(c=>'<button class="db-col" data-dbc="'+t+'.'+c+'" title="Insert column '+c+'">'+esc(c)+'</button>').join('')).join('')
+    +'<div class="db-node db-ind3">Views</div><div class="db-node db-ind4 muted">— none in this local demo</div>'
+    +'<div class="db-node db-ind3">Functions</div><div class="db-node db-ind4 muted">— none in this local demo</div></div>';
+}
+let dbPage=0, dbTermLines=[], dbCurrentTable='projects';
+function dbTermPush(line){
+  dbTermLines.push(line); if(dbTermLines.length>50) dbTermLines=dbTermLines.slice(-50);
+  if(typeof document!=='undefined') document.querySelectorAll('.db-term-log').forEach(el=>{ el.innerHTML=dbTermLines.map(l=>'<div>'+esc(l)+'</div>').join(''); el.scrollTop=el.scrollHeight; });
+}
 function openDBStudio(){
   const win=openWindow('dbstudio','DB Studio','');
   const b=win.querySelector('.win-body');
   b.classList.add('db-body-wrap');
-  const T=dbTables();
-  b.innerHTML='<div class="db-wrap"><aside class="db-side"><h3>Schema</h3><div id="db-schema">'
-    +Object.entries(T).map(([t,def])=>'<button class="db-tbl" data-dbt="'+t+'" title="SELECT * FROM '+t+'">'+esc(t)+'<span class="db-count">'+def.rows.length+'</span></button>'+def.cols.map(c=>'<button class="db-col" data-dbc="'+t+'.'+c+'" title="Insert column '+c+'">'+esc(c)+'</button>').join('')).join('')
-    +'</div><h3>History</h3><div id="db-hist"></div></aside>'
-    +'<div class="db-main"><h2>DB Studio</h2><p class="muted">EliteQL/SQL over your real portfolio data — in-memory, in this tab. Click a table or column on the left to build a query.</p>'
-    +'<label>Query</label><textarea id="db-q" class="db-q" rows="3" style="width:100%">SELECT * FROM projects LIMIT 5</textarea>'
-    +'<p><button class="btn" id="db-run">Run query</button> <button class="btn ghost" id="db-bench">Benchmark (200 runs)</button> <button class="btn ghost" id="db-csv">Export CSV</button></p>'
+  b.innerHTML='<div class="db-wrap" data-mtab="editor"><aside class="db-side"><h3>Schema</h3>'
+    +'<input class="db-tree-search" placeholder="Search schemas, tables, queries...">'
+    +'<div id="db-schema" class="db-tree-body">'+dbTreeHTML()+'</div>'
+    +'<h3>History</h3><div id="db-hist" class="db-hist-list"></div></aside>'
+    +'<div class="db-main">'
+    +'<div class="db-mtabs"><button class="db-mtab on" data-db-mtab="editor">Query Editor</button><button class="db-mtab" data-db-mtab="tree">Tables &amp; Views</button><button class="db-mtab" data-db-mtab="schema">Schema Config</button><button class="db-mtab" data-db-mtab="logs">Console Logs</button></div>'
+    +'<div class="db-tabs"><span class="db-qtab on">query.sql</span></div>'
+    +'<div class="db-toolbar"><button class="btn" id="db-run">Run Selected (Ctrl+Enter)</button><button class="btn ghost" id="db-explain">Explain Plan</button><button class="btn ghost" id="db-import">Import/Export</button><button class="btn ghost" id="db-csv">Export CSV</button><button class="btn ghost" id="db-bench">Benchmark (200 runs)</button><button class="btn ghost" id="db-sync">Sync Schema</button><button class="btn ghost" id="db-migrate">Database Migrate</button><button class="btn ghost" id="db-tx">Transactions</button></div>'
+    +'<div class="db-crumb"><span id="db-crumb">ciago_local &gt; portfolio &gt; projects</span><span class="db-crumb-status">Ready • in-memory</span></div>'
+    +'<div class="db-mpanel db-panel-editor" data-db-panel="editor"><div class="db-ed-col">'
+    +'<div class="db-editor"><div class="db-gutter" id="db-gutter">1</div><div class="db-ed-wrap"><pre class="db-hl" id="db-hl" aria-hidden="true"></pre><textarea id="db-q" class="db-q" rows="3" spellcheck="false" wrap="off">SELECT * FROM projects LIMIT 5</textarea></div></div>'
     +'<div class="db-examples"><span class="muted">Examples:</span> '
     +['SELECT * FROM projects LIMIT 5','SELECT slug, stack FROM projects WHERE stack LIKE \'%Go%\'','SELECT * FROM experience','SELECT name FROM skills WHERE category = \'Backend\' LIMIT 10'].map(q=>'<button class="btn small ghost" data-dbq="'+esc(q)+'">'+esc(q)+'</button>').join(' ')+'</div>'
-    +'<div id="db-out"></div><div id="db-bench-out"></div></div></div>';
-  let lastRes=null;
+    +'<div id="db-out"></div><div id="db-bench-out"></div></div>'
+    +'<aside class="db-plan" id="db-plan"></aside></div>'
+    +'<div class="db-mpanel db-panel-tree" data-db-panel="tree"><input class="db-tree-search" placeholder="Search schemas, tables, queries..."><div class="db-tree-body">'+dbTreeHTML()+'</div><h3>History</h3><div class="db-hist-list"></div></div>'
+    +'<div class="db-mpanel db-panel-schema" data-db-panel="schema"><h3>Schema Config</h3><p class="muted">The schema is read from the in-memory tables (dbTables) — projects, experience, skills. Sync Schema rebuilds this list from the same source.</p><div class="db-tree-body">'+dbTreeHTML()+'</div></div>'
+    +'<div class="db-mpanel db-panel-logs" data-db-panel="logs"><h3>Console Logs</h3><div class="db-term-log"></div></div>'
+    +'<div class="db-term"><div class="db-term-head">Terminal log</div><div class="db-term-log" id="db-term"></div></div>'
+    +'</div></div>';
+  let lastRes=null, lastMs=0;
   const qBox=b.querySelector('#db-q');
-  const dbRenderHistory=()=>{
-    const h=b.querySelector('#db-hist');
-    h.innerHTML=dbHistory.length? dbHistory.map(q=>'<button class="db-hist-it" data-dbh="'+esc(q)+'" title="'+esc(q)+'">'+esc(q)+'</button>').join('') : '<p class="muted">No queries yet.</p>';
-    h.querySelectorAll('[data-dbh]').forEach(x=>x.onclick=()=>{ qBox.value=x.dataset.dbh; run(); });
+  const wrap=b.querySelector('.db-wrap');
+  const syncEditor=()=>{
+    const hl=b.querySelector('#db-hl'), g=b.querySelector('#db-gutter');
+    if(!hl||!g) return;
+    hl.innerHTML=dbHighlightSQL(qBox.value)+'\n';
+    const n=qBox.value.split('\n').length;
+    g.textContent=Array.from({length:n},(_,i)=>i+1).join('\n');
   };
-  const run=()=>{ const sql=qBox.value; const t0=performance.now(); const r=dbQuery(sql); const ms=performance.now()-t0; dbPushHistory(sql); const out=b.querySelector('#db-out');
-    if(!r.ok){ lastRes=null; out.innerHTML='<p><span class="err">'+esc(r.error)+'</span></p>'; dbRenderHistory(); return; }
-    lastRes={cols:r.cols, rows:r.rows};
-    /* Repair 44: url cells are links that open in the Ciago Browser app;
-       slug cells are monospace; the table is a styled .db-res. */
-    const cell=(c,v)=>{ const s=String(v==null?'':v); if(c==='url' && /^https?:\/\//.test(s)) return '<td><a class="db-link" href="'+esc(s)+'" data-dblink="'+esc(s)+'" title="Open in Ciago Browser">'+esc(s)+'</a></td>'; if(c==='slug') return '<td class="db-slug">'+esc(s)+'</td>'; return '<td>'+esc(s)+'</td>'; };
-    out.innerHTML='<div class="db-status"><b>'+r.rows.length+' row(s)</b> · '+ms.toFixed(2)+' ms</div><table class="db-res"><thead><tr>'+r.cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+r.rows.map(row=>'<tr>'+r.cols.map(c=>cell(c,row[c])).join('')+'</tr>').join('')+'</tbody></table>';
-    out.querySelectorAll('[data-dblink]').forEach(x=>x.onclick=(e)=>{ e.preventDefault(); dbOpenUrlInBrowser(x.dataset.dblink); });
+  const renderPlan=(info, returned, ms)=>{
+    const el=b.querySelector('#db-plan'); if(!el) return;
+    if(!info.ok){ el.innerHTML='<h3>Query Plan &amp; Stats</h3><p><span class="err">'+esc(info.error)+'</span></p>'; return; }
+    el.innerHTML='<h3>Query Plan &amp; Stats</h3><table><tbody>'
+      +'<tr><th>Table</th><td>'+esc(info.table)+'</td></tr>'
+      +'<tr><th>Columns</th><td>'+esc(info.cols)+'</td></tr>'
+      +'<tr><th>WHERE</th><td>'+esc(info.where)+'</td></tr>'
+      +'<tr><th>Rows in table</th><td>'+info.rows+'</td></tr>'
+      +'<tr><th>Rows returned</th><td>'+(returned==null?'—':returned)+'</td></tr>'
+      +'<tr><th>Exec time</th><td>'+(ms==null?'—':ms.toFixed(2)+' ms')+'</td></tr>'
+      +'</tbody></table><p class="muted">In-memory scan of the '+esc(info.table)+' table — no server cost model.</p>';
+  };
+  const dbRenderHistory=()=>{
+    b.querySelectorAll('.db-hist-list').forEach(h=>{
+      h.innerHTML=dbHistory.length? dbHistory.map(q=>'<button class="db-hist-it" data-dbh="'+esc(q)+'" title="'+esc(q)+'">'+esc(q)+'</button>').join('') : '<p class="muted">No queries yet.</p>';
+    });
+  };
+  const renderOut=()=>{ const out=b.querySelector('#db-out'); if(!out||!lastRes) return; out.innerHTML=dbResultsHTML(lastRes, lastMs, dbPage); };
+  const run=()=>{ const sql=qBox.value; const t0=performance.now(); const r=dbQuery(sql); const ms=performance.now()-t0; dbPushHistory(sql);
+    const info=dbExplainInfo(sql);
+    dbCurrentTable=info.ok?info.table:dbCurrentTable;
+    const crumb=b.querySelector('#db-crumb'); if(crumb) crumb.textContent='ciago_local > portfolio > '+dbCurrentTable;
+    const out=b.querySelector('#db-out');
+    if(!r.ok){ lastRes=null; out.innerHTML='<p><span class="err">'+esc(r.error)+'</span></p>'; dbTermPush('[ciago_local] query failed: '+r.error); renderPlan(info, null, null); dbRenderHistory(); return; }
+    lastRes={cols:r.cols, rows:r.rows}; lastMs=ms; dbPage=0;
+    renderOut();
+    dbTermPush('[ciago_local] query executed successfully. '+r.rows.length+' rows returned. ('+ms.toFixed(2)+'ms)');
+    renderPlan(info, r.rows.length, ms);
     dbRenderHistory();
   };
+  qBox.addEventListener('input', syncEditor);
+  qBox.addEventListener('scroll', ()=>{ const hl=b.querySelector('#db-hl'), g=b.querySelector('#db-gutter'); if(hl){ hl.scrollTop=qBox.scrollTop; hl.scrollLeft=qBox.scrollLeft; } if(g) g.scrollTop=qBox.scrollTop; });
+  qBox.addEventListener('keydown', e=>{ if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){ e.preventDefault(); run(); } });
   b.querySelector('#db-run').onclick=run;
+  b.querySelector('#db-explain').onclick=()=>{ renderPlan(dbExplainInfo(qBox.value), null, null); };
+  b.querySelector('#db-import').onclick=()=>{ toast('Import is not available in this in-memory demo — use Export CSV for the current results. The data comes from data/*.json.'); };
+  b.querySelector('#db-migrate').onclick=()=>{ toast('Database Migrate is not available in this in-memory demo.'); };
+  b.querySelector('#db-tx').onclick=()=>{ toast('Transactions are not available in this in-memory demo.'); };
+  b.querySelector('#db-sync').onclick=()=>{ b.querySelectorAll('.db-tree-body').forEach(el=>{ el.innerHTML=dbTreeHTML(); }); toast('Schema synced from the in-memory tables.'); };
   b.querySelector('#db-bench').onclick=()=>{
     const sql=b.querySelector('#db-q').value;
     const r=dbBench(sql, 200);
@@ -3294,13 +3405,159 @@ function openDBStudio(){
     const mx=Math.max.apply(null,bins);
     out.innerHTML='<h3>Benchmark — local in-browser (200 runs of this query)</h3><p><b>'+r.ops.toLocaleString()+' ops/sec</b> · p50 '+r.p50.toFixed(3)+' ms · p95 '+r.p95.toFixed(3)+' ms · p99 '+r.p99.toFixed(3)+' ms · min '+r.min.toFixed(3)+' ms · max '+r.max.toFixed(3)+' ms</p><div class="db-hist">'+bins.map(n=>'<i style="height:'+Math.max(4,Math.round(n/mx*100))+'%" title="'+n+' runs"></i>').join('')+'</div><p class="muted">Measures this tab\u2019s JavaScript engine, not a server. Histogram: 8 bins from fastest to slowest run.</p>';
   };
-  b.querySelectorAll('[data-dbq]').forEach(x=>x.onclick=()=>{ qBox.value=x.dataset.dbq; run(); });
   b.querySelector('#db-csv').onclick=()=>{ if(!lastRes||!lastRes.rows.length){ toast('No rows to export — run a query first.'); return; } dbDownloadCSV(lastRes); toast('Exported '+lastRes.rows.length+' row(s) as dbstudio-result.csv.'); };
-  b.querySelectorAll('[data-dbt]').forEach(x=>x.onclick=()=>{ qBox.value='SELECT * FROM '+x.dataset.dbt; run(); });
-  b.querySelectorAll('[data-dbc]').forEach(x=>x.onclick=()=>{ const parts=x.dataset.dbc.split('.'); dbInsertColumn(qBox, parts[0], parts[1]); });
+  /* Delegated clicks: the body is re-rendered on every open, so drop the
+     previous handler before binding the fresh one (same pattern as the
+     tree/search handlers below). */
+  if(b._dbClick) b.removeEventListener('click', b._dbClick);
+  b._dbClick=(e)=>{
+    const mt=e.target.closest('[data-db-mtab]');
+    if(mt){ wrap.dataset.mtab=mt.dataset.dbMtab; b.querySelectorAll('.db-mtab').forEach(x=>x.classList.toggle('on', x===mt)); return; }
+    const x=e.target.closest('[data-dbt]');
+    if(x){ qBox.value='SELECT * FROM '+x.dataset.dbt; syncEditor(); run(); return; }
+    const xc=e.target.closest('[data-dbc]');
+    if(xc){ const parts=xc.dataset.dbc.split('.'); dbInsertColumn(qBox, parts[0], parts[1]); syncEditor(); return; }
+    const xh=e.target.closest('[data-dbh]');
+    if(xh){ qBox.value=xh.dataset.dbh; syncEditor(); run(); return; }
+    const xq=e.target.closest('[data-dbq]');
+    if(xq){ qBox.value=xq.dataset.dbq; syncEditor(); run(); return; }
+    const xl=e.target.closest('[data-dblink]');
+    if(xl){ e.preventDefault(); dbOpenUrlInBrowser(xl.dataset.dblink); return; }
+    const xp=e.target.closest('[data-db-page]');
+    if(xp&&lastRes){ const total=lastRes.rows.length, pages=Math.max(1, Math.ceil(total/15)); dbPage=Math.max(0, Math.min(pages-1, dbPage+(xp.dataset.dbPage==='next'?1:-1))); renderOut(); return; }
+  };
+  b.addEventListener('click', b._dbClick);
+  if(b._dbInput) b.removeEventListener('input', b._dbInput);
+  b._dbInput=(e)=>{
+    if(!e.target.matches('.db-tree-search')) return;
+    const q=e.target.value.toLowerCase();
+    b.querySelectorAll('.db-tbl,.db-col').forEach(el=>{ el.style.display=(!q||el.textContent.toLowerCase().includes(q))?'':'none'; });
+  };
+  b.addEventListener('input', b._dbInput);
+  b.querySelectorAll('.db-term-log').forEach(el=>{ el.innerHTML=dbTermLines.map(l=>'<div>'+esc(l)+'</div>').join(''); });
+  syncEditor();
+  renderPlan(dbExplainInfo(qBox.value), null, null);
+  dbRenderHistory();
   run();
 }
 
+/* ---------- Repair 46 revised — Project Hub (replaces CoveStack as an app;
+   CoveStack lives on as the Environments & Docker tab). Real data only:
+   D.projects (data/projects.json). No invented builds, ports, CPU/RAM or
+   commit history — anything unmeasured shows "—" with an honest note. ---------- */
+let phTab='projects', phSel=null, phFilter='', phLog=[];
+function phProjects(){ return D.projects||[]; }
+function phSelected(){
+  const list=phProjects();
+  return list.find(x=>x.slug===phSel)||list[0]||null;
+}
+function phLogPush(line){ phLog.push(line); if(phLog.length>40) phLog=phLog.slice(-40); }
+function phProjectHTML(p){
+  const repo=p.githubUrl||null;
+  const stack=(p.stack||[]).map(x=>'<span class="ph-chip">'+esc(x)+'</span>').join('');
+  const log=phLog.length? phLog.map(l=>esc(l)).join('\n') : 'No commands yet — Run, Build or Debug appends here.\nLocal demo — builds run in your Terminal, not here.';
+  return '<h2 class="ph-title">Project: '+esc(p.name)+' <span class="ph-badge">'+esc(p.visibility||'—')+'</span></h2>'
+    +'<p class="ph-tagline">'+esc(p.tagline||'')+'</p>'
+    +'<p>'+esc(p.description||'')+'</p>'
+    +'<div class="ph-chips">'+stack+'</div>'
+    +'<p class="ph-links">Live: '+(p.liveUrl?'<a href="#" data-ph-open="'+esc(p.liveUrl)+'">'+esc(p.liveUrl)+'</a>':'—')+' · Repo: '+(repo?'<a href="#" data-ph-open="'+esc(repo)+'">'+esc(repo)+'</a>':'—')+'</p>'
+    +'<div class="ph-actions"><button class="btn" data-ph-run="run">Run Project</button><button class="btn" data-ph-run="build">Build</button><button class="btn" data-ph-run="debug">Debug</button><button class="btn ghost" data-ph-act="vscode">Open in VS Code</button><button class="btn ghost" data-ph-act="termhere">Open in Terminal</button></div>'
+    +'<div class="ph-status"><div><span class="muted">Git:</span> '+(repo?'<a href="#" data-ph-open="'+esc(repo)+'">'+esc(repo)+'</a>':'— no public repo link')+'</div>'
+    +'<div><span class="muted">Last Build:</span> — <span class="muted">(local demo — no build history in this tab)</span></div>'
+    +'<div><span class="muted">Port:</span> — <span class="muted">(local demo)</span></div>'
+    +'<div><span class="muted">CPU / RAM:</span> — <span class="muted">(local demo — not measured per project)</span></div></div>'
+    +'<div class="ph-grid"><div class="ph-card"><h3>Git Source Control</h3>'
+    +'<p>Remote: '+(repo?'<a href="#" data-ph-open="'+esc(repo)+'">'+esc(repo)+'</a>':'— no public repo link')+'</p>'
+    +'<p class="muted">Commit history lives in the repository — open it to see the real commits.</p>'
+    +(repo?'<p><button class="btn small" data-ph-open="'+esc(repo)+'">Open repository</button></p>':'')
+    +'</div><div class="ph-card"><h3>Integrated Build Terminal</h3><pre class="ph-term">'+log+'\nanuj@ciago-os ~/projects/'+esc(p.slug)+' $ _</pre></div></div>'
+    +'<div class="ph-card"><h3>Project Assets &amp; Quick Access</h3><div class="ph-assets">'
+    +'<button class="ph-asset" data-ph-asset="/home/anuj/projects">'+esc(p.slug)+'.md</button>'
+    +'<button class="ph-asset" data-ph-asset="/home/anuj/projects/'+esc(p.slug)+'">README.md</button>'
+    +'</div><p class="muted">Real files in the File Manager — '+esc(p.slug)+'.md lives in /home/anuj/projects, README.md in /home/anuj/projects/'+esc(p.slug)+'.</p></div>';
+}
+function phPackagesHTML(){
+  return '<h2 class="ph-title">Package Management</h2><p class="muted">The real stacks of all '+phProjects().length+' projects — from data/projects.json.</p>'
+    +phProjects().map(p=>'<div class="ph-card"><b>'+esc(p.name)+'</b> <span class="muted">'+esc(p.slug)+'</span><div class="ph-chips">'+(p.stack||[]).map(x=>'<span class="ph-chip">'+esc(x)+'</span>').join('')+'</div></div>').join('');
+}
+function phGitHTML(){
+  return '<h2 class="ph-title">Git &amp; Repos</h2><p class="muted">Real repository and live links for all projects. Osier is private on GitLab and campus-meet has no public repo — both show —, never an invented link.</p>'
+    +'<table class="ph-table"><thead><tr><th>Project</th><th>Repository</th><th>Live</th></tr></thead><tbody>'
+    +phProjects().map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+(p.githubUrl?'<a href="#" data-ph-open="'+esc(p.githubUrl)+'">'+esc(p.githubUrl)+'</a>':'— no public repo link')+'</td><td>'+(p.liveUrl?'<a href="#" data-ph-open="'+esc(p.liveUrl)+'">'+esc(p.liveUrl)+'</a>':'—')+'</td></tr>').join('')
+    +'</tbody></table>';
+}
+function phCicdHTML(){
+  return '<h2 class="ph-title">CI/CD Actions</h2><p class="muted">The real deploy pipeline that ships this site — nothing here is simulated.</p>'
+    +'<div class="ph-card"><b>Deploy Ciago OS to Cloudflare Workers</b><p>GitHub Actions · AnujTiwari-SRE/my-portfolio</p>'
+    +'<p>Last known deploy: <b>Repair 45</b> · run <b>47530768825</b> · <b>success</b></p>'
+    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47530768825">Open run 47530768825 in the Browser</button></p></div>';
+}
+/* Pure render of the whole hub body for a given state — openProjectHub wires
+   events around it, and the Node runtime check calls it directly. */
+function projectHubHTML(tab, sel, filter){
+  const list=phProjects();
+  const f=(filter||'').toLowerCase();
+  const shown=list.filter(p=>!f||p.name.toLowerCase().includes(f)||p.slug.includes(f)||(p.stack||[]).join(' ').toLowerCase().includes(f));
+  const p=list.find(x=>x.slug===sel)||list[0]||null;
+  const nodes=covestackNodes();
+  const tabs=[['projects','Active Projects','Active Projects'],['env','Environments & Docker','Environments'],['packages','Package Management','Packages'],['git','Git & Repos','Git'],['cicd','CI/CD Actions','CI/CD Actions']];
+  let main='';
+  if(tab==='env') main='<div id="ph-env"></div>';
+  else if(tab==='packages') main=phPackagesHTML();
+  else if(tab==='git') main=phGitHTML();
+  else if(tab==='cicd') main=phCicdHTML();
+  else main=p?phProjectHTML(p):'<p class="muted">No projects in data/projects.json.</p>';
+  return '<div class="ph-wrap">'
+    +'<div class="ph-tabs">'+tabs.map(([id,full,short])=>'<button class="ph-tab'+(tab===id?' on':'')+'" data-ph-tab="'+id+'"><span class="ph-tab-full">'+full+'</span><span class="ph-tab-short">'+short+'</span></button>').join('')+'</div>'
+    +'<div class="ph-toolbar"><button class="btn small" data-ph-act="new">New Project</button><button class="btn small" data-ph-act="import">Import Git Repo</button><button class="btn small" data-ph-act="term">Terminal Shell</button><button class="btn small" data-ph-act="sync">Sync All</button><input id="ph-search" placeholder="Search projects..." value="'+esc(filter||'')+'"></div>'
+    +'<select id="ph-proj-sel">'+list.map(x=>'<option value="'+esc(x.slug)+'"'+(p&&x.slug===p.slug?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select>'
+    +'<div class="ph-body"><aside class="ph-side">'
+    +'<h3>Starred Projects</h3><p class="muted">No projects starred in this demo.</p>'
+    +'<h3>Recent Projects</h3><div class="ph-list">'
+    +(shown.length? shown.map(x=>'<button class="ph-proj'+(p&&x.slug===p.slug?' on':'')+'" data-ph-proj="'+esc(x.slug)+'"><b>'+esc(x.name)+'</b><span>'+esc((x.stack||[]).join(' / '))+'</span></button>').join('') : '<p class="muted">No projects match "'+esc(filter||'')+'".</p>')
+    +'</div><h3>Server Environments</h3><div class="ph-envs">'
+    +'<div><b>k3d cluster</b> — '+(nodes.up?'UP (local, this tab)':'DOWN — run kiri k8s up in the Terminal')+'</div>'
+    +'<div><b>CoveStack control plane</b> — covestack-cloud (local demo)</div>'
+    +'</div></aside><div class="ph-main">'+main+'</div></div></div>';
+}
+function openProjectHub(tab){
+  if(tab) phTab=tab;
+  const win=openWindow('projecthub','Project Hub','');
+  const b=win.querySelector('.win-body');
+  b.classList.add('ph-body-wrap');
+  const render=()=>{
+    b.innerHTML=projectHubHTML(phTab, phSel, phFilter);
+    if(phTab==='env'){ const env=b.querySelector('#ph-env'); if(env) covestackMount(env); }
+    const sel=b.querySelector('#ph-proj-sel');
+    if(sel) sel.onchange=()=>{ phSel=sel.value; render(); };
+    const search=b.querySelector('#ph-search');
+    if(search) search.oninput=()=>{
+      phFilter=search.value;
+      const f=phFilter.toLowerCase();
+      b.querySelectorAll('[data-ph-proj]').forEach(el=>{ el.style.display=(!f||el.textContent.toLowerCase().includes(f))?'':'none'; });
+    };
+  };
+  b._phRender=render;
+  if(!b.dataset.phBound){
+    b.dataset.phBound='1';
+    b.addEventListener('click', e=>{
+      const t=e.target.closest('[data-ph-tab]'); if(t){ phTab=t.dataset.phTab; b._phRender(); return; }
+      const pr=e.target.closest('[data-ph-proj]'); if(pr){ phSel=pr.dataset.phProj; b._phRender(); return; }
+      const op=e.target.closest('[data-ph-open]'); if(op){ e.preventDefault(); dbOpenUrlInBrowser(op.dataset.phOpen); return; }
+      const as=e.target.closest('[data-ph-asset]'); if(as){ openFiles(as.dataset.phAsset); return; }
+      const rn=e.target.closest('[data-ph-run]'); if(rn){ const p=phSelected(); if(p){ phLogPush('anuj@ciago-os ~/projects/'+p.slug+' $ '+rn.dataset.phRun+' '+p.slug+'\nLocal demo — builds run in your Terminal, not here.'); b._phRender(); } return; }
+      const ac=e.target.closest('[data-ph-act]'); if(ac){ const a=ac.dataset.phAct;
+        if(a==='new'){ toast('Projects are defined in data/projects.json — add one there and redeploy.'); }
+        else if(a==='import'){ openTerminal(); toast('Type git clone <repo> in the Terminal to import a repository.'); }
+        else if(a==='term'){ openTerminal(); }
+        else if(a==='sync'){ b._phRender(); toast('Project Hub synced from data/projects.json.'); }
+        else if(a==='vscode'){ toast('VS Code is not part of Ciago OS — opening the project folder in Files instead.'); openFiles('/home/anuj/projects'); }
+        else if(a==='termhere'){ openTerminal(); const out=document.querySelector('#term-out'); if(out){ print(out, kaliPromptHTML(cwd,termRoot)+'cd /home/anuj/projects\n'); runCmd(out,'cd /home/anuj/projects'); out.scrollTop=out.scrollHeight; } }
+        return; }
+    });
+  }
+  render();
+}
 
 /* ---------- Step 5 — CoveStack (mini cloud control plane, local demo) ---------- */
 const COVESTACK_VPC_POOL=['10.0.0.0/24','10.0.1.0/24','10.0.2.0/24','10.0.3.0/24','10.0.4.0/24','10.0.5.0/24','10.0.6.0/24','10.0.7.0/24'];
@@ -3354,9 +3611,11 @@ function covestackNodes(){
      state (ciago_kiri). If kiri never ran, the cluster is down. */
   try{ const k=JSON.parse(localStorage.getItem('ciago_kiri')||'null'); if(!k) return {up:false, containers:[]}; return {up:!!k.cluster, containers:(k.containers||[])}; }catch(e){ return {up:false, containers:[]}; }
 }
-function openCoveStack(){
-  const win=openWindow('covestack','CoveStack','');
-  const b=win.querySelector('.win-body');
+/* Repair 46 revised: the CoveStack control plane now lives inside the
+   Project Hub (Environments & Docker tab). covestackMount renders the same
+   summary strip / droplets / k3d nodes / VPC / Health into any container;
+   openCoveStack stays as an alias that opens the hub on that tab. */
+function covestackMount(b){
   let detailId=null;
   const render=()=>{
     const s=covestackLoad();
@@ -3419,6 +3678,7 @@ function openCoveStack(){
   };
   render();
 }
+function openCoveStack(){ openProjectHub('env'); }
 
 /* ---------- Step 5 — PDF viewer (Evince-style, built-in viewer) ---------- */
 /* PDF_SECTIONS in PDF order (verified with pdftotext): p1 = Summary, Skills,
@@ -4369,7 +4629,7 @@ function kbType(ch){
 }
 
 /* ---------- Terminal ---------- */
-const COMMANDS=['help','whoami','neofetch','fastfetch','ls','cd','pwd','cat','tree','open','projects','experience','skills','education','contact','resume','clear','date','echo','sudo','su','exit','nmap','dig','nslookup','curl','systemctl','sendmail','mail','wall','touch','mkdir','rm','matrix','hack','defend','scheduler','git','kiri','idor','ls -a','ls -la','calc','notes','calendar','monitor','search','music','control','browser','dbstudio','covestack','pdf','dnf','ask','explain','secaudit','ssh-keygen','jwt','sha256sum','journalctl','dmesg','session','btop'];
+const COMMANDS=['help','whoami','neofetch','fastfetch','ls','cd','pwd','cat','tree','open','projects','experience','skills','education','contact','resume','clear','date','echo','sudo','su','exit','nmap','dig','nslookup','curl','systemctl','sendmail','mail','wall','touch','mkdir','rm','matrix','hack','defend','scheduler','git','kiri','idor','ls -a','ls -la','calc','notes','calendar','monitor','search','music','control','browser','dbstudio','projecthub','covestack','pdf','dnf','ask','explain','secaudit','ssh-keygen','jwt','sha256sum','journalctl','dmesg','session','btop'];
 /* ---------- Terminal: Kali Linux Zsh + QTerminal-style interface (Libadwaita frame) ---------- */
 let termRoot=false, termTheme=localStorage.getItem('ciago_term_theme')||'kali';
 let termTabs=[], termActive=0;
@@ -5044,7 +5304,7 @@ function runCmdOne(out, raw){
   const p=D.profile;
   switch(cmd){
     case '': break;
-    case 'help': print(out,'Commands: help, whoami, neofetch, fastfetch, ls (-la), cd, pwd, cat &lt;file&gt;, tree, open &lt;id|name&gt;, projects, experience, skills, education, contact, resume, scheduler, git status|log|branch|remote -v|diff|clone <repo>, idor, sudo, sudo su, su root, exit, nmap &lt;host&gt;, dig &lt;domain&gt;, curl ifconfig.me, curl -I &lt;url&gt;, curl -s &lt;url&gt;, curl &lt;url&gt;, systemctl status, sendmail &lt;to&gt; \'&lt;subject&gt;\' \'&lt;msg&gt;\', mail, who, wall \'&lt;msg&gt;\', touch/mkdir/rm (~/Desktop), matrix, hack, defend, kiri ps|images|run|stop|logs|k8s, btop, clear, date, echo\nEdge: dnf list|search|info|install &lt;repo&gt;, ask \'&lt;question&gt;\', explain \'&lt;command&gt;\', secaudit &lt;domain&gt;, ssh-keygen -t ed25519|ecdsa, jwt decode &lt;token&gt;, sha256sum &lt;file|string&gt;, journalctl [-n N] [-r], dmesg, session share\nApps: calc, notes, calendar, monitor, search &lt;text&gt;, music, control, browser, dbstudio, covestack, pdf\nChain commands with && or ; — they run in order (try: cd /etc && cat hostname)\nFull guide: cat instruction.txt  (also in Files → instruction.txt)\n'); break;
+    case 'help': print(out,'Commands: help, whoami, neofetch, fastfetch, ls (-la), cd, pwd, cat &lt;file&gt;, tree, open &lt;id|name&gt;, projects, experience, skills, education, contact, resume, scheduler, git status|log|branch|remote -v|diff|clone <repo>, idor, sudo, sudo su, su root, exit, nmap &lt;host&gt;, dig &lt;domain&gt;, curl ifconfig.me, curl -I &lt;url&gt;, curl -s &lt;url&gt;, curl &lt;url&gt;, systemctl status, sendmail &lt;to&gt; \'&lt;subject&gt;\' \'&lt;msg&gt;\', mail, who, wall \'&lt;msg&gt;\', touch/mkdir/rm (~/Desktop), matrix, hack, defend, kiri ps|images|run|stop|logs|k8s, btop, clear, date, echo\nEdge: dnf list|search|info|install &lt;repo&gt;, ask \'&lt;question&gt;\', explain \'&lt;command&gt;\', secaudit &lt;domain&gt;, ssh-keygen -t ed25519|ecdsa, jwt decode &lt;token&gt;, sha256sum &lt;file|string&gt;, journalctl [-n N] [-r], dmesg, session share\nApps: calc, notes, calendar, monitor, search &lt;text&gt;, music, control, browser, dbstudio, projecthub, covestack, pdf\nChain commands with && or ; — they run in order (try: cd /etc && cat hostname)\nFull guide: cat instruction.txt  (also in Files → instruction.txt)\n'); break;
     case 'hi': print(out,'<span class="err">zsh: command not found: hi</span>  (try <b>help</b> or <b>echo hi</b>)\n'); break;
     case 'whoami': print(out,'anuj — '+esc(p.name)+', '+esc(p.title)+', '+esc(p.location)+'\nFounder, Ciago Technologies (2026–Present)\n'); break;
     case 'neofetch': case 'fastfetch': printFetch(out); break;
@@ -5089,7 +5349,7 @@ function runCmdOne(out, raw){
     case 'music': openMusic(); print(out,'Opened Music Player.\n'); break;
     case 'browser': openBrowser(); print(out,'Opened Ciago Browser.\n'); break;
     case 'dbstudio': openDBStudio(); print(out,'Opened DB Studio.\n'); break;
-    case 'covestack': openCoveStack(); print(out,'Opened CoveStack.\n'); break;
+    case 'projecthub': case 'covestack': openProjectHub(); print(out,'Opened Project Hub.\n'); break;
     case 'pdf': openPDFViewer(); print(out,'Opened Anuj_Resume.pdf.\n'); break;
     case 'control': toggleCcPanel(); print(out,'Action Center '+(ccPanelOpen()?'opened':'closed')+' — notifications on top, quick settings below; click the tray icons or the bell in the taskbar to toggle it.\n'); break;
     case 'scheduler': openScheduler(); print(out,'Opened Scheduler Playground.\n'); break;

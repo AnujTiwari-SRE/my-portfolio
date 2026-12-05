@@ -632,6 +632,10 @@ async function handleProxy(req, env, url) {
   try { pageUrl = new URL(target); } catch (e) { return jres({ error: "bad URL" }, 400); }
   if (pageUrl.protocol !== "http:" && pageUrl.protocol !== "https:") return jres({ error: "only http(s) allowed" }, 403);
   if (pageUrl.username || pageUrl.password) return jres({ error: "credentials in URL are not allowed" }, 403);
+  /* Repair 46: never fetch the worker's own origin — the site's own pages
+     load directly, no proxy needed (a self-fetch returns 404 text/plain,
+     which used to surface as a 415). */
+  if (pageUrl.hostname === url.hostname) return proxyErrPage("proxy: the site's own pages load directly — no proxy needed", pageUrl, 403);
   // Follow redirects manually (max 5 hops), re-validating each hop's hostname.
   let cur = pageUrl;
   let r = null;
