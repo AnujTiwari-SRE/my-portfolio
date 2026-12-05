@@ -33,6 +33,7 @@ function notify(o){
 function showToastEl(n){
   if(dndOn()) return;
   const box=document.getElementById('toasts'); if(!box) return;
+  positionToasts();
   const t=document.createElement('div'); t.className='toast';
   t.innerHTML='<span>'+icon(n.icon)+'</span><div><b>'+esc(n.title)+'</b>'+(n.body?'<span>'+esc(n.body)+'</span>':'')+'</div>';
   box.appendChild(t); setTimeout(()=>{ if(t.parentNode) t.remove(); }, 5000);
@@ -54,8 +55,8 @@ function clearNotifs(){ NOTIFS=[]; saveNotifs(); updateBellBadge(); if(notifBarO
 function notifBarEl(){ return document.getElementById('action-center'); }
 function notifBarOpen(){ const b=notifBarEl(); return !!b && b.style.display!=='none'; }
 function updateBellBadge(){ const b=document.getElementById('tray-bell-badge'); if(!b) return; b.textContent=String(NOTIFS.length); b.style.display=NOTIFS.length?'':'none'; }
-function toggleNotifBar(){ const b=notifBarEl(); if(!b) return; if(notifBarOpen()){ hideNotifBar(); } else { renderNotifs(); b.style.display='block'; } }
-function hideNotifBar(){ const b=notifBarEl(); if(b) b.style.display='none'; }
+function toggleNotifBar(){ const b=notifBarEl(); if(!b) return; if(notifBarOpen()){ hideNotifBar(); } else { renderNotifs(); b.style.display='flex'; } }
+function hideNotifBar(){ const b=notifBarEl(); if(b){ b.style.display='none'; b.classList.remove('open'); } }
 function notifsHTML(){
   const notifs=NOTIFS.slice(0,20);
   const list=(notifs.length
@@ -706,18 +707,20 @@ function renderSideDock(){
           edgeFill=document.getElementById('sd-edge-fill'),
           edgeLine=document.getElementById('sd-edge-line'),
           edgeCv=document.getElementById('sd-edge-cv');
-    const EDGE_REST=28, EDGE_HOVER=38, EDGE_ARM=55;
+    const EDGE_REST=32, EDGE_HOVER=44, EDGE_ARM=55;
     let edgeD=EDGE_REST, edgeV=0, edgeCy=innerHeight/2, edgeCyt=edgeCy, edgeVy=0,
         edgeDragD=EDGE_REST, edgeDrag=false, edgeHov=false, edgeHidden=false,
         edgeRun=false, edgeLastT=0, edgeSx=0, edgeMoved=0;
     const edgeReduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    function edgeDraw(){ const d=Math.max(edgeD,0), H=100+d*.5, t=edgeCy-H, b=edgeCy+H;
-      const p='M0 '+t+' C0 '+(t+H*.6)+','+d+' '+(edgeCy-H*.5)+','+d+' '+edgeCy+' C'+d+' '+(edgeCy+H*.5)+',0 '+(b-H*.6)+',0 '+b;
+    function edgeDraw(){ const d=Math.max(edgeD,0), H=150+d*.9, sk=Math.max(-.3,Math.min(.3,edgeVy/1500)), Hu=H*(1+sk), Hl=H*(1-sk), N=44;
+      let p='M0 '+(edgeCy-Hu).toFixed(1);
+      for(let i=1;i<=N;i++){ const w=i/N; p+=' L'+(d*(1-Math.cos(Math.PI*w))/2).toFixed(1)+' '+(edgeCy-Hu*(1-w)).toFixed(1); }
+      for(let i=1;i<=N;i++){ const w=1-i/N; p+=' L'+(d*(1-Math.cos(Math.PI*w))/2).toFixed(1)+' '+(edgeCy+Hl*(1-w)).toFixed(1); }
       if(edgeLine) edgeLine.setAttribute('d',p);
       if(edgeFill) edgeFill.setAttribute('d',p+'Z');
-      const armed=edgeDrag&&edgeD>=EDGE_REST+30, s=.9+d/110+(armed?.15:0);
+      const armed=edgeDrag&&edgeD>=EDGE_REST+30, s=.7+d/110+(armed?.15:0);
       if(edgeCv){ edgeCv.setAttribute('transform','translate('+(d*.5+1)+' '+edgeCy+') scale('+s+')'); edgeCv.style.stroke=armed?'#fff':''; }
-      if(edgeHit) edgeHit.style.transform='translateY('+(edgeCy-105)+'px)'; }
+      if(edgeHit) edgeHit.style.transform='translateY('+(edgeCy-130)+'px)'; }
     function edgeTick(t){ const dt=Math.min((t-edgeLastT)/1000||.016,.032); edgeLastT=t;
       const tg=edgeHidden?0:edgeDrag?edgeDragD:edgeHov?EDGE_HOVER:EDGE_REST,
             k=edgeDrag?420:190, c=edgeDrag?34:15;
@@ -738,7 +741,7 @@ function renderSideDock(){
       if(open && !was){ const list=document.getElementById('side-dock-items'); if(list){ list.classList.add('enter'); setTimeout(()=>list.classList.remove('enter'), 900); } }
     };
     const dockOpenNow=()=>{ clearTimeout(dockCloseT); dockSetOpen(true); };
-    const dockScheduleClose=()=>{ clearTimeout(dockCloseT); dockCloseT=setTimeout(()=>{ if(!dockBusy() && !sd.matches(':hover')) dockSetOpen(false); }, 450); };
+    const dockScheduleClose=()=>{ if(window.matchMedia('(pointer: coarse)').matches) return; clearTimeout(dockCloseT); dockCloseT=setTimeout(()=>{ if(!dockBusy() && !sd.matches(':hover')) dockSetOpen(false); }, 450); };
     sd._dockOpenNow=dockOpenNow; sd._dockScheduleClose=dockScheduleClose;
     sd.addEventListener('pointerenter', dockOpenNow);
     sd.addEventListener('pointerleave', dockScheduleClose);
@@ -751,12 +754,15 @@ function renderSideDock(){
       edgeHit.addEventListener('pointerenter',()=>{ edgeHov=true; dockOpenNow(); edgeKick(); });
       edgeHit.addEventListener('pointerleave',()=>{ edgeHov=false; edgeKick(); });
       edgeHit.addEventListener('pointerdown',e=>{ edgeDrag=true; edgeSx=e.clientX; edgeMoved=0; edgeDragD=EDGE_REST; edgeCyt=e.clientY; edgeHit.setPointerCapture(e.pointerId); edgeKick(); });
-      edgeHit.addEventListener('pointermove',e=>{ if(!edgeDrag) return; const dx=Math.max(0,e.clientX-edgeSx); edgeMoved=Math.max(edgeMoved,dx,Math.abs(e.clientY-edgeCyt)); edgeDragD=EDGE_REST+62*(1-Math.exp(-dx/70)); edgeCyt=Math.min(Math.max(e.clientY,130),innerHeight-130); });
+      edgeHit.addEventListener('pointermove',e=>{ if(!edgeDrag) return; const dx=Math.max(0,e.clientX-edgeSx); edgeMoved=Math.max(edgeMoved,dx,Math.abs(e.clientY-edgeCyt)); edgeDragD=EDGE_REST+62*(1-Math.exp(-dx/70)); edgeCyt=Math.min(Math.max(e.clientY,170),innerHeight-170); });
       const edgeRelease=e=>{ if(!edgeDrag) return; edgeDrag=false; const dx=e.clientX-edgeSx; edgeCyt=edgeMid(); if(edgeMoved<5||dx>=EDGE_ARM){ dockSetOpen(true); } edgeKick(); };
       edgeHit.addEventListener('pointerup',edgeRelease);
       edgeHit.addEventListener('pointercancel',()=>{ edgeDrag=false; edgeCyt=edgeMid(); edgeKick(); });
       edgeHit.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); dockSetOpen(true); } });
     }
+    /* Repair 37: on touch there is no hover-leave, so the dock stays open until the user taps anywhere outside it (or the bump). Escape closes it too. The pin, an open icon menu, an active rename and a focused search all count as busy and keep it open. */
+    document.addEventListener('pointerdown',e=>{ if(!sd.classList.contains('open')) return; if(sd.contains(e.target)||(edgeHit&&edgeHit.contains(e.target))) return; if(!dockBusy()) dockSetOpen(false); });
+    document.addEventListener('keydown',e=>{ if(e.key!=='Escape'||!sd.classList.contains('open')) return; if(e.target&&e.target.id==='sd-search') return; if(!dockBusy()) dockSetOpen(false); });
     addEventListener('resize',()=>{ edgeCyt=edgeMid(); edgeKick(); });
     edgeDraw(); edgeKick();
     const panel=document.getElementById('side-dock-panel');
@@ -772,7 +778,7 @@ function renderSideDock(){
       dock.querySelectorAll('.sd-item').forEach(b=>{ b.style.display=(!q || b.dataset.name.includes(q))?'':'none'; });
     }); sq.addEventListener('blur',()=>{ if(!sd.matches(':hover')) dockScheduleClose(); }); }
     /* first-load peek: show the dock briefly so the user sees it exists */
-    setTimeout(()=>{ if(!sd.matches(':hover')){ dockOpenNow(); setTimeout(dockScheduleClose, 2200); } }, 700);
+    setTimeout(()=>{ if(!sd.matches(':hover')){ dockOpenNow(); setTimeout(()=>{ if(window.matchMedia('(pointer: coarse)').matches){ if(!dockBusy()) dockSetOpen(false); } else dockScheduleClose(); }, 2200); } }, 700);
   }
 }
 function iconMenuEl(){ return document.getElementById('icon-menu'); }
@@ -3174,7 +3180,7 @@ const ISL_TIMER={left:1500, run:false};
 const ISL_BATT={level:null, charging:false, api:false};
 let ISL_SEARCH_SEL=0, ISL_SEARCH_ITEMS=[];
 function islFmtTime(s){ return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
-function islClosedH(){ if(window.matchMedia('(max-width:479px)').matches) return 32; if(window.matchMedia('(max-width:1199px)').matches) return 36; return 40; }
+function islClosedH(){ if(window.matchMedia('(max-width:479px)').matches) return 40; if(window.matchMedia('(max-width:1199px)').matches) return 44; return 48; }
 function islShow(k, opts){
   opts=opts||{};
   if(!ISL_ACT[k]) return;
@@ -3191,10 +3197,18 @@ function islDrop(k){
   if(ISL_CUR===k){ ISL_CUR=ISL_LIVE.includes('music')?'music':ISL_LIVE[0]; if(ISL_OPEN) islClose(); }
   paintIsland();
 }
+function positionToasts(){
+  const box=document.getElementById('toasts'); if(!box) return;
+  const isl=document.getElementById('dyn-island'); if(!isl) return;
+  const h=ISL_OPEN && ISL_ACT[ISL_CUR] ? islClosedH()+ISL_ACT[ISL_CUR].h : islClosedH();
+  box.style.top=(isl.offsetTop+h+12)+'px';
+}
+/* Repair 37 (Part E): #toasts sits at a fixed top that clears the COLLAPSED island but overlaps the EXPANDED island body. Always set the toast top from the island's bottom + 12px, open or closed, so the toast sits below the taller collapsed pill too. The CSS default tops are only the fallback when the island element is absent. */
 function islOpen(){
   const isl=document.getElementById('dyn-island'); if(!isl) return;
   isl.style.height=(islClosedH()+ISL_ACT[ISL_CUR].h)+'px';
   isl.classList.add('open'); ISL_OPEN=true;
+  positionToasts();
   islTickStart();
   paintIsland();
   if(ISL_CUR==='search'){ const q=document.getElementById('di-q'); if(q){ q.value=''; islSearchFill(''); setTimeout(()=>q.focus(),350); } }
@@ -3202,12 +3216,14 @@ function islOpen(){
 function islSetHeight(){
   const isl=document.getElementById('dyn-island'); if(!isl||!ISL_OPEN) return;
   isl.style.height=(islClosedH()+ISL_ACT[ISL_CUR].h)+'px';
+  positionToasts();
 }
 function islClose(){
   if(!ISL_OPEN) return;
   const isl=document.getElementById('dyn-island');
   if(isl){ isl.classList.remove('open'); isl.style.height=''; }
   ISL_OPEN=false;
+  positionToasts();
   paintIsland();
 }
 function islPulse(){ const isl=document.getElementById('dyn-island'); if(!isl) return; isl.classList.add('pulse'); setTimeout(()=>isl.classList.remove('pulse'),500); }
@@ -3357,7 +3373,7 @@ function paintIsland(){
   if(btn) btn.addEventListener('click',e=>{ e.stopPropagation(); ytToggle(); });
   isl.addEventListener('click',e=>{
     const act=e.target.closest('[data-di-act]');
-    if(act){ islDoAction(act.dataset.diAct); return; }
+    if(act){ e.stopPropagation(); islDoAction(act.dataset.diAct); return; }
     if(e.target.closest('#di-dots')||e.target.closest('#di-q')||e.target.closest('[data-di-res]')) return;
     if(isl.classList.contains('open')) islClose(); else islOpen();
   });
@@ -3541,8 +3557,8 @@ function openMusic(){
 /* Not a window: a panel that drops down from the top-right tray area, like GNOME. */
 const CC_POWERS=['Performance','Balanced','Power Saver'];
 function ccPanelEl(){ return document.getElementById('action-center'); }
-function ccPanelOpen(){ const p=ccPanelEl(); return !!p && (p.classList.contains('open') || p.style.display==='block'); }
-function toggleCcPanel(){ const p=ccPanelEl(); if(!p) return; if(ccPanelOpen()){ hideCcPanel(); } else { renderCcPanel(); p.style.display='block'; p.classList.add('open'); } }
+function ccPanelOpen(){ const p=ccPanelEl(); return !!p && (p.classList.contains('open') || p.style.display==='block' || p.style.display==='flex'); }
+function toggleCcPanel(){ const p=ccPanelEl(); if(!p) return; if(ccPanelOpen()){ hideCcPanel(); } else { renderCcPanel(); p.style.display='flex'; p.classList.add('open'); } }
 function hideCcPanel(){ const p=ccPanelEl(); if(p){ p.style.display='none'; p.classList.remove('open'); } }
 function renderCcPanel(){
   const b=ccPanelEl(); if(!b) return;

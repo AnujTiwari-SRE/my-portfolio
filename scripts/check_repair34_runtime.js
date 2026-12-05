@@ -51,8 +51,8 @@ check('bump is fixed on the left edge, full height, cyan glow',
   css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%;pointer-events:none;overflow:visible;z-index:39;filter:drop-shadow(0 0 8px rgba(34,211,238,.3));transition:opacity .3s}'));
 check('bump hides when the dock is open',
   css.includes('#side-dock.open ~ #sd-edge{opacity:0}'));
-check('hit area is a 46x210 grab target',
-  css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:210px;z-index:41;cursor:grab;touch-action:none}'));
+check('hit area is a 46x260 grab target (Repair 37: taller hit area for the new demo)',
+  css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:260px;z-index:41;cursor:grab;touch-action:none}'));
 check('hit area disables when the dock is open',
   css.includes('#side-dock.open ~ #sd-edge-hit{pointer-events:none}'));
 check('pin button is styled and shows cyan when pinned',
@@ -63,8 +63,8 @@ check('dock panel itself is untouched (332px, rounded 30px)',
   css.includes('#side-dock-panel{position:relative;width:332px;'));
 
 // 3. JS: spring physics, wiring, pin handler.
-check('spring constants are the demo\'s (REST 28, HOVER 38, ARM 55)',
-  js.includes('const EDGE_REST=28, EDGE_HOVER=38, EDGE_ARM=55;'));
+check('spring constants are the NEW demo\'s (REST 32, HOVER 44, ARM 55) (Repair 37)',
+  js.includes('const EDGE_REST=32, EDGE_HOVER=44, EDGE_ARM=55;'));
 check('draw/tick/kick/hide functions exist',
   js.includes('function edgeDraw()') && js.includes('function edgeTick(t)') &&
   js.includes('function edgeKick()') && js.includes('function edgeHide(v)'));
@@ -89,32 +89,35 @@ check('dock click toggle no longer references the handle',
 check('reduced motion skips the spring loop',
   js.includes("const edgeReduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;"));
 
-// 4. Geometry: extract the bump path computation and run it with mocks.
-// The draw() path is: M0 t C0 t+H*.6,d cy-H*.5,d cy Cd cy+H*.5,0 b-H*.6,0 b
-// where H=100+d*.5, t=cy-H, b=cy+H. At rest (d=28, cy=500): H=114, t=386,
-// b=614, and the line should bow to x=28 at y=500. At hover (d=38): H=119.
+// 4. Geometry: the bump path computation, run with mocks.
+// Repair 37 replaced the cubic-Bezier draw with the new demo's 44-segment
+// cosine polyline (H=150+d*.9, skew from Vy). At rest (d=32, cy=500):
+// H=178.8, the path starts M0 321.2 and bows to x=32.0 at y=500.0.
+// At hover (d=44): H=189.6, starts M0 310.4, bows to x=44.0.
 function bumpPath(d, cy) {
-  const H = 100 + d * .5, t = cy - H, b = cy + H;
-  return 'M0 ' + t + ' C0 ' + (t + H * .6) + ',' + d + ' ' + (cy - H * .5) + ',' + d + ' ' + cy +
-    ' C' + d + ' ' + (cy + H * .5) + ',0 ' + (b - H * .6) + ',0 ' + b;
+  const H = 150 + d * .9, N = 44;
+  let p = 'M0 ' + (cy - H).toFixed(1);
+  for (let i = 1; i <= N; i++) { const w = i / N; p += ' L' + (d * (1 - Math.cos(Math.PI * w)) / 2).toFixed(1) + ' ' + (cy - H * (1 - w)).toFixed(1); }
+  for (let i = 1; i <= N; i++) { const w = 1 - i / N; p += ' L' + (d * (1 - Math.cos(Math.PI * w)) / 2).toFixed(1) + ' ' + (cy + H * (1 - w)).toFixed(1); }
+  return p;
 }
-const rest = bumpPath(28, 500);
-check('rest bump path bows to x=28 at y=500 (REST depth)',
-  rest.includes(',28 500') && rest.startsWith('M0 386'));
-const hov = bumpPath(38, 500);
-check('hover bump path bows further to x=38 (HOVER depth)',
-  hov.includes(',38 500') && hov.startsWith('M0 381'));
+const rest = bumpPath(32, 500);
+check('rest bump path bows to x=32.0 at y=500.0 (REST depth)',
+  rest.includes('32.0 500.0') && rest.startsWith('M0 321.2'));
+const hov = bumpPath(44, 500);
+check('hover bump path bows further to x=44.0 (HOVER depth)',
+  hov.includes('44.0 500.0') && hov.startsWith('M0 310.4'));
 check('hidden bump collapses to depth 0 (a straight left edge)',
-  bumpPath(0, 500).startsWith('M0 400') && bumpPath(0, 500).includes(',0 500'));
-// Chevron scale: s=.9+d/110 (+.15 when armed). At rest s=.9+28/110=1.1545.
-const sRest = .9 + 28 / 110;
-check('chevron scale at rest is ~1.15 (grows with the bump)',
-  Math.abs(sRest - 1.1545) < 0.001);
-// Drag depth: dragD=REST+62*(1-exp(-dx/70)). At dx=55 (ARM) it is ~61.7,
-// past REST+30=58, so the chevron arms (and the dock opens on release).
-const dragD = 28 + 62 * (1 - Math.exp(-55 / 70));
-check('drag depth at ARM (dx=55) is ~61.7 (past REST+30=58, so the chevron arms)',
-  dragD > 58 && dragD < 64);
+  bumpPath(0, 500).startsWith('M0 350.0') && bumpPath(0, 500).split('L').slice(1).every(s => parseFloat(s.split(' ')[0]) === 0));
+// Chevron scale: s=.7+d/110 (+.15 when armed). At rest s=.7+32/110=0.9909.
+const sRest = .7 + 32 / 110;
+check('chevron scale at rest is ~0.99 (smaller than the old ~1.15)',
+  Math.abs(sRest - 0.9909) < 0.001);
+// Drag depth: dragD=REST+62*(1-exp(-dx/70)). At dx=55 (ARM) it is ~65.7,
+// past REST+30=62, so the chevron arms (and the dock opens on release).
+const dragD = 32 + 62 * (1 - Math.exp(-55 / 70));
+check('drag depth at ARM (dx=55) is ~65.7 (past REST+30=62, so the chevron arms)',
+  dragD > 62 && dragD < 68);
 
 if (fail) {
   console.log(`\n${fail} check(s) FAILED`);

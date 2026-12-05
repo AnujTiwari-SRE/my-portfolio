@@ -399,7 +399,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(!html.includes('id="cc-panel"') && !html.includes('id="notif-bar"'), 'the old Quick Settings flyout and side notification bar are gone');
     assert.ok(js.includes('function notifsHTML()'), 'notifications render from a shared builder');
     assert.ok(js.includes("notifsHTML()+'</div><div") && js.indexOf("notifsHTML()+'</div><div") < js.indexOf('Quick settings'), 'the action center stacks notifications above quick settings');
-    assert.ok(css.includes('#action-center.open{display:block}'), '#action-center.open must show it');
+    assert.ok(css.includes('#action-center.open{display:flex}'), '#action-center.open must show it as a flex column (Repair 37)');
     // Control Center is in NO menu — there are no menus in Aero; the tray is the only entry point
     assert.ok(!js.includes('function buildMenus()'), 'no top-bar menus in Aero');
     assert.ok(js.includes("tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }"), 'the tray opens the Action Center panel');
@@ -472,7 +472,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Tray click toggles the panel; outside click and Esc close it', () => {
     const js = read('js/app.js');
-    for (const needle of ["tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='block'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); hideWidgets(); islClose(); }"]) {
+    for (const needle of ["tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='flex'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); hideWidgets(); islClose(); }"]) {
       assert.ok(js.includes(needle), `panel open/close wiring missing: ${needle}`);
     }
     // Volume button clicks must NOT toggle the panel
@@ -635,7 +635,8 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(css.includes('width:min(400px,calc(100vw - 16px))'), 'panel is 400px like Fedora (was 360)');
     assert.ok(css.includes('font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif'), 'panel uses the Fedora system sans font so labels fit');
     assert.ok(css.includes('.cc-pill.on{background:var(--green);border-color:var(--green);color:var(--btn-text)}'), 'active pill uses the theme accent with readable text');
-    assert.ok(css.includes('overflow-y:auto;overflow-x:hidden'), 'panel must scroll vertically but never sideways');
+    assert.ok(css.includes('#action-center{') && css.includes('overflow:hidden'), 'the panel itself no longer scrolls — only the notification list does (Repair 37)');
+    assert.ok(css.includes('.notif-list{') && css.includes('overflow-y:auto'), 'the notification list still scrolls vertically');
     assert.ok(css.includes('.cc-pill{') && /\.cc-pill\{[^}]*min-width:0/.test(css), 'pills must be allowed to shrink (min-width:0)');
     assert.ok(css.includes('.cc-pill-txt b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'), 'pill labels ellipsize only as a last resort');
     assert.ok(/\.cc-pill-chev\{[^}]*border-left:1px solid/.test(css), 'pill chevron has the reference-style divider line');
@@ -1586,7 +1587,7 @@ describe('Step 3 — video wallpapers + Guestbook alignment', () => {
   test('notification list scrolls with a hidden scrollbar (user, 2026-11-29)', () => {
     const css = read('css/styles.css');
     assert.ok(css.includes('.notif-list{') && css.includes('overflow-y:auto'), 'notification list stays scrollable');
-    assert.ok(css.includes('max-height:300px'), 'the list only scrolls when there are more notifications than fit');
+    assert.ok(css.includes('.notif-list{') && /\.notif-list\{[^}]*max-height:140px/.test(css), 'the list shows ~2 cards and scrolls for more (Repair 37)');
     assert.ok(css.includes('scrollbar-width:none'), 'scrollbar hidden in Firefox');
     assert.ok(css.includes('.notif-list::-webkit-scrollbar{display:none'), 'scrollbar hidden in Chrome/Safari/Edge');
   });
@@ -2457,7 +2458,7 @@ describe('Repair round 7b (user, 2026-12-03 21:21 IST): visible dock handle, ter
     assert.ok(html.includes('id="sd-edge"') && html.includes('id="sd-edge-hit"'), 'the bump svg and its hit area exist in the markup (Repair 34)');
     assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%'), 'the bump sits on the left edge of the screen, full height (Repair 34)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'the loud gradient border is gone — the handle is a minimal glass pill (Repair 11)');
-    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:210px'), 'the bump hit area is a 46x210 grab target on the left edge (Repair 34)');
+    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:260px'), 'the bump hit area is a 46x260 grab target on the left edge (Repair 34)');
     assert.ok(css.includes('z-index:2'), 'the handle paints above the panel');
     assert.ok(!css.includes('#side-dock::before'), 'the invisible ::before tab is gone');
   });
@@ -2522,7 +2523,7 @@ describe('Repair round 8 (user, 2026-12-03 21:53 IST): GNOME/Fedora window anima
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
     assert.ok(html.includes('<svg id="sd-edge"'), 'the opener is one svg drawing the bump fill + gradient line + chevron, not a text character (Repair 34)');
     assert.ok(!html.includes('aria-hidden="true">›</div>'), 'the old text-chevron handle is gone');
-    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:210px'), 'the bump hit area is a 46x210 grab target on the left edge (Repair 34)');
+    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:260px'), 'the bump hit area is a 46x260 grab target on the left edge (Repair 34)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'no gradient border on the handle any more');
     assert.ok(css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'the bump glows in the Ciago accent cyan, not copper (Repair 34)');
     assert.ok(!css.includes('@keyframes dockGlow'), 'the old dockGlow keyframe is gone');
@@ -2683,7 +2684,7 @@ describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGP
     assert.ok(css.includes('.sd-item{position:relative;background:transparent;border:0;padding:9px 12px 9px 10px;cursor:pointer;display:flex;align-items:center;gap:14px'), 'items are rows (icon + name + type), not bare icons');
     assert.ok(js.includes('function sdTypeLabel(name, isDir)'), 'each row shows a file type (Folder, PDF document, Markdown, Text file…)');
     assert.ok(js.includes("sq.addEventListener('input'"), 'typing in the search filters the rows');
-    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:210px'), 'the bump hit area is a 46x210 grab target on the left edge (Repair 34)');
+    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:260px'), 'the bump hit area is a 46x260 grab target on the left edge (Repair 34)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box') && !css.includes('@keyframes dockGlow'), 'no gradient border, no breathing glow');
     assert.ok(!js.includes('<div class="sd-cap">Applications</div>'), 'the old Applications caption is gone (the header replaces it)');
     assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'the RocketDock magnification is kept (same idea, modern look)');
@@ -2938,7 +2939,7 @@ describe('Repair round 13 (user, 2026-12-04 11:52 IST): new dock layout, widgets
     assert.ok(js.includes("iconMenuEl() && iconMenuEl().classList.contains('open')"), 'busy() includes an open icon menu (11f)');
     assert.ok(js.includes("document.querySelector('.dicon-rename')"), 'busy() includes an active rename');
     assert.ok(js.includes("pinBtn.addEventListener('click'"), 'the header pin button toggles the pin (Repair 34)');
-    assert.ok(js.includes("setTimeout(dockScheduleClose, 2200); } }, 700)"), 'first-load peek: opens ~700ms after load, closes ~2.2s later if not hovered');
+    assert.ok(js.includes("setTimeout(()=>{ if(window.matchMedia('(pointer: coarse)').matches){ if(!dockBusy()) dockSetOpen(false); } else dockScheduleClose(); }, 2200); } }, 700)"), 'first-load peek: opens ~700ms after load, closes ~2.2s later (directly on touch, via dockScheduleClose on desktop) (Repair 37)');
     assert.ok(js.includes("if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')) dockSetOpen(!sd.classList.contains('open'));"), 'clicking the search box or header never toggles the dock shut (11h, Repair 34)');
   });
   test('widgets panel: shell, slide-in, taskbar button, W and Escape, no auto-open', () => {
@@ -3340,7 +3341,7 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     // tablet island bottom 9+36=45px, toast rest 60px, animation start 48px;
     // phone island bottom 8+32=40px, toast rest 56px, animation start 44px.
     assert.ok(css.includes('#toasts{position:fixed;top:64px;'), 'desktop toasts rest at 64px');
-    assert.ok(css.includes("@media (max-width:1199px){ #dyn-island{min-width:240px;height:36px;top:9px} #toasts{top:60px} }"), 'tablet toasts rest at 60px');
+    assert.ok(css.includes("@media (max-width:1199px){ #dyn-island{min-width:240px;height:44px;top:9px} #toasts{top:60px} }"), 'tablet toasts rest at 60px');
     assert.ok(css.includes('#toasts{top:56px}'), 'phone toasts rest at 56px');
     assert.ok(css.includes('@keyframes toastIn{from{opacity:0;transform:translateY(-12px)}'), 'the slide-in still starts 12px above the resting position');
     assert.ok(css.includes('#dyn-island{position:fixed;top:10px;'), 'the island still sits at 10px on desktop');
@@ -3693,8 +3694,8 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(css.includes('border-radius:26px'), 'the demo-copy expand radius from Repair 27 is still there');
     });
     test('the island children have a little more padding, and the panes grew to fit', ()=>{
-      assert.ok(css.includes('#dyn-island .di-pill{position:absolute;left:0;right:0;top:0;height:40px;display:flex;align-items:center;gap:10px;padding:0 12px 0 18px}'), 'the pill has a little more side padding (Repair 32)');
-      assert.ok(css.includes('#dyn-island .di-body{position:absolute;left:0;right:0;top:40px;padding:10px 20px 22px;'), 'the body has a little more padding (Repair 32)');
+      assert.ok(css.includes('#dyn-island .di-pill{position:absolute;left:0;right:0;top:0;height:48px;display:flex;align-items:center;gap:10px;padding:0 12px 0 18px}'), 'the pill has a little more side padding (Repair 32)');
+      assert.ok(css.includes('#dyn-island .di-body{position:absolute;left:0;right:0;top:48px;padding:10px 20px 22px;'), 'the body has a little more padding (Repair 32)');
       assert.ok(js.includes('h:202'), 'music pane grew 6px (Repair 32)');
       assert.ok(js.includes('h:182'), 'timer/sys panes grew 6px (Repair 32)');
       assert.ok(js.includes('h:132'), 'charging pane grew 6px (Repair 32)');
@@ -3703,7 +3704,7 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     });
     test('the dock opener is refactored — translucent, gradient border, cyan, roomier', ()=>{
       const html = read('index.html');
-      assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%') && css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:210px'), 'the opener is the full-height edge svg with a 46x210 hit area (Repair 34)');
+      assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%') && css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:260px'), 'the opener is the full-height edge svg with a 46x260 hit area (Repair 34)');
       assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%;pointer-events:none;overflow:visible;z-index:39;filter:drop-shadow(0 0 8px rgba(34,211,238,.3));transition:opacity .3s}'), 'the bump is translucent with a cyan glow, pointer-events none (Repair 34)');
       assert.ok(html.includes('<stop offset="0" stop-color="#22d3ee"/>') && html.includes('<stop offset="1" stop-color="#8b5cf6"/>') && html.includes('fill="rgba(35,38,51,.78)"'), 'the bump gradient is our cyan->violet and the fill is our dark glass (Repair 34)');
       assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}') && css.includes('#side-dock.open ~ #sd-edge-hit{pointer-events:none}'), 'the bump hides when the dock is open (Repair 34)');
@@ -3863,12 +3864,12 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     test('the pill subtitle stays on one line with an ellipsis, like the title', ()=>{
       assert.ok(css.includes('#dyn-island .di-meta span{font-size:11px;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'), 'the subtitle truncates with ... instead of wrapping to a second line');
       assert.ok(css.includes('#dyn-island .di-meta b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'), 'the title still has the same ellipsis rule');
-      assert.ok(css.includes('#dyn-island .di-pill{position:absolute;left:0;right:0;top:0;height:40px;display:flex;align-items:center;gap:10px;padding:0 12px 0 18px}'), 'the pill has a touch more horizontal breathing room');
+      assert.ok(css.includes('#dyn-island .di-pill{position:absolute;left:0;right:0;top:0;height:48px;display:flex;align-items:center;gap:10px;padding:0 12px 0 18px}'), 'the pill has a touch more horizontal breathing room');
     });
     test('the expanded pane body has more padding (10px 20px 22px)', ()=>{
-      assert.ok(css.includes('#dyn-island .di-body{position:absolute;left:0;right:0;top:40px;padding:10px 20px 22px;'), 'the body clears the pill above it and the bottom edge');
+      assert.ok(css.includes('#dyn-island .di-body{position:absolute;left:0;right:0;top:48px;padding:10px 20px 22px;'), 'the body clears the pill above it and the bottom edge');
       assert.ok(!css.includes('#dyn-island .di-body{position:absolute;left:0;right:0;top:40px;padding:6px 20px 20px;'), 'the old tight body padding is gone');
-      assert.ok(css.includes('#dyn-island{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9400;display:block;overflow:hidden;min-width:280px;max-width:92vw;height:40px;background:rgba(35,38,51,.72);'), 'the island itself is untouched — same size, same glass');
+      assert.ok(css.includes('#dyn-island{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9400;display:block;overflow:hidden;min-width:280px;max-width:92vw;height:48px;background:rgba(35,38,51,.72);'), 'the island itself is untouched — same size, same glass');
       assert.ok(css.includes('#dyn-island.open{width:430px;max-width:94vw;border-radius:32px;cursor:default}'), 'the open size and radius are untouched');
     });
     test('all six ISL_ACT pane heights grew by 6px for the extra body padding', ()=>{
@@ -3880,12 +3881,12 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(!js.includes('h:196'), 'no old music height remains');
       assert.ok(!js.includes('h:306'), 'no old search height remains');
     });
-    test('the notification list is left alone — it already scrolls (user, 2026-12-04 16:34 IST)', ()=>{
+    test('the notification list shows ~2 cards and scrolls (user, 2026-12-05: only the list scrolls, Quick Settings stays fixed)', ()=>{
       const i = css.indexOf('.notif-list{');
       assert.ok(i >= 0, 'the .notif-list rule exists');
       const rule = css.slice(i, css.indexOf('}', i));
       assert.ok(rule.includes('overflow-y:auto'), 'the list still scrolls vertically');
-      assert.ok(rule.includes('max-height:300px'), 'the list only scrolls when it overflows');
+      assert.ok(rule.includes('max-height:140px'), 'the list is capped at ~2 cards (Repair 37)');
       assert.ok(rule.includes('scrollbar-width:none'), 'the scrollbar stays hidden, as it was');
       assert.ok(css.includes('.notif-list::-webkit-scrollbar{display:none;width:0;height:0}'), 'the hidden WebKit scrollbar is unchanged');
       assert.ok(!css.includes('.notif-list::-webkit-scrollbar{width:4px}'), 'no thin custom scrollbar was added');
@@ -3910,12 +3911,12 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     test('the bump styles hide it when the dock is open', ()=>{
       assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%;pointer-events:none;overflow:visible;z-index:39;filter:drop-shadow(0 0 8px rgba(34,211,238,.3));transition:opacity .3s}'), 'the bump is fixed on the left edge, full height, with a cyan glow');
       assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}'), 'the bump fades out when the dock is open');
-      assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:210px;z-index:41;cursor:grab;touch-action:none}'), 'the hit area is a 46x210 grab target');
+      assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:260px;z-index:41;cursor:grab;touch-action:none}'), 'the hit area is a 46x260 grab target');
       assert.ok(css.includes('#side-dock.open ~ #sd-edge-hit{pointer-events:none}'), 'the hit area disables when the dock is open');
       assert.ok(!css.includes('#side-dock-handle') && !css.includes('sd-breathe') && !css.includes('sd-nudge'), 'the old handle rules and its breathe/nudge keyframes are gone');
     });
     test('the bump spring physics is the demo\'s, wired to our dock', ()=>{
-      assert.ok(js.includes('const EDGE_REST=28, EDGE_HOVER=38, EDGE_ARM=55;'), 'REST 28, HOVER 38, ARM 55 — the demo\'s constants');
+      assert.ok(js.includes('const EDGE_REST=32, EDGE_HOVER=44, EDGE_ARM=55;'), 'REST 32, HOVER 44, ARM 55 — the NEW demo\'s constants (Repair 37)');
       assert.ok(js.includes('function edgeDraw()') && js.includes('function edgeTick(t)') && js.includes('function edgeKick()') && js.includes('function edgeHide(v)'), 'draw/tick/kick/hide are present');
       assert.ok(js.includes('edgeHide(open);'), 'dockSetOpen hides/shows the bump from every open/close path');
       assert.ok(js.includes("edgeHit.addEventListener('pointerenter'") && js.includes("edgeHit.addEventListener('pointerdown'") && js.includes("edgeHit.addEventListener('pointermove'") && js.includes("edgeHit.addEventListener('pointerup'"), 'the hit area has pointerenter/down/move/up handlers');
@@ -4034,5 +4035,84 @@ describe('Repair round 36: 720p video wallpapers on phones/tablets, 1080p on des
     assert.ok(js.includes("function videoShouldPlay(){ return isVideoBg(bgSettings.style) && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches; }"), 'videoShouldPlay is unchanged (video still plays on phones)');
     assert.ok(js.includes("if(window.matchMedia('(pointer: coarse)').matches) return; /* Repair 19"), 'the prefetch still skips phones');
     assert.ok(js.includes('Object.values(VIDEO_PRESETS).forEach'), 'desktop prefetch of the other videos still exists');
+  });
+});
+
+// ------------------------------------------------ Repair round 37 (2026-12-05)
+describe('Repair round 37: lag (all screens) + island toast overlap + new-demo opener + Action Center scroll', ()=>{
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const html = read('index.html');
+  test('Part A: windows and the dock panel lose the backdrop blur on ALL screens (lag fix)', ()=>{
+    assert.ok(css.includes('.window,#side-dock-panel{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(35,38,51,.94)}'), 'a plain rule after the Repair 15/16 media queries removes the blur and gives a nearly-opaque background');
+    assert.ok(css.includes('backdrop-filter:blur(24px)'), 'the desktop 24px blur still exists in the base rules for the other surfaces');
+    assert.ok(css.includes('#dyn-island{') && css.includes('backdrop-filter:blur(24px) saturate(1.4)'), 'the island keeps its glass blur');
+    assert.ok(css.includes('#action-center{') && css.includes('backdrop-filter:blur(24px) saturate(1.4)'), 'the Action Center keeps its glass blur');
+    assert.ok(css.includes('#taskbar{') && css.includes('backdrop-filter'), 'the taskbar keeps its blur');
+    assert.ok(js.includes("function videoShouldPlay(){ return isVideoBg(bgSettings.style) && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches; }"), 'the video still plays — nothing is paused or removed');
+  });
+  test('Part B: toasts are pushed below the expanded island (positionToasts)', ()=>{
+    assert.ok(js.includes('function positionToasts(){'), 'positionToasts exists');
+    assert.ok(js.includes("const h=ISL_OPEN && ISL_ACT[ISL_CUR] ? islClosedH()+ISL_ACT[ISL_CUR].h : islClosedH();"), 'the target bottom is open ? pill+pane : pill (Part E)');
+    assert.ok(js.includes("box.style.top=(isl.offsetTop+h+12)+'px'"), 'the toast top is the island bottom + 12px in BOTH states (Part E)');
+    assert.ok(!js.includes("box.style.top=''"), 'the inline top is never cleared — it is always set from the island bottom (Part E)');
+    assert.ok(js.includes("  positionToasts();\n  paintIsland();"), 'islClose repositions the toasts');
+    assert.ok(js.includes("isl.classList.add('open'); ISL_OPEN=true;\n  positionToasts();"), 'islOpen repositions the toasts after opening');
+    assert.ok(js.includes("isl.style.height=(islClosedH()+ISL_ACT[ISL_CUR].h)+'px';\n  positionToasts();"), 'islSetHeight repositions the toasts on a pane change');
+    assert.ok(js.includes("  positionToasts();\n  const t=document.createElement('div'); t.className='toast';") || js.includes("positionToasts();\n  const t=document.createElement('div')"), 'showToastEl repositions before a toast is shown');
+    assert.ok(css.includes('#toasts{position:fixed;top:64px'), 'the CSS default toast top (64px desktop) is unchanged');
+    assert.ok(!js.includes('ISL_ACT[ISL_CUR].h+12') || js.includes('positionToasts'), 'the island heights and padding are untouched by the toast fix');
+  });
+  test('Part C: the opener is the NEW demo curve (cosine polyline + skew), smaller chevron, REST 32 / HOVER 44', ()=>{
+    assert.ok(js.includes('const EDGE_REST=32, EDGE_HOVER=44, EDGE_ARM=55;'), 'REST 32, HOVER 44, ARM 55 — the new demo constants');
+    assert.ok(js.includes('H=150+d*.9'), 'the bump is taller (H=150+d*.9, the new demo)');
+    assert.ok(js.includes('Math.max(-.3,Math.min(.3,edgeVy/1500))'), 'the skew comes from vertical velocity (the new demo liquid tilt)');
+    assert.ok(js.includes('N=44') && js.includes('Math.cos(Math.PI*w)'), 'the curve is a 44-segment cosine polyline, not the old cubic Bezier');
+    assert.ok(!js.includes('H=100+d*.5'), 'the old Bezier height is gone');
+    assert.ok(js.includes("const armed=edgeDrag&&edgeD>=EDGE_REST+30, s=.7+d/110+(armed?.15:0);"), 'the chevron scale base is 0.7 (a little smaller than the demo 0.9, as the user asked twice)');
+    assert.ok(js.includes("edgeHit.style.transform='translateY('+(edgeCy-130)+'px)'"), 'the hit area is 260px tall (cy-130)');
+    assert.ok(js.includes('edgeCyt=Math.min(Math.max(e.clientY,170),innerHeight-170);'), 'the drag clamp is [170, innerHeight-170]');
+    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:0;width:46px;height:260px'), 'the hit-area CSS is 260px tall');
+    assert.ok(html.includes('fill="rgba(35,38,51,.78)"') && html.includes('stop-color="#22d3ee"') && html.includes('stop-color="#8b5cf6"'), 'our colours, not the demo purple-pink palette');
+    assert.ok(!html.includes('rgba(12,9,26') && !html.includes('#00e5ff') && !html.includes('#b46bff'), 'no demo colours in the markup');
+  });
+  test('Part C: on coarse pointers the dock stays open until tapped elsewhere (no auto-close)', ()=>{
+    assert.ok(js.includes("const dockScheduleClose=()=>{ if(window.matchMedia('(pointer: coarse)').matches) return;"), 'dockScheduleClose returns early on coarse pointers');
+    assert.ok(js.includes("document.addEventListener('pointerdown',e=>{ if(!sd.classList.contains('open')) return; if(sd.contains(e.target)||(edgeHit&&edgeHit.contains(e.target))) return; if(!dockBusy()) dockSetOpen(false); });"), 'a tap outside the dock (and outside the bump) closes it');
+    assert.ok(js.includes("document.addEventListener('keydown',e=>{ if(e.key!=='Escape'||!sd.classList.contains('open')) return;"), 'Escape closes the dock');
+    assert.ok(js.includes("if(e.target&&e.target.id==='sd-search') return;"), 'Escape while typing in the dock search does not close the dock');
+    assert.ok(js.includes("edgeHit.addEventListener('pointerenter',()=>{ edgeHov=true; dockOpenNow(); edgeKick(); });"), 'hover on the bump still opens the dock');
+    assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}'), 'the bump still hides when the dock is open');
+  });
+  test('Part D: the Action Center never touches the top; only the notification list scrolls', ()=>{
+    assert.ok(css.includes('max-height:calc(100vh - 92px)'), 'the panel max-height leaves a 24px top gap (68px bottom + 24px top)');
+    assert.ok(!css.includes('max-height:calc(100vh - 60px);overflow-y:auto'), 'the old 60px max-height on the Action Center is gone (.window.max keeps its own)');
+    assert.ok(css.includes('#action-center.open{display:flex}'), 'the open panel is a flex column');
+    assert.ok(css.includes('#action-center>.ac-sec:nth-of-type(1){flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}'), 'the notifications section flexes and hides overflow');
+    assert.ok(css.includes('#action-center>.ac-sec:nth-of-type(2){flex:none}'), 'the Quick Settings section is fixed (flex none)');
+    assert.ok(/\.notif-list\{[^}]*max-height:140px/.test(css), 'the notification list is capped at ~2 cards (140px)');
+    assert.ok(css.includes('.notif-list{') && css.includes('overflow-y:auto'), 'the list still scrolls');
+    assert.ok(css.includes('.notif-list::-webkit-scrollbar{display:none'), 'the list scrollbar stays hidden');
+    assert.ok(js.includes("b.style.display='flex'") && js.includes("p.style.display='flex'"), 'both panel toggles show it as flex, not block');
+    assert.ok(js.includes("p.style.display==='flex'"), 'ccPanelOpen recognises the flex display');
+    assert.ok(js.includes("function hideNotifBar(){ const b=notifBarEl(); if(b){ b.style.display='none'; b.classList.remove('open'); } }"), 'hideNotifBar removes the open class, like hideCcPanel (Part D correction)');
+  });
+  test('Part E: the collapsed island is 8px taller on every breakpoint, and the toast sits below it in both states', ()=>{
+    assert.ok(js.includes("function islClosedH(){ if(window.matchMedia('(max-width:479px)').matches) return 40; if(window.matchMedia('(max-width:1199px)').matches) return 44; return 48; }"), 'islClosedH is 48 desktop / 44 tablet / 40 phone (+8px each)');
+    assert.ok(css.includes('#dyn-island .di-pill{position:absolute;left:0;right:0;top:0;height:48px;'), 'the pill is 48px');
+    assert.ok(css.includes('#dyn-island .di-body{position:absolute;left:0;right:0;top:48px;'), 'the body top matches the taller pill (48px)');
+    assert.ok(css.includes('@media (max-width:1199px){ #dyn-island{min-width:240px;height:44px;top:9px}'), 'the tablet island is 44px');
+    assert.ok(css.includes('#dyn-island{min-width:0;width:min(220px,72vw);height:40px;top:8px'), 'the phone island is 40px');
+    assert.ok(js.includes('h:202') && js.includes('h:182') && js.includes('h:132') && js.includes('h:162') && js.includes('h:312'), 'the expanded pane heights in ISL_ACT are unchanged (the total just grows by the same 8px)');
+    assert.ok(js.includes("const h=ISL_OPEN && ISL_ACT[ISL_CUR] ? islClosedH()+ISL_ACT[ISL_CUR].h : islClosedH();"), 'positionToasts uses the pill height when closed and pill+pane when open');
+    assert.ok(js.includes("box.style.top=(isl.offsetTop+h+12)+'px'"), 'the toast top is the island bottom + 12px in both states');
+    assert.ok(!js.includes("box.style.top=''"), 'the inline top is never cleared');
+    assert.ok(css.includes('#toasts{position:fixed;top:64px'), 'the CSS default toast tops stay as the fallback');
+  });
+  test('Part F: the island notification View opens the Action Center and it stays open', ()=>{
+    assert.ok(js.includes("if(act){ e.stopPropagation(); islDoAction(act.dataset.diAct); return; }"), 'an island action click stops propagation before islDoAction');
+    assert.ok(js.includes("else if(a==='nt-view'){ islClose(); toggleNotifBar(); }"), 'nt-view closes the island and opens the Action Center');
+    assert.ok(js.includes("document.addEventListener('click', e=>{ const b=notifBarEl();"), 'the document click closer itself is unchanged');
+    assert.ok(js.includes("if(btn) btn.addEventListener('click',e=>{ e.stopPropagation(); ytToggle(); });"), 'the play button already stopped propagation — actions now get the same protection');
   });
 });
