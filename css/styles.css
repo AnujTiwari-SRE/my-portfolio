@@ -142,14 +142,11 @@ button{font:inherit;cursor:pointer}
 #windows{flex:1;position:relative;overflow:hidden}
 #windows{perspective:1400px}
 
-.wob-layer{position:fixed;inset:0;pointer-events:none;z-index:6000}
-.wob-tile{position:absolute;overflow:hidden;will-change:transform;transform-origin:top left;contain:paint}
-.wob-clip{flex:none}
-/* Repair 9b: the animation clones must NOT carry the window's live backdrop
-   blur — one blur per strip/tile, re-rendered every frame, is what made the
+/* Repair 9b: the animation clone must NOT carry the window's live backdrop
+   blur — one blur per strip, re-rendered every frame, is what made the
    whole OS stutter during an animation. A solid glass background reads the
    same at animation speed. */
-.genie-strip .window,.wob-tile .window{backdrop-filter:none !important;-webkit-backdrop-filter:none !important;background:rgba(35,38,51,.94) !important}
+.genie-strip .window{backdrop-filter:none !important;-webkit-backdrop-filter:none !important;background:rgba(35,38,51,.94) !important}
 .window{position:absolute;background:rgba(35,38,51,.78);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);border:1px solid rgba(255,255,255,.16);border-radius:10px;box-shadow:0 20px 50px rgba(0,0,0,.65);display:flex;flex-direction:column;min-width:320px;min-height:200px;max-width:calc(100vw - 16px);max-height:calc(100vh - 96px);overflow:hidden;transition:box-shadow .2s ease}
 .window:focus-within{box-shadow:0 20px 50px rgba(0,0,0,.65),0 0 24px color-mix(in srgb,var(--green) 12%,transparent)}
 .window.max{left:0!important;top:0!important;width:100%!important;height:calc(100vh - 60px)!important;max-width:100%!important;max-height:calc(100vh - 60px)!important;border-radius:0}

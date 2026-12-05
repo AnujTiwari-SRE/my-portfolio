@@ -69,7 +69,7 @@ describe('profile.json', () => {
   });
 });
 
-describe('projects.json — 8 projects', () => {
+describe('projects.json — 10 projects', () => {
   const EXPECTED = [
     { slug: 'campus-meet', liveUrl: 'https://campusmeet.mycloud.works', githubUrl: null },
     { slug: 'linux-perf-doctor', githubUrl: 'https://github.com/AnujTiwari-Student/linux-perf-doctor' },
@@ -79,11 +79,13 @@ describe('projects.json — 8 projects', () => {
     { slug: 'skills', githubUrl: 'https://github.com/ciago-labs/skills' },
     { slug: 'shopping-app', githubUrl: 'https://github.com/AnujTiwari-Student/Shopping-App' },
     { slug: 'contribution-city', githubUrl: 'https://github.com/AnujTiwari-Student/contribution-city' },
+    { slug: 'osier', githubUrl: null },
+    { slug: 'wexra', githubUrl: 'https://gitlab.com/ciago-technologies-group/wexra' },
   ];
 
-  test('has exactly 8 projects, in order, each with name/stack/description', () => {
+  test('has exactly 10 projects, in order, each with name/stack/description', () => {
     const projects = readJson('data/projects.json');
-    assert.equal(projects.length, 8, `expected 8 projects, got ${projects.length}`);
+    assert.equal(projects.length, 10, `expected 10 projects, got ${projects.length}`);
     assert.deepEqual(
       projects.map((p) => p.slug),
       EXPECTED.map((e) => e.slug),
@@ -109,12 +111,12 @@ describe('projects.json — 8 projects', () => {
     // campus-meet is private, so it links to the live site, not GitHub.
     assert.equal(bySlug['campus-meet'].githubUrl, null);
     assert.equal(bySlug['campus-meet'].liveUrl, 'https://campusmeet.mycloud.works');
-    // Every public project must have a GitHub URL.
+    // Every public project must have a GitHub or GitLab URL.
     for (const p of projects) {
       if (p.visibility === 'public') {
         assert.ok(
-          typeof p.githubUrl === 'string' && p.githubUrl.startsWith('https://github.com/'),
-          `${p.slug}: public project needs a github.com URL`,
+          typeof p.githubUrl === 'string' && (p.githubUrl.startsWith('https://github.com/') || p.githubUrl.startsWith('https://gitlab.com/')),
+          `${p.slug}: public project needs a github.com or gitlab.com URL`,
         );
       }
     }
@@ -128,13 +130,13 @@ describe('projects.json — 8 projects', () => {
   });
 });
 
-describe('opensource.json — 11 PRs, 1 merged', () => {
+describe('opensource.json — 16 PRs (11 GitHub + 5 GitLab), 1 merged', () => {
   test('counts', () => {
     const o = readJson('data/opensource.json');
-    assert.equal(o.opened, 11);
+    assert.equal(o.opened, 16);
     assert.equal(o.merged, 1);
     assert.equal(o.goalMerged, 100);
-    assert.equal(o.prs.length, 11, `expected 11 PR entries, got ${o.prs.length}`);
+    assert.equal(o.prs.length, 16, `expected 16 PR entries, got ${o.prs.length}`);
   });
 
   test('exactly one merged PR, #9595 opentelemetry-go, rest open', () => {
@@ -144,11 +146,11 @@ describe('opensource.json — 11 PRs, 1 merged', () => {
     assert.equal(merged[0].number, 9595);
     assert.equal(merged[0].repo, 'open-telemetry/opentelemetry-go');
     const open = o.prs.filter((p) => p.status.startsWith('Open'));
-    assert.equal(open.length, 10);
+    assert.equal(open.length, 15);
     for (const p of o.prs) {
       assert.ok(typeof p.number === 'number', 'PR number');
       assert.ok(typeof p.repo === 'string' && p.repo.includes('/'), 'PR repo');
-      assert.ok(typeof p.url === 'string' && p.url.startsWith('https://github.com/'), 'PR url');
+      assert.ok(typeof p.url === 'string' && (p.url.startsWith('https://github.com/') || p.url.startsWith('https://gitlab.com/')), 'PR url (GitHub or GitLab)');
       assert.ok(typeof p.title === 'string' && p.title.length > 0, 'PR title');
     }
   });
@@ -234,7 +236,7 @@ describe('instruction.txt inside the OS', () => {
     assert.ok(js.includes("if(name==='instruction.txt') return INSTRUCTION_TXT"), 'fileContent must return INSTRUCTION_TXT');
   });
 
-  test('instruction.txt covers terminal, all 8 projects, hacker mode, scheduler, settings, search', () => {
+  test('instruction.txt covers terminal, all 10 projects, hacker mode, scheduler, settings, search', () => {
     const js = read('js/app.js');
     const m = js.match(/const INSTRUCTION_TXT = `([\s\S]*?)`;\n/);
     assert.ok(m, 'INSTRUCTION_TXT template literal not found in js/app.js');
@@ -1464,13 +1466,13 @@ describe('Step 2 — macOS spring animations + optional macOS theme', () => {
     assert.ok(!js.includes("el.classList.add('genie')"), 'the old fake genie class is gone');
     assert.ok(js.includes("if(el.style.display==='none'){ genieRestore(id); return el; }"), 're-opening a minimized window runs the reverse funnel');
   });
-  test('drag is wobbly (GNOME, user 2026-12-03): spring lag + page-like tile bend, settles flat, position committed on drop', () => {
+  test('drag is wobbly (GNOME, user 2026-12-03): spring lag + single-layer clip-path outline, settles flat, position committed on drop', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
     assert.ok(js.includes("el.classList.add('dragging')"), 'drag adds .dragging');
     assert.ok(!js.includes('scale(1.012)'), 'no scale-up while dragging (windows stay the same size)');
-    assert.ok(js.includes('function wobbleModel(rect)') && js.includes('function wobbleBuildTiles(el)') && js.includes('function wobbleRenderTiles(built, m)'), 'the drag runs on the Compiz spring grid + 3x3 tiles (Repair 12 revert — the user says the page-like bend was a very smooth transition)');
-    assert.ok(js.includes("t.el.style.transform = 'matrix(' + a.toFixed(4)"), 'each tile is deformed by its own matrix from the spring grid, so the window bends like a page');
+    assert.ok(js.includes('function wobbleModel(rect)') && js.includes('function wobbleRenderClip(el, m, rect, dx, dy)') && !js.includes('function wobbleBuildTiles(el)') && !js.includes('function wobbleRenderTiles(built, m)'), 'the drag runs on the Compiz spring grid + a single clip-path polygon (Repair 38 — no tiles, no tear)');
+    assert.ok(js.includes("el.style.clipPath=s+')'") && js.includes("el.style.transform='translate3d('+dx.toFixed(1)"), 'the outline is one clip-path polygon + the drag translate on the window itself (no tile matrices)');
     assert.ok(js.includes('const flat = r.width >= innerWidth - 4'), 'a full-screen window drags flat — wobbling the whole screen looks broken');
     assert.ok(!js.includes('skewX'), 'no skew — a shear reads as broken, not wobbly');
     assert.ok(js.includes("el.style.left = Math.max(0, w.origin.x + w.totalDx) + 'px'"), 'the dragged offset is committed to left/top once the springs settle');
@@ -1945,7 +1947,7 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
   });
   test('every app window opens at the 80% default (monitor, readme, notes, ...)', () => {
     const js = read('js/app.js');
-    for (const call of ["openWindow('monitor','System Monitor','')", "openWindow('readme','README.txt', readmeHTML())", "openWindow('notes','Notes','')", "openWindow('calendar','Calendar','')", "openWindow('music','Music Player','')", "openWindow('scheduler','Scheduler Playground — Ciago CNCP', '')", "openWindow('projects','Projects — 8 + Open Source', '')", "openWindow('opensource','Open Source Contributions', '')", "openWindow('company','Ciago Technologies', '')", "openWindow('trash','Trash', '')", "openWindow('guestbook','guestbook.log — /var/log/guestbook.log','')", "openWindow('filesearch','File Search','')"]) {
+    for (const call of ["openWindow('monitor','System Monitor','')", "openWindow('readme','README.txt', readmeHTML())", "openWindow('notes','Notes','')", "openWindow('calendar','Calendar','')", "openWindow('music','Music Player','')", "openWindow('scheduler','Scheduler Playground — Ciago CNCP', '')", "openWindow('projects','Projects — 10 + Open Source', '')", "openWindow('opensource','Open Source Contributions', '')", "openWindow('company','Ciago Technologies', '')", "openWindow('trash','Trash', '')", "openWindow('guestbook','guestbook.log — /var/log/guestbook.log','')", "openWindow('filesearch','File Search','')"]) {
       assert.ok(js.includes(call), 'window must open at the 80% default: ' + call);
     }
     for (const pin of ["openWindow('monitor','System Monitor','',620,500)", "openWindow('readme','README.txt', readmeHTML(), 620, 440)", "openWindow('notes','Notes','',680,460)", "openWindow('calendar','Calendar','',520,480)"]) {
@@ -2486,13 +2488,13 @@ describe('Repair round 8 (user, 2026-12-03 21:53 IST): GNOME/Fedora window anima
   });
   test('wobbly drag lags the pointer on a spring grid and settles flat, no bounce', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes('function wobbleModel(rect)') && js.includes('function wobbleStep(m, dt)') && js.includes('function wobbleBuildTiles(el)'), 'the Compiz spring grid + 3x3 tiles exist (Repair 12 revert — the page-like bend)');
+    assert.ok(js.includes('function wobbleModel(rect)') && js.includes('function wobbleStep(m, dt)') && js.includes('function wobbleRenderClip(el, m, rect, dx, dy)') && !js.includes('function wobbleBuildTiles(el)'), 'the Compiz spring grid exists and renders as one clip-path polygon (Repair 38 — no tiles)');
     assert.ok(js.includes('const anchor = at(1, 0);'), 'only the top-middle anchor (the titlebar grab) follows the pointer; the springs drag the rest (the lag)');
     assert.ok(!js.includes('WOB_MAX_SKEW') && !js.includes('skewX'), 'no skew at all — it sheared the window into a parallelogram');
     assert.ok(js.includes('w.pendX += e.clientX - w.lastX'), 'the pointer delta is accumulated into pendX/pendY and fed to the anchor each frame');
-    assert.ok(js.includes("t.el.style.transform = 'matrix(' + a.toFixed(4)"), 'each tile is deformed by its own matrix from the grid');
+    assert.ok(js.includes('const ring=[[0,0],[1,0],[2,0],[3,0],[3,1],[3,2],[3,3],[2,3],[1,3],[0,3],[0,2],[0,1]]'), 'the clip polygon is the grid outer ring (12 boundary points)');
     assert.ok(!js.includes('function wobbleState()') && !js.includes('function wobbleLoop') && !js.includes('const k=200, c=28'), 'the Repair 8 whole-window spring is gone');
-    assert.ok(js.includes('function wobbleTeardown(el, commit)'), 'a mid-settle drag tears the tiles down and commits first, so it never jumps');
+    assert.ok(js.includes('function wobbleTeardown(el, commit)'), 'a mid-settle drag clears the clip and commits first, so it never jumps');
   });
   test('maximize / unmaximize is a FLIP, compositor-only, no rotation (Repair 10)', () => {
     const js = read('js/app.js');
@@ -2564,26 +2566,26 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
   });
   test('wobble: Compiz spring grid, anchor-only motion, tile render, settle to rest', () => {
     const js = read('js/app.js'); const css = read('css/styles.css');
-    assert.ok(js.includes('function wobbleModel(rect)') && js.includes('function wobbleStep(m, dt)') && js.includes('function wobbleBuildTiles(el)') && js.includes('function wobbleRenderTiles(built, m)'), 'the wobble is the Compiz spring grid + 3x3 tiles (Repair 12 revert)');
+    assert.ok(js.includes('function wobbleModel(rect)') && js.includes('function wobbleStep(m, dt)') && js.includes('function wobbleRenderClip(el, m, rect, dx, dy)') && !js.includes('function wobbleBuildTiles(el)') && !js.includes('function wobbleRenderTiles(built, m)'), 'the wobble is the Compiz spring grid + one clip-path polygon (Repair 38 — no tiles)');
     assert.ok(js.includes('w.model.anchor.x += w.pendX; w.model.anchor.y += w.pendY;'), 'only the anchor moves with the pointer; the springs drag the rest');
     assert.ok(js.includes('if (vel < 0.5 && wobbleRestError(w.model) < 0.6)'), 'the settle waits until the grid is slow AND back at rest');
     assert.ok(js.includes('w.pendX += e.clientX - w.lastX'), 'the pointer delta feeds the anchor (no velocity tilt, no EMA)');
-    assert.ok(js.includes('function wobbleBuildTiles(el)') && css.includes('.wob-tile{'), 'the tiles are back — the user says the page-like bend was a very smooth transition');
-    assert.ok(js.includes('function wobbleTeardown(el, commit)'), 'a mid-settle drag tears the tiles down and commits first, so it never jumps');
+    assert.ok(!js.includes('function wobbleBuildTiles(el)') && !css.includes('.wob-tile{') && !css.includes('.wob-layer{'), 'no tiles and no tile CSS any more — one element, one clip-path, no seams');
+    assert.ok(js.includes('function wobbleTeardown(el, commit)'), 'a mid-settle drag clears the clip and commits first, so it never jumps');
   });
   test('smoothness: animation clones carry no backdrop blur, fewer layers', () => {
     const css = read('css/styles.css'); const js = read('js/app.js');
     assert.ok(js.includes("el.style.backdropFilter = 'none'"), 'the genie turns the live backdrop blur off while it runs (one blur, re-rendered every frame, is what stuttered the OS)');
     assert.ok(!js.includes('genieBuildStrips'), 'the genie has no strips any more — it is one clip-path layer (Repair 11, untouched by Repair 12)');
-    assert.ok(js.includes('function wobbleBuildTiles(el)') && css.includes('.wob-tile .window{backdrop-filter:none !important'), 'the wobble tiles are back (Repair 12), and the clones carry solid glass, not the live backdrop blur');
+    assert.ok(css.includes('.genie-strip .window{backdrop-filter:none !important') && !js.includes('wobbleBuildTiles'), 'the genie strip carries solid glass not live blur, and the wobble has no clones at all (Repair 38)');
     assert.ok(js.includes('const GENIE_CLIP_ROWS = 20'), 'the funnel outline is a fine 20-point polygon, not 10 coarse strips');
     assert.ok(js.includes("el.style.willChange = 'transform, clip-path'"), 'the genie window is promoted to its own layer');
   });
-  test('no tearing: genie is one layer, wobble tiles overlap by 2px', () => {
+  test('no tearing: genie is one layer, wobble is one clip-path polygon (Repair 38)', () => {
     const js = read('js/app.js');
     assert.ok(!js.includes('genieBuildStrips'), 'the genie has no strips left to tear — it is one clip-path layer (Repair 11, untouched by Repair 12)');
     assert.ok(js.includes('function genieClipPoly(g, rect, icon, p)'), 'the genie funnel is a single clip-path polygon, so there is no seam to open');
-    assert.ok(js.includes("t.style.width = (tw + 2) + 'px'"), 'the wobble tiles overlap by 2px (1px overhang each side, Repair 10) so no seam opens between them');
+    assert.ok(js.includes('function wobbleRenderClip(el, m, rect, dx, dy)') && !js.includes('function wobbleBuildTiles'), 'the wobble is one clip-path polygon on the window itself, so there is no seam to open (Repair 38)');
   });
   test('maximize is compositor-only: no rotation, promoted layer, 300ms, no overshoot', () => {
     const js = read('js/app.js');
@@ -2653,16 +2655,16 @@ describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGP
     assert.ok(!js.includes('genieBuildStrips') && !js.includes('genieApplyStrips') && !js.includes('const GENIE_ROWS'), 'no strips, no strip layer, no strip row count');
     assert.ok(js.includes(', DUR=800'), 'the genie still takes ~800ms like the recording');
   });
-  test('wobble: spring grid + 3x3 tiles that bend the window like a page (Repair 12 revert of the Repair 11 tilt)', () => {
+  test('wobble: spring grid + single clip-path outline (Repair 38 replaces the Repair 12 tiles)', () => {
     const js = read('js/app.js');
     assert.ok(js.includes('function wobbleStartDrag(el, sx, sy, ox, oy)') && js.includes('function wobbleFrame(el)') && js.includes('function wobbleTeardown(el, commit)'), 'the wobble entry points exist');
     assert.ok(js.includes('function wobbleModel(rect)') && js.includes('const WOB_GRID = 4, WOB_MASS = 15, WOB_FRICTION = 3, WOB_K = 8'), 'the Compiz spring grid constants are back (4x4 grid, mass 15, friction 3, k 8)');
     assert.ok(js.includes('const flat = r.width >= innerWidth - 4'), 'a full-screen window drags flat — wobbling the whole screen looks broken');
     assert.ok(js.includes('const anchor = at(1, 0);'), 'the anchor is the top-middle point (the titlebar grab)');
     assert.ok(js.includes('w.pendX += e.clientX - w.lastX'), 'the pointer delta feeds the anchor each frame');
-    assert.ok(js.includes("t.el.style.transform = 'matrix(' + a.toFixed(4)"), 'each tile is deformed by its own matrix from the grid points');
+    assert.ok(js.includes('function wobbleRenderClip(el, m, rect, dx, dy)') && js.includes('const ring=[[0,0],[1,0],[2,0],[3,0],[3,1],[3,2],[3,3],[2,3],[1,3],[0,3],[0,2],[0,1]]'), 'the outline is one clip-path polygon from the grid outer ring, not tile matrices');
     assert.ok(js.includes('if (vel < 0.5 && wobbleRestError(w.model) < 0.6)'), 'the settle waits until the grid is slow AND back at rest');
-    assert.ok(!js.includes('WOB_MAX_ROT') && !js.includes('targetRot'), 'no rigid tilt any more — the bend comes from the tiles, not a rotation');
+    assert.ok(!js.includes('WOB_MAX_ROT') && !js.includes('targetRot'), 'no rigid tilt any more — the wobble comes from the clip-path polygon, not a rotation');
     assert.ok(js.includes("el.style.left = Math.max(0, w.origin.x + w.totalDx) + 'px'"), 'the dragged offset is committed to left/top on settle');
   });
   test('maximize skips the animation when the window is already full-screen (the phone lag)', () => {
@@ -2699,13 +2701,13 @@ describe('Repair round 11b (user, 2026-12-04 00:24/00:26 IST): dock header overl
     assert.ok(css.includes('.sd-head{display:flex;align-items:center;gap:12px;padding:0 6px}'), 'the header is a clean row: logo + title + count');
     assert.ok(css.includes('#sd-search{width:100%'), 'the search is a full-width block below the header');
   });
-  test('dragging bends like a page (tiles), and full-screen windows drag flat', () => {
+  test('dragging wobbles as one piece (single clip-path), and full-screen windows drag flat', () => {
     const js = read('js/app.js');
     assert.ok(!js.includes('skewX'), 'no skew anywhere in the drag path');
-    assert.ok(js.includes('function wobbleBuildTiles(el)') && js.includes('function wobbleRenderTiles(built, m)'), 'the drag bends the window through 9 tiles, not a rigid tilt (Repair 12)');
+    assert.ok(js.includes('function wobbleRenderClip(el, m, rect, dx, dy)') && !js.includes('function wobbleBuildTiles(el)'), 'the drag wobbles the window as one clip-path polygon, not a rigid tilt and not 9 tiles (Repair 38)');
     assert.ok(js.includes('const flat = r.width >= innerWidth - 4 && r.height >= innerHeight - 100'), 'full-screen windows are detected');
     assert.ok(js.includes("if (w.flat){"), 'a full-screen window takes the flat branch — translate only, no spring grid, no tiles');
-    assert.ok(!js.includes('const w=el._wob; setTimeout(()=>{ if(el._wob===w) wobbleTeardown(el,true); },600)'), 'no forced 600ms timeout any more — the tile wobble settles in its own frame loop');
+    assert.ok(!js.includes('const w=el._wob; setTimeout(()=>{ if(el._wob===w) wobbleTeardown(el,true); },600)'), 'no forced 600ms timeout any more — the wobble settles in its own frame loop');
   });
   test('taskbar items are centred on the Y axis of the whole bar, safe-area included', () => {
     const css = read('css/styles.css');
@@ -2829,12 +2831,12 @@ describe('Repair round 12 (user, 2026-12-04 11:26 IST): revert the drag to the p
   test('the drag is the tile wobble again, not the Repair 11 rigid tilt', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
-    assert.ok(js.includes('function wobbleModel(rect)') && js.includes('function wobbleBuildTiles(el)') && js.includes('function wobbleRenderTiles(built, m)'), 'the spring grid + 3x3 tiles are back');
-    assert.ok(css.includes('.wob-layer{position:fixed;inset:0;pointer-events:none;z-index:6000}') && css.includes('.wob-tile{position:absolute;overflow:hidden;will-change:transform;transform-origin:top left;contain:paint}'), 'the tile CSS is back');
+    assert.ok(js.includes('function wobbleModel(rect)') && js.includes('function wobbleRenderClip(el, m, rect, dx, dy)') && !js.includes('function wobbleBuildTiles(el)'), 'the spring grid is back with a single clip-path render (Repair 38 — tiles removed)');
+    assert.ok(!css.includes('.wob-layer{') && !css.includes('.wob-tile{') && !css.includes('.wob-clip{'), 'the tile CSS is gone (Repair 38)');
     assert.ok(!js.includes('WOB_MAX_ROT') && !js.includes('targetRot'), 'no rigid tilt remains');
     assert.ok(js.includes('const flat = r.width >= innerWidth - 4 && r.height >= innerHeight - 100'), 'a full-screen window still drags flat');
   });
-  test('the wobble math is right: the anchor follows the pointer, the springs lag, the tiles deform', () => {
+  test('the wobble math is right: the anchor follows the pointer, the springs lag, the outline follows', () => {
     const fs = require('fs');
     const src = fs.readFileSync('js/app.js', 'utf8');
     const grab = (name) => {
@@ -3403,14 +3405,16 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(js.includes("data-fe-count"), 'status bar shows the item count');
       assert.ok(js.includes("' · '+m+' selected'"), 'status bar shows how many are selected');
     });
-    test('sidebar: Quick Access / This PC / Places, only real home folders, no dead Downloads/Documents entries', ()=>{
+    test('sidebar: Quick Access / Browser storage / Places, only real home folders, no dead Downloads/Documents entries', ()=>{
       assert.ok(js.includes('Quick Access'), 'Quick Access section exists');
-      assert.ok(js.includes('This PC'), 'This PC section exists');
+      assert.ok(js.includes('Browser storage'), 'Browser storage is the main storage entry');
+      assert.ok(!js.includes("This PC</span></button>"), 'no This PC sidebar row');
       assert.ok(js.includes('Places'), 'Places section exists');
       assert.ok(js.includes('data-p="/home/anuj"') && js.includes("sbFolder('Desktop','/home/anuj/Desktop')") && js.includes("sbFolder('Projects','/home/anuj/projects')") && js.includes("sbFolder('Experience','/home/anuj/experience')") && js.includes("sbFolder('Skills','/home/anuj/skills')"), 'Quick Access lists only the real home folders');
       assert.ok(!js.includes("'/home/anuj/Downloads'") && !js.includes("'/home/anuj/Documents'") && !js.includes("'/home/anuj/Music'") && !js.includes("'/home/anuj/Pictures'") && !js.includes("'/home/anuj/Videos'"), 'no Downloads/Documents/Music/Pictures/Videos entries pointing at paths that do not exist in the VFS');
       assert.ok(js.includes("toast('No devices found')"), 'External Storage / Network Locations are honest stubs');
-      assert.ok(js.includes("data-pc-x=\"1\""), 'This PC expands inline');
+      assert.ok(!js.includes('data-pc-x'), 'no This PC expand chevron');
+      assert.ok(js.includes('data-thispc'), 'Browser storage still navigates to the thispc view');
     });
     test('preview pane still renders all seven Information rows and all four Quick Actions', ()=>{
       assert.ok(js.includes("['Type',") && js.includes("['Size',") && js.includes("['Created',") && js.includes("['Modified',") && js.includes("['Last Opened',") && js.includes("['Git Status',") && js.includes("['Permissions',"), 'all seven Information rows exist');
@@ -3514,7 +3518,7 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(!js.includes("function feBaseList(path){\n  if(path.indexOf('/home/anuj/Desktop')===0) return deskList(path);"), 'the old VFS-direct feBaseList is gone');
     });
     test('fileList still owns every special case feBaseList needs', ()=>{
-      assert.ok(js.includes("if(path==='/home/anuj/projects') return D.projects.map(p=>p.slug+'.md');"), 'Projects resolves to the 8 project .md files via fileList');
+      assert.ok(js.includes("if(path==='/home/anuj/projects') return D.projects.map(p=>p.slug+'.md');"), 'Projects resolves to the 10 project .md files via fileList');
       assert.ok(js.includes("if(path==='/home/anuj/.ssh') return SSH_KEYS?['id_'+SSH_KEYS.type, 'id_'+SSH_KEYS.type+'.pub']:[];"), '.ssh still resolves via fileList');
       assert.ok(js.includes("if(path.indexOf('/home/anuj/Desktop')===0) return deskList(path);"), 'Desktop still resolves via fileList');
       assert.ok(js.includes("return VFS[path]||[];"), 'plain VFS paths still resolve via fileList');
@@ -4114,5 +4118,69 @@ describe('Repair round 37: lag (all screens) + island toast overlap + new-demo o
     assert.ok(js.includes("else if(a==='nt-view'){ islClose(); toggleNotifBar(); }"), 'nt-view closes the island and opens the Action Center');
     assert.ok(js.includes("document.addEventListener('click', e=>{ const b=notifBarEl();"), 'the document click closer itself is unchanged');
     assert.ok(js.includes("if(btn) btn.addEventListener('click',e=>{ e.stopPropagation(); ytToggle(); });"), 'the play button already stopped propagation — actions now get the same protection');
+  });
+});
+
+describe('Repair 38 — Terminal here cwd, sidebar, single-layer wobble, GitLab', () => {
+  test('Part 1: Terminal here sets cwd to the folder, then setTermTitle()', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("cwd=en.dir?(en.nav||en.full):(en.origPath||'/home/anuj'); setTermTitle();"), 'This PC branch: dir -> its path, file -> parent folder');
+    assert.ok(js.includes("cwd=en.dir?((en.effParent||path)+'/'+en.name):path; setTermTitle();"), 'main branch: dir -> full path, file -> current folder');
+    assert.ok(js.includes("cwd=(path==='thispc'||path==='trash')?'/home/anuj':path; setTermTitle();"), 'empty-space menu: cwd = current folder (thispc/trash fall back to /home/anuj)');
+    assert.ok(!js.includes("{label:'Terminal here', fn:()=>openTerminal()}"), 'no Terminal-here action still opens the terminal without setting cwd');
+  });
+
+  test('Part 2: no This PC sidebar row/heading, Browser storage is the top-level storage entry', () => {
+    const js = read('js/app.js');
+    assert.ok(!js.includes("'<div class=\"sb-h\">This PC</div>'"), 'no This PC sidebar heading');
+    assert.ok(!js.includes("feFolderSVG('This PC')"), 'no This PC sidebar button');
+    assert.ok(!js.includes('data-pc-x'), 'no This PC expand chevron');
+    assert.ok(!js.includes('_fePcOpen'), 'the This PC toggle state is gone');
+    assert.ok(js.includes("data-thispc=\"1\"") && js.includes('Browser storage'), 'a Browser storage button exists');
+    assert.ok(js.includes("'<button data-thispc=\"1\" class=\"'+(isThisPC?'on':'')+'\"><span class=\"sb-ico\"><img src=\"icons/win/drive.png\" alt=\"\" draggable=\"false\"></span><span>Browser storage</span></button>'"), 'Browser storage is a top-level button (drive icon, data-thispc=1)');
+    assert.ok(js.includes("data-st=\"External Storage\"") && js.includes("data-st=\"Network Locations\""), 'External Storage and Network Locations stay');
+    assert.ok(js.includes("'<div class=\"sb-h\">Places</div>'"), 'Places section stays');
+    assert.ok(js.includes("if(path==='thispc')"), 'the thispc VIEW itself still exists');
+  });
+
+  test('Part 3: wobble is one clip-path polygon on the window, no tiles/clones', () => {
+    const js = read('js/app.js'); const css = read('css/styles.css');
+    assert.ok(js.includes('function wobbleRenderClip(el, m, rect, dx, dy)'), 'wobbleRenderClip exists');
+    assert.ok(!js.includes('function wobbleBuildTiles') && !js.includes('function wobbleRenderTiles'), 'no tile builder/renderer');
+    assert.ok(!js.includes('wob-layer') && !js.includes('built.tiles') && !js.includes('w.layer'), 'no tile layer is created or referenced');
+    assert.ok(js.includes('el.style.clipPath') && js.includes("el.style.transform='translate3d('+dx.toFixed(1)"), 'one clip-path + one translate per frame');
+    assert.ok(js.includes('const WOB_GRID = 4, WOB_MASS = 15, WOB_FRICTION = 3, WOB_K = 8'), 'spring constants unchanged (4x4 grid, mass 15, friction 3, k 8)');
+    assert.ok(js.includes('function wobbleModel(rect)') && js.includes('function wobbleStep(m, dt)') && js.includes('function wobbleRestError(m)'), 'model, step and rest-error unchanged');
+    assert.ok(js.includes('if (vel < 0.5 && wobbleRestError(w.model) < 0.6)'), 'settle still waits for slow AND at rest');
+    assert.ok(!css.includes('.wob-tile') && !css.includes('.wob-layer'), 'no tile CSS');
+    assert.ok(js.includes('wobbleRenderClip(el, model, rect, 0, 0)'), 'drag start renders the clip from the rest model — the window stays visible, never hidden');
+  });
+
+  test('Part 4: Osier + wexra projects, 5 GitLab MRs, throwaway MRs absent', () => {
+    const projects = readJson('data/projects.json');
+    const o = readJson('data/opensource.json');
+    const osier = projects.find((p) => p.slug === 'osier');
+    assert.ok(osier, 'Osier is present');
+    assert.equal(osier.name, 'Osier');
+    assert.ok(osier.stack.includes('Rust'), 'Osier stack is Rust (from Cargo.toml)');
+    assert.equal(osier.visibility, 'private', 'Osier is private per the live GitLab API (githubUrl null, no dead link)');
+    assert.equal(osier.githubUrl, null);
+    const wexra = projects.find((p) => p.slug === 'wexra');
+    assert.ok(wexra, 'wexra is present (README gives a clear one-line description)');
+    assert.equal(wexra.githubUrl, 'https://gitlab.com/ciago-technologies-group/wexra');
+    assert.equal(wexra.visibility, 'public');
+    assert.ok(wexra.stack.includes('Go'), 'wexra stack is Go');
+    assert.equal(o.opened, 16, 'opened is 16 (11 GitHub + 5 GitLab)');
+    assert.equal(o.prs.length, 16);
+    const gitlab = o.prs.filter((p) => p.url.startsWith('https://gitlab.com/'));
+    assert.equal(gitlab.length, 5, 'exactly 5 GitLab MRs');
+    for (const n of [9714, 8098, 9712, 9675, 4616]) {
+      assert.ok(gitlab.some((p) => p.number === n), `GitLab MR ${n} present`);
+    }
+    assert.ok(gitlab.every((p) => p.status === 'Open'), 'all 5 GitLab MRs are Open');
+    assert.ok(!o.prs.some((p) => /test:|Token verify|Serve live verification/i.test(p.title)), 'no throwaway local-ci test MRs');
+    assert.equal(o.merged, 1, 'merged stays 1');
+    assert.equal(o.goalMerged, 100, 'goal stays 100');
+    assert.ok(o.summary.includes('11 GitHub + 5 GitLab'), 'summary mentions GitHub + GitLab');
   });
 });

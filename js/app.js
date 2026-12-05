@@ -1156,12 +1156,14 @@ function genieRestore(id){ const el=windows[id]; if(!el) return; el.style.displa
 /* ---------- Repair 9: Wobbly Windows (Compiz wobbly.c) ----------
    The Compiz model (4x4 spring grid, MASS 15, friction 3, spring_k 8,
    anchor-only pointer follow) is documented in ~/workspace/compiz-src/.
-   Repair 12: REVERTED to the Repair 10 tile version at the user's
-   request (2026-12-04) — the single-layer tilt from Repair 11 was a
-   rigid rotate and felt stiff; the tile version bends the window like
-   a page (each of the 9 tiles deformed by its own matrix from the
-   spring grid), which the user says was a very smooth transition.
-   The one 11b protection kept: a full-screen window drags FLAT. */
+   Repair 38: the spring model is UNCHANGED (same grid, same constants,
+   same drag feel the user likes), but the window is no longer cloned
+   into 9 tiles — adjacent tiles moved differently, so visible seams
+   ("tear") appeared between them. Now the window stays ONE element and
+   only its OUTLINE wobbles: each frame a single clip-path polygon
+   (the grid's outer ring) plus the drag translate, the same proven
+   pattern as the genie's single clip-path polygon. No tiles, no seams,
+   content intact. A full-screen window still drags FLAT. */
 const WOB_GRID = 4, WOB_MASS = 15, WOB_FRICTION = 3, WOB_K = 8;
 function wobbleModel(rect){
   const cw = rect.w / (WOB_GRID - 1), ch = rect.h / (WOB_GRID - 1);
@@ -1201,52 +1203,22 @@ function wobbleStep(m, dt){
   }
   return velSum;
 }
-function wobbleBuildTiles(el){
-  const r = el.getBoundingClientRect();
-  const layer = document.createElement('div');
-  layer.className = 'wob-layer';
-  const tw = r.width / 3, th = r.height / 3, tiles = [];
-  for (let gy = 0; gy < 3; gy++) for (let gx = 0; gx < 3; gx++){
-    const tpl = el.cloneNode(true);
-    tpl.removeAttribute('id');
-    tpl.style.cssText = '';
-    tpl.style.position = 'static';
-    tpl.style.margin = '0';
-    tpl.style.width = r.width + 'px';
-    tpl.style.height = r.height + 'px';
-    tpl.style.transform = 'none';
-    tpl.style.visibility = 'visible';
-    tpl.style.display = 'flex';
-    tpl.style.zIndex = 'auto';
-    const t = document.createElement('div');
-    t.className = 'wob-tile';
-    t.style.width = (tw + 2) + 'px'; /* Repair 10: 1px overhang each side, same tearing fix as the genie strips */
-    t.style.height = (th + 2) + 'px';
-    t.style.left = (r.left + gx * tw - 1) + 'px';
-    t.style.top = (r.top + gy * th - 1) + 'px';
-    const clip = document.createElement('div');
-    clip.className = 'wob-clip';
-    clip.style.width = r.width + 'px';
-    clip.style.height = r.height + 'px';
-    clip.style.marginLeft = (-gx * tw + 1) + 'px';
-    clip.style.marginTop = (-gy * th + 1) + 'px';
-    clip.appendChild(tpl);
-    t.appendChild(clip);
-    layer.appendChild(t);
-    tiles.push({el: t, gx, gy, tw, th, left: r.left + gx * tw, top: r.top + gy * th});
+/* Single-layer wobble render: one clip-path polygon (the grid's outer
+   ring, in the window's own box coordinates) + the drag translate.
+   Two cheap style writes per frame, no clones, no extra layers. The
+   polygon points are grid points minus the drag-start rect minus the
+   drag translate, so the visible outline follows the spring grid. */
+function wobbleRenderClip(el, m, rect, dx, dy){
+  const at=(gx,gy)=>m.pts[gy*WOB_GRID+gx];
+  const ring=[[0,0],[1,0],[2,0],[3,0],[3,1],[3,2],[3,3],[2,3],[1,3],[0,3],[0,2],[0,1]];
+  let s='polygon(';
+  for(let i=0;i<ring.length;i++){
+    const p=at(ring[i][0],ring[i][1]);
+    if(i) s+=',';
+    s+=(p.x-rect.x-dx).toFixed(1)+'px '+(p.y-rect.y-dy).toFixed(1)+'px';
   }
-  document.body.appendChild(layer);
-  return {layer, tiles, rect: {x: r.left, y: r.top, w: r.width, h: r.height}};
-}
-function wobbleRenderTiles(built, m){
-  const at = (gx, gy) => m.pts[gy * WOB_GRID + gx];
-  for (const t of built.tiles){
-    const A = at(t.gx, t.gy), B = at(t.gx + 1, t.gy), C = at(t.gx, t.gy + 1);
-    const a = (B.x - A.x) / t.tw, b = (B.y - A.y) / t.tw;
-    const c = (C.x - A.x) / t.th, d = (C.y - A.y) / t.th;
-    const e = A.x - t.left, f = A.y - t.top;
-    t.el.style.transform = 'matrix(' + a.toFixed(4) + ',' + b.toFixed(4) + ',' + c.toFixed(4) + ',' + d.toFixed(4) + ',' + e.toFixed(1) + ',' + f.toFixed(1) + ')';
-  }
+  el.style.clipPath=s+')';
+  el.style.transform='translate3d('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px,0)';
 }
 /* How far the grid is from its rest shape (relative to the anchor). */
 function wobbleRestError(m){
@@ -1260,8 +1232,7 @@ function wobbleRestError(m){
 function wobbleTeardown(el, commit){
   const w = el._wob; if (!w) return;
   if (w.raf){ cancelAnimationFrame(w.raf); w.raf = 0; }
-  if (w.layer){ w.layer.remove(); w.layer = null; }
-  el.style.visibility = '';
+  el.style.clipPath = '';
   el.style.transform = '';
   el.style.transformOrigin = '';
   el.style.willChange = '';
@@ -1297,7 +1268,7 @@ function wobbleFrame(el){
     w.pendX = 0; w.pendY = 0;
   }
   const vel = wobbleStep(w.model, dt);
-  wobbleRenderTiles(w.built, w.model);
+  wobbleRenderClip(el, w.model, w.rect, w.totalDx, w.totalDy);
   if (!w.dragging){
     if (vel < 0.5 && wobbleRestError(w.model) < 0.6){
       const done = w.onSettle; w.onSettle = null;
@@ -1320,10 +1291,10 @@ function wobbleStartDrag(el, sx, sy, ox, oy){
     return;
   }
   const model = wobbleModel({x: r.left, y: r.top, w: r.width, h: r.height});
-  const built = wobbleBuildTiles(el);
-  el.style.visibility = 'hidden';
-  el._wob = {model, built, layer: built.layer, raf: 0, pendX: 0, pendY: 0, totalDx: 0, totalDy: 0, last: 0, lastX: sx, lastY: sy, dragging: true, origin: {x: ox, y: oy}, onSettle: null};
-  wobbleRenderTiles(built, model);
+  const rect = {x: r.left, y: r.top, w: r.width, h: r.height};
+  el._wob = {model, rect, raf: 0, pendX: 0, pendY: 0, totalDx: 0, totalDy: 0, last: 0, lastX: sx, lastY: sy, dragging: true, origin: {x: ox, y: oy}, onSettle: null};
+  el.style.willChange = 'transform';
+  wobbleRenderClip(el, model, rect, 0, 0);
   el._wob.raf = requestAnimationFrame(() => wobbleFrame(el));
 }
 /* Maximize / unmaximize. Repair 12: the FLIP toggled .max FIRST, so the
@@ -1514,7 +1485,7 @@ function openWindow(id,title,html,w,h){
       if(!REDUCED_MOTION) wobbleStartDrag(el,sx,sy,ox,oy); }
     if(!drag)return; dx=Math.max(-ox,e.clientX-sx); dy=Math.max(-oy,e.clientY-sy);
     if(REDUCED_MOTION){ el.style.transform='translate3d('+dx+'px,'+dy+'px,0)'; }
-    else if(el._wob){ const w=el._wob; w.pendX += e.clientX - w.lastX; w.pendY += e.clientY - w.lastY; w.lastX = e.clientX; w.lastY = e.clientY; } /* Repair 12: the tile wobble moves ONLY the anchor with the pointer; the springs drag the rest (the lag is the wobble) */
+    else if(el._wob){ const w=el._wob; w.pendX += e.clientX - w.lastX; w.pendY += e.clientY - w.lastY; w.lastX = e.clientX; w.lastY = e.clientY; } /* the wobble moves ONLY the anchor with the pointer; the springs drag the rest (the lag is the wobble) */
     if(e.clientX<=4) showSnap('left'); else if(e.clientX>=innerWidth-4) showSnap('right'); else if(innerWidth>=1920 && e.clientY<=4) showSnap('center'); else showSnap(null); });
   document.addEventListener('mouseup',()=>{ if(!dragArmed && !drag) return; dragArmed=false; if(!drag) return; drag=false; el.classList.remove('dragging');
     if(snapSide){ if(el._wob) wobbleTeardown(el,false);
@@ -1684,7 +1655,7 @@ demos. No fake live claims. Private repos are labelled Private.
    help            — lists every command
    whoami          — who Anuj is
    neofetch        — OS / stack info
-   projects        — lists all 8 projects
+   projects        — lists all 10 projects
    open 2          — opens linux-perf-doctor in a window
    scheduler       — opens the Scheduler Playground
    ls              — files here (ls -a shows hidden files too)
@@ -1766,7 +1737,7 @@ demos. No fake live claims. Private repos are labelled Private.
    The dock is at the BOTTOM, Fedora style; the top bar has Wi-Fi, battery and
    sound icons, and the clock shows the date.
 `;
-function readmeHTML(){ return '<h2>README.txt — How to use Ciago OS</h2><p><button class="btn" onclick="window.__os && window.__os.resume()">Open Resume (PDF)</button> <button class="btn ghost" onclick="window.__os && window.__os.projects()">Open Projects</button></p><pre style="white-space:pre-wrap;line-height:1.6">Welcome to Ciago OS 1.0 — the portfolio of Anuj Kumar Tiwari.\n\nSee instruction.txt for the full guide — Files → instruction.txt,\nor in the Terminal: cat instruction.txt\n\n1. TERMINAL (dock, bottom)\n   Type: help — lists every command.\n   Type: projects — lists all 8 projects.\n   Type: open 2 — opens linux-perf-doctor.\n   Then pick a symptom and click Run diagnosis.\n   Also try: whoami, neofetch, scheduler, ls -a\n\n2. PROJECTS (dock → Projects)\n   Click "Open interactive →" on any card.\n   Follow the steps inside that demo — pick, click, run.\n   Example: linux-perf-doctor → pick "CPU throttling" → Run diagnosis.\n\n3. HACKER MODE — 3 challenges, in order\n   1) Terminal: ls -a ~  then  cat .flag.txt\n   2) Projects → campus-meet → IDOR lab (Try /order/B-2002 as A)\n   3) Terminal: sudo\n   Finish all 3 to unlock the offer-letter note.\n   Bonus game: defend — then type: block 203.0.113.7\n\n4. SCHEDULER, FILES, RESUME\n   Scheduler Playground (dock / type: scheduler) — change the numbers,\n   click Run scheduler. Verified case: $4.40 hybrid vs $7.20 all-cloud.\n   Files (dock → Home) — about.txt, instruction.txt, experience.log,\n   skills.json, education.txt, contact.txt, Anuj_Resume.pdf.\n   Resume — Files → Anuj_Resume.pdf → View / Download PDF.\n\n5. NEW APPS (dock, Applications menu, or Terminal)\n   Calculator — calc — digits, + − × ÷, %, ±, keyboard support.\n   Notes — notes — saved in this browser, create/edit/delete.\n   Calendar — calendar — real current date (IST), click a day.\n   System Monitor — monitor — live demo CPU/RAM bars + open windows.\n   File Search — search linux — files, projects, skills, commands.\n   Music Player — music — 3 demo synth tracks made in your browser.\n   Action Center — control — Windows-style notifications + quick settings\n   that opens from the taskbar: click the Wi-Fi / battery / volume\n   icons in the taskbar (or type: control). Battery, volume +\n   brightness sliders, Wi-Fi, Bluetooth, Power Mode, Night Light,\n   Dark Style, Do Not Disturb, Keyboard, Airplane Mode — all working.\n   The camera button takes a real screenshot (it asks which screen\n   to share). It is a dropdown panel, not a window — click anywhere\n   else or press Esc to close it. Settings is the full form —\n   System → Settings only (not in Applications). Dock is at the bottom.\n\nEverything here is real data from data/*.json.\nPrivate repos are labelled Private — no dead links.\nDemos are labelled as demos. No fake live claims.\n\nEdit data/projects.json to add a project, then reload.</pre>'; }
+function readmeHTML(){ return '<h2>README.txt — How to use Ciago OS</h2><p><button class="btn" onclick="window.__os && window.__os.resume()">Open Resume (PDF)</button> <button class="btn ghost" onclick="window.__os && window.__os.projects()">Open Projects</button></p><pre style="white-space:pre-wrap;line-height:1.6">Welcome to Ciago OS 1.0 — the portfolio of Anuj Kumar Tiwari.\n\nSee instruction.txt for the full guide — Files → instruction.txt,\nor in the Terminal: cat instruction.txt\n\n1. TERMINAL (dock, bottom)\n   Type: help — lists every command.\n   Type: projects — lists all 10 projects.\n   Type: open 2 — opens linux-perf-doctor.\n   Then pick a symptom and click Run diagnosis.\n   Also try: whoami, neofetch, scheduler, ls -a\n\n2. PROJECTS (dock → Projects)\n   Click "Open interactive →" on any card.\n   Follow the steps inside that demo — pick, click, run.\n   Example: linux-perf-doctor → pick "CPU throttling" → Run diagnosis.\n\n3. HACKER MODE — 3 challenges, in order\n   1) Terminal: ls -a ~  then  cat .flag.txt\n   2) Projects → campus-meet → IDOR lab (Try /order/B-2002 as A)\n   3) Terminal: sudo\n   Finish all 3 to unlock the offer-letter note.\n   Bonus game: defend — then type: block 203.0.113.7\n\n4. SCHEDULER, FILES, RESUME\n   Scheduler Playground (dock / type: scheduler) — change the numbers,\n   click Run scheduler. Verified case: $4.40 hybrid vs $7.20 all-cloud.\n   Files (dock → Home) — about.txt, instruction.txt, experience.log,\n   skills.json, education.txt, contact.txt, Anuj_Resume.pdf.\n   Resume — Files → Anuj_Resume.pdf → View / Download PDF.\n\n5. NEW APPS (dock, Applications menu, or Terminal)\n   Calculator — calc — digits, + − × ÷, %, ±, keyboard support.\n   Notes — notes — saved in this browser, create/edit/delete.\n   Calendar — calendar — real current date (IST), click a day.\n   System Monitor — monitor — live demo CPU/RAM bars + open windows.\n   File Search — search linux — files, projects, skills, commands.\n   Music Player — music — 3 demo synth tracks made in your browser.\n   Action Center — control — Windows-style notifications + quick settings\n   that opens from the taskbar: click the Wi-Fi / battery / volume\n   icons in the taskbar (or type: control). Battery, volume +\n   brightness sliders, Wi-Fi, Bluetooth, Power Mode, Night Light,\n   Dark Style, Do Not Disturb, Keyboard, Airplane Mode — all working.\n   The camera button takes a real screenshot (it asks which screen\n   to share). It is a dropdown panel, not a window — click anywhere\n   else or press Esc to close it. Settings is the full form —\n   System → Settings only (not in Applications). Dock is at the bottom.\n\nEverything here is real data from data/*.json.\nPrivate repos are labelled Private — no dead links.\nDemos are labelled as demos. No fake live claims.\n\nEdit data/projects.json to add a project, then reload.</pre>'; }
 
 /* ---------- Files ---------- */
 const VFS = {
@@ -2180,7 +2151,7 @@ function feItemMenu(win, path, en){
   if(en.effParent==='thispc') return [
     {label:'Open', fn:()=>feOpenEntry(win, path, en)},
     {label:'Copy path', fn:()=>{ const p=en.nav||en.full; if(navigator.clipboard) navigator.clipboard.writeText(p).then(()=>toast('Copied: '+p)); else toast(p); }},
-    {label:'Terminal here', fn:()=>openTerminal()}
+    {label:'Terminal here', fn:()=>{ openTerminal(); cwd=en.dir?(en.nav||en.full):(en.origPath||'/home/anuj'); setTermTitle(); }}
   ];
   const sel=feSelectedEntries(win);
   const list=sel.length?sel:[en];
@@ -2189,7 +2160,7 @@ function feItemMenu(win, path, en){
     {label:'Quick Look', fn:()=>{ if(!en.dir) openQuickLook(en.orig, en.origPath); else toast('Select a file to Quick Look'); }},
     {label:'Rename (F2)', fn:()=>feRename(win, path, en)},
     {label:'Copy path', fn:()=>{ const p=(en.effParent||path)+'/'+en.name; if(navigator.clipboard) navigator.clipboard.writeText(p).then(()=>toast('Copied: '+p)); else toast(p); }},
-    {label:'Terminal here', fn:()=>openTerminal()},
+    {label:'Terminal here', fn:()=>{ openTerminal(); cwd=en.dir?((en.effParent||path)+'/'+en.name):path; setTermTitle(); }},
     null,
     {label:'Move to Trash', danger:true, fn:()=>feDeleteToTrash(win, path, list)}
   ];
@@ -2199,7 +2170,7 @@ function feEmptyMenu(win, path){
     {label:'New Folder', fn:()=>feNewFolder(win, path)},
     {label:(win._feShowH?'Hide':'Show')+' hidden files', fn:()=>{ win._feShowH=!win._feShowH; feRenderItems(win, path); }},
     {label:'Refresh', fn:()=>feRenderItems(win, path)},
-    {label:'Terminal here', fn:()=>openTerminal()}
+    {label:'Terminal here', fn:()=>{ openTerminal(); cwd=(path==='thispc'||path==='trash')?'/home/anuj':path; setTermTitle(); }}
   ];
 }
 function feNewFolder(win, path){
@@ -2422,7 +2393,6 @@ function renderFilesBody(win, path){
   if(win._feDir===undefined) win._feDir=1;
   if(win._feShowH===undefined) win._feShowH=false;
   if(win._feShowP===undefined) win._feShowP=true;
-  if(win._fePcOpen===undefined) win._fePcOpen=true;
   if(!win._feSel) win._feSel=new Set();
   if(win._feLast===undefined) win._feLast=-1;
   /* breadcrumb (demo: crumb trail back to Home / This PC) */
@@ -2437,16 +2407,12 @@ function renderFilesBody(win, path){
      Documents — they do not exist in our VFS); This PC expands inline. */
   const trashCount=feState.trash.length;
   const sbFolder=(label, p)=>'<button data-p="'+esc(p)+'" class="'+(path===p?'on':'')+'"><span class="sb-ico">'+feFolderSVG(label)+'</span><span>'+esc(label)+'</span></button>';
-  const pcKids=win._fePcOpen
-    ? '<button data-thispc="1" class="'+(isThisPC?'on':'')+'"><span class="sb-ico"><img src="icons/win/drive.png" alt="" draggable="false"></span><span>Browser storage</span></button>'
-      +[['Home','/home/anuj'],['Projects','/home/anuj/projects'],['Desktop','/home/anuj/Desktop'],['Experience','/home/anuj/experience'],['Skills','/home/anuj/skills']].map(([l,p])=>'<button data-p="'+esc(p)+'" class="sb-sub'+(path===p?' on':'')+'"><span class="sb-ico">'+feFolderSVG(l)+'</span><span>'+esc(l)+'</span></button>').join('')
-    : '';
+  /* Repair 38: no 'This PC' row/heading and no duplicate sub-folders —
+     Browser storage is the main storage entry, always visible. */
   const side='<nav class="sidebar" aria-label="File locations"><div class="sb-h">Quick Access</div>'
     +'<button data-p="/home/anuj" class="'+(path==='/home/anuj'?'on':'')+'">'+icon('home')+' <span>Home</span></button>'
     +sbFolder('Desktop','/home/anuj/Desktop')+sbFolder('Projects','/home/anuj/projects')+sbFolder('Experience','/home/anuj/experience')+sbFolder('Skills','/home/anuj/skills')
-    +'<div class="sb-h">This PC</div>'
-    +'<button data-thispc="1" class="'+(isThisPC?'on':'')+'"><span class="sb-chev" data-pc-x="1">'+(win._fePcOpen?'⌄':'›')+'</span><span class="sb-ico">'+feFolderSVG('This PC')+'</span><span>This PC</span></button>'
-    +pcKids
+    +'<button data-thispc="1" class="'+(isThisPC?'on':'')+'"><span class="sb-ico"><img src="icons/win/drive.png" alt="" draggable="false"></span><span>Browser storage</span></button>'
     +'<button data-st="External Storage"><span class="sb-ico">'+icon('folder')+'</span><span>External Storage</span></button>'
     +'<button data-st="Network Locations"><span class="sb-ico">'+icon('folder')+'</span><span>Network Locations</span></button>'
     +'<div class="sb-h">Places</div>'
@@ -2496,8 +2462,6 @@ function renderFilesBody(win, path){
   /* sidebar (delegated) + drag targets */
   const sideEl=body.querySelector('.sidebar');
   sideEl.addEventListener('click', e=>{
-    const x=e.target.closest('[data-pc-x]');
-    if(x){ win._fePcOpen=!win._fePcOpen; renderFilesBody(win, path); return; }
     const st=e.target.closest('[data-st]');
     if(st){ toast('No devices found'); return; }
     const tr=e.target.closest('[data-trash]');
@@ -2684,7 +2648,7 @@ function openQuickLook(name, path){
 function closeQuickLook(){ const ov=document.getElementById('quicklook'); if(ov) ov.remove(); }
 /* ---------- Projects GUI ---------- */
 function openProjects(){
-  const win=openWindow('projects','Projects — 8 + Open Source', '');
+  const win=openWindow('projects','Projects — 10 + Open Source', '');
   const body=win.querySelector('.win-body');
   body.innerHTML='<p class="muted">How to play: 1) Click Open interactive → on a card. 2) Follow the steps inside that demo — pick, click, run. 3) In Terminal you can also type: open 2 (linux-perf-doctor) — then pick a symptom and click Run diagnosis. Private repos are labelled — no dead GitHub links.</p><p><button class="btn small" data-f="all">All</button> <button class="btn small ghost" data-f="ciago">Ciago</button> <button class="btn small ghost" data-f="systems">Systems / SRE</button> <button class="btn small ghost" data-f="web">Web</button> <button class="btn small ghost" data-f="opensource">Open Source</button></p><div class="grid" id="proj-grid"></div><div class="card"><h3>Open Source Contributions</h3><p>'+esc(D.opensource.summary||'')+' — '+ (D.opensource.merged||1) +' / '+ (D.opensource.goalMerged||100) +' merged.</p><button class="btn small" id="os-open">Open PR board →</button></div><div class="card"><h3>Ciago Technologies</h3><p>Founder, 2026–Present · <a href="https://ciagotech.com" target="_blank" rel="noopener">ciagotech.com</a></p><button class="btn small" id="co-open">Open company →</button></div>';
   const render=(f)=>{ body.querySelector('#proj-grid').innerHTML = D.projects.filter(p=>f==='all'||p.tags.includes(f)).map(p=>'<div class="card"><h3>'+esc(p.name)+'</h3><p>'+esc(p.tagline)+'</p><p><span class="badge '+(p.visibility==='private'?'private':'')+'">'+p.visibility+'</span>'+(p.status?'<span class="badge exp">'+esc(p.status)+'</span>':'')+'</p><p class="muted">'+esc(p.stack.join(' · '))+'</p><button class="btn small" data-open="'+p.slug+'">Open interactive →</button></div>').join('') || '<p class="muted">No projects for this filter.</p>';
@@ -2704,7 +2668,7 @@ function openProject(slug){
   if(p.liveUrl) links+='<a class="btn" href="'+p.liveUrl+'" target="_blank" rel="noopener">Live site ↗</a> ';
   if(p.visibility==='private'&&!p.liveUrl) links+='<span class="badge private">Private repo — no public link</span>';
   const howToPlay={'campus-meet':'How to play: Click Match on a profile, then Try /order/B-2002 as A for the IDOR lab.','linux-perf-doctor':'How to play: Pick a symptom, click Run diagnosis.','local-ci':'How to play: Change a Local value, tick a difference, click Run diff.','elitesand':'How to play: Click Run transaction — credits drop 100 → 75 each time.','covestack-cloud':'How to play: Click Create VM Instance (demo).','skills':'How to play: Pick a skill to see what it does.','shopping-app':'How to play: Click Add on products — cart total updates in ₹.','contribution-city':'How to play: Just view the sample city — taller = more contributions.'};
-  body.innerHTML='<h2>'+esc(p.name)+'</h2><p>'+esc(p.tagline)+'</p><p><span class="badge '+(p.visibility==='private'?'private':'')+'">'+p.visibility+'</span>'+(p.status?'<span class="badge exp">'+esc(p.status)+'</span>':'')+' <span class="muted">'+esc(p.stack.join(' · '))+'</span></p><p>'+esc(p.description)+'</p><p>'+links+'</p><p class="muted">'+esc(p.demoNote||'Demo below is a simulation.')+'</p><p class="muted">'+esc(howToPlay[slug]||'How to play: Follow the steps inside the demo below — pick, click, run.')+'</p><div id="demo-'+slug+'"></div>';
+  body.innerHTML='<h2>'+esc(p.name)+'</h2><p>'+esc(p.tagline)+'</p><p><span class="badge '+(p.visibility==='private'?'private':'')+'">'+p.visibility+'</span>'+(p.status?'<span class="badge exp">'+esc(p.status)+'</span>':'')+' <span class="muted">'+esc(p.stack.join(' · '))+'</span></p><p>'+esc(p.description)+'</p><p>'+links+'</p><p class="muted">'+esc(p.demoNote||'Demo below is a simulation.')+'</p>'+(p.demo?'<p class="muted">'+esc(howToPlay[slug]||'How to play: Follow the steps inside the demo below — pick, click, run.')+'</p>':'')+'<div id="demo-'+slug+'"></div>';
   const d=body.querySelector('#demo-'+slug);
   if(p.demo==='linux-perf-doctor') d.innerHTML=perfHTML();
   else if(p.demo==='local-ci') d.innerHTML=localciHTML();
@@ -2754,7 +2718,7 @@ function openScheduler(){
 function openOpensource(){
   const o=D.opensource; const win=openWindow('opensource','Open Source Contributions', '');
   const b=win.querySelector('.win-body');
-  b.innerHTML='<h2>Open Source Contributions</h2><p>'+esc(o.summary||'')+'</p><p><b>'+o.merged+' / '+o.goalMerged+' merged PRs</b></p><div class="progress"><i style="width:'+((o.merged/o.goalMerged)*100)+'%"></i></div><p style="margin-top:10px"><button class="btn small" data-f="all">All (11)</button> <button class="btn small ghost" data-f="Merged">Merged</button> <button class="btn small ghost" data-f="Open">Open</button> <a class="btn small ghost" href="'+esc(o.allPrsUrl||'')+'" target="_blank" rel="noopener">All PRs on GitHub ↗</a></p><table id="os-table"><thead><tr><th>PR</th><th>Repo</th><th>What it fixes</th><th>Status</th></tr></thead><tbody></tbody></table>';
+  b.innerHTML='<h2>Open Source Contributions</h2><p>'+esc(o.summary||'')+'</p><p><b>'+o.merged+' / '+o.goalMerged+' merged PRs</b></p><div class="progress"><i style="width:'+((o.merged/o.goalMerged)*100)+'%"></i></div><p style="margin-top:10px"><button class="btn small" data-f="all">All ('+o.prs.length+')</button> <button class="btn small ghost" data-f="Merged">Merged</button> <button class="btn small ghost" data-f="Open">Open</button> <a class="btn small ghost" href="'+esc(o.allPrsUrl||'')+'" target="_blank" rel="noopener">All PRs on GitHub ↗</a></p><table id="os-table"><thead><tr><th>PR</th><th>Repo</th><th>What it fixes</th><th>Status</th></tr></thead><tbody></tbody></table>';
   const render=f=>{ b.querySelector('#os-table tbody').innerHTML=o.prs.filter(p=>f==='all'||p.status.startsWith(f)).map(p=>'<tr><td><a href="'+p.url+'" target="_blank" rel="noopener">#'+p.number+'</a></td><td>'+esc(p.repo)+'</td><td>'+esc(p.title)+'</td><td>'+esc(p.status)+'</td></tr>').join(''); };
   render('all'); b.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>render(x.dataset.f));
 }
@@ -3904,7 +3868,7 @@ const CO_CMD_DOCS={
   date:'date — the current date and time.',
   echo:'echo <text> — prints text back.',
   exit:'exit — closes the terminal window.',
-  projects:'projects — lists all 8 projects.',
+  projects:'projects — lists all 10 projects.',
   experience:'experience — shows Anuj\u2019s work history.',
   skills:'skills — shows Anuj\u2019s skills.',
   education:'education — shows Anuj\u2019s education.',
