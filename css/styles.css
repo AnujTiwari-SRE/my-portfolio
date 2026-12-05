@@ -1225,6 +1225,7 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .br-bar{display:flex;gap:6px;padding:10px 12px;align-items:center;flex-shrink:0}
 .br-bar input{flex:1;min-width:0}
 .br-tabs{display:flex;gap:4px;padding:0 12px 8px;flex-shrink:0;overflow-x:auto}
+@media (max-width:700px){.br-bar{flex-wrap:wrap}.br-bar input{flex:1 1 100%;order:9}}
 .br-tab{flex-shrink:0;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:var(--text);border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .br-tab.on{background:rgba(34,211,238,.18);border-color:rgba(34,211,238,.5)}
 .br-tab span{color:var(--muted);margin-left:6px}

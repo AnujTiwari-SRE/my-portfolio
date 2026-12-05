@@ -2807,21 +2807,42 @@ function bindBrowserPane(win, pane){
   pane.querySelectorAll('[data-bm]').forEach(x=>x.onclick=()=>browserNav(win, x.dataset.bm));
   pane.querySelectorAll('[data-br-retry]').forEach(x=>x.onclick=()=>{ const t=BR.tabs[BR.active]; if(t) browserNav(win, t.url, true); });
 }
+/* Repair 40: HEAD-check the URL FIRST (the edge returns the real headers),
+   following redirects client-side (up to 3 hops — each hop is re-validated by
+   the edge, so no SSRF shortcut). Only create the iframe when the site does
+   NOT block framing. The old code created the iframe immediately and let its
+   load event (which fires even for Chrome's "refused to connect" error page)
+   suppress the preview card via a done flag — so blocked sites showed the raw
+   browser error instead of the card. */
+function browserHeadCheck(url, hops){
+  return fetch('/api/os/net',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tool:'curl',target:url})}).then(r=>r.json()).then(d=>{
+    if(!d || !d.headers) throw new Error('no headers');
+    const st=d.status||0;
+    if((st===301||st===302||st===307||st===308) && d.headers.location && (hops||0)<3){
+      let next=d.headers.location;
+      try{ next=new URL(next, url).toString(); }catch(e){ return browserFrameBlocked(d.headers); }
+      return browserHeadCheck(next, (hops||0)+1);
+    }
+    return browserFrameBlocked(d.headers);
+  });
+}
 function browserFillPane(win, tab){
   const pane=win.querySelector('#br-pane-'+tab.id); if(!pane) return;
   if(tab.url==='home'){ pane.innerHTML=browserHomeHTML(); bindBrowserPane(win,pane); return; }
   const url=tab.url;
-  pane.innerHTML='<p class="muted">Loading '+esc(url)+'…</p><iframe sandbox="allow-scripts allow-forms" src="'+esc(url)+'" style="width:100%;height:100%;border:0" title="Browser tab"></iframe>';
-  const fr=pane.querySelector('iframe');
-  let done=false;
-  const finish=()=>{ if(done) return; done=true; const ld=pane.querySelector('.muted'); if(ld) ld.remove(); };
-  fr.addEventListener('load',()=>{ setTimeout(finish, 400); });
-  setTimeout(()=>{ if(!done){ done=true; pane.innerHTML=browserBlockedHTML(url,'no response within 6s — the site may block embedding or be unreachable'); bindBrowserPane(win,pane); } }, 6000);
-  /* Real framing check via the edge HEAD (returns x-frame-options / CSP). */
-  fetch('/api/os/net',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tool:'curl',target:url})}).then(r=>r.json()).then(d=>{
-    if(done) return;
-    if(d && d.headers){ const chk=browserFrameBlocked(d.headers); if(chk.blocked){ done=true; pane.innerHTML=browserBlockedHTML(url, chk.reason); bindBrowserPane(win,pane); } }
-  }).catch(()=>{});
+  pane.innerHTML='<p class="muted">Loading '+esc(url)+'…</p>';
+  let settled=false;
+  const timer=setTimeout(()=>{ if(!settled){ settled=true; pane.innerHTML=browserBlockedHTML(url,'no response within 6s — the site may block embedding or be unreachable'); bindBrowserPane(win,pane); } }, 6000);
+  browserHeadCheck(url, 0).then(chk=>{
+    if(settled) return;
+    settled=true; clearTimeout(timer);
+    if(chk.blocked){ pane.innerHTML=browserBlockedHTML(url, chk.reason); bindBrowserPane(win,pane); return; }
+    pane.innerHTML='<iframe sandbox="allow-scripts allow-forms" src="'+esc(url)+'" style="width:100%;height:100%;border:0" title="Browser tab"></iframe>';
+  }).catch(()=>{
+    if(settled) return;
+    settled=true; clearTimeout(timer);
+    pane.innerHTML='<iframe sandbox="allow-scripts allow-forms" src="'+esc(url)+'" style="width:100%;height:100%;border:0" title="Browser tab"></iframe>';
+  });
 }
 function renderBrowser(win){
   const b=win.querySelector('.win-body'); if(!b) return;
@@ -3068,11 +3089,16 @@ function openPDFViewer(){
     +'<div class="pdf-frame"><iframe id="pdf-frame" src="'+pdfViewerURL(pdfZoom)+'" title="Anuj_Resume.pdf"></iframe></div></div>';
   const frame=b.querySelector('#pdf-frame');
   const lbl=b.querySelector('#pdf-zoom-lbl');
-  const apply=()=>{ lbl.textContent=(pdfZoom==='fit'?'Fit':pdfZoom+'%'); frame.src=pdfViewerURL(pdfZoom); };
+  /* Repair 40: Chrome's PDF viewer ignores fragment-only iframe src changes,
+     so a jump/zoom must force a REAL reload (blank, then the target URL) for
+     #page= / #zoom= to be honoured. */
+  const pdfLoad=(url)=>{ frame.src='about:blank'; setTimeout(()=>{ frame.src=url; }, 60); };
+  const apply=()=>{ lbl.textContent=(pdfZoom==='fit'?'Fit':pdfZoom+'%'); pdfLoad(pdfViewerURL(pdfZoom)); };
   b.querySelector('[data-pdf="out"]').onclick=()=>{ if(pdfZoom==='fit') pdfZoom=100; pdfZoom=Math.max(50, pdfZoom-25); apply(); };
   b.querySelector('[data-pdf="in"]').onclick=()=>{ if(pdfZoom==='fit') pdfZoom=100; pdfZoom=Math.min(200, pdfZoom+25); apply(); };
   b.querySelector('[data-pdf="fit"]').onclick=()=>{ pdfZoom='fit'; apply(); };
-  b.querySelectorAll('[data-page]').forEach(x=>x.onclick=()=>{ frame.src=pdfViewerURL(pdfZoom, +x.dataset.page); });
+  const jumpBtns=b.querySelectorAll('[data-page]');
+  jumpBtns.forEach(x=>x.onclick=()=>{ jumpBtns.forEach(y=>y.classList.remove('on')); x.classList.add('on'); pdfLoad(pdfViewerURL(pdfZoom, +x.dataset.page)); });
 }
 
 /* ---------- Open Source / Company / Resume / Contact / Settings ---------- */

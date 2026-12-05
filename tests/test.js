@@ -4344,3 +4344,29 @@ describe('Step 5 — Browser, DB Studio, CoveStack, PDF viewer', () => {
     assert.ok(js.includes("Opened Ciago Browser.") && js.includes("Opened DB Studio.") && js.includes("Opened CoveStack.") && js.includes("Opened Anuj_Resume.pdf."), 'each command prints that it opened its app');
   });
 });
+
+describe('Repair 40 — Step 5 follow-ups: PDF jumps, Browser framing race, mobile toolbar', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  test('PDF jump/zoom force a real reload (fragment-only src changes are ignored by the viewer)', () => {
+    assert.ok(js.includes("const pdfLoad=(url)=>{ frame.src='about:blank'; setTimeout(()=>{ frame.src=url; }, 60); };"), 'pdfLoad reloads via about:blank so #page= / #zoom= are honoured');
+    assert.ok(js.includes("pdfLoad(pdfViewerURL(pdfZoom, +x.dataset.page))"), 'jump buttons use pdfLoad');
+    assert.ok(js.includes("pdfLoad(pdfViewerURL(pdfZoom))"), 'zoom apply uses pdfLoad');
+    assert.ok(js.includes("jumpBtns.forEach(y=>y.classList.remove('on')); x.classList.add('on')"), 'the clicked jump button is highlighted');
+    assert.ok(js.includes("function pdfViewerURL(zoom, page)"), 'pdfViewerURL still builds #zoom= / #page= fragments');
+  });
+  test('Browser HEAD-checks first and follows redirects; no iframe before the verdict', () => {
+    assert.ok(js.includes('function browserHeadCheck(url, hops){'), 'browserHeadCheck exists');
+    assert.ok(js.includes("return browserHeadCheck(next, (hops||0)+1);"), 'redirects are followed client-side (up to 3 hops)');
+    assert.ok(js.includes("if((st===301||st===302||st===307||st===308) && d.headers.location"), 'redirect statuses are recognised');
+    assert.ok(js.includes("browserHeadCheck(url, 0).then(chk=>{"), 'browserFillPane HEAD-checks before creating the iframe');
+    const fillFn = js.slice(js.indexOf('function browserFillPane'), js.indexOf('function renderBrowser'));
+    assert.ok(!fillFn.includes('if(done) return;') && !fillFn.includes('let done=false'), 'the done-flag race that suppressed the preview card is gone from browserFillPane');
+    assert.ok(js.includes("pane.innerHTML='<p class=\"muted\">Loading '+esc(url)+'…</p>';"), 'the pane shows Loading until the HEAD verdict');
+    assert.ok(js.includes("pane.innerHTML=browserBlockedHTML(url, chk.reason); bindBrowserPane(win,pane);"), 'a blocked site gets the preview card');
+    assert.ok(js.includes("pane.innerHTML='<iframe sandbox=\"allow-scripts allow-forms\" src=\"'+esc(url)+'\""), 'a framable site gets the iframe only after the check');
+  });
+  test('Browser toolbar wraps on narrow screens so the URL bar fits', () => {
+    assert.ok(css.includes('@media (max-width:700px){.br-bar{flex-wrap:wrap}.br-bar input{flex:1 1 100%;order:9}}'), 'the URL input drops to its own row on phones');
+  });
+});
