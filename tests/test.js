@@ -2466,9 +2466,9 @@ describe('Repair round 7b (user, 2026-12-03 21:21 IST): visible dock handle, ter
   test('dock handle is a real element above the glass panel', () => {
     const html = read('index.html'); const css = read('css/styles.css');
     assert.ok(html.includes('id="sd-edge"') && html.includes('id="sd-edge-hit"'), 'the sliver and its hit area exist in the markup (Repair 47)');
-    assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px'), 'the sliver sits on the left edge of the screen, full height (Repair 47)');
+    assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px'), 'the sliver sits on the left edge of the screen, short strip (Repair 48)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'the loud gradient border is gone — the handle is a minimal glass pill (Repair 11)');
-    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px'), 'the sliver hit area is a 24px-wide full-height strip on the left edge (Repair 47)');
+    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px'), 'the sliver hit area is a 24px-wide short strip on the left edge (Repair 48)');
     assert.ok(css.includes('z-index:2'), 'the handle paints above the panel');
     assert.ok(!css.includes('#side-dock::before'), 'the invisible ::before tab is gone');
   });
@@ -2533,9 +2533,9 @@ describe('Repair round 8 (user, 2026-12-03 21:53 IST): GNOME/Fedora window anima
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
     assert.ok(html.includes('<div id="sd-edge"'), 'the opener is an 8px sliver div, not a text character (Repair 47)');
     assert.ok(!html.includes('aria-hidden="true">›</div>'), 'the old text-chevron handle is gone');
-    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px'), 'the sliver hit area is a 24px-wide full-height strip on the left edge (Repair 47)');
+    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px'), 'the sliver hit area is a 24px-wide short strip on the left edge (Repair 48)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box'), 'no gradient border on the handle any more');
-    assert.ok(!css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'the sliver has no glow (Repair 47) — the accent cyan is only the gradient and the focus ring');
+    assert.ok(!css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'the sliver has no glow (Repair 48) — the accent cyan is only the chevron and the focus ring');
     assert.ok(!css.includes('@keyframes dockGlow'), 'the old dockGlow keyframe is gone');
     assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}') && css.includes('#side-dock.open ~ #sd-edge-hit{pointer-events:none}'), 'the bump hides (and its hit area disables) when the dock is open (Repair 34)');
     assert.ok(css.includes('#side-dock-panel{') && html.includes('id="side-dock-panel"'), 'the dock is a floating glass card (Repair 11)');
@@ -2626,8 +2626,8 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
     const html = read('index.html'); const css = read('css/styles.css');
     assert.ok(css.includes('translate(calc(-100% - 8px),-50%)'), 'the collapsed dock shows the 32px tab (Repair 13)');
     assert.ok(!css.includes('#side-dock-handle') && !html.includes('side-dock-handle'), 'the old handle is gone entirely (Repair 34: liquid edge bump replaces it)');
-    assert.ok(css.includes('background:linear-gradient(180deg,#22d3ee,#8b5cf6)') && !html.includes('id="sdEdgeGrad"') && !html.includes('id="sd-edge-fill"') && !html.includes('id="sd-edge-line"'), 'the opener is an 8px sliver in our cyan->violet gradient, no svg bump (Repair 47)');
-    assert.ok(!html.includes('id="sd-edge-cv"'), 'the sliver has no chevron and no grip line (Repair 47)');
+    assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:60vh;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:39;background:rgba(35,38,51,.78)') && !html.includes('id="sdEdgeGrad"') && !html.includes('id="sd-edge-fill"') && !html.includes('id="sd-edge-line"'), 'the opener is a short 8px strip in the File Explorer black-translucent background, no svg bump (Repair 48)');
+    assert.ok(html.includes('<svg class="sd-edge-chev"') && html.includes('stroke="#22d3ee"'), 'the short strip has a cyan chevron in its centre (Repair 48)');
     assert.ok(!html.includes('sd-grip') && !css.includes('sd-grip'), 'no grip element anywhere (Repair 47)');
     assert.ok(!css.includes('animation:dockGlow'), 'no breathing glow any more');
     assert.ok(css.includes('inset 0 1px 0 rgba(255,255,255,.1)'), 'the open panel has a soft top highlight');
@@ -2694,7 +2694,7 @@ describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGP
     assert.ok(css.includes('.sd-item{position:relative;background:transparent;border:0;padding:9px 12px 9px 10px;cursor:pointer;display:flex;align-items:center;gap:14px'), 'items are rows (icon + name + type), not bare icons');
     assert.ok(js.includes('function sdTypeLabel(name, isDir)'), 'each row shows a file type (Folder, PDF document, Markdown, Text file…)');
     assert.ok(js.includes("sq.addEventListener('input'"), 'typing in the search filters the rows');
-    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px'), 'the sliver hit area is a 24px-wide full-height strip on the left edge (Repair 47)');
+    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px'), 'the sliver hit area is a 24px-wide short strip on the left edge (Repair 48)');
     assert.ok(!css.includes('linear-gradient(180deg,#3584e4,#7c5cff) border-box') && !css.includes('@keyframes dockGlow'), 'no gradient border, no breathing glow');
     assert.ok(!js.includes('<div class="sd-cap">Applications</div>'), 'the old Applications caption is gone (the header replaces it)');
     assert.ok(js.includes('1+0.28*Math.max(0,1-d/90)'), 'the RocketDock magnification is kept (same idea, modern look)');
@@ -3718,8 +3718,8 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     test('the dock opener is refactored — translucent, gradient border, cyan, roomier', ()=>{
       const html = read('index.html');
       assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px') && css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px'), 'the opener is the 8px sliver with a 24px hit area (Repair 47)');
-      assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:calc(100vh - 32px'), 'the sliver is an 8px gradient strip, pointer-events none (Repair 47)');
-      assert.ok(css.includes('background:linear-gradient(180deg,#22d3ee,#8b5cf6)'), 'the sliver gradient is our cyan->violet (Repair 47)');
+      assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:60vh'), 'the sliver is a short 8px strip (60vh fallback, JS sizes it to the dock panel), pointer-events none (Repair 48)');
+      assert.ok(html.includes('<svg class="sd-edge-chev"'), 'the strip carries the centred chevron (Repair 48)');
       assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}') && css.includes('#side-dock.open ~ #sd-edge-hit{pointer-events:none}'), 'the bump hides when the dock is open (Repair 34)');
       assert.ok(css.includes('#side-dock-panel{position:relative;width:332px;'), 'the dock panel itself is untouched (only the opener changed)');
       assert.ok(css.includes('.sd-item{position:relative;background:transparent;border:0;padding:9px 12px 9px 10px;'), 'the dock rows are untouched');
@@ -3913,18 +3913,18 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     const css = read('css/styles.css');
     const html = read('index.html');
     test('the sliver markup is a plain div, in our gradient (Repair 47)', ()=>{
-      assert.ok(html.includes('<div id="sd-edge" aria-hidden="true"></div>'), 'the opener is a div, not an svg');
-      assert.ok(!html.includes('<svg id="sd-edge"') && !html.includes('id="sdEdgeGrad"') && !html.includes('id="sd-edge-fill"') && !html.includes('id="sd-edge-line"') && !html.includes('id="sd-edge-cv"'), 'no svg bump, no gradient def, no fill/line/chevron elements');
+      assert.ok(html.includes('<div id="sd-edge" aria-hidden="true"><svg class="sd-edge-chev"'), 'the opener is a div holding a chevron svg, not an svg bump');
+      assert.ok(!html.includes('<svg id="sd-edge"') && !html.includes('id="sdEdgeGrad"') && !html.includes('id="sd-edge-fill"') && !html.includes('id="sd-edge-line"') && !html.includes('id="sd-edge-cv"'), 'no svg bump, no gradient def, no fill/line elements (the chevron is a class, not an id)');
       assert.ok(!html.includes('rgba(12,9,26') && !html.includes('#00e5ff') && !html.includes('#b46bff'), 'none of the demo\'s colours appear anywhere in the markup');
       assert.ok(!html.includes('linear-gradient(180deg,#1a0b3a'), 'the demo\'s purple-pink page background is not copied');
       assert.ok(html.includes('<div id="sd-edge-hit" role="button" tabindex="0" aria-label="Open dock"></div>'), 'the invisible hit area exists and is a button');
     });
     test('the sliver styles hide it when the dock is open (Repair 47)', ()=>{
-      assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:calc(100vh - 32px'), 'the sliver is fixed on the left edge, 8px wide, full height');
-      assert.ok(css.includes('background:linear-gradient(180deg,#22d3ee,#8b5cf6)'), 'the sliver gradient is our cyan #22d3ee -> violet #8b5cf6');
+      assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:60vh;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:39;background:rgba(35,38,51,.78)'), 'the sliver is a short 8px strip in the File Explorer background, chevron centred by flex');
+      assert.ok(html.includes('<svg class="sd-edge-chev"'), 'the strip carries the centred chevron');
       assert.ok(!css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'the sliver has no glow');
       assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}'), 'the sliver fades out when the dock is open');
-      assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px'), 'the hit area is a 24px-wide full-height strip');
+      assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px'), 'the hit area is a 24px-wide short strip');
       assert.ok(css.includes('#side-dock.open ~ #sd-edge-hit{pointer-events:none}'), 'the hit area disables when the dock is open');
       assert.ok(!css.includes('#side-dock-handle') && !css.includes('sd-breathe') && !css.includes('sd-nudge'), 'the old handle rules and its breathe/nudge keyframes are gone');
     });
@@ -3933,7 +3933,7 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(!js.includes('function edgeDraw()') && !js.includes('function edgeTick(t)') && !js.includes('function edgeKick()') && !js.includes('edgeDrag'), 'no draw/tick/kick/drag — no animation loop, no per-frame work');
       assert.ok(js.includes('function edgeHide(v){ if(edgeEl) edgeEl.style.opacity='), 'edgeHide sets the sliver opacity directly');
       assert.ok(js.includes('function edgeOverlapSync(){'), 'the overlap sync is kept (Repair 41 behaviour)');
-      assert.ok(js.includes('const bx1=8, by0=16, by1=innerHeight-16;'), 'the overlap strip is the sliver geometry: x 0-8, y 16..innerHeight-16');
+      assert.ok(js.includes("const sh=(typeof edgeEl!=='undefined'&&edgeEl)?edgeEl.offsetHeight:Math.round(innerHeight*0.6);") && js.includes('const by0=Math.max(0,(innerHeight-sh)/2), by1=by0+sh;'), 'the overlap strip follows the short strip geometry: x 0-8, y centred on the sized height');
       assert.ok(js.includes('edgeDockOpen=open; edgeSync();'), 'dockSetOpen hides/shows the sliver from every open/close path (via edgeSync, which also hides it on overlap — Repair 41)');
       assert.ok(js.includes("edgeHit.addEventListener('pointerenter',()=>{ dockOpenNow(); });"), 'hover on the sliver still opens the dock');
       assert.ok(js.includes("edgeHit.addEventListener('click',()=>{ dockOpenNow(); });"), 'a click on the sliver opens the dock too');
@@ -4083,8 +4083,8 @@ describe('Repair round 37: lag (all screens) + island toast overlap + new-demo o
     assert.ok(!js.includes('const EDGE_REST=32, EDGE_HOVER=44, EDGE_ARM=55;'), 'the spring constants are gone');
     assert.ok(!js.includes('H=150+d*.9') && !js.includes('N=44') && !js.includes('Math.cos(Math.PI*w)'), 'no cosine polyline, no skew, no drag clamp');
     assert.ok(!js.includes('edgeCyt') && !js.includes('edgeCy') && !js.includes('edgeHov'), 'no pointer-Y tracking state');
-    assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:calc(100vh - 32px'), 'the sliver is 8px wide, full height, in our gradient');
-    assert.ok(css.includes('background:linear-gradient(180deg,#22d3ee,#8b5cf6)'), 'our colours, not the demo purple-pink palette');
+    assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:60vh'), 'the sliver is a short 8px strip (Repair 48)');
+    assert.ok(!css.includes('linear-gradient(180deg,#22d3ee,#8b5cf6)'), 'the blue gradient strip is gone; the background is File Explorer black-translucent (Repair 48)');
     assert.ok(!html.includes('rgba(12,9,26') && !html.includes('#00e5ff') && !html.includes('#b46bff'), 'no demo colours in the markup');
     assert.ok(!css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'no glow on the sliver');
   });
@@ -4399,7 +4399,7 @@ describe('Repair 41 — side-dock edge bump hides when an app overlaps it', () =
     assert.ok(js.includes("el._maxAnim=null; if(window._edgeOverlapSync) window._edgeOverlapSync(); };"), 'the maximize animation end re-checks');
     assert.ok(js.includes("if(el._wob){ el._wob.dragging=false; } if(window._edgeOverlapSync) window._edgeOverlapSync(); });"), 'drag end re-checks');
     assert.ok(js.includes("document.removeEventListener('pointerup',up); if(window._edgeOverlapSync) window._edgeOverlapSync(); };"), 'resize end re-checks');
-    assert.ok(js.includes("addEventListener('resize',()=>{ edgeOverlapSync(); });"), 'viewport resize re-checks');
+    assert.ok(js.includes("addEventListener('resize',()=>{ edgeSize(); edgeOverlapSync(); });"), 'viewport resize re-sizes the short strip and re-checks');
   });
 });
 
@@ -4819,9 +4819,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47535307795'), 'CI/CD names the real last deploy run (Repair 46 revised)');
+    assert.ok(js.includes('47546953476'), 'CI/CD names the real last deploy run (Repair 47)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47535307795'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47546953476'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -4936,14 +4936,14 @@ describe('Repair 47 — Project Hub terminal, DB Studio sidebar + graph, browser
   test('3. the DB Studio sidebar matches the image layout with real data, and the plan panel has a real SVG tree', () => {
     assert.ok(js.includes('Search schemas, tables, queries...'), 'the search box is first, with the image placeholder');
     assert.ok(js.includes('Connections'), 'the Connections section exists');
-    assert.ok(js.includes('db-ind5') && js.includes('db-ind6'), 'the tree has the deeper indents (Tables / Views / Functions / Relational Views)');
+    assert.ok(js.includes('data-dbtoggle') && js.includes('dbCollapsed') && js.includes('class="db-group'), 'every parent node has a collapse chevron and the tree is nested groups (Tables / Views / Functions / Relational Views)');
     assert.ok(js.includes('Relational Views'), 'Relational Views is in the tree');
     assert.ok(js.includes('class="db-side-foot"') && js.includes('class="db-pill"'), 'the bottom icon buttons and the pill exist');
     assert.ok(js.includes('In-memory · Real portfolio data'), 'the pill is honest about the local demo');
     assert.ok(js.includes('function dbPlanSVG(info)'), 'the query-plan SVG builder exists');
     assert.ok(js.includes('dbPlanSVG(info)'), 'the plan panel renders the SVG tree');
     assert.ok(js.includes('no server cost model'), 'the Cost analysis text is kept (real row count + exec ms)');
-    assert.ok(css.includes('.db-side{width:200px;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden;padding:12px;border-right:1px solid var(--border);background:rgba(35,38,51,.72)}'), 'the sidebar background is translucent dark glass');
+    assert.ok(css.includes('.db-side{width:332px;flex-shrink:0;display:flex;flex-direction:row;overflow:hidden;overflow-x:hidden;border-right:1px solid var(--border);background:rgba(35,38,51,.72)}'), 'the sidebar background is translucent dark glass');
     const r47 = css.slice(css.indexOf('Repair 47 - Browser Aero layout'));
     assert.ok(!r47.includes('backdrop-filter'), 'the new Repair 47 CSS has no backdrop-filter blur');
     assert.ok(!r47.includes('@keyframes'), 'the new Repair 47 CSS adds no animations');
@@ -4990,15 +4990,56 @@ describe('Repair 47 — Project Hub terminal, DB Studio sidebar + graph, browser
   });
 
   test('8. the dock opener is an 8px sliver in our gradient, no glow, no grip, and it hides on overlap', () => {
-    assert.ok(html.includes('<div id="sd-edge" aria-hidden="true"></div>'), 'the opener is a plain div');
+    assert.ok(html.includes('<div id="sd-edge" aria-hidden="true"><svg class="sd-edge-chev"'), 'the opener is a div with a centred chevron');
     assert.ok(!html.includes('<svg id="sd-edge"'), 'the svg bump is gone');
-    assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px'), 'the sliver is 8px wide, full height');
-    assert.ok(css.includes('background:linear-gradient(180deg,#22d3ee,#8b5cf6)'), 'the sliver gradient is ours (cyan -> violet)');
+    assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px'), 'the sliver is 8px wide, short strip');
+    assert.ok(css.includes('background:rgba(35,38,51,.78)'), 'the sliver background is the File Explorer black-translucent value');
     assert.ok(!css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'no glow on the sliver');
     assert.ok(!html.includes('sd-grip') && !css.includes('sd-grip'), 'no grip line');
     assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}'), 'the sliver hides when the dock is open');
-    assert.ok(js.includes('const bx1=8, by0=16, by1=innerHeight-16;'), 'the overlap strip matches the sliver geometry');
+    assert.ok(js.includes("const sh=(typeof edgeEl!=='undefined'&&edgeEl)?edgeEl.offsetHeight:Math.round(innerHeight*0.6);") && js.includes('const by0=Math.max(0,(innerHeight-sh)/2), by1=by0+sh;'), 'the overlap strip matches the short-strip geometry');
     assert.ok(js.includes("edgeHit.addEventListener('pointerenter',()=>{ dockOpenNow(); });"), 'hover opens the dock, exactly like before');
     assert.ok(js.includes('function edgeOverlapSync(){') && js.includes('function edgeSync(){ edgeHide(edgeDockOpen || edgeOverlap); }'), 'the Repair 41 hide rules are kept');
+  });
+});
+
+describe('Repair 48 — short dock opener + wider DB Studio sidebar + wider Project Hub panel', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const html = read('index.html');
+  test('1. the opener is a short strip sized from the dock panel, black translucent, chevron centred', () => {
+    assert.ok(js.includes('function edgeSize(){'), 'edgeSize exists');
+    assert.ok(js.includes('let h=panel?panel.offsetHeight:0;'), 'edgeSize measures the dock panel');
+    assert.ok(js.includes('if(!h||h<120) h=Math.round(innerHeight*0.6); else h=Math.max(120, h-24);'), 'edgeSize is panel height minus 24px, fallback 60vh');
+    assert.ok(js.includes("addEventListener('resize',()=>{ edgeSize(); edgeOverlapSync(); });"), 'resize re-sizes the strip');
+    assert.ok(js.includes('window._edgeSize=edgeSize;'), 'edgeSize is exposed for dock re-renders');
+    assert.ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:60vh;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:39;background:rgba(35,38,51,.78)'), 'the strip is 8px wide, short (60vh fallback), flex-centred, File Explorer background');
+    assert.ok(!css.includes('linear-gradient(180deg,#22d3ee,#8b5cf6)'), 'the blue gradient is gone from the opener');
+    assert.ok(html.includes('<svg class="sd-edge-chev"'), 'the chevron svg is inside the strip');
+    assert.ok(html.includes('stroke="#22d3ee"'), 'the chevron is our cyan');
+    assert.ok(!css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'no glow on the strip');
+    assert.ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px;height:60vh'), 'the hit area is the same short height');
+    assert.ok(js.includes("const sh=(typeof edgeEl!=='undefined'&&edgeEl)?edgeEl.offsetHeight:Math.round(innerHeight*0.6);"), 'the overlap test reads the sized strip height');
+    assert.ok(js.includes('const by0=Math.max(0,(innerHeight-sh)/2), by1=by0+sh;'), 'the overlap strip is vertically centred on the sized height');
+    assert.ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}'), 'the strip still hides when the dock is open');
+    assert.ok(js.includes("edgeHit.addEventListener('pointerenter',()=>{ dockOpenNow(); });"), 'hover still opens the dock');
+  });
+  test('2. the DB Studio sidebar is wider, never scrolls on x, has the icon rail and collapsible groups', () => {
+    assert.ok(css.includes('.db-side{width:332px;flex-shrink:0;display:flex;flex-direction:row;overflow:hidden;overflow-x:hidden;border-right:1px solid var(--border);background:rgba(35,38,51,.72)}'), 'the sidebar is 332px (the opened dock width), same translucent background');
+    assert.ok(css.includes('.db-side .db-tree-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}'), 'the tree scrolls vertically only');
+    assert.ok(css.includes('.db-tree{font-size:13px;overflow-x:hidden}'), 'the tree never scrolls on x');
+    assert.ok(js.includes('class="db-rail"') && js.includes("icon('database')") && js.includes("icon('search')") && js.includes("icon('terminal')") && js.includes("icon('branch')") && js.includes("icon('info')") && js.includes("icon('gear')"), 'the icon rail exists with the image icons');
+    assert.ok(js.includes('class="db-side-main"'), 'the rail sits beside the sidebar content');
+    assert.ok(js.includes('data-dbtoggle') && js.includes('dbCollapsed') && js.includes('class="db-group'), 'every parent node has a collapse chevron');
+    assert.ok(css.includes('.db-children{padding-left:14px}') && css.includes('.db-group.collapsed>.db-children{display:none}'), 'collapsed groups hide their children');
+    assert.ok(css.includes('.db-tree.db-filtering .db-group.collapsed>.db-children{display:block}'), 'filtering forces collapsed groups open');
+    assert.ok(js.includes('ciago_local (in-memory)') && !js.includes('local_prod'), 'the real connection name, no fictional local_prod');
+    assert.ok(js.includes('data-db-mtab="editor"') && js.includes('data-db-mtab="logs"') && js.includes('data-db-mtab="schema"') && js.includes('data-db-mtab="tree"'), 'the rail switches views');
+    assert.ok(css.includes('.db-wrap[data-mtab="tree"] .db-panel-tree{display:block}'), 'rail view switching works on desktop');
+  });
+  test('3. the Project Hub side panel is wider, tablet rail and phone hiding unchanged', () => {
+    assert.ok(css.includes('.ph-side{width:280px;'), 'the panel is 280px on desktop');
+    assert.ok(css.includes('.ph-side{width:190px}'), 'the tablet rail stays narrower');
+    assert.ok(css.includes('.ph-side{display:none}'), 'the panel still hides on phones');
   });
 });

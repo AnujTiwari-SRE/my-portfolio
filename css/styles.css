@@ -909,11 +909,12 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 /* Repair 47: the dock opener is a thin 8px sliver peeking from the left edge
    (from the user's peeking-dock demo, in our gradient). No glow, no grip line,
    no animation - a static strip; hover opens the dock. */
-#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:calc(100vh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));pointer-events:none;z-index:39;background:linear-gradient(180deg,#22d3ee,#8b5cf6);border-radius:0 4px 4px 0;transition:opacity .3s}
+#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:60vh;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:39;background:rgba(35,38,51,.78);border-radius:0 4px 4px 0;transition:opacity .3s}
 #side-dock.open ~ #sd-edge{opacity:0}
-#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px;height:calc(100vh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));z-index:41;cursor:pointer}
+#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px;height:60vh;z-index:41;cursor:pointer}
 #side-dock.open ~ #sd-edge-hit{pointer-events:none}
 #sd-edge-hit:focus-visible{outline:2px solid var(--green2);outline-offset:2px}
+.sd-edge-chev{flex:none;width:6px;height:10px}
 /* Repair 34 — pin toggle in the panel header (the old handle's pin moved here, so it is reachable while the dock is open). */
 .sd-pin{flex:none;width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:rgba(255,255,255,.55);cursor:pointer;transition:.2s}
 .sd-pin:hover{color:#22d3ee;background:rgba(34,211,238,.14)}
@@ -1262,7 +1263,14 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .br-badge{display:inline-block;background:#b91c1c;color:#fff;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:3px 10px;margin-bottom:8px}
 .br-reason{font-weight:700;color:var(--text)}
 .db-wrap{flex:1;min-height:0;display:flex}
-.db-side{width:200px;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden;padding:12px;border-right:1px solid var(--border);background:rgba(35,38,51,.72)}
+.db-side{width:332px;flex-shrink:0;display:flex;flex-direction:row;overflow:hidden;overflow-x:hidden;border-right:1px solid var(--border);background:rgba(35,38,51,.72)}
+.db-rail{flex-shrink:0;width:52px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0;border-right:1px solid var(--border);background:rgba(0,0,0,.18)}
+.db-rail-ico{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;background:none;border:0;border-radius:8px;color:var(--muted);cursor:pointer;padding:0}
+.db-rail-ico .ic{width:20px;height:20px}
+.db-rail-ico:hover{color:var(--text);background:rgba(255,255,255,.06)}
+.db-rail-ico.on{color:#22d3ee;background:rgba(34,211,238,.12);box-shadow:inset 2px 0 0 #22d3ee}
+.db-rail-sp{flex:1}
+.db-side-main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden;padding:12px}
 .db-side h3{margin:4px 0 6px}
 .db-main{flex:1;min-width:0;overflow:auto;padding:12px}
 .db-tbl{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);font-weight:700;padding:4px 0;cursor:pointer}
@@ -1284,7 +1292,7 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 @media (prefers-reduced-motion: reduce){.br-progress i{animation:none;width:100%}.cs-spin{animation:none}}
 
 /* ---------- Repair 44 — DB Studio polish (scoped to .db-*, no blur, no animation) ---------- */
-.db-tbl{display:flex;align-items:center;gap:6px}
+.db-tbl{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
 .db-count{margin-left:auto;font-size:11px;font-weight:400;color:var(--muted);background:rgba(255,255,255,.07);border:1px solid var(--border);border-radius:999px;padding:1px 8px;flex-shrink:0}
 .db-q:focus{border-color:#22d3ee;outline:none;box-shadow:0 0 0 1px #22d3ee}
 .db-examples{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
@@ -1311,7 +1319,7 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .ph-toolbar #ph-search{margin-left:auto;flex:0 1 260px;min-width:160px;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 10px;font:inherit}
 .ph-proj-sel{display:none;width:calc(100% - 24px);margin:10px 12px 0;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 10px;font:inherit}
 .ph-body{flex:1;min-height:0;display:flex}
-.ph-side{width:230px;flex-shrink:0;overflow:auto;padding:12px;border-right:1px solid var(--border)}
+.ph-side{width:280px;flex-shrink:0;overflow:auto;padding:12px;border-right:1px solid var(--border)}
 .ph-side h3{margin:14px 0 6px;font-size:13px}
 .ph-side h3:first-child{margin-top:0}
 .ph-list{display:flex;flex-direction:column;gap:2px}
@@ -1356,6 +1364,12 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .db-panel-editor{display:flex;gap:12px;padding:12px;align-items:flex-start}
 .db-ed-col{flex:1;min-width:0}
 .db-panel-tree,.db-panel-schema,.db-panel-logs{display:none;padding:12px}
+.db-wrap[data-mtab="tree"] .db-panel-editor{display:none}
+.db-wrap[data-mtab="tree"] .db-panel-tree{display:block}
+.db-wrap[data-mtab="schema"] .db-panel-editor{display:none}
+.db-wrap[data-mtab="schema"] .db-panel-schema{display:block}
+.db-wrap[data-mtab="logs"] .db-panel-editor{display:none}
+.db-wrap[data-mtab="logs"] .db-panel-logs{display:block}
 .db-editor{display:flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#0f1117}
 .db-gutter{flex-shrink:0;width:38px;padding:8px 4px 8px 0;text-align:right;color:#5b6472;background:#14161d;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;overflow:hidden;user-select:none}
 .db-ed-wrap{position:relative;flex:1;min-width:0}
@@ -1363,16 +1377,20 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .db-q{position:relative;display:block;width:100%;box-sizing:border-box;padding:8px 10px;border:0;background:transparent;color:transparent;caret-color:#e5e7eb;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;resize:vertical;overflow:auto;tab-size:2}
 .db-q::selection{background:rgba(34,211,238,.3)}
 .db-tree-search{width:100%;box-sizing:border-box;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 10px;font:inherit;margin-bottom:8px}
-.db-tree{font-size:13px}
+.db-tree{font-size:13px;overflow-x:hidden}
 .db-conn{font-weight:700;margin:2px 0 6px}
-.db-node{padding:3px 0;color:var(--text)}
+.db-node{padding:3px 0;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.db-node.db-parent{display:flex;align-items:center;gap:4px;padding:2px 0}
+.db-node.db-parent>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .db-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4ade80;margin-right:6px}
-.db-ind1{padding-left:14px}
-.db-ind2{padding-left:28px}
-.db-ind3{padding-left:42px}
-.db-ind4{padding-left:56px}
-.db-tree .db-tbl{padding-left:70px}
-.db-tree .db-col{padding-left:84px}
+.db-children{padding-left:14px}
+.db-group.collapsed>.db-children{display:none}
+.db-tbl-row{display:flex;align-items:center;gap:2px}
+.db-chev{flex:none;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;background:none;border:0;color:var(--muted);cursor:pointer;padding:0;border-radius:4px}
+.db-chev:hover{color:#22d3ee}
+.db-chev svg{width:10px;height:10px;transition:transform .15s ease}
+.db-group.collapsed .db-chev svg{transform:rotate(-90deg)}
+.db-tree.db-filtering .db-group.collapsed>.db-children{display:block}
 .db-plan{width:250px;flex-shrink:0;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:13px}
 .db-plan h3{margin:0 0 8px;font-size:14px}
 .db-plan table{width:100%;border-collapse:collapse}
@@ -1481,11 +1499,9 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .br-greet{font-size:22px}
 }
 /* DB Studio sidebar: the tree scrolls, the footer stays pinned at the bottom */
-.db-side .db-tree-body{flex:1;min-height:0;overflow:auto}
-.db-side #db-hist{flex-shrink:0;max-height:132px;overflow:auto}
+.db-side .db-tree-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
+.db-side #db-hist{flex-shrink:0;max-height:132px;overflow-y:auto;overflow-x:hidden}
 .db-side h3{flex-shrink:0}
-.db-ind5{padding-left:70px}
-.db-ind6{padding-left:84px}
 .db-side-foot{display:flex;flex-direction:column;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);flex-shrink:0}
 .db-side-icons{display:flex;gap:6px}
 .db-side-ico{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:8px;color:var(--text);cursor:pointer;padding:0}

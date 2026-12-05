@@ -21,8 +21,9 @@ const fnStart = js.indexOf('    function edgeOverlapSync(){');
 const fnEnd = js.indexOf('    function edgeSync()', fnStart);
 const fnText = js.slice(fnStart, fnEnd).trim();
 let edgeCy = 400; // (Repair 47: unused now — the sliver strip is fixed at
-// x 0-8, y 16..innerHeight-16, not centred on the pointer)
-global.innerHeight = 800; // viewport 800px tall, so the strip spans y 16..784
+// x 0-8. Repair 48: the strip is SHORT (panel height - 24px, fallback 60vh),
+// vertically centred — no sized element in this harness, so it falls back.)
+global.innerHeight = 800; // viewport 800px tall; the strip falls back to 60vh and spans y 160..640
 let edgeOverlap = false;
 let edgeHidden = false;
 let edgeHitCalls = [];
@@ -62,5 +63,14 @@ ok(runSync() === false, 'window starting exactly at x=8 (just right of the strip
 // 8. A window above the sliver strip (ends at y=16, strip starts at 16) does not overlap.
 edgeOverlap = false;
 global.windows = { notes: rect(0, 0, 800, 16) };
-ok(runSync() === false, 'window ending exactly at the strip top (y=16): sliver visible');
+ok(runSync() === false, 'window ending at y=16, above the short strip (starts y=160): sliver visible');
+// 9. A window covering only the top of the screen does not reach the short
+// strip (Repair 48: the strip starts at y=160 with the 60vh fallback).
+edgeOverlap = false;
+global.windows = { notes: rect(0, 0, 800, 100) };
+ok(runSync() === false, 'window covering only the top (ends y=100, strip starts y=160): sliver visible');
+// 10. A window in the middle, covering the short strip, hides it.
+edgeOverlap = false;
+global.windows = { notes: rect(0, 300, 800, 500) };
+ok(runSync() === true, 'window covering the short strip in the middle: sliver hidden');
 console.log('\nAll Repair 41 runtime checks passed (' + pass + ' checks).');

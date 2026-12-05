@@ -334,6 +334,8 @@ document.addEventListener('keyup', e=>{ if(e.key==='Meta'&&__metaDownAt&&!__meta
 const ICONS={
  'home':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 .363281c-.5 0-1 .167969-1.40625.507813L2.128906 4.59375C1.414062 5.1875 1 6.070312 1 7v6c0 1.65625 1.34375 3 3 3h8c1.65625 0 3-1.34375 3-3V7c0-.929688-.414062-1.8125-1.128906-2.40625L9.40625.871094C9 .53125 8.5.363281 8 .363281m-.015625 1.996094c.050781-.003906.101563.011719.144531.046875l4.464844 3.722656C12.851562 6.34375 13 6.664062 13 7v6c0 .5625-.4375 1-1 1h-2V9c0-.554688-.445312-1-1-1H7c-.554688 0-1 .445312-1 1v5H4c-.5625 0-1-.4375-1-1V7c0-.335938.148438-.65625.40625-.871094L7.871094 2.40625c.035156-.027344.074218-.042969.113281-.046875m0 0"/></svg>',
  'terminal':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5 10 12l-3 2.5"/><path d="M12.5 14.5H17"/></svg>',
+ 'database':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v6c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8v-6"/><path d="M4.5 11.5v6c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8v-6"/></svg>',
+ 'branch':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 8.2v7.6"/><path d="M18 9.2c0 4-5 3.2-7.5 5"/></svg>',
  'folder':'<svg class="ic" viewBox="2 3 20 17" aria-hidden="true"><path fill="#3E8FD0" d="M2 6.5V5a2 2 0 0 1 2-2h5.2l1.8 2.5h9a2 2 0 0 1 2 2v1H2z"/><path fill="#67C2F0" d="M2 8.5h20V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/><path fill="#fff" opacity=".32" d="M3.2 9.7h17.6v1.8H3.2z"/></svg>',
  'folderW':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.5l2 2.5H18a2.5 2.5 0 0 1 2.5 2.5v6A2.5 2.5 0 0 1 18 18.5H6A2.5 2.5 0 0 1 3.5 16Z"/></svg>',
  'calculator':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="3" width="13" height="18" rx="2"/><path d="M8.5 7.5h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01"/></svg>',
@@ -712,6 +714,7 @@ function renderSideDock(){
     b.addEventListener('click',()=>{ dock.querySelectorAll('.sd-item').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); openDesktopItem(path); });
     b.addEventListener('contextmenu',e=>{ e.preventDefault(); e.stopPropagation(); openIconMenu(path, e.clientX, e.clientY); });
   });
+  if(window._edgeSize) window._edgeSize(); /* Repair 48: the dock panel's height may have changed with its items — re-size the short opener strip */
   const sd=document.getElementById('side-dock');
   if(sd && !sd._wired){
     sd._wired=true;
@@ -721,23 +724,42 @@ function renderSideDock(){
        dock never closes under the user's hands (Repairs 11f-11h). */
     let dockPinned=false, dockCloseT=null;
     /* Repair 47: the dock opener is a thin 8px sliver peeking from the left
-       edge (from the user's peeking-dock demo, in our gradient) - the old
-       liquid edge bump (spring physics, 44-segment cosine polyline) is
-       gone. No glow, no grip line, no drag. Hover (or tap / Enter / Space)
-       opens the dock, exactly like before. It hides when the dock is open
-       or when a window overlaps its strip. */
+       edge (from the user's peeking-dock demo) - the old liquid edge bump
+       (spring physics, 44-segment cosine polyline) is gone. No glow, no
+       grip line, no drag. Hover (or tap / Enter / Space) opens the dock,
+       exactly like before. It hides when the dock is open or when a window
+       overlaps its strip.
+       Repair 48: the sliver is SHORT now — about the opened dock panel's
+       height minus 24px (edgeSize, fallback 60vh), black translucent like
+       the File Explorer window, with a cyan chevron in its centre. */
     const edgeEl=document.getElementById('sd-edge'),
           edgeHit=document.getElementById('sd-edge-hit');
     let edgeDockOpen=false, edgeOverlap=false;
     function edgeHide(v){ if(edgeEl) edgeEl.style.opacity=v?'0':'1'; if(edgeHit){ edgeHit.style.pointerEvents=v?'none':''; edgeHit.setAttribute('aria-expanded', v?'true':'false'); } }
-    /* Repair 41: the sliver is only visible on the homescreen and when no
-       app overlaps it. A maximized window covers the whole desktop, so it
-       always overlaps; a floating window only hides the sliver when it
-       actually covers the sliver's left-edge strip (x 0-8, the sliver's
-       full height). */
+    /* Repair 48: size the SHORT opener strip from the opened dock panel's
+       rendered height minus 24px (fallback 60vh when the panel has no
+       height yet). The strip stays vertically centred (CSS top:50% +
+       translateY(-50%)); the hit area follows the same short height.
+       Only writes when the value changes, so resize drags cost nothing. */
+    function edgeSize(){
+      const panel=document.getElementById('side-dock-panel');
+      let h=panel?panel.offsetHeight:0;
+      if(!h||h<120) h=Math.round(innerHeight*0.6); else h=Math.max(120, h-24);
+      const px=h+'px';
+      if(edgeEl&&edgeEl.style.height!==px) edgeEl.style.height=px;
+      if(edgeHit&&edgeHit.style.height!==px) edgeHit.style.height=px;
+    }
+    /* Repair 41+48: the sliver is only visible on the homescreen and when
+       no app overlaps it. A maximized window covers the whole desktop, so
+       it always overlaps; a floating window only hides the sliver when it
+       actually covers the sliver's left-edge strip (x 0-8, the SHORT
+       strip's vertical extent — read from the sized element, fallback
+       60vh; edgeSize sizes it at wiring + on resize). */
     function edgeOverlapSync(){
       let hit=false;
-      const bx1=8, by0=16, by1=innerHeight-16;
+      const bx1=8;
+      const sh=(typeof edgeEl!=='undefined'&&edgeEl)?edgeEl.offsetHeight:Math.round(innerHeight*0.6);
+      const by0=Math.max(0,(innerHeight-sh)/2), by1=by0+sh;
       for(const id in windows){
         const w=windows[id];
         if(!w || w.style.display==='none' || w.classList.contains('closing')) continue;
@@ -748,6 +770,7 @@ function renderSideDock(){
     }
     function edgeSync(){ edgeHide(edgeDockOpen || edgeOverlap); }
     window._edgeOverlapSync=edgeOverlapSync;
+    window._edgeSize=edgeSize;
     const dockBusy=()=>dockPinned || document.activeElement===document.getElementById('sd-search') || (iconMenuEl() && iconMenuEl().classList.contains('open')) || !!document.querySelector('.dicon-rename');
     const dockSetOpen=open=>{
       const was=sd.classList.contains('open');
@@ -776,7 +799,8 @@ function renderSideDock(){
     /* Repair 37: on touch there is no hover-leave, so the dock stays open until the user taps anywhere outside it (or the bump). Escape closes it too. The pin, an open icon menu, an active rename and a focused search all count as busy and keep it open. */
     document.addEventListener('pointerdown',e=>{ if(!sd.classList.contains('open')) return; if(sd.contains(e.target)||(edgeHit&&edgeHit.contains(e.target))) return; if(!dockBusy()) dockSetOpen(false); });
     document.addEventListener('keydown',e=>{ if(e.key!=='Escape'||!sd.classList.contains('open')) return; if(e.target&&e.target.id==='sd-search') return; if(!dockBusy()) dockSetOpen(false); });
-    addEventListener('resize',()=>{ edgeOverlapSync(); });
+    addEventListener('resize',()=>{ edgeSize(); edgeOverlapSync(); });
+    edgeSize();
     edgeOverlapSync();
     const panel=document.getElementById('side-dock-panel');
     const coarsePointer=window.matchMedia('(pointer: coarse)').matches; /* Repair 16: on touch devices there is no hover, so the dock's hover-only effects (cursor spotlight, icon magnification) only cost frames — skip them entirely. The dock still opens on tap and rows still open on tap. */
@@ -3031,7 +3055,7 @@ function browserHomeHTML(){
     +'<div class="br-search"><input id="br-home-q" placeholder="Search the web or type a URL..." aria-label="Search the web or type a URL"></div></div>'
     +'<div class="br-tiles">'+tiles+'</div>'
     +'<div class="br-feeds"><h3>Feeds &amp; Highlights</h3>'
-    +'<div class="br-feed"><b>Latest deploy — Repair 46 revised is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47535307795 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47535307795">Open run</button></div>'
+    +'<div class="br-feed"><b>Latest deploy — Repair 47 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47546953476 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47546953476">Open run</button></div>'
     +newest.map(p=>'<div class="br-feed"><b>Newest project: '+esc(p.name)+'</b><span>'+esc(p.tagline||'')+'</span>'+(p.githubUrl?'<button class="btn small ghost" data-bm="'+esc(p.githubUrl)+'">Open repo</button>':'<span class="muted">Private repo — no public link</span>')+'</div>').join('')
     +'<div class="br-feed"><b>Open source</b><span>'+(os.opened||0)+' PRs opened · '+(os.merged||0)+' merged · goal '+(os.goalMerged||100)+' merged</span><button class="btn small ghost" data-br-app="opensource">Open PR board</button></div>'
     +'</div><p class="muted">Local demo browser — pages open in a sandboxed frame. Sites that block embedding are auto-proxied through the Ciago proxy.</p>'
@@ -3390,20 +3414,38 @@ function dbPlanSVG(info){
   return out+'</svg>';
 }
 /* Repair 46 revised: the connections tree — one honest local node
-   (ciago_local, in-memory); Views / Functions have none in this demo. */
+   (ciago_local, in-memory); Views / Functions have none in this demo.
+   Repair 48: nested groups with collapse chevrons (see dbCollapsed). */
+/* Repair 48: the connections tree is nested groups — every list that has
+   a sub-list gets a chevron and collapses/expands (default expanded). The
+   collapse state lives in dbCollapsed so a Sync Schema re-render keeps it. */
+const dbCollapsed={};
 function dbTreeHTML(){
   const T=dbTables();
-  return '<div class="db-tree"><div class="db-conn">Connections</div>'
-    +'<div class="db-node"><span class="db-dot"></span> ciago_local (in-memory)</div>'
-    +'<div class="db-node db-ind1">Databases</div>'
-    +'<div class="db-node db-ind2">portfolio</div>'
-    +'<div class="db-node db-ind3">Schemas</div>'
-    +'<div class="db-node db-ind4">public</div>'
-    +'<div class="db-node db-ind5">Tables</div>'
-    +Object.entries(T).map(([t,def])=>'<button class="db-tbl" data-dbt="'+t+'" title="SELECT * FROM '+t+'">'+esc(t)+'<span class="db-count">'+def.rows.length+'</span></button>'+def.cols.map(c=>'<button class="db-col" data-dbc="'+t+'.'+c+'" title="Insert column '+c+'">'+esc(c)+'</button>').join('')).join('')
-    +'<div class="db-node db-ind5">Views</div><div class="db-node db-ind6 muted">— none in this local demo</div>'
-    +'<div class="db-node db-ind5">Functions</div><div class="db-node db-ind6 muted">— none in this local demo</div>'
-    +'<div class="db-node db-ind5">Relational Views</div><div class="db-node db-ind6 muted">— none in this local demo</div></div>';
+  const chev=(id)=>'<button class="db-chev" data-dbtoggle="'+id+'" aria-label="Collapse or expand" aria-expanded="'+(dbCollapsed[id]?'false':'true')+'"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+  const grp=(id, head, kids)=>'<div class="db-group'+(dbCollapsed[id]?' collapsed':'')+'" data-dbg="'+id+'"><div class="db-node db-parent">'+chev(id)+head+'</div><div class="db-children">'+kids+'</div></div>';
+  const tables=Object.entries(T).map(([t,def])=>grp('tbl:'+t,
+    '<button class="db-tbl" data-dbt="'+t+'" title="SELECT * FROM '+t+'">'+esc(t)+'<span class="db-count">'+def.rows.length+'</span></button>',
+    def.cols.map(c=>'<button class="db-col" data-dbc="'+t+'.'+c+'" title="Insert column '+c+'">'+esc(c)+'</button>').join(''))).join('');
+  const none='<div class="db-node muted">— none in this local demo</div>';
+  return '<div class="db-tree">'
+    +grp('conn','<span class="db-conn">Connections</span>',
+      grp('local','<span class="db-dot"></span> ciago_local (in-memory)',
+        grp('dbs','Databases',
+          grp('portfolio','portfolio',
+            grp('schemas','Schemas',
+              grp('public','public',
+                grp('tables','Tables',tables)
+                +grp('views','Views',none)
+                +grp('funcs','Functions',none)
+                +grp('relviews','Relational Views',none)
+              )
+            )
+          )
+        )
+      )
+    )
+    +'</div>';
 }
 let dbPage=0, dbTermLines=[], dbCurrentTable='projects';
 function dbTermPush(line){
@@ -3415,10 +3457,20 @@ function openDBStudio(){
   const b=win.querySelector('.win-body');
   b.classList.add('db-body-wrap');
   b.innerHTML='<div class="db-wrap" data-mtab="editor"><aside class="db-side">'
+    +'<nav class="db-rail" aria-label="DB Studio sections">'
+    +'<button class="db-rail-ico on" data-db-mtab="editor" title="Query Editor" aria-label="Query Editor">'+icon('database')+'</button>'
+    +'<button class="db-rail-ico" data-db-rail="search" title="Search schemas, tables, queries" aria-label="Search">'+icon('search')+'</button>'
+    +'<button class="db-rail-ico" data-db-mtab="logs" title="Console Logs" aria-label="Console Logs">'+icon('terminal')+'</button>'
+    +'<button class="db-rail-ico" data-db-mtab="schema" title="Schema Config" aria-label="Schema Config">'+icon('branch')+'</button>'
+    +'<span class="db-rail-sp"></span>'
+    +'<button class="db-rail-ico" data-db-rail="info" title="About this demo" aria-label="About this demo">'+icon('info')+'</button>'
+    +'<button class="db-rail-ico" data-db-side="sync" title="Sync Schema" aria-label="Sync Schema">'+icon('gear')+'</button>'
+    +'<button class="db-rail-ico" data-db-mtab="tree" title="Tables &amp; Views" aria-label="Tables and Views">'+icon('branch')+'</button>'
+    +'</nav><div class="db-side-main">'
     +'<input class="db-tree-search" placeholder="Search schemas, tables, queries...">'
     +'<div id="db-schema" class="db-tree-body">'+dbTreeHTML()+'</div>'
     +'<h3>History</h3><div id="db-hist" class="db-hist-list"></div>'
-    +'<div class="db-side-foot"><div class="db-side-icons"><button class="db-side-ico" data-db-side="sync" title="Sync Schema" aria-label="Sync Schema">'+icon('refresh')+'</button><button class="db-side-ico" data-db-side="new" title="New query" aria-label="New query">'+icon('file')+'</button><button class="db-side-ico" data-db-side="csv" title="Export CSV" aria-label="Export CSV">'+icon('grid')+'</button></div><div class="db-pill">In-memory · Real portfolio data</div></div></aside>'
+    +'<div class="db-side-foot"><div class="db-side-icons"><button class="db-side-ico" data-db-side="sync" title="Sync Schema" aria-label="Sync Schema">'+icon('refresh')+'</button><button class="db-side-ico" data-db-side="new" title="New query" aria-label="New query">'+icon('file')+'</button><button class="db-side-ico" data-db-side="csv" title="Export CSV" aria-label="Export CSV">'+icon('grid')+'</button></div><div class="db-pill">In-memory · Real portfolio data</div></div></div></aside>'
     +'<div class="db-main">'
     +'<div class="db-mtabs"><button class="db-mtab on" data-db-mtab="editor">Query Editor</button><button class="db-mtab" data-db-mtab="tree">Tables &amp; Views</button><button class="db-mtab" data-db-mtab="schema">Schema Config</button><button class="db-mtab" data-db-mtab="logs">Console Logs</button></div>'
     +'<div class="db-tabs"><span class="db-qtab on">query.sql</span></div>'
@@ -3507,7 +3559,11 @@ function openDBStudio(){
   if(b._dbClick) b.removeEventListener('click', b._dbClick);
   b._dbClick=(e)=>{
     const mt=e.target.closest('[data-db-mtab]');
-    if(mt){ wrap.dataset.mtab=mt.dataset.dbMtab; b.querySelectorAll('.db-mtab').forEach(x=>x.classList.toggle('on', x===mt)); return; }
+    if(mt){ wrap.dataset.mtab=mt.dataset.dbMtab; b.querySelectorAll('.db-mtab').forEach(x=>x.classList.toggle('on', x.dataset.dbMtab===mt.dataset.dbMtab)); b.querySelectorAll('.db-rail-ico[data-db-mtab]').forEach(x=>x.classList.toggle('on', x.dataset.dbMtab===mt.dataset.dbMtab)); return; }
+    const xr=e.target.closest('[data-db-rail]');
+    if(xr){ const a=xr.dataset.dbRail; if(a==='search'){ const inp=b.querySelector('.db-side .db-tree-search'); if(inp) inp.focus(); } else if(a==='info'){ toast('DB Studio is an in-memory demo — projects, experience and skills are queried locally in your browser.'); } return; }
+    const xg=e.target.closest('[data-dbtoggle]');
+    if(xg){ const id=xg.dataset.dbtoggle; dbCollapsed[id]=!dbCollapsed[id]; b.querySelectorAll('.db-tree-body').forEach(el=>{ el.innerHTML=dbTreeHTML(); }); return; }
     const x=e.target.closest('[data-dbt]');
     if(x){ qBox.value='SELECT * FROM '+x.dataset.dbt; syncEditor(); run(); return; }
     const xc=e.target.closest('[data-dbc]');
@@ -3526,7 +3582,21 @@ function openDBStudio(){
   b._dbInput=(e)=>{
     if(!e.target.matches('.db-tree-search')) return;
     const q=e.target.value.toLowerCase();
-    b.querySelectorAll('.db-tbl,.db-col').forEach(el=>{ el.style.display=(!q||el.textContent.toLowerCase().includes(q))?'':'none'; });
+    /* Repair 48: nested groups — a table group shows when the table or any
+       of its columns matches; while filtering, collapsed groups are forced
+       open (CSS .db-filtering) so matches stay visible. */
+    b.querySelectorAll('.db-tree').forEach(tree=>{
+      tree.classList.toggle('db-filtering', !!q);
+      tree.querySelectorAll('.db-group[data-dbg^="tbl:"]').forEach(g=>{
+        const tbl=g.querySelector('.db-tbl');
+        const cols=Array.prototype.slice.call(g.querySelectorAll('.db-col'));
+        let anyCol=false;
+        cols.forEach(c=>{ const m=!q||c.textContent.toLowerCase().includes(q); c.style.display=m?'':'none'; if(m) anyCol=true; });
+        const tblMatch=!q||(tbl&&tbl.textContent.toLowerCase().includes(q));
+        g.style.display=(tblMatch||anyCol)?'':'none';
+        if(tbl) tbl.style.display='';
+      });
+    });
   };
   b.addEventListener('input', b._dbInput);
   b.querySelectorAll('.db-term-log').forEach(el=>{ el.innerHTML=dbTermLines.map(l=>'<div>'+esc(l)+'</div>').join(''); });
@@ -3661,8 +3731,8 @@ function phGitHTML(){
 function phCicdHTML(){
   return '<h2 class="ph-title">CI/CD Actions</h2><p class="muted">The real deploy pipeline that ships this site — nothing here is simulated.</p>'
     +'<div class="ph-card"><b>Deploy Ciago OS to Cloudflare Workers</b><p>GitHub Actions · AnujTiwari-SRE/my-portfolio</p>'
-    +'<p>Last known deploy: <b>Repair 46 revised</b> · run <b>47535307795</b> · <b>success</b></p>'
-    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47535307795">Open run 47535307795 in the Browser</button></p></div>';
+    +'<p>Last known deploy: <b>Repair 47</b> · run <b>47546953476</b> · <b>success</b></p>'
+    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47546953476">Open run 47546953476 in the Browser</button></p></div>';
 }
 /* Pure render of the whole hub body for a given state — openProjectHub wires
    events around it, and the Node runtime check calls it directly. */
