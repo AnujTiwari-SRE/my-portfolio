@@ -110,7 +110,18 @@ class HTMLRewriter {
         const t = {
           text: content,
           lastInTextNode: true,
-          replace: (newContent) => { out = String(newContent); },
+          /* Iteration 13: the mock must be FAITHFUL to Cloudflare
+             HTMLRewriter — text.replace(str) defaults to {html:false},
+             which HTML-escapes the replacement (& -> &amp;, < -> &lt;,
+             > -> &gt;, " -> &quot;). Only {html:true} inserts raw. The
+             old mock ignored the options and always inserted raw, which
+             is exactly what let iteration 12's $tsr escaping bug ship
+             (the live $tsr script's && became &amp;&amp;, a SyntaxError
+             that blanked the frame). */
+          replace: (newContent, opts) => {
+            const s = String(newContent);
+            out = (opts && opts.html) ? s : s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+          },
         };
         tsrH.text(t);
         return '<script class="$tsr">' + out + '</script>';
@@ -125,7 +136,7 @@ const GH_HTML = '<!doctype html><html><head><title>Example</title>'
   + '<link rel="stylesheet" href="/assets/styles.css">'
   + '<script type="module" async src="/assets/index-B_uKpE9F.js"></script>'
   + '<script src="/assets/classic.js"></script>'
-  + '<script class="$tsr">(self.$R=self.$R||{})["tsr"]=[];self.$_TSR={};$_TSR.router=($R=>$R[0]={manifest:$R[1]={routes:$R[2]={__root__:$R[3]={preloads:$R[4]=["/assets/index-B_uKpE9F.js","/assets/useStore-DAs5vFz2.js"]}}}}});</script>'
+  + '<script class="$tsr">(self.$R=self.$R||{})["tsr"]=[];self.$_TSR={h(){this.hydrated=!0,this.c()},e(){this.streamEnded=!0,this.c()},c(){this.hydrated&&this.streamEnded&&(delete self.$_TSR,delete self.$R.tsr)},p(e){this.initialized?e():this.buffer.push(e)},buffer:[]};$_TSR.router=($R=>$R[0]={manifest:$R[1]={routes:$R[2]={__root__:$R[3]={preloads:$R[4]=["/assets/index-B_uKpE9F.js","/assets/useStore-DAs5vFz2.js"]}}}});</script>'
   + '<script>console.log("inline");</script>'
   + '</head><body><a href="/page">Page</a><form action="/search"><input name="q"></form></body></html>';
 const workerFetch = async (u, opts) => {
@@ -686,6 +697,22 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(tsrBody.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Findex-B_uKpE9F.js&_pt=') !== -1, 'the $tsr manifest asset is rewritten to an absolute signed proxy URL');
   ok(tsrBody.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2FuseStore-DAs5vFz2.js&_pt=') !== -1, 'the $tsr manifest second asset is rewritten too');
   ok(tsrBody.indexOf('href="/assets/styles.css"') !== -1, 'the stylesheet link is still NOT rewritten (only .js manifest assets are)');
+  /* (f2) iteration 13: the $tsr rewrite must NOT HTML-escape the script.
+     The live page broke because text.replace(rw2, {html:false}) turned
+     the script's && into &amp;&amp; (and => into =&gt;) — invalid JS, a
+     SyntaxError at the first &, and a blank white frame. The mock now
+     faithfully escapes on {html:false}, so this fails on the old code. */
+  const tsrMatch = tsrBody.match(/<script class="\$tsr">([\s\S]*?)<\/script>/i);
+  ok(tsrMatch !== null, 'the proxied page still has a <script class="$tsr"> block');
+  const tsrOut = tsrMatch[1];
+  ok(tsrOut.indexOf('this.hydrated&&this.streamEnded') !== -1, 'the $tsr script keeps its raw && operators (not &amp;&amp;)');
+  ok(tsrOut.indexOf('&amp;') === -1 && tsrOut.indexOf('&lt;') === -1 && tsrOut.indexOf('&gt;') === -1 && tsrOut.indexOf('&quot;') === -1, 'no HTML entities (&amp;/&lt;/&gt;/&quot;) survive inside the $tsr script');
+  const tsrTmp = path.join(os.tmpdir(), 'ciago-tsr-' + Date.now() + '.js');
+  fs.writeFileSync(tsrTmp, tsrOut);
+  let tsrParseOk = true;
+  try { execFileSync(process.execPath, ['--check', tsrTmp], { stdio: 'pipe' }); } catch (e) { tsrParseOk = false; }
+  ok(tsrParseOk, 'the rewritten $tsr script parses as JS (node --check)');
+  try { fs.unlinkSync(tsrTmp); } catch (e) {}
   /* (g) the history shim: served + functional (a throwing pushState is swallowed) */
   ok(tsrBody.indexOf('history.pushState=function') !== -1 && tsrBody.indexOf('history.replaceState=function') !== -1, 'the served shim wraps history.pushState/replaceState (TanStack createBrowserHistory no-throw)');
   const histBeacons = [];

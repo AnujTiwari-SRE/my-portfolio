@@ -4753,10 +4753,10 @@ describe('Browser fix 8 — Proxy ON routes every external site through the prox
     assert.ok(js.includes('Proxy ON routes sites through the Ciago proxy, Direct never proxies.'), 'the browser note says Proxy ON routes sites');
     assert.ok(!js.includes('auto-proxies blocked sites') && !js.includes('blocked sites auto-proxy') && !js.includes('are auto-proxied'), 'no stale "blocked sites auto-proxy" wording remains');
   });
-  test('the deploy labels name Browser fix 11', () => {
-    assert.ok(js.includes('47682139944'), 'Feeds + CI/CD name the Browser fix 11 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 11 is live'), 'the Feeds card names Browser fix 11');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 11</b>'), 'the Project Hub CI/CD tab names Browser fix 11');
+  test('the deploy labels name Browser fix 12', () => {
+    assert.ok(js.includes('47690979964'), 'Feeds + CI/CD name the Browser fix 12 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 12 is live'), 'the Feeds card names Browser fix 12');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 12</b>'), 'the Project Hub CI/CD tab names Browser fix 12');
     assert.ok(!js.includes('47668482822'), 'the old run number is gone from js/app.js');
   });
 });
@@ -4903,9 +4903,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47682139944'), 'CI/CD names the real last deploy run (Browser fix 11)');
+    assert.ok(js.includes('47690979964'), 'CI/CD names the real last deploy run (Browser fix 12)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47682139944'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47690979964'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5409,6 +5409,14 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
     assert.ok(wk.includes("perr(429, 'rate-limit'"), 'a rate-limit 429 is logged as rate-limit');
     assert.ok(wk.includes("(e&&e.name==='TimeoutError')?'timeout':'upstream'"), 'a fetch throw is logged as timeout or upstream');
   });
+  test('20. iteration 13: the $tsr text rewrite uses {html:true} — iteration 12 wrote it with {html:false}, which HTML-escaped & to &amp; (and > to &gt;) inside the raw <script>, throwing "SyntaxError: Unexpected token &" and blanking the frame', () => {
+    assert.ok(wk.includes("t.replace(rw2, {html:true});"), 'the $tsr replacement is written with {html:true} (raw JavaScript, not HTML-escaped)');
+    assert.ok(!wk.includes("t.replace(rw2, {html:false})"), 'no {html:false} survives on the $tsr replacement');
+    assert.ok(!/\.replace\([^)]*,\s*\{html:false\}\)/.test(wk) || wk.includes('{html:false} HTML-escapes'), 'no live {html:false} text.replace remains in the worker (only the comment explaining the bug)');
+    assert.ok(!wk.includes('setInnerContent'), 'no setInnerContent call exists (the other script-mutating API that defaults to escaping)');
+    assert.ok(wk.includes("t.replace(rw2, {html:true});\n        _tsrBuf='';"), 'the buffer is reset after the last chunk (a second $tsr script cannot inherit the first)');
+    assert.ok(wk.includes("if(t.lastInTextNode){\n        const rw2=_tsrBuf.replace"), 'the last chunk always writes the full buffer (a no-rewrite document cannot be truncated by cleared earlier chunks)');
+  });
 });
 
 describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener back + new Music icon', () => {
@@ -5448,10 +5456,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Browser fix 11', () => {
-    assert.ok(js.includes('47682139944'), 'Feeds + CI/CD name the Browser fix 11 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 11 is live'), 'the Feeds card names Browser fix 11');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 11</b>'), 'the Project Hub CI/CD tab names Browser fix 11');
+  test('4. the deploy labels name Browser fix 12', () => {
+    assert.ok(js.includes('47690979964'), 'Feeds + CI/CD name the Browser fix 12 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 12 is live'), 'the Feeds card names Browser fix 12');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 12</b>'), 'the Project Hub CI/CD tab names Browser fix 12');
   });
 });
 
@@ -5521,10 +5529,10 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Browser fix 11', () => {
-    assert.ok(js.includes('47682139944'), 'Feeds + CI/CD name the Browser fix 11 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 11 is live'), 'the Feeds card names Browser fix 11');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 11</b>'), 'the Project Hub CI/CD tab names Browser fix 11');
+  test('7. the deploy labels name Browser fix 12', () => {
+    assert.ok(js.includes('47690979964'), 'Feeds + CI/CD name the Browser fix 12 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 12 is live'), 'the Feeds card names Browser fix 12');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 12</b>'), 'the Project Hub CI/CD tab names Browser fix 12');
   });
 });
 
@@ -5559,9 +5567,9 @@ describe('Build 3 — NVIDIA Chat (POST /api/os/chat)', () => {
     assert.ok(js.includes('Answered locally; NVIDIA chat is unavailable right now.'), 'a failed remote call falls back to the local answerer, labelled honestly');
     assert.ok(js.includes('function copilotAnswer(q, mode)'), 'the local answerer is kept for explain mode and the fallback');
   });
-  test('the deploy labels name Browser fix 11', () => {
-    assert.ok(js.includes('47682139944'), 'Feeds + CI/CD name the Build 3 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 11 is live'), 'the Feeds card names Build 3');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 11</b>'), 'the Project Hub CI/CD tab names Build 3');
+  test('the deploy labels name Browser fix 12', () => {
+    assert.ok(js.includes('47690979964'), 'Feeds + CI/CD name the Browser fix 12 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 12 is live'), 'the Feeds card names Browser fix 12');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 12</b>'), 'the Project Hub CI/CD tab names Browser fix 12');
   });
 });

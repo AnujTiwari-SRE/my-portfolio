@@ -1115,13 +1115,25 @@ async function handleApiProxy(req, env, url, ctx){
          router dynamic-import()s them against the WORKER origin (the
          document URL), where they 404. Rewrite those asset strings to
          absolute signed proxy URLs. Buffer the whole text node (it is one
-         node; chunk it defensively) and rewrite on the last chunk. */
+         node; chunk it defensively) and rewrite on the last chunk.
+         Iteration 13: the replacement is RAW JAVASCRIPT inside a <script>
+         element, so it MUST be written with {html:true}. The default
+         {html:false} HTML-escapes it (& -> &amp;, > -> &gt;), which is
+         invalid JS and throws "SyntaxError: Unexpected token '&'" — that
+         killed the $tsr manifest and left the frame blank white. Safe:
+         rw2 cannot contain </script> — the source text cannot (the HTML
+         parser would have ended the element; the live $tsr has zero '<'),
+         and the inserted URLs are encodeURIComponent output plus
+         &_pt=<digits>.<hex-hmac>. The last chunk ALWAYS writes the full
+         buffer (earlier chunks were cleared), so a no-rewrite document
+         cannot be truncated. */
       _tsrBuf+=t.text;
       if(t.lastInTextNode){
         const rw2=_tsrBuf.replace(/"\/assets\/([^"]+\.js)"/g, (m, name)=>'"'+url.origin+'/api/proxy?url='+encodeURIComponent(cur.origin+'/assets/'+name)+(pt?'&_pt='+pt:'')+'"');
-        if(rw2!==_tsrBuf) t.replace(rw2, {html:false});
+        t.replace(rw2, {html:true});
+        _tsrBuf='';
       }else{
-        t.replace('', {html:false});
+        t.replace('', {html:true});
       }
     }});
   if(r.status>=400) logProxyErr(env, ctx, r.status, 'upstream', req, target);
