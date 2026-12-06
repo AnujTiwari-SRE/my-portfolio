@@ -731,7 +731,12 @@ function rewriteJsImports(js, baseUrl){
   };
   const sub=(m, pre, q, spec, post)=>{
     const p=toProxy(spec);
-    return p===null ? m : pre+q+p+q+(post||'');
+    /* Iteration 10: the static + side-effect regexes have only 3 capture
+       groups, so String.replace passes the MATCH OFFSET (a number) as the
+       4th argument — appending it after the closing quote produced
+       from"...js"2372; and a SyntaxError in every proxied bundle. Only
+       append post when it is a string (the dynamic-import closing paren). */
+    return p===null ? m : pre+q+p+q+(typeof post==='string' ? post : '');
   };
   let out=js;
   /* static import/export: from"./x.js", from './x.js', export * from './x.js' (minified bundles have no space after from) */

@@ -65,10 +65,10 @@ for (const src of Object.values(EXPECTED)) {
     rel + ' is a self-contained 1024-viewBox SVG (no <image> embeds)');
 }
 
-/* ================= 6. the deploy strings name Browser fix 8 / run 47672927323 ================= */
-ok(js.indexOf('Latest deploy — Browser fix 8 is live') !== -1, 'the Feeds card names Browser fix 8');
-ok(js.indexOf('Last known deploy: <b>Browser fix 8</b>') !== -1, 'the Project Hub CI/CD tab names Browser fix 8');
-ok(js.indexOf('run 47672927323') !== -1 && js.indexOf('actions/runs/47672927323') !== -1, 'both places name run 47672927323');
+/* ================= 6. the deploy strings name Browser fix 9 / run 47674814909 ================= */
+ok(js.indexOf('Latest deploy — Browser fix 9 is live') !== -1, 'the Feeds card names Browser fix 9');
+ok(js.indexOf('Last known deploy: <b>Browser fix 9</b>') !== -1, 'the Project Hub CI/CD tab names Browser fix 9');
+ok(js.indexOf('run 47674814909') !== -1 && js.indexOf('actions/runs/47674814909') !== -1, 'both places name run 47674814909');
 ok(js.indexOf('Latest deploy — Repair 49 is live') === -1 && js.indexOf('Last known deploy: <b>Repair 49</b>') === -1, 'the old Repair 49 label strings are gone');
 ok(js.indexOf('47556781612') === -1, 'the old run number 47556781612 is gone from js/app.js');
 

@@ -4752,11 +4752,24 @@ describe('Browser fix 8 — Proxy ON routes every external site through the prox
     assert.ok(js.includes('Proxy ON routes sites through the Ciago proxy, Direct never proxies.'), 'the browser note says Proxy ON routes sites');
     assert.ok(!js.includes('auto-proxies blocked sites') && !js.includes('blocked sites auto-proxy') && !js.includes('are auto-proxied'), 'no stale "blocked sites auto-proxy" wording remains');
   });
-  test('the deploy labels name Browser fix 8', () => {
-    assert.ok(js.includes('47672927323'), 'Feeds + CI/CD name the Browser fix 8 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 8 is live'), 'the Feeds card names Browser fix 8');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 8</b>'), 'the Project Hub CI/CD tab names Browser fix 8');
+  test('the deploy labels name Browser fix 9', () => {
+    assert.ok(js.includes('47674814909'), 'Feeds + CI/CD name the Browser fix 9 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 9 is live'), 'the Feeds card names Browser fix 9');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 9</b>'), 'the Project Hub CI/CD tab names Browser fix 9');
     assert.ok(!js.includes('47668482822'), 'the old run number is gone from js/app.js');
+  });
+});
+
+describe('Browser fix 10 — rewriteJsImports must not append the match offset', () => {
+  const wk = read('scripts/kv-worker.js');
+  const rwFn = wk.slice(wk.indexOf('function rewriteJsImports'), wk.indexOf('function isPrivateIPLiteral'));
+  test('the replacement function appends post only when it is a string', () => {
+    assert.ok(rwFn.includes("(typeof post==='string' ? post : '')"), 'post is appended only when it is a string (the dynamic-import closing paren)');
+    assert.ok(!rwFn.includes("(post||'')"), 'the old (post||\'\') is gone — it appended the numeric match offset after every rewritten static/side-effect import (from"...js"2372;), a SyntaxError that kept the app from hydrating');
+  });
+  test('all three import regexes still call sub, and the dynamic one still captures its closing paren', () => {
+    assert.strictEqual((rwFn.match(/, sub\);/g) || []).length, 3, 'the static, side-effect and dynamic replaces all still use sub');
+    assert.ok(rwFn.includes('(\\s*\\))'), 'the dynamic-import regex still has its 4th group (the closing paren)');
   });
 });
 
@@ -4871,9 +4884,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47672927323'), 'CI/CD names the real last deploy run (Browser fix 8)');
+    assert.ok(js.includes('47674814909'), 'CI/CD names the real last deploy run (Browser fix 9)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47672927323'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47674814909'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5349,10 +5362,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Browser fix 8', () => {
-    assert.ok(js.includes('47672927323'), 'Feeds + CI/CD name the Browser fix 8 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 8 is live'), 'the Feeds card names Browser fix 8');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 8</b>'), 'the Project Hub CI/CD tab names Browser fix 8');
+  test('4. the deploy labels name Browser fix 9', () => {
+    assert.ok(js.includes('47674814909'), 'Feeds + CI/CD name the Browser fix 9 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 9 is live'), 'the Feeds card names Browser fix 9');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 9</b>'), 'the Project Hub CI/CD tab names Browser fix 9');
   });
 });
 
@@ -5422,9 +5435,9 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Browser fix 8', () => {
-    assert.ok(js.includes('47672927323'), 'Feeds + CI/CD name the Browser fix 8 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 8 is live'), 'the Feeds card names Browser fix 8');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 8</b>'), 'the Project Hub CI/CD tab names Browser fix 8');
+  test('7. the deploy labels name Browser fix 9', () => {
+    assert.ok(js.includes('47674814909'), 'Feeds + CI/CD name the Browser fix 9 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 9 is live'), 'the Feeds card names Browser fix 9');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 9</b>'), 'the Project Hub CI/CD tab names Browser fix 9');
   });
 });

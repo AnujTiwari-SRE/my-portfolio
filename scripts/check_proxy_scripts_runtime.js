@@ -6,6 +6,8 @@
    Run: node scripts/check_proxy_scripts_runtime.js */
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+const { execFileSync } = require('child_process');
 const assert = require('node:assert');
 const vm = require('node:vm');
 let pass = 0;
@@ -232,6 +234,26 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(rwUnit.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fy.js') !== -1, 'rewriteJsImports rewrites a root-absolute import "/assets/y.js" against the upstream origin');
   ok(rwUnit.indexOf('from"react"') !== -1, 'rewriteJsImports leaves a bare specifier ("react") alone');
   ok(rwUnit.indexOf('\x60./x-${n}.js\x60') !== -1, 'rewriteJsImports leaves a template-literal specifier with ${...} alone');
+  /* ---------- iteration 10: rewriteJsImports must NOT append the match offset ---------- */
+  /* The static + side-effect regexes have only 3 capture groups, so the old
+     replacement function received the MATCH OFFSET as its 4th argument and
+     appended it after the closing quote (from"...js"2372;) — a SyntaxError
+     in every proxied bundle, so the app never hydrated. Substring checks
+     passed with the artifact present, so these assert the EXACT output. */
+  const rwSample = 'import{useStore}from"./useStore-DAs5vFz2.js";import"./side.js";const r=()=>import(\x60./about-D-Tq3Hqx.js\x60);import{x}from"/assets/y.js";import React from"react";';
+  const rwExpected = 'import{useStore}from"/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2FuseStore-DAs5vFz2.js";import"/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fside.js";const r=()=>import(\x60/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fabout-D-Tq3Hqx.js\x60);import{x}from"/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fy.js";import React from"react";';
+  const rwOut = rewriteJsImports(rwSample, entryBase);
+  ok(rwOut === rwExpected, 'rewriteJsImports output is EXACTLY the expected string (no offset digits after any specifier, dynamic closing paren kept)');
+  ok(!/from"[^"]*\.js"\d/.test(rwOut) && !/import"[^"]*\.js"\d/.test(rwOut) && !/import\(`[^`]*\.js`\d/.test(rwOut), 'no offset artifact (specifier followed by digits) in any rewritten output');
+  /* (c) the rewritten sample must PARSE as a module — a string check alone is
+     what missed this bug; the live entry bundle failed node --check with
+     SyntaxError: Unexpected number. */
+  const rwTmp = path.join(os.tmpdir(), 'ciago-rw-iter10-' + process.pid + '.mjs');
+  fs.writeFileSync(rwTmp, rwOut);
+  let rwParseOk = true;
+  try { execFileSync(process.execPath, ['--check', rwTmp], { stdio: 'pipe' }); } catch (e) { rwParseOk = false; }
+  fs.unlinkSync(rwTmp);
+  ok(rwParseOk, 'the rewritten sample parses as an ES module (node --check on the rewritten .mjs)');
   /* (a) the entry bundle served via /api/proxy has all 3 static imports + the lazy-route import rewritten */
   r = await handleApiProxy(mkReq('https://example.com/assets/index-B_uKpE9F.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/index-B_uKpE9F.js'));
   const entryText = await r.text();
@@ -241,6 +263,16 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(entryText.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fabout-D-Tq3Hqx.js') !== -1, 'the served entry has the lazy-route import ./about-D-Tq3Hqx.js rewritten to /api/proxy too');
   ok(entryText.indexOf('"./') === -1 && entryText.indexOf("'./") === -1 && entryText.indexOf('\x60./') === -1, 'no relative ./ specifier survives in the served entry');
   ok(entryText.indexOf("console.log('bundle')") !== -1, 'the served entry keeps its own code intact');
+  /* Iteration 10: the served entry must carry no offset artifact and must
+     parse as a module — the live entry failed node --check with
+     SyntaxError: Unexpected number at the first offset (from"...js"2372;). */
+  ok(!/from"[^"]*\.js"\d/.test(entryText) && !/import"[^"]*\.js"\d/.test(entryText), 'the served entry has no offset artifact after any rewritten specifier');
+  const entryTmp = path.join(os.tmpdir(), 'ciago-entry-iter10-' + process.pid + '.mjs');
+  fs.writeFileSync(entryTmp, entryText);
+  let entryParseOk = true;
+  try { execFileSync(process.execPath, ['--check', entryTmp], { stdio: 'pipe' }); } catch (e) { entryParseOk = false; }
+  fs.unlinkSync(entryTmp);
+  ok(entryParseOk, 'the served entry bundle parses as an ES module (node --check)');
   /* (b) fetching those rewritten URLs returns real JavaScript */
   for (const chunk of ['useStore-DAs5vFz2.js', 'link-BZDdC2cM.js', 'navigation-BSA8ZNxj.js']) {
     r = await handleApiProxy(mkReq('https://example.com/assets/' + chunk, OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/' + chunk));
@@ -254,6 +286,7 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   r = await handleApiProxy(mkReq('https://example.com/assets/navigation-BSA8ZNxj.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/navigation-BSA8ZNxj.js'));
   const navText = await r.text();
   ok(navText.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fnested-D123.js') !== -1, 'the served navigation chunk has ./nested-D123.js rewritten to /api/proxy (resolved against the chunk URL)');
+  ok(!/from"[^"]*\.js"\d/.test(navText) && !/import"[^"]*\.js"\d/.test(navText), 'the served navigation chunk has no offset artifact either (iteration 10)');
   r = await handleApiProxy(mkReq('https://example.com/assets/nested-D123.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/nested-D123.js'));
   ok(r.status === 200 && (await r.text()).indexOf('helper') !== -1, 'the nested chunk loads as real JavaScript through its rewritten URL');
 
