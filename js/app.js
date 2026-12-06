@@ -406,7 +406,7 @@ const AERO_GRAD={
  browser:['#38BDF8','#0369A1'], dbstudio:['#A78BFA','#6D28D9'], projecthub:['#22D3EE','#8B5CF6'], pdfviewer:['#F87171','#B91C1C']
 };
 const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc',widgets:'grid',browser:'search',dbstudio:'chart',projecthub:'hub',pdfviewer:'doc'};
-const APP_ICON_IMG={browser:'icons/ciago-browser-icon.svg',files:'icons/mac/finder.png',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/mac/spotify.png',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/mac/chatgpt.png',search:'icons/mac/raycast.png',widgets:'icons/win/widgets-white.png',dbstudio:'icons/db-studio-icon.svg',projecthub:'icons/project-hub-icon.svg',settings:'icons/ciago-settings-icon.svg',scheduler:'icons/scheduler-playground-icon.svg'};
+const APP_ICON_IMG={browser:'icons/ciago-browser-icon.svg',files:'icons/mac/finder.png',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/music-app-icon.svg',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/mac/chatgpt.png',search:'icons/mac/raycast.png',widgets:'icons/win/widgets-white.png',dbstudio:'icons/db-studio-icon.svg',projecthub:'icons/project-hub-icon.svg',settings:'icons/ciago-settings-icon.svg',scheduler:'icons/scheduler-playground-icon.svg'};
 function aeroIcon(id){ const img=APP_ICON_IMG[id]; if(img) return '<span class="aero-ico aero-img"><img src="'+img+'" alt="" draggable="false"></span>'; const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='doc'||id==='resume')?'#2563EB':'#fff'; const gl=icon(AERO_GLYPH[id]||'grid'); const g24=gl.includes('viewBox="0 0 24 24"'); return '<span class="aero-ico'+(g24?' aero-g24':'')+'" style="--g1:'+g[0]+';--g2:'+g[1]+';color:'+ink+'">'+gl+'</span>'; }
 function updateTray(){
   const w=$('#tray-wifi'), bt=$('#tray-batt'), v=$('#tray-vol');
@@ -422,9 +422,9 @@ function updateTray(){
 }
 addEventListener('online',updateTray); addEventListener('offline',updateTray);
 /* ---------- Background (user-changeable in Settings) ---------- */
-const BG_DEFAULTS={style:'mountains',emblem:'>_',rain:'medium',videoUrl:''};
-const BG_LABELS={mountains:'Mountains — lake sunset',valley:'Valley — sunset road',aurora:'Aurora — glass waves',assassin:'Cyber Assassin',hacker:'Faceless Hacker',anime:'Pink-Haired Hacker',skull:'Red Data Skull',mystic:'Mystic Hacker',itachi:'Itachi Wallpaper','video-aurora':'Aurora — live wallpaper','video-custom':'Custom Video URL','video-gojo':'Gojo — live wallpaper','video-breach':'Data Breach — live wallpaper','video-breach60':'Data Breach 60fps — live wallpaper'};
-const BG_ORDER=['mountains','valley','aurora','assassin','hacker','anime','skull','mystic','itachi','video-aurora','video-gojo','video-breach','video-breach60'];
+const BG_DEFAULTS={style:'moonlit',emblem:'>_',rain:'medium',videoUrl:''};
+const BG_LABELS={moonlit:'Moonlit Mountains — blossom tree',mountains:'Mountains — lake sunset',valley:'Valley — sunset road',aurora:'Aurora — glass waves',assassin:'Cyber Assassin',hacker:'Faceless Hacker',anime:'Pink-Haired Hacker',skull:'Red Data Skull',mystic:'Mystic Hacker',itachi:'Itachi Wallpaper','video-aurora':'Aurora — live wallpaper','video-custom':'Custom Video URL','video-gojo':'Gojo — live wallpaper','video-breach':'Data Breach — live wallpaper','video-breach60':'Data Breach 60fps — live wallpaper'};
+const BG_ORDER=['moonlit','mountains','valley','aurora','assassin','hacker','anime','skull','mystic','itachi','video-aurora','video-gojo','video-breach','video-breach60'];
 const VIDEO_PRESETS={'video-gojo':{src:'assets/bg-video-gojo.webm',src720:'assets/bg-video-gojo-720p.webm',poster:'assets/bg-video-gojo.jpg'},'video-breach':{src:'assets/bg-video-breach.webm',src720:'assets/bg-video-breach-720p.webm',poster:'assets/bg-video-breach.jpg'},'video-breach60':{src:'assets/bg-video-breach60.webm',src720:'assets/bg-video-breach60-720p.webm',poster:'assets/bg-video-breach60.jpg'}};
 function isVideoBg(s){ return s==='video-custom' || !!VIDEO_PRESETS[s]; }
 function useLowResVideo(){ try{ if(typeof window==='undefined' || !window.matchMedia) return false; return window.matchMedia('(pointer: coarse)').matches || window.innerWidth<=1199; }catch(e){ return false; } }
@@ -442,7 +442,7 @@ function bgRainOn(){ return bgSettings.style==='matrix'; }
 function bgAuroraOn(){ return bgSettings.style==='video-aurora'; }
 function bgNodesOn(){ return bgSettings.style==='matrix'||bgSettings.style==='network'; }
 function bgRebuildDrops(){ const c=document.getElementById('bg-canvas'); const f=BG_RAIN[bgSettings.rain]||BG_RAIN.medium; const base=Math.min(56,Math.max(24,Math.floor(c.width/28))); const n=bgRainOn()?Math.round(base*f.count):0; bgDrops=Array.from({length:n},()=>({x:Math.random()*c.width,y:Math.random()*c.height,sp:(.35+Math.random()*.7)*f.speed,ch:BG_CHARS[Math.floor(Math.random()*BG_CHARS.length)]})); }
-function bgImageUrlFor(s){ return s==='itachi' ? 'assets/itachi.jpg' : (['mountains','valley','aurora','assassin','hacker','anime','skull','mystic'].includes(s) ? 'assets/bg-'+s+'.jpg' : ''); }
+function bgImageUrlFor(s){ return s==='itachi' ? 'assets/itachi.jpg' : (['moonlit','mountains','valley','aurora','assassin','hacker','anime','skull','mystic'].includes(s) ? 'assets/bg-'+s+'.jpg' : ''); }
 let wallpaperSeq=0;
 function setWallpaper(style){ const url=(style==='video-aurora') ? 'assets/bg-aurora.jpg' : (isVideoBg(style) ? videoPosterFor(style) : bgImageUrlFor(style)); if(!url || style==='video-custom'){ bgSettings.style=style; saveBgSettings(); applyBackground(); return; } const my=++wallpaperSeq; const img=new Image(); let done=false; const go=()=>{ if(done||my!==wallpaperSeq) return; done=true; bgSettings.style=style; saveBgSettings(); applyBackground(); }; img.onload=go; img.onerror=go; img.src=url; setTimeout(go,1500); }
 function applyBackground(){
@@ -718,7 +718,6 @@ function renderSideDock(){
     b.addEventListener('click',()=>{ dock.querySelectorAll('.sd-item').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); openDesktopItem(path); });
     b.addEventListener('contextmenu',e=>{ e.preventDefault(); e.stopPropagation(); openIconMenu(path, e.clientX, e.clientY); });
   });
-  if(window._edgeSize) window._edgeSize(); /* Repair 48: the dock panel's height may have changed with its items — re-size the short opener strip */
   const sd=document.getElementById('side-dock');
   if(sd && !sd._wired){
     sd._wired=true;
@@ -727,43 +726,42 @@ function renderSideDock(){
        focus, an open icon menu and an active rename all count as "busy", so the
        dock never closes under the user's hands (Repairs 11f-11h). */
     let dockPinned=false, dockCloseT=null;
-    /* Repair 47: the dock opener is a thin 8px sliver peeking from the left
-       edge (from the user's peeking-dock demo) - the old liquid edge bump
-       (spring physics, 44-segment cosine polyline) is gone. No glow, no
-       grip line, no drag. Hover (or tap / Enter / Space) opens the dock,
+    /* Repair 52: the dock opener is the CURVED bump again (Repair 34 shape,
+       from the user's Sidebar Dock demo) — a static cubic-bezier protrusion
+       on the left edge, 28px deep, ~228px tall, centred vertically, filled
+       translucent black like the File Explorer window, with a cyan chevron
+       at its tip. No gradient, no glow, no spring physics, no drag, no
+       per-frame work: the path is drawn once at wiring and again only on
+       viewport resize. Hover (or tap / Enter / Space) opens the dock,
        exactly like before. It hides when the dock is open or when a window
-       overlaps its strip.
-       Repair 48: the sliver is SHORT now — about the opened dock panel's
-       height minus 24px (edgeSize, fallback 60vh), black translucent like
-       the File Explorer window, with a cyan chevron in its centre. */
+       overlaps its strip. */
+    const EDGE_D=28; /* Repair 52: the curved bump's depth in px (Repair 34 EDGE_REST) */
     const edgeEl=document.getElementById('sd-edge'),
           edgeHit=document.getElementById('sd-edge-hit');
     let edgeDockOpen=false, edgeOverlap=false;
     function edgeHide(v){ if(edgeEl) edgeEl.style.opacity=v?'0':'1'; if(edgeHit){ edgeHit.style.pointerEvents=v?'none':''; edgeHit.setAttribute('aria-expanded', v?'true':'false'); } }
-    /* Repair 48: size the SHORT opener strip from the opened dock panel's
-       rendered height minus 24px (fallback 60vh when the panel has no
-       height yet). The strip stays vertically centred (CSS top:50% +
-       translateY(-50%)); the hit area follows the same short height.
-       Only writes when the value changes, so resize drags cost nothing. */
-    function edgeSize(){
-      const panel=document.getElementById('side-dock-panel');
-      let h=panel?panel.offsetHeight:0;
-      if(!h||h<120) h=Math.round(innerHeight*0.6); else h=Math.max(120, h-24);
-      const px=h+'px';
-      if(edgeEl&&edgeEl.style.height!==px) edgeEl.style.height=px;
-      if(edgeHit&&edgeHit.style.height!==px) edgeHit.style.height=px;
+    /* Repair 52: draw the static curved bump. Same cubic-bezier geometry as
+       Repair 34 (edgeDraw at rest depth): the bump spans the viewport centre ±H where
+       H=100+D*.5, so at D=28 it is 228px tall, centred on the viewport.
+       Runs once at wiring and again only on viewport resize — no loop. */
+    function edgeDraw(){
+      const cy=Math.round(innerHeight/2), H=100+EDGE_D*.5, t=cy-H, b=cy+H;
+      const p='M0 '+t+' C0 '+(t+H*.6)+','+EDGE_D+' '+(cy-H*.5)+','+EDGE_D+' '+cy+' C'+EDGE_D+' '+(cy+H*.5)+',0 '+(b-H*.6)+',0 '+b;
+      const fill=document.getElementById('sd-edge-fill');
+      if(fill) fill.setAttribute('d',p+'Z');
+      const cv=document.getElementById('sd-edge-cv');
+      if(cv) cv.setAttribute('transform','translate('+(EDGE_D*.5+1)+' '+cy+') scale('+(0.9+EDGE_D/110).toFixed(3)+')');
     }
-    /* Repair 41+48: the sliver is only visible on the homescreen and when
-       no app overlaps it. A maximized window covers the whole desktop, so
-       it always overlaps; a floating window only hides the sliver when it
-       actually covers the sliver's left-edge strip (x 0-8, the SHORT
-       strip's vertical extent — read from the sized element, fallback
-       60vh; edgeSize sizes it at wiring + on resize). */
+    /* Repair 41+52: the bump is only visible on the homescreen and when no
+       app overlaps it. A maximized window covers the whole desktop, so it
+       always overlaps; a floating window only hides the bump when it
+       actually covers the bump's curved strip (x 0-28, y centred on the
+       viewport ±114px — the static curve's extent; edgeDraw re-draws it
+       at wiring + on resize). */
     function edgeOverlapSync(){
       let hit=false;
-      const bx1=8;
-      const sh=(typeof edgeEl!=='undefined'&&edgeEl)?edgeEl.offsetHeight:Math.round(innerHeight*0.6);
-      const by0=Math.max(0,(innerHeight-sh)/2), by1=by0+sh;
+      const bx1=EDGE_D;
+      const by0=Math.max(0,(innerHeight/2)-(100+EDGE_D*.5)), by1=(innerHeight/2)+(100+EDGE_D*.5);
       for(const id in windows){
         const w=windows[id];
         if(!w || w.style.display==='none' || w.classList.contains('closing')) continue;
@@ -774,12 +772,11 @@ function renderSideDock(){
     }
     function edgeSync(){ edgeHide(edgeDockOpen || edgeOverlap); }
     window._edgeOverlapSync=edgeOverlapSync;
-    window._edgeSize=edgeSize;
     const dockBusy=()=>dockPinned || document.activeElement===document.getElementById('sd-search') || (iconMenuEl() && iconMenuEl().classList.contains('open')) || !!document.querySelector('.dicon-rename');
     const dockSetOpen=open=>{
       const was=sd.classList.contains('open');
       sd.classList.toggle('open', open);
-      edgeDockOpen=open; edgeSync(); /* Repair 34+41+47: the sliver hides when the dock is open OR an app overlaps it */
+      edgeDockOpen=open; edgeSync(); /* Repair 34+41+52: the bump hides when the dock is open OR an app overlaps it */
       if(!open) dock.querySelectorAll('.sd-ico').forEach(x=>x.style.transform='');
       if(open && !was){ const list=document.getElementById('side-dock-items'); if(list){ list.classList.add('enter'); setTimeout(()=>list.classList.remove('enter'), 900); } }
     };
@@ -793,8 +790,8 @@ function renderSideDock(){
     sd.addEventListener('click',e=>{ if(!e.target.closest('.sd-item')&&!e.target.closest('#sd-search')&&!e.target.closest('.sd-head')) dockSetOpen(!sd.classList.contains('open')); }); /* Repair 11h: clicking the search box (or header) must not toggle the dock shut — the user clicks the search to type, and the menu stays open while they do; the pin button in the header has its own pin action (Repair 34) */
     const pinBtn=document.getElementById('sd-pin'); /* Repair 34: the pin moved from the old handle into the panel header, so it is reachable while the dock is open (the sliver hides when open). */
     if(pinBtn) pinBtn.addEventListener('click',e=>{ e.stopPropagation(); dockPinned=!dockPinned; sd.classList.toggle('pinned', dockPinned); pinBtn.setAttribute('aria-label', dockPinned?'Unpin sidebar':'Keep sidebar open'); pinBtn.setAttribute('aria-pressed', dockPinned?'true':'false'); if(dockPinned) dockOpenNow(); else if(!sd.matches(':hover')) dockScheduleClose(); });
-    if(edgeHit){ /* Repair 47: the sliver is the opener - hover opens the dock
-       (its hit area sits above the dock's hover strip), a click or
+    if(edgeHit){ /* Repair 52: the bump is the opener - hover opens the dock
+       (its hit area sits over the bump), a click or
        Enter/Space opens it too. No drag, no glow. */
       edgeHit.addEventListener('pointerenter',()=>{ dockOpenNow(); });
       edgeHit.addEventListener('click',()=>{ dockOpenNow(); });
@@ -803,8 +800,8 @@ function renderSideDock(){
     /* Repair 37: on touch there is no hover-leave, so the dock stays open until the user taps anywhere outside it (or the bump). Escape closes it too. The pin, an open icon menu, an active rename and a focused search all count as busy and keep it open. */
     document.addEventListener('pointerdown',e=>{ if(!sd.classList.contains('open')) return; if(sd.contains(e.target)||(edgeHit&&edgeHit.contains(e.target))) return; if(!dockBusy()) dockSetOpen(false); });
     document.addEventListener('keydown',e=>{ if(e.key!=='Escape'||!sd.classList.contains('open')) return; if(e.target&&e.target.id==='sd-search') return; if(!dockBusy()) dockSetOpen(false); });
-    addEventListener('resize',()=>{ edgeSize(); edgeOverlapSync(); });
-    edgeSize();
+    addEventListener('resize',()=>{ edgeDraw(); edgeOverlapSync(); });
+    edgeDraw();
     edgeOverlapSync();
     const panel=document.getElementById('side-dock-panel');
     const coarsePointer=window.matchMedia('(pointer: coarse)').matches; /* Repair 16: on touch devices there is no hover, so the dock's hover-only effects (cursor spotlight, icon magnification) only cost frames — skip them entirely. The dock still opens on tap and rows still open on tap. */
@@ -3059,7 +3056,7 @@ function browserHomeHTML(){
     +'<div class="br-search"><input id="br-home-q" placeholder="Search the web or type a URL..." aria-label="Search the web or type a URL"></div></div>'
     +'<div class="br-tiles">'+tiles+'</div>'
     +'<div class="br-feeds"><h3>Feeds &amp; Highlights</h3>'
-    +'<div class="br-feed"><b>Latest deploy — Repair 50 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47607503952 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47607503952">Open run</button></div>'
+    +'<div class="br-feed"><b>Latest deploy — Repair 51 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47622979263 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47622979263">Open run</button></div>'
     +newest.map(p=>'<div class="br-feed"><b>Newest project: '+esc(p.name)+'</b><span>'+esc(p.tagline||'')+'</span>'+(p.githubUrl?'<button class="btn small ghost" data-bm="'+esc(p.githubUrl)+'">Open repo</button>':'<span class="muted">Private repo — no public link</span>')+'</div>').join('')
     +'<div class="br-feed"><b>Open source</b><span>'+(os.opened||0)+' PRs opened · '+(os.merged||0)+' merged · goal '+(os.goalMerged||100)+' merged</span><button class="btn small ghost" data-br-app="opensource">Open PR board</button></div>'
     +'</div><p class="muted">Local demo browser — pages open in a sandboxed frame. Sites that block embedding are auto-proxied through the Ciago proxy.</p>'
@@ -3755,8 +3752,8 @@ function phGitHTML(){
 function phCicdHTML(){
   return '<h2 class="ph-title">CI/CD Actions</h2><p class="muted">The real deploy pipeline that ships this site — nothing here is simulated.</p>'
     +'<div class="ph-card"><b>Deploy Ciago OS to Cloudflare Workers</b><p>GitHub Actions · AnujTiwari-SRE/my-portfolio</p>'
-    +'<p>Last known deploy: <b>Repair 50</b> · run <b>47607503952</b> · <b>success</b></p>'
-    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47607503952">Open run 47607503952 in the Browser</button></p></div>';
+    +'<p>Last known deploy: <b>Repair 51</b> · run <b>47622979263</b> · <b>success</b></p>'
+    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47622979263">Open run 47622979263 in the Browser</button></p></div>';
 }
 /* Pure render of the whole hub body for a given state — openProjectHub wires
    events around it, and the Node runtime check calls it directly. */
@@ -4040,7 +4037,7 @@ function openSettings(){ const win=openWindow('settings','Settings',
   +'<section data-sec="personal"><h2>Personalization</h2><p class="muted">Theme and background. Saved in this browser, applied on your next visit.</p>'
   +'<label>'+icon('contrast')+' Theme</label><select id="set-theme"><option value="aero">Aero Glass (default)</option><option value="fedora">Fedora Dark</option><option value="parrot">Parrot Green</option><option value="matrix">Matrix</option><option value="amber">Amber Terminal</option><option value="macos">macOS (optional)</option></select>'
   +'<h3>Background</h3>'
-  +'<label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="mountains">Mountains — lake sunset (default)</option><option value="valley">Valley — sunset road</option><option value="aurora">Aurora — glass waves</option><option value="assassin">Cyber Assassin</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-aurora">Aurora — live wallpaper</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-breach60">Data Breach 60fps — live wallpaper</option><option value="video-custom">Custom video URL…</option></select>'
+  +'<label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="moonlit">Moonlit Mountains — blossom tree (default)</option><option value="mountains">Mountains — lake sunset</option><option value="valley">Valley — sunset road</option><option value="aurora">Aurora — glass waves</option><option value="assassin">Cyber Assassin</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-aurora">Aurora — live wallpaper</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-breach60">Data Breach 60fps — live wallpaper</option><option value="video-custom">Custom video URL…</option></select>'
   +'<label id="set-bg-url-row" style="display:none">Video URL <input id="set-bg-url" type="url" placeholder="https://…/loop.mp4 or .webm" style="width:100%"></label>'
   +'<label>'+icon('grid')+' <input type="checkbox" id="set-scan" style="width:auto"> Scanlines + glow</label></section>'
   +'<section data-sec="system" hidden><h2>System</h2><p class="muted">Desktop behaviour.</p>'

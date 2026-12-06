@@ -206,21 +206,23 @@ ok(!svg.includes('users') && !svg.includes('orders') && !svg.includes('transacti
 const svg2 = dbPlanSVG(dbExplainInfo('SELECT * FROM skills'));
 ok(svg2.includes('FROM skills') && !svg2.includes('WHERE') && !svg2.includes('LIMIT'), 'a query with no WHERE/LIMIT has only the FROM child');
 
-/* ============================================================ 6. the 8px sliver opener */
-ok(html.includes('<div id="sd-edge" aria-hidden="true"><svg class="sd-edge-chev"'), 'the opener is a div holding the centred chevron svg');
-ok(!html.includes('<svg id="sd-edge"') && !html.includes('sdEdgeGrad') && !html.includes('sd-edge-cv'), 'no svg bump, no gradient def, no chevron id in the markup');
-ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px'), 'the sliver is 8px wide, short strip');
-ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:60vh;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:39;background:rgba(35,38,51,.78)'), 'the sliver is a short strip in the File Explorer background, chevron centred by flex');
-ok(!css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'no glow on the sliver');
+/* ============================================================ 6. the curved bump opener (Repair 52) */
+ok(html.includes('<svg id="sd-edge" aria-hidden="true"><path id="sd-edge-fill"'), 'the opener is an svg bump with a fill path');
+ok(html.includes('fill="rgba(35,38,51,.78)"'), 'the bump fill is the File Explorer black-translucent value');
+ok(!html.includes('id="sdEdgeGrad"') && !html.includes('id="sd-edge-line"'), 'no gradient def, no gradient line');
+ok(html.includes('class="sd-edge-chev"') && html.includes('stroke="#22d3ee"'), 'the cyan chevron sits at the bump tip');
+ok(css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%;pointer-events:none;overflow:visible;z-index:39'), 'the bump container is a full-height svg, no background, no flex');
+ok(!css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'no glow on the bump');
 ok(!html.includes('sd-grip') && !css.includes('sd-grip') && !js.includes('sd-grip'), 'no grip element anywhere');
-ok(!js.includes('const EDGE_REST=32') && !js.includes('function edgeDraw()') && !js.includes('edgeDrag'), 'no spring physics and no drag in the JS');
-ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}'), 'the sliver hides when the dock is open');
-/* the overlap sync still works, with the new strip geometry (x 0-8, y centred
-   on the sized strip height, fallback 60vh when no sized element exists) */
+ok(!js.includes('const EDGE_REST=32') && !js.includes('function edgeTick(t)') && !js.includes('function edgeKick()') && !js.includes('edgeDrag') && !js.includes('function edgeSize(){'), 'no spring physics, no drag, no edgeSize — nothing per-frame');
+ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}'), 'the bump hides when the dock is open');
+/* the overlap sync still works, with the curve geometry (x 0-28, y viewport
+   centre +-114px — at innerHeight 800: y 286..514). The extracted function
+   closes over EDGE_D in the real code, so the harness defines it. */
 global.innerHeight = 800;
+const EDGE_D = 28;
 windows = {};
 let edgeOverlap = false;
-let edgeEl = null; // (Repair 48: the sized strip element — null falls back to 60vh)
 let edgeHidden = false;
 function edgeHide(v) { edgeHidden = v; }
 function edgeSync() { edgeHide(edgeOverlap); } // dock closed in this harness
@@ -229,34 +231,27 @@ const fnEnd = js.indexOf('    function edgeSync()', fnStart);
 eval(js.slice(fnStart, fnEnd).trim()); // defines edgeOverlapSync in this scope
 const runSync = () => { edgeOverlapSync(); return edgeOverlap; };
 const rect = (l, t, r, b) => ({ getBoundingClientRect: () => ({ left: l, top: t, right: r, bottom: b }), style: { display: 'flex' }, classList: { contains: () => false } });
-ok(runSync() === false, 'homescreen (no windows): sliver visible');
+ok(runSync() === false, 'homescreen (no windows): bump visible');
 windows = { files: rect(0, 0, 1920, 800) };
-ok(runSync() === true, 'maximized window (full desktop): sliver hidden');
+ok(runSync() === true, 'maximized window (full desktop): bump hidden');
 edgeOverlap = false;
-windows = { notes: rect(8, 0, 900, 800) };
-ok(runSync() === false, 'window starting exactly at x=8 (just right of the strip): sliver visible');
+windows = { notes: rect(28, 0, 900, 800) };
+ok(runSync() === false, 'window starting exactly at x=28 (just right of the curve): bump visible');
 edgeOverlap = false;
-windows = { notes: rect(0, 0, 800, 16) };
-ok(runSync() === false, 'window ending at y=16, above the short strip (starts y=160): sliver visible');
+windows = { notes: rect(0, 0, 800, 286) };
+ok(runSync() === false, 'window ending exactly at the curve top (y=286): bump visible');
 edgeOverlap = false;
-windows = { files: rect(0, 0, 800, 250) };
-ok(runSync() === true, 'window covering the left edge down to y=250: sliver hidden (the strip spans y 160..640)');
+windows = { notes: rect(0, 0, 800, 287) };
+ok(runSync() === true, 'window reaching y=287 overlaps the curve: bump hidden');
+edgeOverlap = false;
+windows = { files: rect(0, 0, 800, 514) };
+ok(runSync() === true, 'window covering the left edge down to y=514 (curve bottom): bump hidden');
+edgeOverlap = false;
+windows = { notes: rect(0, 0, 800, 200) };
+ok(runSync() === false, 'window ending at y=200, above the curve (starts y=286): bump visible');
 edgeOverlap = false;
 const minWin = rect(0, 0, 1920, 800); minWin.style.display = 'none';
 windows = { files: minWin };
-ok(runSync() === false, 'minimized window (display none): sliver visible');
-
-/* Repair 48: with a sized element the geometry follows the real strip height. */
-edgeEl = { offsetHeight: 476 }; // strip 476px (dock panel 500px minus 24px, as edgeSize sets it), y 162..638
-edgeOverlap = false;
-windows = { notes: rect(0, 0, 800, 162) };
-ok(runSync() === false, 'sized strip (panel 500): window ending exactly at the strip top (y=162): sliver visible');
-edgeOverlap = false;
-windows = { notes: rect(0, 0, 800, 200) };
-ok(runSync() === true, 'sized strip (panel 500): window reaching y=200 overlaps the strip: sliver hidden');
-/* (A 0-height element cannot occur: the CSS gives #sd-edge a 60vh floor
-   even before JS runs. The 60vh fallback geometry is proven by the
-   null-element cases above, and the 0-panel fallback by edgeSize in R48.) */
-edgeEl = null;
+ok(runSync() === false, 'minimized window (display none): bump visible');
 
 console.log('\nAll Repair 47 runtime checks passed (' + pass + ' checks).');

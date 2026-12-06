@@ -1,5 +1,6 @@
-/* Runtime check for Repair 48 (short dock opener, wider DB Studio sidebar +
+/* Runtime check for Repair 48 (wider DB Studio sidebar +
    collapsible tree + icon rail, wider Project Hub panel).
+   Repair 52: the opener section now checks the curved bump (edgeDraw).
    Runs the REAL eval'd code from js/app.js against mocks (node, no browser).
    Run: node scripts/check_repair48_runtime.js */
 const fs = require('fs');
@@ -19,48 +20,40 @@ const D = {
 const escStart = js.indexOf('const esc = ') + 'const esc = '.length;
 const esc = eval(js.slice(escStart, js.indexOf('\n', escStart))); // eslint-disable-line no-eval
 
-/* ================= 1. the opener: short strip, File Explorer bg, chevron ================= */
-ok(html.includes('<div id="sd-edge" aria-hidden="true"><svg class="sd-edge-chev"'), 'the opener div holds the centred chevron svg');
-ok(html.includes('stroke="#22d3ee"'), 'the chevron is our cyan');
-ok(css.includes('#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:60vh;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:39;background:rgba(35,38,51,.78)'), 'the strip is 8px wide, short (60vh fallback), flex-centred, File Explorer background');
+/* ================= 1. the opener: curved bump back, File Explorer bg, chevron (Repair 52) ================= */
+ok(html.includes('<svg id="sd-edge" aria-hidden="true"><path id="sd-edge-fill"'), 'the opener is an svg bump with a fill path');
+ok(html.includes('fill="rgba(35,38,51,.78)"'), 'the bump fill is the File Explorer black-translucent value');
+ok(!html.includes('id="sdEdgeGrad"') && !html.includes('id="sd-edge-line"'), 'no gradient def, no gradient line');
+ok(html.includes('class="sd-edge-chev"') && html.includes('stroke="#22d3ee"'), 'the cyan chevron sits at the bump tip');
+ok(css.includes('#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%;pointer-events:none;overflow:visible;z-index:39'), 'the bump container is a full-height svg, no background, no flex');
 ok(!css.includes('linear-gradient(180deg,#22d3ee,#8b5cf6)'), 'the blue gradient is gone from the opener');
-ok(!css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'no glow on the strip');
-ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px;height:60vh'), 'the hit area is the same short height');
-ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}'), 'the strip hides when the dock is open');
-ok(js.includes('function edgeSize(){'), 'edgeSize exists');
-ok(js.includes("window._edgeSize=edgeSize;"), 'edgeSize is exposed for dock re-renders');
-ok(js.includes("addEventListener('resize',()=>{ edgeSize(); edgeOverlapSync(); });"), 'resize re-sizes the strip');
+ok(!css.includes('filter:drop-shadow(0 0 8px rgba(34,211,238,.3))'), 'no glow on the bump');
+ok(css.includes('#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:46px;height:210px'), 'the hit area is 46x210');
+ok(css.includes('#side-dock.open ~ #sd-edge{opacity:0}'), 'the bump hides when the dock is open');
+ok(js.includes('function edgeDraw(){') && js.includes('const EDGE_D=28;'), 'edgeDraw exists and draws the static 28px curve');
+ok(!js.includes('function edgeSize(){') && !js.includes('window._edgeSize'), 'edgeSize is gone — the fixed curve needs no sizing');
+ok(js.includes("addEventListener('resize',()=>{ edgeDraw(); edgeOverlapSync(); });"), 'resize re-draws the static curve');
 
-/* --- edgeSize behaviour: the REAL function, against mocks --- */
+/* --- edgeDraw behaviour: the REAL function, against mocks --- */
 global.innerHeight = 800;
-let mockPanel = { offsetHeight: 500 };
-global.document = { getElementById: (id) => (id === 'side-dock-panel' ? mockPanel : null) };
-let edgeEl = { style: {} };
-let edgeHit = { style: {} };
-const sizeStart = js.indexOf('    function edgeSize(){');
-const sizeEnd = js.indexOf('\n    }', sizeStart) + 6;
-eval(js.slice(sizeStart, sizeEnd).trim()); // defines edgeSize in this scope
-edgeSize();
-ok(edgeEl.style.height === '476px' && edgeHit.style.height === '476px', 'panel 500px -> strip 476px (panel minus 24px)');
-mockPanel = { offsetHeight: 0 };
-edgeSize();
-ok(edgeEl.style.height === '480px', 'panel height 0 -> 60vh fallback (480px at 800px viewport)');
-mockPanel = { offsetHeight: 100 };
-edgeSize();
-ok(edgeEl.style.height === '480px', 'panel height 100 (< 120) -> 60vh fallback');
-mockPanel = { offsetHeight: 1000 };
-edgeSize();
-ok(edgeEl.style.height === '976px', 'panel 1000px -> strip 976px');
-mockPanel = null;
-edgeSize();
-ok(edgeEl.style.height === '480px', 'no panel element at all -> 60vh fallback');
+const EDGE_D = 28; // edgeDraw closes over this in the real code
+const attrs = {};
+function mockPath() { return { setAttribute: (k, v) => { attrs[k] = v; } }; }
+let mockFill = mockPath(), mockCv = mockPath();
+global.document = { getElementById: (id) => (id === 'sd-edge-fill' ? mockFill : id === 'sd-edge-cv' ? mockCv : null) };
+const drawStart = js.indexOf('    function edgeDraw(){');
+const drawEnd = js.indexOf('\n    }', drawStart) + 6;
+eval(js.slice(drawStart, drawEnd).trim()); // defines edgeDraw in this scope
+edgeDraw();
+ok(attrs.d === 'M0 286 C0 354.4,28 343,28 400 C28 457,0 445.6,0 514Z', 'innerHeight 800: the fill path is the Repair 34 bezier bump, y 286..514');
+ok(attrs.transform === 'translate(15 400) scale(1.155)', 'innerHeight 800: the chevron sits at the bump tip (x 15, y 400)');
 global.innerHeight = 600;
-mockPanel = { offsetHeight: 0 };
-edgeSize();
-ok(edgeEl.style.height === '360px', '60vh fallback follows the viewport (600px -> 360px)');
+edgeDraw();
+ok(attrs.d === 'M0 186 C0 254.39999999999998,28 243,28 300 C28 357,0 345.6,0 414Z', 'innerHeight 600: the curve re-centres on the viewport, y 186..414');
+ok(attrs.transform === 'translate(15 300) scale(1.155)', 'innerHeight 600: the chevron follows the centre');
 global.innerHeight = 800;
 
-/* --- edgeOverlapSync behaviour: the REAL function, short-strip geometry --- */
+/* --- edgeOverlapSync behaviour: the REAL function, curve geometry --- */
 let windows = {};
 let edgeOverlap = false;
 let edgeHidden = false;
@@ -71,28 +64,29 @@ const fnEnd = js.indexOf('    function edgeSync()', fnStart);
 eval(js.slice(fnStart, fnEnd).trim()); // defines edgeOverlapSync in this scope
 const runSync = () => { edgeOverlapSync(); return edgeOverlap; };
 const rect = (l, t, r, b) => ({ getBoundingClientRect: () => ({ left: l, top: t, right: r, bottom: b }), style: { display: 'flex' }, classList: { contains: () => false } });
-edgeEl = null; // no sized element -> 60vh fallback, strip y 160..640
 windows = {};
-ok(runSync() === false, 'homescreen (no windows): strip visible');
+ok(runSync() === false, 'homescreen (no windows): bump visible');
 windows = { files: rect(0, 0, 1920, 800) };
-ok(runSync() === true, 'maximized window: strip hidden');
+ok(runSync() === true, 'maximized window: bump hidden');
 edgeOverlap = false;
 windows = { notes: rect(0, 0, 800, 100) };
-ok(runSync() === false, 'window covering only the top (ends y=100, strip starts y=160): strip visible');
+ok(runSync() === false, 'window covering only the top (ends y=100, curve starts y=286): bump visible');
 edgeOverlap = false;
 windows = { notes: rect(0, 300, 800, 500) };
-ok(runSync() === true, 'window covering the strip in the middle: strip hidden');
+ok(runSync() === true, 'window covering the curve in the middle: bump hidden');
 edgeOverlap = false;
-windows = { notes: rect(8, 0, 900, 800) };
-ok(runSync() === false, 'window starting exactly at x=8 (just right of the strip): strip visible');
-edgeEl = { offsetHeight: 476 }; // sized strip 476px (dock panel 500px minus 24px, as edgeSize sets it), y 162..638
+windows = { notes: rect(28, 0, 900, 800) };
+ok(runSync() === false, 'window starting exactly at x=28 (just right of the curve): bump visible');
 edgeOverlap = false;
-windows = { notes: rect(0, 0, 800, 162) };
-ok(runSync() === false, 'sized strip (panel 500): window ending exactly at the strip top (y=162): strip visible');
+windows = { notes: rect(0, 0, 800, 286) };
+ok(runSync() === false, 'window ending exactly at the curve top (y=286): bump visible');
 edgeOverlap = false;
-windows = { notes: rect(0, 0, 800, 200) };
-ok(runSync() === true, 'sized strip (panel 500): window reaching y=200 overlaps the strip: strip hidden');
-edgeEl = null;
+windows = { notes: rect(0, 0, 800, 287) };
+ok(runSync() === true, 'window reaching y=287 overlaps the curve: bump hidden');
+edgeOverlap = false;
+const minWin = rect(0, 0, 1920, 800); minWin.style.display = 'none';
+windows = { files: minWin };
+ok(runSync() === false, 'minimized window (display none): bump visible');
 
 /* ================= 2. the DB Studio tree: nested collapsible groups ================= */
 /* Eval the real DB layer (dbTables..dbTermPush), as the Repair 46 revised

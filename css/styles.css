@@ -22,6 +22,7 @@ body[data-bg="hacker"]{background:#0b0b0e url(/assets/bg-hacker.jpg) center/cove
 body[data-bg="anime"]{background:#0b0b0e url(/assets/bg-anime.jpg) center/cover no-repeat fixed}
 body[data-bg="skull"]{background:#0b0b0e url(/assets/bg-skull.jpg) center/cover no-repeat fixed}
 body[data-bg="mystic"]{background:#0b0b0e url(/assets/bg-mystic.jpg) center/cover no-repeat fixed}
+body[data-bg="moonlit"]{background:#0d1526 url(/assets/bg-moonlit.jpg) center/cover no-repeat fixed}
 body[data-bg="mountains"]{background:#0d1526 url(/assets/bg-mountains.jpg) center/cover no-repeat fixed}
 body[data-bg="valley"]{background:#0d1526 url(/assets/bg-valley.jpg) center/cover no-repeat fixed}
 body[data-bg="aurora"]{background:#0d1526 url(/assets/bg-aurora.jpg) center/cover no-repeat fixed}
@@ -909,12 +910,11 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 /* Repair 47: the dock opener is a thin 8px sliver peeking from the left edge
    (from the user's peeking-dock demo, in our gradient). No glow, no grip line,
    no animation - a static strip; hover opens the dock. */
-#sd-edge{position:fixed;left:0;top:50%;transform:translateY(-50%);width:8px;height:60vh;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:39;background:rgba(35,38,51,.78);border-radius:0 4px 4px 0;transition:opacity .3s}
+#sd-edge{position:fixed;left:0;top:0;width:160px;height:100%;pointer-events:none;overflow:visible;z-index:39;transition:opacity .3s}
 #side-dock.open ~ #sd-edge{opacity:0}
-#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:24px;height:60vh;z-index:41;cursor:pointer}
+#sd-edge-hit{position:fixed;left:0;top:50%;transform:translateY(-50%);width:46px;height:210px;z-index:41;cursor:pointer}
 #side-dock.open ~ #sd-edge-hit{pointer-events:none}
 #sd-edge-hit:focus-visible{outline:2px solid var(--green2);outline-offset:2px}
-.sd-edge-chev{flex:none;width:6px;height:10px}
 /* Repair 34 — pin toggle in the panel header (the old handle's pin moved here, so it is reachable while the dock is open). */
 .sd-pin{flex:none;width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:rgba(255,255,255,.55);cursor:pointer;transition:.2s}
 .sd-pin:hover{color:#22d3ee;background:rgba(34,211,238,.14)}
