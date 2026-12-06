@@ -4291,7 +4291,7 @@ describe('Step 5 — Browser, DB Studio, CoveStack, PDF viewer', () => {
       assert.ok(js.includes(`if(id==='${id}') return open`), `route missing ${id}`);
     }
     assert.ok(js.includes("browser:'search',dbstudio:'chart',projecthub:'hub',pdfviewer:'doc'"), 'the four apps use existing icon glyphs (search/chart/hub/doc) — the hub is a custom inline SVG, not the generic code glyph');
-    assert.ok(js.includes("browser:'icons/ciago-os-logo.png'"), 'the browser icon is the Ciago logo, the same asset as the OS launcher');
+    assert.ok(js.includes("browser:'icons/ciago-browser-icon.svg'"), 'the browser has its own icon since Repair 51 (the Ciago logo stays the OS/launcher icon)');
     assert.ok(js.includes("browser:['#38BDF8','#0369A1']"), 'browser gradient exists');
     assert.ok(js.includes('function openBrowser(') && js.includes('function openDBStudio(') && js.includes('function openCoveStack(') && js.includes('function openPDFViewer('), 'all four open functions exist');
   });
@@ -4819,9 +4819,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47556781612'), 'CI/CD names the real last deploy run (Repair 49)');
+    assert.ok(js.includes('47607503952'), 'CI/CD names the real last deploy run (Repair 50)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47556781612'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47607503952'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -4974,9 +4974,9 @@ describe('Repair 47 — Project Hub terminal, DB Studio sidebar + graph, browser
     assert.ok(js.includes('fwdBtn.disabled=!(t&&t.hi<t.hist.length-1)'), 'Forward disables at the last entry');
   });
 
-  test('7. the browser has the Aero layout (sidebar, tab bar, bookmarks bar, start page) and the Ciago logo icon', () => {
+  test('7. the browser has the Aero layout (sidebar, tab bar, bookmarks bar, start page) and its own Ciago Browser icon', () => {
     assert.ok(js.includes("['Ciago Browser','browser','browser']"), 'the name stays Ciago Browser');
-    assert.ok(js.includes("browser:'icons/ciago-os-logo.png'"), 'the browser icon is the Ciago logo (same asset as the OS launcher)');
+    assert.ok(js.includes("browser:'icons/ciago-browser-icon.svg'"), 'the browser icon is its own blue-C SVG since Repair 51 (the Ciago logo stays the OS/launcher icon)');
     assert.ok(js.includes('id="br-side"') && js.includes('Favorites') && js.includes('Recent History') && js.includes('Bookmark Manager') && js.includes('System Downloads') && js.includes('Secure Hub'), 'the left sidebar has all five sections');
     assert.ok(js.includes('Shield on') && js.includes('No blocked count is kept'), 'Secure Hub shows the real state with no invented blocked count');
     assert.ok(js.includes('id="br-bmarks"'), 'the bookmarks bar exists');
@@ -5090,5 +5090,30 @@ describe('Repair 50 — cross-table column clicks land in the SELECT list + hidd
     assert.ok(css.includes('.db-side #db-hist{flex-shrink:0;max-height:132px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}'), 'the History list hides its scrollbar (Repair 50)');
     assert.ok(css.includes('.db-side #db-hist::-webkit-scrollbar{display:none}'), 'the History list hides its WebKit scrollbar (Repair 50)');
     assert.ok(css.includes('.db-side .db-tree-body{flex:1;min-height:0;overflow-y:auto;'), 'the tree still scrolls vertically — only the bar is hidden (Repair 50)');
+  });
+});
+
+describe('Repair 51 — the 5 new user-supplied app icons (SVG)', () => {
+  const js = read('js/app.js');
+  test('1. APP_ICON_IMG points the 5 apps at their new SVG icons', () => {
+    assert.ok(js.includes("dbstudio:'icons/db-studio-icon.svg'"), 'DB Studio uses the new D-shaped SVG icon (Repair 51)');
+    assert.ok(js.includes("projecthub:'icons/project-hub-icon.svg'"), 'Project Hub uses the new orange hub SVG icon (Repair 51)');
+    assert.ok(js.includes("browser:'icons/ciago-browser-icon.svg'"), 'Ciago Browser uses the new blue-C SVG icon (Repair 51)');
+    assert.ok(js.includes("settings:'icons/ciago-settings-icon.svg'"), 'Settings uses the new gear SVG icon (Repair 51)');
+    assert.ok(js.includes("scheduler:'icons/scheduler-playground-icon.svg'"), 'Scheduler Playground uses the new arcs SVG icon (Repair 51)');
+  });
+  test('2. the 5 SVG files exist under public/icons/ and the browser no longer uses the Ciago logo', () => {
+    assert.ok(exists('public/icons/db-studio-icon.svg'), 'public/icons/db-studio-icon.svg exists (Repair 51)');
+    assert.ok(exists('public/icons/project-hub-icon.svg'), 'public/icons/project-hub-icon.svg exists (Repair 51)');
+    assert.ok(exists('public/icons/ciago-browser-icon.svg'), 'public/icons/ciago-browser-icon.svg exists (Repair 51)');
+    assert.ok(exists('public/icons/ciago-settings-icon.svg'), 'public/icons/ciago-settings-icon.svg exists (Repair 51)');
+    assert.ok(exists('public/icons/scheduler-playground-icon.svg'), 'public/icons/scheduler-playground-icon.svg exists (Repair 51)');
+    assert.ok(read('public/icons/db-studio-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the DB Studio SVG is a 1024 viewBox icon (Repair 51)');
+    assert.ok(!js.includes("browser:'icons/ciago-os-logo.png'"), 'the browser icon is no longer the Ciago logo PNG (Repair 51)');
+    assert.ok(exists('public/icons/ciago-os-logo.png'), 'the Ciago logo file itself still exists — it stays the OS/launcher icon (Repair 51)');
+  });
+  test('3. the old gradient glyphs stay in the code as fallback', () => {
+    assert.ok(js.includes("dbstudio:'chart'") && js.includes("projecthub:'hub'") && js.includes("settings:'gear'") && js.includes("scheduler:'gauge'"), 'AERO_GLYPH still lists the old glyphs as fallback (Repair 51)');
+    assert.ok(js.includes("browser:'search'"), 'the browser glyph fallback is still present (Repair 51)');
   });
 });
