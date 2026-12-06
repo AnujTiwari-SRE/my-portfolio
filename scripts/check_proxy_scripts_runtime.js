@@ -99,13 +99,15 @@ const workerFetch = async (u, opts) => {
       'set-cookie': 'session=abc; Path=/',
     },
   });
-  if (u === 'https://example.com/assets/index-B_uKpE9F.js') return new Response("console.log('bundle');", { status: 200, headers: { 'content-type': 'application/javascript; charset=utf-8' } });
+  if (u === 'https://example.com/assets/index-B_uKpE9F.js') return new Response('import{useStore}from"./useStore-DAs5vFz2.js";import{Link}from"./link-BZDdC2cM.js";import{navigate}from"./navigation-BSA8ZNxj.js";console.log(\'bundle\');const loadAbout=()=>import(\x60./about-D-Tq3Hqx.js\x60);', { status: 200, headers: { 'content-type': 'application/javascript; charset=utf-8' } });
   if (u === 'https://example.com/assets/chunk-1.js') return new Response("export const x = 1;", { status: 200, headers: { 'content-type': 'text/javascript' } });
   /* The ciagotech.com entry's 3 static relative imports (iteration 2) — they
      live next to the entry in /assets/, exactly as on the real site. */
   if (u === 'https://example.com/assets/useStore-DAs5vFz2.js') return new Response("export const useStore = () => ({});", { status: 200, headers: { 'content-type': 'application/javascript' } });
   if (u === 'https://example.com/assets/link-BZDdC2cM.js') return new Response("export const Link = {};", { status: 200, headers: { 'content-type': 'text/javascript' } });
-  if (u === 'https://example.com/assets/navigation-BSA8ZNxj.js') return new Response("export const navigate = () => {};", { status: 200, headers: { 'content-type': 'application/javascript' } });
+  if (u === 'https://example.com/assets/navigation-BSA8ZNxj.js') return new Response('export const navigate = () => {}; import{helper}from"./nested-D123.js";', { status: 200, headers: { 'content-type': 'application/javascript' } });
+  if (u === 'https://example.com/assets/about-D-Tq3Hqx.js') return new Response('export const About = {};', { status: 200, headers: { 'content-type': 'application/javascript' } });
+  if (u === 'https://example.com/assets/nested-D123.js') return new Response('export const helper = 1;', { status: 200, headers: { 'content-type': 'application/javascript' } });
   if (u === 'https://example.com/shared.js') return new Response("export const shared = 1;", { status: 200, headers: { 'content-type': 'application/javascript' } });
   if (u === 'https://example.com/assets/classic.js') return new Response("console.log('classic');", { status: 200, headers: { 'content-type': 'application/x-javascript' } });
   if (u === 'https://example.com/doc.pdf') return new Response('%PDF-1.4', { status: 200, headers: { 'content-type': 'application/pdf' } });
@@ -176,6 +178,41 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(r.status === 200 && r.headers.get('access-control-allow-origin') === '*', 'an application/x-javascript classic script is served with ACAO * too');
   ok(r.headers.get('set-cookie') === null, 'set-cookie is stripped from a proxied script response');
 
+  /* ---------- iteration 3: import/export specifiers inside proxied JS are rewritten ---------- */
+  /* rewriteJsImports directly (unit): minified from"./x.js", side-effect import, dynamic backtick import, ${...} skip, absolute path, bare specifier */
+  const entryBase = new URL('https://example.com/assets/index-B_uKpE9F.js');
+  const rwUnit = rewriteJsImports('import{useStore}from"./useStore-DAs5vFz2.js";import"./side.js";const r=()=>import(\x60./about-D-Tq3Hqx.js\x60);import{x}from"/assets/y.js";import React from"react";const d=()=>import(\x60./x-${n}.js\x60);', entryBase);
+  ok(rwUnit.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2FuseStore-DAs5vFz2.js') !== -1, 'rewriteJsImports rewrites minified from"./x.js" (no space after from)');
+  ok(rwUnit.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fside.js') !== -1, 'rewriteJsImports rewrites a side-effect import "./side.js"');
+  ok(rwUnit.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fabout-D-Tq3Hqx.js') !== -1, 'rewriteJsImports rewrites a dynamic backtick import(`./x.js`)');
+  ok(rwUnit.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fy.js') !== -1, 'rewriteJsImports rewrites a root-absolute import "/assets/y.js" against the upstream origin');
+  ok(rwUnit.indexOf('from"react"') !== -1, 'rewriteJsImports leaves a bare specifier ("react") alone');
+  ok(rwUnit.indexOf('\x60./x-${n}.js\x60') !== -1, 'rewriteJsImports leaves a template-literal specifier with ${...} alone');
+  /* (a) the entry bundle served via /api/proxy has all 3 static imports + the lazy-route import rewritten */
+  r = await handleApiProxy(mkReq('https://example.com/assets/index-B_uKpE9F.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/index-B_uKpE9F.js'));
+  const entryText = await r.text();
+  for (const chunk of ['useStore-DAs5vFz2.js', 'link-BZDdC2cM.js', 'navigation-BSA8ZNxj.js']) {
+    ok(entryText.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2F' + chunk) !== -1, 'the served entry has ./' + chunk + ' rewritten to /api/proxy?url=https://example.com/assets/' + chunk);
+  }
+  ok(entryText.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fabout-D-Tq3Hqx.js') !== -1, 'the served entry has the lazy-route import ./about-D-Tq3Hqx.js rewritten to /api/proxy too');
+  ok(entryText.indexOf('"./') === -1 && entryText.indexOf("'./") === -1 && entryText.indexOf('\x60./') === -1, 'no relative ./ specifier survives in the served entry');
+  ok(entryText.indexOf("console.log('bundle')") !== -1, 'the served entry keeps its own code intact');
+  /* (b) fetching those rewritten URLs returns real JavaScript */
+  for (const chunk of ['useStore-DAs5vFz2.js', 'link-BZDdC2cM.js', 'navigation-BSA8ZNxj.js']) {
+    r = await handleApiProxy(mkReq('https://example.com/assets/' + chunk, OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/' + chunk));
+    ok(r.status === 200 && (r.headers.get('content-type') || '').indexOf('javascript') !== -1 && r.headers.get('access-control-allow-origin') === '*', 'fetching the rewritten URL for ./' + chunk + ' returns real JavaScript with ACAO *');
+  }
+  r = await handleApiProxy(mkReq('https://example.com/assets/useStore-DAs5vFz2.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/useStore-DAs5vFz2.js'));
+  ok((await r.text()).indexOf('useStore') !== -1, 'the fetched useStore chunk body is the real chunk, not HTML');
+  r = await handleApiProxy(mkReq('https://example.com/assets/about-D-Tq3Hqx.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/about-D-Tq3Hqx.js'));
+  ok(r.status === 200 && (await r.text()).indexOf('About') !== -1, 'the rewritten lazy-route chunk loads as real JavaScript too');
+  /* (c) a chunk's own relative imports are rewritten when the chunk is served (nested imports) */
+  r = await handleApiProxy(mkReq('https://example.com/assets/navigation-BSA8ZNxj.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/navigation-BSA8ZNxj.js'));
+  const navText = await r.text();
+  ok(navText.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fnested-D123.js') !== -1, 'the served navigation chunk has ./nested-D123.js rewritten to /api/proxy (resolved against the chunk URL)');
+  r = await handleApiProxy(mkReq('https://example.com/assets/nested-D123.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/nested-D123.js'));
+  ok(r.status === 200 && (await r.text()).indexOf('helper') !== -1, 'the nested chunk loads as real JavaScript through its rewritten URL');
+
   /* ---------- /api/proxy: rate-limit buckets ---------- */
   rateCalls.length = 0;
   await handleApiProxy(mkReq('https://example.com/', OWN), {}, mkUrl('https://example.com/'));
@@ -220,6 +257,25 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   rateCalls.length = 0;
   await handleProxySubresource(mkSubReq('/api/useStore-DAs5vFz2.js', ENTRY_REF, { 'sec-fetch-dest': 'script' }), {}, mkSubUrl('/api/useStore-DAs5vFz2.js'));
   ok(rateCalls.length === 1 && rateCalls[0].route === 'apiproxy-js' && rateCalls[0].max === 60, 'a chunk import uses the apiproxy-js bucket at 60/min');
+
+  /* ---------- iteration 3: a .js KV miss is a 404, not the SPA fallback ---------- */
+  /* Eval the real default fetch handler (the KV-miss branch) with a mocked KV. */
+  const fetchSrc = wk.slice(wk.indexOf('export default {')).replace('export default {', 'globalThis.__workerDefault = {');
+  eval(fetchSrc);
+  const mockEnv = { ASSETS: { get: async (key) => { if (key === 'js/app.js') return "console.log('app');"; if (key === 'index.html') return '<!doctype html><html><head></head><body>SPA</body></html>'; return null; } } };
+  const mkFetchReq = (path, referer) => { const h = new Headers(); if (referer) h.set('referer', referer); h.set('sec-fetch-dest', 'script'); return { method: 'GET', headers: h, url: 'https://ciago-os.anuj-7af.workers.dev' + path }; };
+  r = await globalThis.__workerDefault.fetch(mkFetchReq('/api/useStore-DAs5vFz2.js', null), mockEnv, {});
+  ok(r.status === 404, 'a .js path with no proxy Referer returns 404 (not the SPA fallback)');
+  ok((r.headers.get('content-type') || '').indexOf('text/html') === -1, 'the 404 is not HTML');
+  ok((await r.text()).indexOf('SPA') === -1, 'the 404 body is not the SPA fallback page');
+  r = await globalThis.__workerDefault.fetch(mkFetchReq('/api/chunk.mjs', null), mockEnv, {});
+  ok(r.status === 404, 'a .mjs path with no proxy Referer returns 404 too');
+  r = await globalThis.__workerDefault.fetch(mkFetchReq('/api/useStore-DAs5vFz2.js', ENTRY_REF), mockEnv, {});
+  ok(r.status === 200 && (await r.text()).indexOf('useStore') !== -1, 'the same .js path WITH a proxy Referer still proxies the real chunk (Referer fallback kept)');
+  r = await globalThis.__workerDefault.fetch(mkFetchReq('/some-page', null), mockEnv, {});
+  ok(r.status === 200 && (await r.text()).indexOf('SPA') !== -1, 'a non-.js path still gets the SPA fallback');
+  r = await globalThis.__workerDefault.fetch(mkFetchReq('/js/app.js', null), mockEnv, {});
+  ok(r.status === 200 && (await r.text()).indexOf("console.log('app')") !== -1, 'a real KV asset (/js/app.js) still serves from KV');
 
   /* ---------- /api/proxy: non-HTML, non-JS still 415s ---------- */
   r = await handleApiProxy(mkReq('https://example.com/doc.pdf', OWN), {}, mkUrl('https://example.com/doc.pdf'));

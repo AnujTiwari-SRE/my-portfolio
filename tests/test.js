@@ -4841,9 +4841,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47656839240'), 'CI/CD names the real last deploy run (Browser fix)');
+    assert.ok(js.includes('47658911227'), 'CI/CD names the real last deploy run (Browser fix 2)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47656839240'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47658911227'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5204,6 +5204,14 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
     assert.ok(wk.includes("const proxyUrl=new URL('/api/proxy?url='+encodeURIComponent(target.toString()), url.origin);"), 'the subresource is served by the same /api/proxy machinery');
     assert.ok(wk.includes("if(refUrl.pathname!=='/api/proxy') return null;"), 'only a Referer that is our own proxy URL is proxied');
   });
+  test('8. iteration 3: relative import/export specifiers inside proxied JavaScript are rewritten to /api/proxy, and a .js KV miss is a 404 not the SPA fallback', () => {
+    assert.ok(wk.includes('function rewriteJsImports(js, baseUrl)'), 'rewriteJsImports exists');
+    assert.ok(wk.includes('const rewritten=rewriteJsImports(jsText, cur);'), 'proxied JavaScript is rewritten against the upstream module URL before serving');
+    assert.ok(wk.includes("if(spec.indexOf('${')!==-1) return null;"), 'specifiers with ${...} substitutions are left alone (computed at runtime)');
+    assert.ok(wk.includes("out=out.replace(/(\\bfrom\\s*)(['\"])((?:\\.{1,2}\\/|\\/)[^'\"]+)\\2/g, sub);"), 'static from-imports are rewritten (minified from"./x.js" has no space)');
+    assert.ok(wk.includes("out=out.replace(/(\\bimport\\s*\\(\\s*)(['\"`])((?:\\.{1,2}\\/|\\/)[^'\"`]+)\\2(\\s*\\))/g, sub);"), 'dynamic imports are rewritten, including backtick template literals');
+    assert.ok(wk.includes('if (path.endsWith(".js") || path.endsWith(".mjs")) return new Response("not found", { status: 404'), 'a .js/.mjs KV miss returns 404, not the SPA fallback');
+  });
 });
 
 describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener back + new Music icon', () => {
@@ -5243,10 +5251,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Browser fix', () => {
-    assert.ok(js.includes('47656839240'), 'Feeds + CI/CD name the About icon deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix is live'), 'the Feeds card names Browser fix');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix</b>'), 'the Project Hub CI/CD tab names Browser fix');
+  test('4. the deploy labels name Browser fix 2', () => {
+    assert.ok(js.includes('47658911227'), 'Feeds + CI/CD name the Browser fix 2 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 2 is live'), 'the Feeds card names Browser fix 2');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 2</b>'), 'the Project Hub CI/CD tab names Browser fix 2');
   });
 });
 
@@ -5316,9 +5324,9 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Browser fix', () => {
-    assert.ok(js.includes('47656839240'), 'Feeds + CI/CD name the About icon deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix is live'), 'the Feeds card names Browser fix');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix</b>'), 'the Project Hub CI/CD tab names Browser fix');
+  test('7. the deploy labels name Browser fix 2', () => {
+    assert.ok(js.includes('47658911227'), 'Feeds + CI/CD name the Browser fix 2 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 2 is live'), 'the Feeds card names Browser fix 2');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 2</b>'), 'the Project Hub CI/CD tab names Browser fix 2');
   });
 });

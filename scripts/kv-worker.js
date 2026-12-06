@@ -691,6 +691,45 @@ async function handleProxy(req, env, url) {
    module preloads are rewritten to stay inside /api/proxy. GET only;
    text/html and JavaScript are proxied (module scripts need CORS — see
    the script branch below). */
+/* Browser button fix, iteration 3: rewrite module import/export
+   specifiers inside proxied JavaScript. A proxied module's relative
+   imports resolve against the MODULE's proxy URL, so they arrive at the
+   worker as /api/<chunk>.js with the DOCUMENT's URL as Referer — the
+   Referer-based fallback (iteration 2) resolves those against the
+   document's upstream URL (the site root), but the chunks live next to
+   the entry module in /assets/, so the module loader got HTML and the
+   app never mounted. Rewriting the specifiers to absolute /api/proxy
+   URLs — resolved against the upstream module URL, which is the ?url=
+   parameter (or its redirect target) — is deterministic, needs no
+   Referer, and handles nested imports: each chunk is served through
+   /api/proxy with its own ?url=, so its own relative imports are
+   rewritten too. Also handles Vite's lazy-route dynamic imports, which
+   are static template literals (import(`./route-....js`)). Specifiers
+   with ${...} substitutions are left alone — they are computed at
+   runtime and fall back to the Referer-based subresource handler. */
+function rewriteJsImports(js, baseUrl){
+  const toProxy=(spec)=>{
+    if(spec.indexOf('${')!==-1) return null;
+    let abs;
+    try{
+      abs=spec.startsWith('/') ? new URL(spec, baseUrl.origin).toString() : new URL(spec, baseUrl).toString();
+    }catch(e){ return null; }
+    if(!/^https?:/.test(abs)) return null;
+    return '/api/proxy?url='+encodeURIComponent(abs);
+  };
+  const sub=(m, pre, q, spec, post)=>{
+    const p=toProxy(spec);
+    return p===null ? m : pre+q+p+q+(post||'');
+  };
+  let out=js;
+  /* static import/export: from"./x.js", from './x.js', export * from './x.js' (minified bundles have no space after from) */
+  out=out.replace(/(\bfrom\s*)(['"])((?:\.{1,2}\/|\/)[^'"]+)\2/g, sub);
+  /* side-effect import: import"./x.js", import './x.js' */
+  out=out.replace(/(\bimport\s*)(['"])((?:\.{1,2}\/|\/)[^'"]+)\2/g, sub);
+  /* dynamic import: import('./x.js'), import(`./x.js`) */
+  out=out.replace(/(\bimport\s*\(\s*)(['"`])((?:\.{1,2}\/|\/)[^'"`]+)\2(\s*\))/g, sub);
+  return out;
+}
 function isPrivateIPLiteral(host){
   const h=String(host||'').toLowerCase().replace(/\.$/, '');
   if(!h) return true;
@@ -769,12 +808,18 @@ async function handleApiProxy(req, env, url){
   const isJs=['application/javascript','text/javascript','application/x-javascript','text/ecmascript'].includes(ctBase);
   if(!isHtml&&!isJs) return proxyErrPage('proxy: only text/html and JavaScript are proxied (got '+ctBase+')', pageUrl, 415);
   if(isJs){
+    /* Iteration 3: rewrite the module's relative import/export
+       specifiers to absolute /api/proxy URLs (resolved against the
+       upstream module URL, cur) before serving — otherwise the imports
+       arrive as /api/<chunk>.js and the module loader gets HTML. */
+    const jsText=await r.text();
+    const rewritten=rewriteJsImports(jsText, cur);
     const jsHeaders=new Headers(r.headers);
     ['x-frame-options','content-security-policy','content-security-policy-report-only','cross-origin-opener-policy','cross-origin-embedder-policy','set-cookie'].forEach(h=>jsHeaders.delete(h));
     jsHeaders.set('content-type', ct||'application/javascript');
     jsHeaders.set('cache-control', 'no-store');
     jsHeaders.set('access-control-allow-origin', '*');
-    return new Response(r.body, {status:r.status, headers:jsHeaders});
+    return new Response(rewritten, {status:r.status, headers:jsHeaders});
   }
   /* Strip the framing/CSP response headers (and any upstream cookies) —
      the page is re-served from our own origin, so it must frame. */
@@ -969,6 +1014,13 @@ export default {
         const proxied = await handleProxySubresource(req, env, url);
         if (proxied) return proxied;
       }
+      /* Browser button fix, iteration 3: a .js/.mjs path that is not a
+         KV asset and not a proxied subresource is NOT the SPA fallback —
+         serving index.html for a module request made the loader fail
+         silently (it got HTML where it expected JavaScript). Answer 404
+         instead. The portfolio's own JS is a KV key (/js/app.js), so no
+         real route is affected. */
+      if (path.endsWith(".js") || path.endsWith(".mjs")) return new Response("not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
       val = await env.ASSETS.get("index.html");
       path = "/index.html";
     }
