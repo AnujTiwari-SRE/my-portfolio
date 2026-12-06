@@ -67,6 +67,13 @@ def collect():
     files += sorted("public/fonts/" + p.name for p in (ROOT / "public/fonts").iterdir() if p.is_file())
     icons = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "public/icons").rglob("*") if p.is_file())
     files += icons
+    # Vendored third-party bundles (e.g. CodeMirror 6) — Repair CM6-fix:
+    # collect() is an explicit allowlist, NOT a recursive glob of public/,
+    # so a new directory under public/ is silently never uploaded until it
+    # gets a line here. The 894KB CodeMirror bundle shipped in the CM6 deploy
+    # but never reached KV, and the live site served the SPA fallback instead.
+    vendor = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "public/vendor").rglob("*") if p.is_file())
+    files += vendor
     # De-duplicate while keeping order; drop anything that does not exist.
     seen, out = set(), []
     for f in files:

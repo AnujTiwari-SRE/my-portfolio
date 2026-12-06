@@ -1689,6 +1689,23 @@ describe('KV daily put limit — incremental upload (2026-11-30)', () => {
       { cwd: ROOT }).toString().trim();
     assert.ok(out === 'OK', 'reassembled chunks must equal the real files, got: ' + out);
   });
+  test('the CodeMirror bundle is in the deploy set (CM6-fix, 2026-12-06)', () => {
+    // Regression test: collect() is an explicit allowlist, NOT a recursive
+    // glob of public/ — the 894KB CodeMirror bundle shipped in the CM6
+    // deploy but was never uploaded to KV, so the live site served the SPA
+    // fallback (index.html) for it and the editor could not mount.
+    const { execSync } = require('child_process');
+    const out = execSync(
+      'python3 -c "import sys; sys.path.insert(0, \'scripts\'); ' +
+      'from make_kv_bulk import collect, build_entries; ' +
+      'files = collect(); ' +
+      'keys = [e[\'key\'] for e in build_entries()]; ' +
+      'ok = \'public/vendor/codemirror-6.bundle.js\' in files and ' +
+      'any(k.startswith(\'vendor/codemirror-6.bundle.js:\') for k in keys); ' +
+      'print(\'OK\' if ok else \'MISSING\')"',
+      { cwd: ROOT }).toString().trim();
+    assert.ok(out === 'OK', 'public/vendor/codemirror-6.bundle.js must be collected and chunked, got: ' + out);
+  });
 });
 
 describe('scanlines off by default (user, 2026-11-30)', () => {
