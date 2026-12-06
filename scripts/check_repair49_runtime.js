@@ -61,26 +61,30 @@ box = mkBox('SELECT * FROM projects');
 dbInsertColumn(box, 'projects', 'name');
 ok(box.value === 'SELECT name FROM projects', 'plain SELECT * FROM <table> still works');
 
-/* Fallback: no * and no plain list to extend — insert at the cursor with a
-   space, never glued. */
-box = mkBox('SELECT * FROM experience'); // wrong table for the clicked column
+/* Repair 50: a column of ANOTHER table now takes the star/list path too —
+   the star case is table-agnostic, so clicking skills.name on
+   "SELECT * FROM projects LIMIT 5" replaces the * (it no longer falls
+   through to the raw cursor insert). */
+box = mkBox('SELECT * FROM experience'); // column of another table
 dbInsertColumn(box, 'projects', 'slug');
-ok(box.value === 'SELECT * FROM experience slug', 'column of another table: inserted at the end with a space, not glued');
+ok(box.value === 'SELECT slug FROM experience', 'cross-table column click: the star is replaced, the query FROM table is kept (Repair 50)');
+/* Fallback (Repair 50 — unchanged): no * and no plain list to extend —
+   insert at the cursor with a space, never glued. */
 box = mkBox('SELECT count(*) FROM projects');
 dbInsertColumn(box, 'projects', 'slug');
 ok(box.value === 'SELECT count(*) FROM projects slug', 'non-plain SELECT list: fallback inserts with a space');
 box = mkBox('SELECT name FROM projects LIMIT 5', 7); // cursor mid-query, right after "SELECT "
 dbInsertColumn(box, 'experience', 'period');
-ok(box.value === 'SELECT period name FROM projects LIMIT 5', 'mid-query cursor: space after the inserted column too, so it never glues to the next word');
+ok(box.value === 'SELECT name, period FROM projects LIMIT 5', 'cross-table click on a plain list appends ", period" to the list (Repair 50)');
 box = mkBox('SELECT slug FROM projects', 6); // cursor right after "SELECT" (no trailing space)
 dbInsertColumn(box, 'experience', 'role');
-ok(box.value === 'SELECT role slug FROM projects', 'mid-query cursor after a word: space before and after the inserted column');
+ok(box.value === 'SELECT slug, role FROM projects', 'cross-table click appends to the list regardless of cursor position (Repair 50)');
 box = mkBox('SELECT * FROM experience '); // cursor at the end, after a space
 dbInsertColumn(box, 'projects', 'slug');
-ok(box.value === 'SELECT * FROM experience slug', 'cursor after a space: no extra space added before the column');
+ok(box.value === 'SELECT slug FROM experience ', 'cross-table star click: trailing space kept with the trailing clause (Repair 50)');
 box = mkBox('SELECT * FROM experience', 7); // cursor mid-query, right before the *
 dbInsertColumn(box, 'projects', 'slug');
-ok(box.value === 'SELECT slug * FROM experience', 'cursor right before *: a space is added after the column, so it never glues to the star');
+ok(box.value === 'SELECT slug FROM experience', 'cross-table star click replaces the * wherever the cursor sits (Repair 50)');
 box = mkBox('', 0);
 dbInsertColumn(box, 'projects', 'slug');
 ok(box.value === 'slug', 'empty editor: the column is inserted bare');

@@ -3059,7 +3059,7 @@ function browserHomeHTML(){
     +'<div class="br-search"><input id="br-home-q" placeholder="Search the web or type a URL..." aria-label="Search the web or type a URL"></div></div>'
     +'<div class="br-tiles">'+tiles+'</div>'
     +'<div class="br-feeds"><h3>Feeds &amp; Highlights</h3>'
-    +'<div class="br-feed"><b>Latest deploy — Repair 48 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47552550849 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47552550849">Open run</button></div>'
+    +'<div class="br-feed"><b>Latest deploy — Repair 49 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47556781612 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47556781612">Open run</button></div>'
     +newest.map(p=>'<div class="br-feed"><b>Newest project: '+esc(p.name)+'</b><span>'+esc(p.tagline||'')+'</span>'+(p.githubUrl?'<button class="btn small ghost" data-bm="'+esc(p.githubUrl)+'">Open repo</button>':'<span class="muted">Private repo — no public link</span>')+'</div>').join('')
     +'<div class="br-feed"><b>Open source</b><span>'+(os.opened||0)+' PRs opened · '+(os.merged||0)+' merged · goal '+(os.goalMerged||100)+' merged</span><button class="btn small ghost" data-br-app="opensource">Open PR board</button></div>'
     +'</div><p class="muted">Local demo browser — pages open in a sandboxed frame. Sites that block embedding are auto-proxied through the Ciago proxy.</p>'
@@ -3333,18 +3333,20 @@ function dbPushHistory(sql){
 }
 function dbInsertColumn(box, table, col){
   const q=box.value;
-  /* Repair 49: the old star case only matched when the query ENDED after
-     the table name, so "SELECT * FROM projects LIMIT 5" fell through to the
-     raw cursor insert and glued the column onto "LIMIT 5". The star case
-     now keeps any trailing clause (WHERE / LIMIT / ;) after the table. */
+  /* Repair 50: the star/list cases were table-gated (m[1]===table), so a
+     column of ANOTHER table fell through to the raw cursor insert — the
+     user's screenshot: clicking skills.name on "SELECT * FROM projects
+     LIMIT 5" gave "name SELECT * FROM projects LIMIT 5". Both cases are
+     now table-agnostic: the clicked column always lands in the SELECT
+     list, and the query's own FROM table (and trailing clause) are kept. */
   const m=q.match(/^select\s+\*\s+from\s+([a-z_]+)([\s\S]*)$/i);
-  if(m && m[1].toLowerCase()===table){ box.value='SELECT '+col+' FROM '+table+(m[2]||''); box.focus(); return; }
+  if(m){ box.value='SELECT '+col+' FROM '+m[1]+(m[2]||''); box.focus(); return; }
   const m2=q.match(/^select\s+(.+?)\s+from\s+([a-z_]+)([\s\S]*)$/i);
-  if(m2 && m2[2].toLowerCase()===table){
+  if(m2){
     const list=m2[1].split(',').map(s=>s.trim().toLowerCase());
     if(list.length && list.every(s=>/^[a-z_]+$/.test(s))){
       if(list.includes(col.toLowerCase())){ box.focus(); return; }
-      box.value='SELECT '+m2[1].trim()+', '+col+' FROM '+table+(m2[3]||'');
+      box.value='SELECT '+m2[1].trim()+', '+col+' FROM '+m2[2]+(m2[3]||'');
       box.focus(); return;
     }
   }
@@ -3753,8 +3755,8 @@ function phGitHTML(){
 function phCicdHTML(){
   return '<h2 class="ph-title">CI/CD Actions</h2><p class="muted">The real deploy pipeline that ships this site — nothing here is simulated.</p>'
     +'<div class="ph-card"><b>Deploy Ciago OS to Cloudflare Workers</b><p>GitHub Actions · AnujTiwari-SRE/my-portfolio</p>'
-    +'<p>Last known deploy: <b>Repair 48</b> · run <b>47552550849</b> · <b>success</b></p>'
-    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47552550849">Open run 47552550849 in the Browser</button></p></div>';
+    +'<p>Last known deploy: <b>Repair 49</b> · run <b>47556781612</b> · <b>success</b></p>'
+    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47556781612">Open run 47556781612 in the Browser</button></p></div>';
 }
 /* Pure render of the whole hub body for a given state — openProjectHub wires
    events around it, and the Node runtime check calls it directly. */

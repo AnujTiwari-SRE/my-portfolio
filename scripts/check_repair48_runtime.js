@@ -138,7 +138,7 @@ ok(css.includes('.db-tree.db-filtering .db-group.collapsed>.db-children{display:
 
 /* --- sidebar + rail: source + CSS --- */
 ok(css.includes('.db-side{width:332px;flex-shrink:0;display:flex;flex-direction:row;overflow:hidden;overflow-x:hidden;border-right:1px solid var(--border);background:rgba(35,38,51,.72)}'), 'the sidebar is 332px (the opened dock width), same translucent background');
-ok(css.includes('.db-side .db-tree-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}'), 'the tree body scrolls vertically only');
+ok(css.includes('.db-side .db-tree-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}'), 'the tree body scrolls vertically only, with its scrollbar hidden (Repair 50)');
 ok(css.includes('.db-tree{font-size:13px;overflow-x:hidden}'), 'the tree never scrolls on x');
 ok(css.includes('.db-node{padding:3px 0;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'), 'tree rows stay on one line (no wrapping)');
 ok(js.includes('class="db-rail"') && js.includes("icon('database')") && js.includes("icon('search')") && js.includes("icon('terminal')") && js.includes("icon('branch')") && js.includes("icon('info')") && js.includes("icon('gear')"), 'the icon rail exists with the image icons');

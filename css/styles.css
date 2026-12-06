@@ -1506,8 +1506,10 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .br-greet{font-size:22px}
 }
 /* DB Studio sidebar: the tree scrolls, the footer stays pinned at the bottom */
-.db-side .db-tree-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
-.db-side #db-hist{flex-shrink:0;max-height:132px;overflow-y:auto;overflow-x:hidden}
+.db-side .db-tree-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.db-side .db-tree-body::-webkit-scrollbar{display:none}
+.db-side #db-hist{flex-shrink:0;max-height:132px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.db-side #db-hist::-webkit-scrollbar{display:none}
 .db-side h3{flex-shrink:0}
 .db-side-foot{display:flex;flex-direction:column;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);flex-shrink:0}
 .db-side-icons{display:flex;gap:6px}

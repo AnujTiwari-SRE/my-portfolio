@@ -4819,9 +4819,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47552550849'), 'CI/CD names the real last deploy run (Repair 48)');
+    assert.ok(js.includes('47556781612'), 'CI/CD names the real last deploy run (Repair 49)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47552550849'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47556781612'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5026,7 +5026,7 @@ describe('Repair 48 — short dock opener + wider DB Studio sidebar + wider Proj
   });
   test('2. the DB Studio sidebar is wider, never scrolls on x, has the icon rail and collapsible groups', () => {
     assert.ok(css.includes('.db-side{width:332px;flex-shrink:0;display:flex;flex-direction:row;overflow:hidden;overflow-x:hidden;border-right:1px solid var(--border);background:rgba(35,38,51,.72)}'), 'the sidebar is 332px (the opened dock width), same translucent background');
-    assert.ok(css.includes('.db-side .db-tree-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}'), 'the tree scrolls vertically only');
+    assert.ok(css.includes('.db-side .db-tree-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}'), 'the tree scrolls vertically only, with its scrollbar hidden (Repair 50)');
     assert.ok(css.includes('.db-tree{font-size:13px;overflow-x:hidden}'), 'the tree never scrolls on x');
     assert.ok(js.includes('class="db-rail"') && js.includes("icon('database')") && js.includes("icon('search')") && js.includes("icon('terminal')") && js.includes("icon('branch')") && js.includes("icon('info')") && js.includes("icon('gear')"), 'the icon rail exists with the image icons');
     assert.ok(js.includes('class="db-side-main"'), 'the rail sits beside the sidebar content');
@@ -5049,9 +5049,9 @@ describe('Repair 49 — column clicks no longer glue onto the query + tree-row i
   const css = read('css/styles.css');
   test('1. a column click replaces the star (keeping LIMIT/WHERE), extends a plain list, and never glues', () => {
     assert.ok(js.includes('/^select\\s+\\*\\s+from\\s+([a-z_]+)([\\s\\S]*)$/i'), 'the star case captures the trailing clause after the table name (Repair 49)');
-    assert.ok(js.includes("'SELECT '+col+' FROM '+table+(m[2]||'')"), 'the star is replaced and the trailing clause (LIMIT / WHERE / ;) is kept (Repair 49)');
+    assert.ok(js.includes("'SELECT '+col+' FROM '+m[1]+(m[2]||'')"), "the star is replaced and the query's own FROM table is kept (Repair 50 — table-agnostic)");
     assert.ok(!js.includes('from\\s+([a-z_]+)\\s*;?\\s*$'), 'the old end-anchored star regex is gone — it is what let LIMIT 5 fall through to the raw insert (Repair 49)');
-    assert.ok(js.includes("box.value='SELECT '+m2[1].trim()+', '+col+' FROM '+table+(m2[3]||'');"), 'a later column click appends ", col" to the SELECT list, before FROM (Repair 49)');
+    assert.ok(js.includes("box.value='SELECT '+m2[1].trim()+', '+col+' FROM '+m2[2]+(m2[3]||'');"), 'a later column click appends ", col" to the SELECT list, keeping the query FROM table (Repair 50 — table-agnostic)');
     assert.ok(js.includes("const sepB=(s>0 && !/[\\s,(]/.test(before[s-1])) ? ' ' : '';"), 'the fallback inserts a space before the column when the preceding character is not whitespace, a comma or "(" (Repair 49)');
     assert.ok(js.includes("const sepA=(after && /[A-Za-z0-9_*]/.test(after[0])) ? ' ' : '';"), 'the fallback inserts a space after the column when the following character is a word character or "*", so mid-query inserts never glue either (Repair 49)');
     assert.ok(js.includes('dbInsertColumn(qBox, parts[0], parts[1]); syncEditor();'), 'the column-click handler still re-syncs the highlight and gutter after the insert (Repair 49)');
@@ -5069,5 +5069,26 @@ describe('Repair 49 — column clicks no longer glue onto the query + tree-row i
     assert.ok(colLine && !colLine.includes('icon(') && !colLine.includes('db-ic'), 'column rows render no icon, as in the image (Repair 49)');
     assert.ok(css.includes('.db-ic{flex:none;width:16px;height:16px;') && css.includes('.db-ic-blue{color:#60a5fa}') && css.includes('.db-ic-purple{color:#b46bff}'), 'the icon box and the blue/purple colour classes exist (Repair 49)');
     assert.ok(!js.includes('ciago_local (PostgreSQL') && !js.includes('local_prod'), 'the real connection name, no fictional local_prod (Repair 49)');
+  });
+});
+
+describe('Repair 50 — cross-table column clicks land in the SELECT list + hidden sidebar scrollbars', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  test('1. a column click lands in the SELECT list whichever table it belongs to', () => {
+    assert.ok(js.includes("if(m){ box.value='SELECT '+col+' FROM '+m[1]+(m[2]||'');"), 'the star case replaces the * and keeps the query FROM table (Repair 50)');
+    assert.ok(!js.includes('m[1].toLowerCase()===table'), 'the star-case table-match guard is gone (Repair 50)');
+    assert.ok(js.includes("box.value='SELECT '+m2[1].trim()+', '+col+' FROM '+m2[2]+(m2[3]||'');"), 'a later column click appends ", col" keeping the query FROM table (Repair 50)');
+    assert.ok(!js.includes('m2[2].toLowerCase()===table'), 'the list-case table-match guard is gone (Repair 50)');
+    assert.ok(js.includes("if(list.includes(col.toLowerCase())){ box.focus(); return; }"), 'clicking a column already in the list is still a no-op (Repair 50 — duplicate check kept)');
+    assert.ok(js.includes('dbInsertColumn(qBox, parts[0], parts[1]); syncEditor();'), 'the column-click handler still re-syncs the highlight and gutter after the insert (Repair 50)');
+    assert.ok(js.includes("qBox.value='SELECT * FROM '+x.dataset.dbt;"), 'clicking a table NAME still builds SELECT * FROM <table> (Repair 50 — unchanged)');
+  });
+  test('2. the DB Studio sidebar scrolls with no visible scrollbar', () => {
+    assert.ok(css.includes('.db-side .db-tree-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}'), 'the tree body hides its scrollbar (Repair 50)');
+    assert.ok(css.includes('.db-side .db-tree-body::-webkit-scrollbar{display:none}'), 'the tree body hides its WebKit scrollbar (Repair 50)');
+    assert.ok(css.includes('.db-side #db-hist{flex-shrink:0;max-height:132px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}'), 'the History list hides its scrollbar (Repair 50)');
+    assert.ok(css.includes('.db-side #db-hist::-webkit-scrollbar{display:none}'), 'the History list hides its WebKit scrollbar (Repair 50)');
+    assert.ok(css.includes('.db-side .db-tree-body{flex:1;min-height:0;overflow-y:auto;'), 'the tree still scrolls vertically — only the bar is hidden (Repair 50)');
   });
 });
