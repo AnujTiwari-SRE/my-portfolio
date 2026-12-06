@@ -717,6 +717,7 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(tsrBody.indexOf('history.pushState=function') !== -1 && tsrBody.indexOf('history.replaceState=function') !== -1, 'the served shim wraps history.pushState/replaceState (TanStack createBrowserHistory no-throw)');
   const histBeacons = [];
   const histSandbox = {
+    URL, /* the shim builds __PROXY_LOC__ with new URL() — a real browser has it; the vm context does not unless it is provided */
     window: { addEventListener() {}, location: { href: 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2F' } },
     document: { readyState: 'loading' },
     navigator: { sendBeacon(url, b) { histBeacons.push({ url, body: String(b) }); return true; } },
@@ -728,9 +729,51 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   try { vm.runInContext(shimJs, histSandbox); } catch (e) { histThrew = true; }
   ok(!histThrew, 'the shim does not throw when history.pushState throws (opaque origin)');
   ok(histBeacons.length >= 1 && histBeacons[0].body.indexOf('shim-loaded: ') !== -1, 'the shim still beacons shim-loaded after wrapping a throwing history');
+  /* ---------- iteration 14: virtual location (__PROXY_LOC__) ----------
+     The proxied page location is /api/proxy?url=..., so TanStack Router
+     matched only the root route and hydration did c[1] on a 1-entry branch
+     -> "Invariant failed". The shim publishes the upstream URL as
+     window.__PROXY_LOC__ and rewriteJsImports virtualizes location reads.
+     (No history-state round-trip check here: Step 1 proved the cause is
+     the location pathname, not history.state, so no in-memory state stack
+     was added.) These initial-field checks run BEFORE the pushState('/x')
+     probe below, which itself updates the virtual location. */
+  const vloc = histSandbox.window.__PROXY_LOC__;
+  ok(vloc && vloc.href === 'https://example.com/', 'the shim builds window.__PROXY_LOC__ from the proxy URL ?url= param (href is the upstream URL)');
+  ok(vloc && vloc.pathname === '/' && vloc.search === '' && vloc.hash === '', 'the virtual location carries the upstream pathname/search/hash');
+  ok(vloc && vloc.origin === 'https://example.com' && vloc.protocol === 'https:' && vloc.host === 'example.com' && vloc.hostname === 'example.com' && vloc.port === '', 'the virtual location carries the upstream origin/protocol/host/hostname/port');
+  ok(vloc && typeof vloc.toString === 'function' && vloc.toString() === 'https://example.com/', 'the virtual location stringifies to its href');
+  ok(typeof histSandbox.window.__PROXY_LOC_UPDATE__ === 'function', 'the shim publishes __PROXY_LOC_UPDATE__ for pushState/replaceState');
   let pushThrew = false;
   try { histSandbox.history.pushState({}, '', '/x'); } catch (e) { pushThrew = true; }
   ok(!pushThrew, 'the wrapped history.pushState swallows the SecurityError (no-throw)');
+  ok(histSandbox.window.__PROXY_LOC__.pathname === '/x', 'even the no-throw probe pushState updated the virtual location pathname to /x');
+  histSandbox.history.pushState({}, '', '/product/elitesand?x=1#top');
+  ok(histSandbox.window.__PROXY_LOC__.pathname === '/product/elitesand', 'a pushState updates the virtual location pathname');
+  ok(histSandbox.window.__PROXY_LOC__.search === '?x=1' && histSandbox.window.__PROXY_LOC__.hash === '#top', 'a pushState updates the virtual location search and hash');
+  ok(histSandbox.window.__PROXY_LOC__.href === 'https://example.com/product/elitesand?x=1#top', 'a pushState updates the virtual location href (resolved against the upstream origin)');
+  histSandbox.history.replaceState({}, '', '/developers');
+  ok(histSandbox.window.__PROXY_LOC__.pathname === '/developers', 'a replaceState updates the virtual location pathname too');
+  /* The location rewrite, functionally: the router history factory read. */
+  const beSrc = "c=e?.parseLocation??(()=>U(`${t.location.pathname}${t.location.search}${t.location.hash}`,t.history.state));";
+  const beOut = rewriteJsImports(beSrc, entryBase);
+  ok(beOut.indexOf('(window.__PROXY_LOC__||t.location).pathname') !== -1, 'rewriteJsImports virtualizes t.location.pathname (the createBrowserHistory read that saw /api/proxy)');
+  ok(beOut.indexOf('(window.__PROXY_LOC__||t.location).search') !== -1, 'rewriteJsImports virtualizes t.location.search');
+  ok(beOut.indexOf('(window.__PROXY_LOC__||t.location).hash') !== -1, 'rewriteJsImports virtualizes t.location.hash');
+  ok(beOut.indexOf('t.location.pathname') === -1, 'no raw t.location.pathname survives the rewrite');
+  const locAssign = rewriteJsImports("return i.replace?window.location.replace(t):window.location.href=t,Promise.resolve();", entryBase);
+  ok(locAssign.indexOf('window.location.replace(t)') !== -1, 'a window.location.replace() navigation is NOT rewritten');
+  ok(locAssign.indexOf('window.location.href=t') !== -1, 'a window.location.href assignment is NOT rewritten (navigation must move the real iframe)');
+  const locMisc = rewriteJsImports("if(o)throw window.location.reload(),new Promise(()=>{});var x=t.contentWindow.location.href;var y=document.baseURI||window.location.href;", entryBase);
+  ok(locMisc.indexOf('window.location.reload()') !== -1, 'a window.location.reload() call is NOT rewritten');
+  ok(locMisc.indexOf('t.contentWindow.location.href') !== -1, 'an iframe contentWindow.location read is NOT rewritten (a member-expression object, not the page location)');
+  ok(locMisc.indexOf('(window.__PROXY_LOC__||window.location).href') !== -1, 'a window.location.href read IS virtualized to the upstream URL');
+  const locParse = path.join(os.tmpdir(), 'ciago-loc-iter14-' + process.pid + '.mjs');
+  fs.writeFileSync(locParse, beOut);
+  let locParseOk = true;
+  try { execFileSync(process.execPath, ['--check', locParse], { stdio: 'pipe' }); } catch (e) { locParseOk = false; }
+  fs.unlinkSync(locParse);
+  ok(locParseOk, 'the location-rewritten history factory still parses as an ES module (node --check)');
   /* (h) server-side proxy-err logging: a Referer-gate 403 writes a plog:
      entry with tag proxy-err and reason referer-gate. */
   const errBefore = [...kvStore12.keys()].filter((k) => k.startsWith('plog:')).length;

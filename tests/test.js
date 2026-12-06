@@ -4753,10 +4753,10 @@ describe('Browser fix 8 — Proxy ON routes every external site through the prox
     assert.ok(js.includes('Proxy ON routes sites through the Ciago proxy, Direct never proxies.'), 'the browser note says Proxy ON routes sites');
     assert.ok(!js.includes('auto-proxies blocked sites') && !js.includes('blocked sites auto-proxy') && !js.includes('are auto-proxied'), 'no stale "blocked sites auto-proxy" wording remains');
   });
-  test('the deploy labels name Browser fix 12', () => {
-    assert.ok(js.includes('47690979964'), 'Feeds + CI/CD name the Browser fix 12 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 12 is live'), 'the Feeds card names Browser fix 12');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 12</b>'), 'the Project Hub CI/CD tab names Browser fix 12');
+  test('the deploy labels name Browser fix 13', () => {
+    assert.ok(js.includes('47693451116'), 'Feeds + CI/CD name the Browser fix 13 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 13 is live'), 'the Feeds card names Browser fix 13');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 13</b>'), 'the Project Hub CI/CD tab names Browser fix 13');
     assert.ok(!js.includes('47668482822'), 'the old run number is gone from js/app.js');
   });
 });
@@ -4903,9 +4903,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47690979964'), 'CI/CD names the real last deploy run (Browser fix 12)');
+    assert.ok(js.includes('47693451116'), 'CI/CD names the real last deploy run (Browser fix 13)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47690979964'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47693451116'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5395,8 +5395,8 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
   });
   test('18. iteration 12: PROXY_SHIM wraps history.pushState/replaceState so TanStack Router createBrowserHistory() cannot throw in the opaque-origin iframe', () => {
     const shim = wk.slice(wk.indexOf('const PROXY_SHIM'), wk.indexOf('`;', wk.indexOf('const PROXY_SHIM')));
-    assert.ok(shim.includes("history.pushState=function(){try{return _hp.apply(history,arguments);}catch(e){}};"), 'pushState is wrapped in try/catch (a SecurityError becomes a silent no-op)');
-    assert.ok(shim.includes("history.replaceState=function(){try{return _hr.apply(history,arguments);}catch(e){}};"), 'replaceState is wrapped the same way');
+    assert.ok(shim.includes("history.pushState=function(){try{var _u=arguments[2];if(_u&&window.__PROXY_LOC_UPDATE__)window.__PROXY_LOC_UPDATE__(_u);}catch(e){}try{return _hp.apply(history,arguments);}catch(e){}};"), 'pushState is wrapped in try/catch (a SecurityError becomes a silent no-op) and updates the virtual location from its url argument (iteration 14)');
+    assert.ok(shim.includes("history.replaceState=function(){try{var _u=arguments[2];if(_u&&window.__PROXY_LOC_UPDATE__)window.__PROXY_LOC_UPDATE__(_u);}catch(e){}try{return _hr.apply(history,arguments);}catch(e){}};"), 'replaceState is wrapped the same way');
   });
   test('19. iteration 12: the subresource handler is generalized and the $tsr manifest asset strings are rewritten to absolute signed proxy URLs; every non-200 proxy response is logged server-side', () => {
     assert.ok(wk.includes("if(refUrl.pathname!=='/api/proxy'&&refUrl.pathname!=='/api/os/proxy') return null;"), 'a Referer that is our own proxy URL is proxied — /api/proxy or /api/os/proxy');
@@ -5416,6 +5416,37 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
     assert.ok(!wk.includes('setInnerContent'), 'no setInnerContent call exists (the other script-mutating API that defaults to escaping)');
     assert.ok(wk.includes("t.replace(rw2, {html:true});\n        _tsrBuf='';"), 'the buffer is reset after the last chunk (a second $tsr script cannot inherit the first)');
     assert.ok(wk.includes("if(t.lastInTextNode){\n        const rw2=_tsrBuf.replace"), 'the last chunk always writes the full buffer (a no-rewrite document cannot be truncated by cleared earlier chunks)');
+  });
+  test('21. iteration 14: virtual location — the proxied page location is /api/proxy?url=..., so TanStack Router matched only the root route and hydration did c[1] on a 1-entry branch -> "Invariant failed" (ua(): let g=c[c.length-1].id!==o; if(g){let t=c[1];t||f(),...})', () => {
+    const shim = wk.slice(wk.indexOf('const PROXY_SHIM'), wk.indexOf('`;', wk.indexOf('const PROXY_SHIM')));
+    assert.ok(shim.includes('window.__PROXY_LOC__=_pl;'), 'PROXY_SHIM publishes the virtual location as window.__PROXY_LOC__');
+    assert.ok(shim.includes("new URL(window.location.href).searchParams.get('url')"), 'the virtual location is built from the proxy URL ?url= param (the upstream URL)');
+    assert.ok(shim.includes('pathname:_u.pathname,search:_u.search,hash:_u.hash'), 'the virtual location carries the upstream pathname/search/hash');
+    assert.ok(shim.includes("toString:function(){return this.href;}"), 'the virtual location stringifies to its href');
+    assert.ok(shim.includes('window.__PROXY_LOC_UPDATE__=function(u)'), 'a pushState/replaceState updater is published so client-side navigation keeps the virtual location in step');
+    assert.ok(shim.includes("if(_u&&window.__PROXY_LOC_UPDATE__)window.__PROXY_LOC_UPDATE__(_u);"), 'pushState and replaceState both update the virtual location from their url argument');
+    const rwFn = wk.slice(wk.indexOf('function rewriteJsImports'), wk.indexOf('function isPrivateIPLiteral'));
+    assert.ok(rwFn.includes("(window.__PROXY_LOC__||'+ident+'.location).'+prop"), 'rewriteJsImports rewrites <ident>.location.<url-part> reads to the virtual location (falling back to the real location when the shim did not run)');
+    assert.ok(rwFn.includes("/^\\s*=(?!=)/.test(after)"), 'an assignment (window.location.href = ...) is NOT rewritten — navigation must still move the real iframe');
+    assert.ok(rwFn.includes('pathname|search|hash|href|origin|protocol|host|hostname|port'), 'only URL-part reads are rewritten — reload/replace/assign method calls are left alone');
+    assert.ok(rwFn.includes('(^|[^.\\w$])'), 'only a bare identifier is matched — a preceding dot means the object is a member expression (contentWindow.location, this.history.location) and is left alone');
+    /* Functional: the exact reads that decide the route match. */
+    const rewriteJsImports = new Function(rwFn + '; return rewriteJsImports;')();
+    const base = new URL('https://ciagotech.com/assets/navigation-BSA8ZNxj.js');
+    const be = "c=e?.parseLocation??(()=>U(`${t.location.pathname}${t.location.search}${t.location.hash}`,t.history.state));";
+    const beOut = rewriteJsImports(be, base);
+    assert.ok(beOut.includes('(window.__PROXY_LOC__||t.location).pathname'), 'the router createBrowserHistory read t.location.pathname is virtualized (the read that saw /api/proxy)');
+    assert.ok(beOut.includes('(window.__PROXY_LOC__||t.location).search'), 't.location.search is virtualized');
+    assert.ok(beOut.includes('(window.__PROXY_LOC__||t.location).hash'), 't.location.hash is virtualized');
+    assert.ok(!beOut.includes('t.location.pathname'), 'no raw t.location.pathname survives in the rewritten history factory');
+    const nav = rewriteJsImports("return i.replace?window.location.replace(t):window.location.href=t,Promise.resolve();", base);
+    assert.ok(nav.includes('window.location.replace(t)'), 'an external-navigation replace() is NOT rewritten');
+    assert.ok(nav.includes('window.location.href=t'), 'an external-navigation href assignment is NOT rewritten');
+    const idx = rewriteJsImports("if(o)throw window.location.reload(),new Promise(()=>{});if(n)var x=t.contentWindow.location.href;", new URL('https://ciagotech.com/assets/index-B_uKpE9F.js'));
+    assert.ok(idx.includes('window.location.reload()'), 'a reload() call is NOT rewritten (the virtual location has no reload)');
+    assert.ok(idx.includes('t.contentWindow.location.href'), 'an iframe contentWindow.location read is NOT rewritten (it is a same-origin probe, not the page location)');
+    const rd = rewriteJsImports("let t=document.baseURI||window.location.href;", new URL('https://ciagotech.com/assets/index-B_uKpE9F.js'));
+    assert.ok(rd.includes('(window.__PROXY_LOC__||window.location).href'), 'a window.location.href read is virtualized to the upstream URL');
   });
 });
 
@@ -5456,10 +5487,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Browser fix 12', () => {
-    assert.ok(js.includes('47690979964'), 'Feeds + CI/CD name the Browser fix 12 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 12 is live'), 'the Feeds card names Browser fix 12');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 12</b>'), 'the Project Hub CI/CD tab names Browser fix 12');
+  test('4. the deploy labels name Browser fix 13', () => {
+    assert.ok(js.includes('47693451116'), 'Feeds + CI/CD name the Browser fix 13 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 13 is live'), 'the Feeds card names Browser fix 13');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 13</b>'), 'the Project Hub CI/CD tab names Browser fix 13');
   });
 });
 
@@ -5529,10 +5560,10 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Browser fix 12', () => {
-    assert.ok(js.includes('47690979964'), 'Feeds + CI/CD name the Browser fix 12 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 12 is live'), 'the Feeds card names Browser fix 12');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 12</b>'), 'the Project Hub CI/CD tab names Browser fix 12');
+  test('7. the deploy labels name Browser fix 13', () => {
+    assert.ok(js.includes('47693451116'), 'Feeds + CI/CD name the Browser fix 13 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 13 is live'), 'the Feeds card names Browser fix 13');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 13</b>'), 'the Project Hub CI/CD tab names Browser fix 13');
   });
 });
 
@@ -5567,9 +5598,9 @@ describe('Build 3 — NVIDIA Chat (POST /api/os/chat)', () => {
     assert.ok(js.includes('Answered locally; NVIDIA chat is unavailable right now.'), 'a failed remote call falls back to the local answerer, labelled honestly');
     assert.ok(js.includes('function copilotAnswer(q, mode)'), 'the local answerer is kept for explain mode and the fallback');
   });
-  test('the deploy labels name Browser fix 12', () => {
-    assert.ok(js.includes('47690979964'), 'Feeds + CI/CD name the Browser fix 12 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 12 is live'), 'the Feeds card names Browser fix 12');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 12</b>'), 'the Project Hub CI/CD tab names Browser fix 12');
+  test('the deploy labels name Browser fix 13', () => {
+    assert.ok(js.includes('47693451116'), 'Feeds + CI/CD name the Browser fix 13 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 13 is live'), 'the Feeds card names Browser fix 13');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 13</b>'), 'the Project Hub CI/CD tab names Browser fix 13');
   });
 });
