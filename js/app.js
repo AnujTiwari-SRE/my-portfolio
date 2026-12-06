@@ -3062,7 +3062,7 @@ function browserHomeHTML(){
     +'<div class="br-search"><input id="br-home-q" placeholder="Search the web or type a URL..." aria-label="Search the web or type a URL"></div></div>'
     +'<div class="br-tiles">'+tiles+'</div>'
     +'<div class="br-feeds"><h3>Feeds &amp; Highlights</h3>'
-    +'<div class="br-feed"><b>Latest deploy — Browser fix 10 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47676677422 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47676677422">Open run</button></div>'
+    +'<div class="br-feed"><b>Latest deploy — Build 3 NVIDIA Chat is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47679826742 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47679826742">Open run</button></div>'
     +newest.map(p=>'<div class="br-feed"><b>Newest project: '+esc(p.name)+'</b><span>'+esc(p.tagline||'')+'</span>'+(p.githubUrl?'<button class="btn small ghost" data-bm="'+esc(p.githubUrl)+'">Open repo</button>':'<span class="muted">Private repo — no public link</span>')+'</div>').join('')
     +'<div class="br-feed"><b>Open source</b><span>'+(os.opened||0)+' PRs opened · '+(os.merged||0)+' merged · goal '+(os.goalMerged||100)+' merged</span><button class="btn small ghost" data-br-app="opensource">Open PR board</button></div>'
     +'</div><p class="muted">Local demo browser — pages open in a sandboxed frame. Proxy ON routes sites through the Ciago proxy; Direct never proxies.</p>'
@@ -3815,8 +3815,8 @@ function phGitHTML(){
 function phCicdHTML(){
   return '<h2 class="ph-title">CI/CD Actions</h2><p class="muted">The real deploy pipeline that ships this site — nothing here is simulated.</p>'
     +'<div class="ph-card"><b>Deploy Ciago OS to Cloudflare Workers</b><p>GitHub Actions · AnujTiwari-SRE/my-portfolio</p>'
-    +'<p>Last known deploy: <b>Browser fix 10</b> · run <b>47676677422</b> · <b>success</b></p>'
-    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47676677422">Open run 47676677422 in the Browser</button></p></div>';
+    +'<p>Last known deploy: <b>Build 3 NVIDIA Chat</b> · run <b>47679826742</b> · <b>success</b></p>'
+    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47679826742">Open run 47679826742 in the Browser</button></p></div>';
 }
 /* Pure render of the whole hub body for a given state — openProjectHub wires
    events around it, and the Node runtime check calls it directly. */
@@ -6579,6 +6579,22 @@ function copilotAnswer(q, mode){
   if(/^(hi|hello|hey)\b/.test(s)) return 'Hello! Ask me about Anuj\u2019s projects, experience, skills, the hybrid scheduler, or how to use a terminal command — e.g. “what projects use Rust?”';
   return 'I only know about Anuj\u2019s projects, experience, skills, education and open source — everything comes from his portfolio data, not the web. Try: “what projects use Rust?”, “show Anuj\u2019s experience”, or “how do I hire Anuj?”';
 }
+let CO_HIST=[]; // short chat history sent to /api/os/chat (last 4 turns)
+async function copilotAsk(q, mode){
+  if(mode==='explain') return copilotAnswer(q, mode);
+  try{
+    const r=await fetch('/api/os/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:q, messages:CO_HIST.slice(-8)})});
+    const d=await r.json();
+    if(d && d.ok && d.answer){
+      CO_HIST.push({role:'user',content:String(q).slice(0,1000)},{role:'assistant',content:String(d.answer).slice(0,4000)});
+      if(CO_HIST.length>8) CO_HIST=CO_HIST.slice(-8);
+      return d.answer;
+    }
+    throw new Error((d&&d.error)||('chat HTTP '+r.status));
+  }catch(e){
+    return copilotAnswer(q,'ask')+'\n— Answered locally; NVIDIA chat is unavailable right now.';
+  }
+}
 function renderCopilot(){
   const p=document.getElementById('copilot-popover'); if(!p) return;
   p.innerHTML='<div class="co-head"><span class="co-logo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2zM19 14l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6z" fill="#fff"/></svg></span><div><b>ChatGPT</b><i>Anuj\u2019s projects only — no web, no guessing</i></div><button class="co-x" id="co-close" aria-label="Close ChatGPT">\u00d7</button></div>'
@@ -6593,13 +6609,14 @@ function renderCopilot(){
     +'<div class="co-row"><input id="co-input" placeholder="Ask ChatGPT…" aria-label="Ask ChatGPT"><button class="btn co-send" id="co-ask" aria-label="Send">\u2191</button></div>';
   const log=p.querySelector('#co-log');
   const addMsg=(txt,who)=>{ const d=document.createElement('div'); d.className='co-msg co-'+who; d.textContent=txt; log.appendChild(d); log.scrollTop=log.scrollHeight; };
-  const go=(preset)=>{
+  const go=async(preset)=>{
     const inp=p.querySelector('#co-input');
     const q=(preset||inp.value||'').trim(); if(!q) return;
     inp.value='';
     addMsg(q,'user');
     const thinking=document.createElement('div'); thinking.className='co-msg co-ai'; thinking.textContent='Thinking…'; log.appendChild(thinking); log.scrollTop=log.scrollHeight;
-    setTimeout(()=>{ thinking.textContent=copilotAnswer(q,'ask'); log.scrollTop=log.scrollHeight; }, 120);
+    await new Promise(rs=>setTimeout(rs,60));
+    thinking.textContent=await copilotAsk(q,'ask'); log.scrollTop=log.scrollHeight;
   };
   p.querySelector('#co-ask').onclick=()=>go();
   p.querySelector('#co-close').onclick=()=>{ p.style.display='none'; };
@@ -6665,7 +6682,7 @@ async function dnfCmd(out, args){
 async function askCmd(out, raw, mode){
   const q=splitQuoted(raw.slice(mode==='ask'?4:8)).join(' ').trim();
   if(!q){ print(out, mode==='ask'?'usage: ask "<question>"\n':'usage: explain "<command>"\n'); return; }
-  print(out, esc(copilotAnswer(q, mode)).replace(/\n/g,'<br>')+'\n');
+  print(out, esc(await copilotAsk(q, mode)).replace(/\n/g,'<br>')+'\n');
 }
 async function secauditCmd(out, target){
   print(out, 'Auditing '+esc(target)+'…\n');
