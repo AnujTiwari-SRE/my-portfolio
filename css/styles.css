@@ -1523,3 +1523,107 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .ph-term-prompt{color:#4ade80;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap;flex-shrink:0}
 .ph-term-in{flex:1;min-width:0;background:transparent;border:0;outline:none;color:#e5e7eb;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .ph-term-in::placeholder{color:var(--muted)}
+
+/* Build 2 — Code editor (VS Code Dark+ layout).
+   Colours are the VS Code Dark+ theme the user explicitly asked for
+   (editor #1E1E1E, sidebar #252526, activity bar #333333, status bar
+   #007ACC) — a user-directed exception to the keep-our-colours rule.
+   No blur filter, no animation loop, no per-frame work. */
+.code-body-wrap{height:100%;padding:0!important;overflow:hidden}
+.code-wrap{display:flex;flex-direction:column;height:100%;background:#1E1E1E;color:#CCCCCC;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;overflow:hidden}
+.code-menu{display:flex;gap:2px;align-items:center;background:#1E1E1E;padding:2px 6px;flex:none;border-bottom:1px solid #2D2D2D}
+.code-menu button{background:none;border:0;color:#CCCCCC;font-size:12px;padding:3px 8px;border-radius:4px;cursor:pointer}
+.code-menu button:hover{background:#2D2D2D;color:#FFFFFF}
+.code-menu-pop{position:fixed;z-index:9999;background:#252526;border:1px solid #454545;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.5);padding:4px;min-width:190px}
+.code-menu-pop button{display:block;width:100%;text-align:left;background:none;border:0;color:#CCCCCC;font-size:12px;padding:6px 10px;border-radius:4px;cursor:pointer}
+.code-menu-pop button:hover{background:#094771;color:#FFFFFF}
+.code-menu-pop button:disabled{color:#6A6A6A;cursor:default}
+.code-menu-pop button:disabled:hover{background:none;color:#6A6A6A}
+.code-body{flex:1;min-height:0;display:flex}
+.code-activity{width:48px;flex:none;background:#333333;display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:2px}
+.code-act{width:48px;height:48px;display:flex;align-items:center;justify-content:center;background:none;border:0;border-left:2px solid transparent;color:#858585;cursor:pointer;padding:0}
+.code-act:hover{color:#FFFFFF}
+.code-act.on{color:#FFFFFF;border-left-color:#FFFFFF}
+.code-act .ic{width:24px;height:24px}
+.code-act-sp{flex:1}
+.code-side{width:240px;flex:none;background:#252526;display:flex;flex-direction:column;min-height:0;border-right:1px solid #2D2D2D}
+.code-side-h{flex:none;padding:10px 14px 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#BBBBBB}
+.code-tree{flex:1;overflow-y:auto;min-height:0;padding:0 4px 10px;scrollbar-width:none}
+.code-tree::-webkit-scrollbar{display:none}
+.code-proj-h{display:flex;align-items:center;gap:6px;width:100%;background:none;border:0;color:#CCCCCC;font-size:12px;padding:4px 6px;cursor:pointer;text-align:left;border-radius:4px}
+.code-proj-h:hover{background:#2A2D2E}
+.code-proj-h .ic{width:15px;height:15px;flex:none;color:#E8AB53}
+.code-chev{flex:none;width:10px;font-size:9px;color:#858585;transition:transform .15s}
+.code-proj-files{padding-left:14px}
+.code-file{display:flex;align-items:center;gap:6px;width:100%;background:none;border:0;color:#CCCCCC;font-size:12px;padding:3px 6px 3px 16px;cursor:pointer;text-align:left;border-radius:4px}
+.code-file:hover{background:#2A2D2E}
+.code-file .ic{width:14px;height:14px;flex:none;color:#519ABA}
+.code-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.code-empty{padding:4px 10px;font-size:12px;color:#858585}
+.code-panel-body{padding:6px 14px;font-size:12px;line-height:1.6}
+.code-panel-body .btn{margin-bottom:8px}
+.code-search-in{flex:none;margin:0 10px 8px;padding:6px 8px;background:#3C3C3C;border:1px solid #3C3C3C;border-radius:4px;color:#CCCCCC;font-size:12px;outline:none}
+.code-search-in:focus{border-color:#007ACC}
+.code-search-out{flex:1;overflow-y:auto;min-height:0;padding:0 6px 10px;scrollbar-width:none}
+.code-search-out::-webkit-scrollbar{display:none}
+.code-search-it{display:block;width:100%;text-align:left;background:none;border:0;color:#CCCCCC;padding:5px 8px;border-radius:4px;cursor:pointer}
+.code-search-it:hover{background:#2A2D2E}
+.code-search-it b{display:block;font-size:12px;font-weight:600;color:#9CDCFE}
+.code-search-it span{display:block;font-size:11px;color:#858585;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.code-scm-row{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px}
+.code-scm-row .ic{width:15px;height:15px;color:#519ABA}
+.code-main{flex:1;min-width:0;display:flex;flex-direction:column;background:#1E1E1E}
+.code-tabs{display:flex;flex:none;background:#252526;overflow-x:auto;scrollbar-width:none;min-height:35px}
+.code-tabs::-webkit-scrollbar{display:none}
+.code-tab{display:flex;align-items:center;gap:6px;background:#2D2D2D;border:0;border-right:1px solid #1E1E1E;color:#969696;font-size:12px;padding:0 8px 0 12px;height:35px;cursor:pointer;white-space:nowrap}
+.code-tab:hover{color:#FFFFFF}
+.code-tab.on{background:#1E1E1E;color:#FFFFFF}
+.code-tab-x{color:#858585;font-size:13px;line-height:1;padding:0 2px}
+.code-tab-x:hover{color:#FFFFFF}
+.code-dot{width:8px;height:8px;border-radius:50%;background:#FFFFFF;flex:none}
+.code-tabs-empty{align-self:center;padding:0 12px;font-size:12px;color:#858585}
+.code-crumb{flex:none;padding:5px 14px;font-size:12px;color:#858585;background:#1E1E1E;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.code-edrow{flex:1;min-height:0;display:flex}
+.code-editor{flex:1;min-width:0;display:flex;min-height:0}
+.code-gutter{flex:none;width:46px;padding:10px 6px 10px 0;text-align:right;color:#858585;background:#1E1E1E;font:13px/18px Consolas,'Courier New',monospace;white-space:pre;overflow:hidden;user-select:none}
+.code-ed-wrap{position:relative;flex:1;min-width:0;overflow:hidden}
+.code-hl,.code-q{margin:0;padding:10px 12px;font:13px/18px Consolas,'Courier New',monospace;white-space:pre;tab-size:2}
+.code-hl{position:absolute;inset:0;overflow:hidden;color:#D4D4D4}
+.code-q{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;background:transparent;color:transparent;caret-color:#FFFFFF;border:0;outline:0;resize:none;overflow:auto}
+.code-q::selection{background:rgba(38,79,120,.6)}
+.code-q:disabled{color:#858585}
+.code-mm{flex:none;width:88px;overflow:hidden;position:relative;background:#1E1E1E;border-left:1px solid #2D2D2D;cursor:pointer}
+.code-mm pre{margin:0;padding:2px 4px;font:2px/3px Consolas,'Courier New',monospace;white-space:pre;color:#D4D4D4;pointer-events:none}
+.code-wrap.no-mm .code-mm{display:none}
+.code-term{flex:none;height:190px;display:none;flex-direction:column;background:#1E1E1E;border-top:1px solid #2D2D2D}
+.code-term.open{display:flex}
+.code-term-head{display:flex;align-items:center;gap:10px;padding:5px 12px;font-size:11px;letter-spacing:.06em;color:#BBBBBB;flex:none}
+.code-term-hint{color:#6A6A6A;letter-spacing:0;text-transform:none}
+.code-term-head button{margin-left:auto;background:none;border:0;color:#858585;font-size:15px;cursor:pointer;line-height:1}
+.code-term-head button:hover{color:#FFFFFF}
+.code-term-out{flex:1;overflow-y:auto;font:12px/1.5 Consolas,'Courier New',monospace;color:#CCCCCC;padding:4px 12px;white-space:pre-wrap;word-break:break-word}
+.code-term-line{display:flex;align-items:center;gap:6px;padding:5px 12px;flex:none}
+.code-term-prompt{color:#2ECC71;font:12px Consolas,'Courier New',monospace;white-space:nowrap}
+.code-term-in{flex:1;background:none;border:0;outline:0;color:#FFFFFF;font:12px Consolas,'Courier New',monospace;min-width:0}
+.code-status{flex:none;height:22px;display:flex;align-items:center;gap:14px;padding:0 10px;background:#007ACC;color:#FFFFFF;font-size:12px}
+.code-status-sp{flex:1}
+/* VS Code Dark+ token colours */
+.cd-kw{color:#569CD6}
+.cd-str{color:#CE9178}
+.cd-num{color:#B5CEA8}
+.cd-com{color:#6A9955;font-style:italic}
+.cd-fn{color:#DCDCAA}
+.cd-type{color:#4EC9B0}
+.cd-key{color:#9CDCFE}
+.cd-tag{color:#569CD6}
+.cd-attr{color:#9CDCFE}
+.cd-sel{color:#D7BA7D}
+.cd-prop{color:#9CDCFE}
+@media (max-width:700px){
+  .code-mm{display:none}
+  .code-side{position:absolute;z-index:5;height:100%;box-shadow:8px 0 24px rgba(0,0,0,.5)}
+  .code-wrap.no-side .code-side{display:none}
+  .code-term{height:150px}
+  .code-activity{width:44px}
+  .code-act{width:44px;height:44px}
+}

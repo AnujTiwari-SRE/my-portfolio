@@ -77,9 +77,9 @@ ok(musicSvg.includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBo
 ok(!musicSvg.includes('<image') && !musicSvg.includes('xlink:href'), 'the Music SVG is self-contained (no external image refs)');
 ok(fs.existsSync('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
 
-/* ================= 4. the deploy labels name Repair 51 ================= */
-ok(js.includes('Latest deploy — Repair 51 is live'), 'the Feeds card names Repair 51');
-ok(js.includes('Last known deploy: <b>Repair 51</b>'), 'the Project Hub CI/CD tab names Repair 51');
-ok(js.includes('47622979263'), 'Feeds + CI/CD name the Repair 51 deploy run');
+/* ================= 4. the deploy labels name Repair 52 ================= */
+ok(js.includes('Latest deploy — Repair 52 is live'), 'the Feeds card names Repair 52');
+ok(js.includes('Last known deploy: <b>Repair 52</b>'), 'the Project Hub CI/CD tab names Repair 52');
+ok(js.includes('47626515665'), 'Feeds + CI/CD name the Repair 52 deploy run');
 
 console.log('\nAll Repair 52 runtime checks passed (' + pass + ' checks).');

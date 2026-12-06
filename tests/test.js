@@ -2172,7 +2172,7 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(!js.includes("['README.txt','readme']"), 'README.txt is not on the taskbar — it lives on the desktop');
     assert.ok(!js.includes('data-apps="1"'), 'no Show Applications grid button on the taskbar');
     assert.ok(js.includes("ts.onclick=()=>toggleAppGrid()"), 'the Ciago logo opens the app grid, like the Windows Start button');
-    assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','calc','notes','calendar','monitor','music','contact'];") && js.includes("home:'Home'"), 'Home (Files) stays pinned (Repair 42: the taskbar default list)');
+    assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];") && js.includes("home:'Home'"), 'Home (Files) stays pinned (Repair 42: the taskbar default list)');
     assert.ok(js.includes("contact:'Contact'"), 'Contact stays pinned (Repair 42: the taskbar default list)');
   });
 });
@@ -4499,7 +4499,7 @@ describe('Repair 42 — Browser proxy + taskbar right-click menu', () => {
     assert.ok(js.includes("if(browserRealURL(url)!==url){ showFrame(); return; }"), 'a proxied page skips the HEAD check (it is always framable)');
   });
   test('the taskbar renders a dynamic pinned list persisted in ciago_pinned', () => {
-    assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','calc','notes','calendar','monitor','music','contact'];"), 'the default is the current taskbar (Home, Terminal, Calculator, Notes, Calendar, Monitor, Music, Contact)');
+    assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'the default is the new taskbar (Home, Terminal, Music, Contact, Project Hub, DB Studio, Browser, Code, Widgets)');
     assert.ok(js.includes("localStorage.getItem('ciago_pinned')") && js.includes("localStorage.setItem('ciago_pinned'"), 'pins persist under ciago_pinned');
     assert.ok(js.includes('function renderTaskbarApps(){'), 'renderTaskbarApps exists');
     assert.ok(js.includes("const ids=[...pins, ...running, ...TASKBAR_FIXED];"), 'the taskbar is pinned + running + the fixed ChatGPT/Widgets buttons');
@@ -4820,9 +4820,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47622979263'), 'CI/CD names the real last deploy run (Repair 51)');
+    assert.ok(js.includes('47626515665'), 'CI/CD names the real last deploy run (Repair 52)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47622979263'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47626515665'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5157,8 +5157,71 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
   test('4. the deploy labels name Repair 51', () => {
-    assert.ok(js.includes('47622979263'), 'Feeds + CI/CD name the Repair 51 deploy run');
-    assert.ok(js.includes('Latest deploy — Repair 51 is live'), 'the Feeds card names Repair 51');
-    assert.ok(js.includes('Last known deploy: <b>Repair 51</b>'), 'the Project Hub CI/CD tab names Repair 51');
+    assert.ok(js.includes('47626515665'), 'Feeds + CI/CD name the Repair 52 deploy run');
+    assert.ok(js.includes('Latest deploy — Repair 52 is live'), 'the Feeds card names Repair 51');
+    assert.ok(js.includes('Last known deploy: <b>Repair 52</b>'), 'the Project Hub CI/CD tab names Repair 51');
+  });
+});
+
+describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  test('1. the Code app is registered in AG_APPS + route + icon + terminal command', () => {
+    assert.ok(js.includes(`['Code','code','code']`), 'AG_APPS has the Code app');
+    assert.ok(js.includes(`if(id==='code') return openCodeEditor();`), 'route opens the editor');
+    assert.ok(js.includes("code:'icons/code-editor-icon.svg'"), 'the Code app uses the blue </> SVG icon');
+    assert.ok(exists('public/icons/code-editor-icon.svg'), 'public/icons/code-editor-icon.svg exists (Build 2)');
+    assert.ok(read('public/icons/code-editor-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Code SVG is a 1024 viewBox icon');
+    assert.ok(js.includes("code:['#007ACC','#0F3A9E']") && js.includes("code:'code'"), 'AERO gradient + glyph exist as fallback');
+    assert.ok(js.includes("case 'code': openCodeEditor();"), 'terminal command `code` opens the editor');
+    assert.ok(js.includes("'control','browser','code','dbstudio'"), 'COMMANDS includes code');
+    assert.ok(js.includes('function openCodeEditor()'), 'openCodeEditor exists');
+  });
+  test('2. the Explorer tree lists all 10 real projects with sample files', () => {
+    const projects = readJson('data/projects.json');
+    assert.strictEqual(projects.length, 10, '10 real projects');
+    for (const p of projects) {
+      assert.ok(js.includes(`'${p.slug}':{`), `CODE_SAMPLES has ${p.slug}`);
+    }
+    assert.ok(js.includes('function codeTreeHTML()') && js.includes('D.projects.map'), 'the tree is built from the real projects');
+    assert.ok(js.includes('// sample code — demo file for the Ciago OS editor'), 'JS/Go/Rust samples are labelled as sample code');
+    assert.ok(js.includes('# sample code — demo file for the Ciago OS editor'), 'Python/YAML samples are labelled as sample code');
+    assert.ok(js.includes('<!-- sample code — demo file for the Ciago OS editor -->'), 'HTML samples are labelled as sample code');
+    assert.ok(js.includes('/* sample code — demo file for the Ciago OS editor */'), 'CSS samples are labelled as sample code');
+    assert.ok(js.includes(`"_note": "sample code — demo file for the Ciago OS editor"`), 'JSON samples carry the sample note (JSON has no comments)');
+    assert.ok(js.includes("'doctor.py':") && js.includes("'main.go':") && js.includes("'src/main.rs':") && js.includes("'ciago.yaml':") && js.includes("'skill.json':") && js.includes("'src/App.css':") && js.includes("'public/index.html':") && js.includes("'deploy.yaml':"), 'sample files match the real project stacks (Python, Go, Rust, YAML, JSON, CSS, HTML)');
+  });
+  test('3. the editor renders tabs, breadcrumb, gutter, minimap, status bar, Dark+ colours', () => {
+    assert.ok(js.includes('code-tabs') && js.includes('code-crumb') && js.includes('code-gutter') && js.includes('code-mm') && js.includes('code-status'), 'tabs, breadcrumb, gutter, minimap and status bar exist');
+    assert.ok(js.includes('function codeHighlight('), 'the Dark+ highlighter exists');
+    assert.ok(css.includes('.cd-kw{color:#569CD6}') && css.includes('.cd-str{color:#CE9178}') && css.includes('.cd-num{color:#B5CEA8}') && css.includes('.cd-com{color:#6A9955'), 'Dark+ token colours (keyword/string/number/comment)');
+    assert.ok(css.includes('.cd-fn{color:#DCDCAA}') && css.includes('.cd-type{color:#4EC9B0}'), 'Dark+ function/type colours');
+    assert.ok(js.includes('(\\/\\/.*$)') && js.includes('(#.*$)'), 'the highlighter captures comments as a group (cd-com), not a string');
+    assert.ok(css.includes('background:#1E1E1E'), 'editor background is the Dark+ #1E1E1E');
+    assert.ok(css.includes('background:#007ACC'), 'status bar uses the VS Code blue');
+    assert.ok(js.includes('Spaces: 2') && js.includes('UTF-8') && js.includes('LF'), 'status bar shows real editor state (Spaces, UTF-8, LF)');
+    assert.ok(js.includes('codeCursorPos'), 'line/column come from the real cursor position');
+  });
+  test('4. the integrated terminal panel reuses the real terminal engine', () => {
+    assert.ok(js.includes('code-term-out') && js.includes('function codeTermExec('), 'the terminal panel exists');
+    assert.ok(js.includes('codeTermExec(termOut, cmd)'), 'panel input goes through codeTermExec');
+    assert.ok(js.includes('runCmd(out, cmd);'), 'codeTermExec calls the real runCmd (same engine as the Terminal app)');
+    assert.ok(js.includes('exit — this panel shares the OS terminal'), '`exit` is intercepted honestly in the panel instead of closing the main terminal tab');
+    assert.ok(js.includes("Toggle Terminal Panel  (Ctrl+`)"), 'the terminal panel toggles with Ctrl+`');
+  });
+  test('5. no debugging, no extensions; Run executes JavaScript for real', () => {
+    assert.ok(js.includes('No extensions in this demo editor'), 'Extensions panel is an honest empty state');
+    assert.ok(js.includes('Debugging is not available in this demo editor'), 'Run and Debug offers Run only');
+    assert.ok(js.includes("label:'Start Debugging',act:'debug',disabled:true"), 'the Debug menu item is disabled');
+    assert.ok(js.includes('function codeRunJS(') && js.includes("new Function('console', code)"), 'JavaScript files run for real in the browser with captured console output');
+    assert.ok(js.includes('TypeScript needs a compiler'), 'TypeScript files get an honest cannot-run note');
+  });
+  test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
+    assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
+  });
+  test('7. the deploy labels name Repair 52', () => {
+    assert.ok(js.includes('47626515665'), 'Feeds + CI/CD name the Repair 52 deploy run');
+    assert.ok(js.includes('Latest deploy — Repair 52 is live'), 'the Feeds card names Repair 52');
+    assert.ok(js.includes('Last known deploy: <b>Repair 52</b>'), 'the Project Hub CI/CD tab names Repair 52');
   });
 });
