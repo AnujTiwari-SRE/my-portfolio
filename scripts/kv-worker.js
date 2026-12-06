@@ -822,6 +822,60 @@ async function handleApiProxy(req, env, url){
   return rw.transform(out);
 }
 
+/* ---------- Referer-based proxy subresource resolution ----------
+   Browser button fix, iteration 2. The entry module's RELATIVE imports
+   (./useStore-*.js, ./link-*.js, ./navigation-*.js) resolve against the
+   MODULE's URL — the proxy URL — so they arrive here as /api/<chunk>.js
+   with a Referer of the proxy URL, and the SPA fallback used to answer
+   them with text/html, which the module loader cannot parse. The chunks
+   live NEXT TO the entry module on the UPSTREAM host, so the request path
+   is resolved against the upstream URL taken from that Referer and the
+   request is served by the SAME /api/proxy machinery (handleApiProxy:
+   Referer gate, rate-limit buckets, isPrivateIPLiteral + resolvePublic
+   SSRF guards on every hop, header stripping, ACAO * on JavaScript).
+   Only GET. Only when the Referer is our own proxy URL. A request with
+   no proxy Referer is not proxied at all (falls through to the SPA
+   fallback below, exactly as before). The /api/proxy URL scheme and
+   /api/os/proxy are untouched. */
+function proxyRefererUpstream(req, url){
+  const ref=req.headers.get('referer')||'';
+  let refUrl; try{ refUrl=new URL(ref); }catch(e){ return null; }
+  const allowed=new Set([url.origin, 'https://anujtiwari-sre.github.io']);
+  if(!allowed.has(refUrl.origin)) return null;
+  if(refUrl.pathname!=='/api/proxy') return null;
+  let upstream; try{ upstream=new URL(refUrl.searchParams.get('url')||''); }catch(e){ return null; }
+  if(upstream.protocol!=='http:'&&upstream.protocol!=='https:') return null;
+  return upstream;
+}
+function resolveProxySubresource(reqUrl, upstream){
+  const p=reqUrl.pathname, q=reqUrl.search||'';
+  try{
+    /* The browser resolved the import against the proxy URL's directory
+       (/api/), not the upstream module's directory — so /api/<chunk> is
+       really <chunk> next to the upstream module. Strip the /api/ prefix
+       and resolve against the upstream module URL. A path that escaped
+       /api/ entirely (../x -> /x) is an absolute upstream path. */
+    if(p.startsWith('/api/')) return new URL(p.slice(5)+q, upstream);
+    if(p.startsWith('/')) return new URL(p+q, upstream.origin);
+  }catch(e){ return null; }
+  return null;
+}
+async function handleProxySubresource(req, env, url){
+  if(req.method!=='GET') return null;
+  const upstream=proxyRefererUpstream(req, url);
+  if(!upstream) return null;
+  const target=resolveProxySubresource(url, upstream);
+  if(!target) return null;
+  if(target.protocol!=='http:'&&target.protocol!=='https:') return null;
+  if(target.username||target.password) return null;
+  if(target.hostname===url.hostname) return null;
+  /* Delegate to the same /api/proxy machinery: it re-checks the Referer
+     (the proxy URL on our own origin), applies the script/document rate
+     buckets, the SSRF guards and the JS/HTML serving. */
+  const proxyUrl=new URL('/api/proxy?url='+encodeURIComponent(target.toString()), url.origin);
+  return handleApiProxy(req, env, proxyUrl);
+}
+
 async function handleApiOs(req, env, url, ctx) {
   const p = url.pathname;
   if (p === "/api/os/sysinfo") return handleSysinfo(req, env);
@@ -905,6 +959,15 @@ export default {
       if (b64) {
         const ext2 = path.slice(path.lastIndexOf("."));
         return new Response(b64ToBytes(b64), { headers: { "content-type": types[ext2] || "text/plain; charset=utf-8", "cache-control": cacheHdr(ext2) } });
+      }
+      /* Referer-based proxy subresource resolution (browser button fix,
+         iteration 2): a proxied module's relative imports arrive here as
+         /api/<chunk>.js. Only on a KV miss — real assets always win — and
+         only with a proxy Referer; otherwise the SPA fallback below is
+         unchanged. */
+      if (req.method === "GET") {
+        const proxied = await handleProxySubresource(req, env, url);
+        if (proxied) return proxied;
       }
       val = await env.ASSETS.get("index.html");
       path = "/index.html";

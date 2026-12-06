@@ -101,6 +101,12 @@ const workerFetch = async (u, opts) => {
   });
   if (u === 'https://example.com/assets/index-B_uKpE9F.js') return new Response("console.log('bundle');", { status: 200, headers: { 'content-type': 'application/javascript; charset=utf-8' } });
   if (u === 'https://example.com/assets/chunk-1.js') return new Response("export const x = 1;", { status: 200, headers: { 'content-type': 'text/javascript' } });
+  /* The ciagotech.com entry's 3 static relative imports (iteration 2) — they
+     live next to the entry in /assets/, exactly as on the real site. */
+  if (u === 'https://example.com/assets/useStore-DAs5vFz2.js') return new Response("export const useStore = () => ({});", { status: 200, headers: { 'content-type': 'application/javascript' } });
+  if (u === 'https://example.com/assets/link-BZDdC2cM.js') return new Response("export const Link = {};", { status: 200, headers: { 'content-type': 'text/javascript' } });
+  if (u === 'https://example.com/assets/navigation-BSA8ZNxj.js') return new Response("export const navigate = () => {};", { status: 200, headers: { 'content-type': 'application/javascript' } });
+  if (u === 'https://example.com/shared.js') return new Response("export const shared = 1;", { status: 200, headers: { 'content-type': 'application/javascript' } });
   if (u === 'https://example.com/assets/classic.js') return new Response("console.log('classic');", { status: 200, headers: { 'content-type': 'application/x-javascript' } });
   if (u === 'https://example.com/doc.pdf') return new Response('%PDF-1.4', { status: 200, headers: { 'content-type': 'application/pdf' } });
   return new Response('not found', { status: 404, headers: { 'content-type': 'text/html' } });
@@ -177,6 +183,43 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   rateCalls.length = 0;
   await handleApiProxy(mkReq('https://example.com/assets/index-B_uKpE9F.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/index-B_uKpE9F.js'));
   ok(rateCalls.length === 1 && rateCalls[0].route === 'apiproxy-js' && rateCalls[0].max === 60, 'a script fetch uses the apiproxy-js bucket at 60/min');
+
+  /* ---------- Referer-based proxy subresource resolution (iteration 2) ---------- */
+  const ENTRY_REF = 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=' + encodeURIComponent('https://example.com/assets/index-B_uKpE9F.js');
+  const mkSubReq = (path, referer, extraHeaders) => {
+    const h = new Headers();
+    if (referer !== null) h.set('referer', referer);
+    if (extraHeaders) for (const [k, v] of Object.entries(extraHeaders)) h.set(k, v);
+    return { method: 'GET', headers: h, url: 'https://ciago-os.anuj-7af.workers.dev' + path };
+  };
+  const mkSubUrl = (path) => new URL('https://ciago-os.anuj-7af.workers.dev' + path);
+  /* (a) a relative chunk import with a proxy Referer returns the chunk JS with ACAO * */
+  r = await handleProxySubresource(mkSubReq('/api/useStore-DAs5vFz2.js', ENTRY_REF, { 'sec-fetch-dest': 'script' }), {}, mkSubUrl('/api/useStore-DAs5vFz2.js'));
+  ok(r !== null && r.status === 200, 'a chunk import with a proxy Referer is proxied (not null, 200)');
+  ok(r.headers.get('access-control-allow-origin') === '*', 'the proxied chunk carries Access-Control-Allow-Origin: *');
+  ok((await r.text()).indexOf('useStore') !== -1, 'the proxied chunk body is the real chunk, not the SPA fallback');
+  /* (d) the entry module's 3 imports all resolve to JavaScript */
+  for (const chunk of ['useStore-DAs5vFz2.js', 'link-BZDdC2cM.js', 'navigation-BSA8ZNxj.js']) {
+    r = await handleProxySubresource(mkSubReq('/api/' + chunk, ENTRY_REF, { 'sec-fetch-dest': 'script' }), {}, mkSubUrl('/api/' + chunk));
+    ok(r !== null && r.status === 200 && (r.headers.get('content-type') || '').indexOf('javascript') !== -1, 'the entry import ./' + chunk + ' resolves to JavaScript');
+  }
+  /* the resolution itself: /api/<chunk> lands next to the upstream entry; an escaped path stays absolute */
+  ok(resolveProxySubresource(mkSubUrl('/api/useStore-DAs5vFz2.js'), new URL('https://example.com/assets/index-B_uKpE9F.js')).toString() === 'https://example.com/assets/useStore-DAs5vFz2.js', 'a /api/<chunk> path resolves next to the upstream entry module');
+  ok(resolveProxySubresource(mkSubUrl('/shared.js'), new URL('https://example.com/assets/index-B_uKpE9F.js')).toString() === 'https://example.com/shared.js', 'a path that escaped /api/ resolves as an absolute upstream path');
+  /* (b) the same path WITHOUT a proxy Referer is NOT proxied */
+  ok(await handleProxySubresource(mkSubReq('/api/useStore-DAs5vFz2.js', null, { 'sec-fetch-dest': 'script' }), {}, mkSubUrl('/api/useStore-DAs5vFz2.js')) === null, 'the same chunk path with no Referer is NOT proxied (null, SPA fallback)');
+  ok(await handleProxySubresource(mkSubReq('/api/useStore-DAs5vFz2.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkSubUrl('/api/useStore-DAs5vFz2.js')) === null, 'a Referer that is not a proxy URL is NOT proxied');
+  ok(await handleProxySubresource(mkSubReq('/api/useStore-DAs5vFz2.js', 'https://evil.example/api/proxy?url=https://example.com/assets/index-B_uKpE9F.js', { 'sec-fetch-dest': 'script' }), {}, mkSubUrl('/api/useStore-DAs5vFz2.js')) === null, 'a proxy Referer from a foreign origin is NOT proxied');
+  ok(await handleProxySubresource({ method: 'POST', headers: new Headers({ referer: ENTRY_REF }), url: 'https://ciago-os.anuj-7af.workers.dev/api/useStore-DAs5vFz2.js' }, {}, mkSubUrl('/api/useStore-DAs5vFz2.js')) === null, 'a non-GET subresource request is NOT proxied');
+  /* (c) the SSRF protections still apply to the resolved upstream URL */
+  r = await handleProxySubresource(mkSubReq('/api/x.js', 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=' + encodeURIComponent('http://127.0.0.1/assets/index.js'), { 'sec-fetch-dest': 'script' }), {}, mkSubUrl('/api/x.js'));
+  ok(r !== null && r.status === 403 && (await r.text()).indexOf('private/loopback') !== -1, 'a proxy Referer pointing at a loopback upstream is refused with 403');
+  r = await handleProxySubresource(mkSubReq('/api/x.js', 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=' + encodeURIComponent('http://169.254.169.254/latest/meta-data/'), { 'sec-fetch-dest': 'script' }), {}, mkSubUrl('/api/x.js'));
+  ok(r !== null && r.status === 403, 'a proxy Referer pointing at the cloud metadata IP is refused with 403');
+  /* the subresource path uses the script rate bucket */
+  rateCalls.length = 0;
+  await handleProxySubresource(mkSubReq('/api/useStore-DAs5vFz2.js', ENTRY_REF, { 'sec-fetch-dest': 'script' }), {}, mkSubUrl('/api/useStore-DAs5vFz2.js'));
+  ok(rateCalls.length === 1 && rateCalls[0].route === 'apiproxy-js' && rateCalls[0].max === 60, 'a chunk import uses the apiproxy-js bucket at 60/min');
 
   /* ---------- /api/proxy: non-HTML, non-JS still 415s ---------- */
   r = await handleApiProxy(mkReq('https://example.com/doc.pdf', OWN), {}, mkUrl('https://example.com/doc.pdf'));
