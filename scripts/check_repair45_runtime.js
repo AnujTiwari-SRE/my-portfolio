@@ -119,6 +119,7 @@ function makePane(id) {
 const panes = {};
 const win = {
   _brProgTok: 0,
+  _brProxyMode: 'on',
   querySelector(sel) {
     if (sel === '#br-progress') return { style: {} };
     if (sel && sel.indexOf('#br-pane-') === 0) {
@@ -213,7 +214,8 @@ const tick = () => new Promise(r => setTimeout(r, 50));
 
   /* ---------- Client checks: auto-proxy ---------- */
   global.fetch = clientFetch;
-  // 7. A blocked site auto-proxies: the tab URL becomes the proxy URL.
+  // 7. A blocked site auto-proxies (Proxy ON: the HEAD check is skipped entirely).
+  win._brProxyMode = 'on';
   canned = { 'https://github.com/AnujTiwari-SRE': { status: 200, headers: { 'x-frame-options': 'deny' } } };
   let tab = resetTabs('https://github.com/AnujTiwari-SRE');
   browserFillPane(win, tab);
@@ -223,7 +225,8 @@ const tick = () => new Promise(r => setTimeout(r, 50));
   ok(panes[1].innerHTML.indexOf('br-blocked') === -1, 'no preview card is shown for a blocked site');
   ok(tab.title === 'github.com', 'the tab title is the real hostname while proxied');
 
-  // 8. A framable site still frames directly (no proxy).
+  // 8. A framable site still frames directly in Direct mode (no proxy).
+  win._brProxyMode = 'direct';
   canned = { 'https://example.com/': { status: 200, headers: {} } };
   tab = resetTabs('https://example.com/');
   browserFillPane(win, tab);
@@ -231,13 +234,15 @@ const tick = () => new Promise(r => setTimeout(r, 50));
   ok(tab.url === 'https://example.com/', 'a framable site keeps its real URL (no proxy)');
   ok(panes[1].innerHTML.indexOf('<iframe') !== -1 && panes[1].innerHTML.indexOf('https://example.com/') !== -1, 'a framable site is framed directly');
 
-  // 9. A failed check still shows the preview card (and does not proxy).
+  // 9. A failed check still shows the preview card in Direct mode (and does not proxy).
+  win._brProxyMode = 'direct';
   global.fetch = async () => { throw new Error('edge unreachable'); };
   tab = resetTabs('https://github.com/AnujTiwari-SRE');
   browserFillPane(win, tab);
   await tick();
   ok(panes[1].innerHTML.indexOf('br-blocked') !== -1, 'a failed check shows the preview card');
   ok(tab.url === 'https://github.com/AnujTiwari-SRE', 'a failed check does not navigate away');
+  win._brProxyMode = 'on'; // restore the default for the button tests
 
   /* ---------- Client checks: the card buttons resolve the tab by id ---------- */
   // 10. First tab: id 1 sits at index 0 — the old BR.tabs[BR.active] was undefined.

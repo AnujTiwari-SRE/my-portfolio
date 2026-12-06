@@ -4676,7 +4676,7 @@ describe('Repair 45 — the Ciago proxy is the DEFAULT (no card, no asking)', ()
     assert.ok(thenFn.includes("if(win._brProxyMode==='direct'){ pane.innerHTML=browserBlockedHTML(url,"), 'Direct mode shows the preview card instead of auto-proxying');
     assert.ok(thenFn.indexOf("win._brProxyMode==='direct'") < thenFn.indexOf('browserNavTab(win, tab.id, browserProxyURL(url), false, true)'), 'the Direct check gates the auto-proxy');
     assert.ok(thenFn.includes('hideProg();'), 'the progress bar is hidden before navigating');
-    assert.ok(thenFn.includes('showFrame();'), 'a framable site still frames directly');
+    assert.ok(thenFn.includes('showFrame();'), 'in Direct mode, a framable site still frames directly');
   });
   test('the preview card is kept only for a failed check (catch) and the 6s timeout', () => {
     assert.ok(catchFn.includes("browserBlockedHTML(url,'could not verify whether this site allows embedding"), 'a failed check still shows the preview card with an honest reason');
@@ -4733,6 +4733,33 @@ describe('Repair 45 — the Ciago proxy is the DEFAULT (no card, no asking)', ()
   });
 });
 
+
+describe('Browser fix 8 — Proxy ON routes every external site through the proxy', () => {
+  const js = read('js/app.js');
+  const fillFn = js.slice(js.indexOf('function browserFillPane'), js.indexOf('function renderBrowser'));
+  test('Proxy ON skips the HEAD check and proxies; Direct keeps the HEAD check', () => {
+    const px = fillFn.indexOf("if(win._brProxyMode!=='direct'){ hideProg(); browserNavTab(win, tab.id, browserProxyURL(url), false, true); return; }");
+    assert.ok(px !== -1, 'the Proxy ON branch exists');
+    assert.ok(px < fillFn.indexOf('browserHeadCheck(url, 0)'), 'the Proxy ON branch runs before the HEAD check');
+    assert.ok(fillFn.includes("if(win._brProxyMode==='direct'){ pane.innerHTML=browserBlockedHTML(url,"), 'Direct mode still shows the card instead of proxying after a blocked HEAD check');
+    assert.ok(fillFn.includes("if(browserRealURL(url)!==url){ showFrame(); return; }"), 'an already-proxied URL still frames directly (no double-proxy)');
+    assert.ok(fillFn.includes("if(browserIsOwnOrigin(url)){ showFrame(); return; }"), 'an own-origin URL still frames directly');
+  });
+  test('the user-facing text says Proxy ON routes sites through the proxy', () => {
+    assert.ok(js.includes('title="Proxy mode — ON routes sites through the Ciago proxy, Direct never proxies"'), 'the proxy pill title says Proxy ON routes sites');
+    assert.ok(js.includes('Proxy ON routes sites through the Ciago proxy · Direct checks framing (HEAD) and never proxies'), 'the Secure Hub text says Proxy ON routes sites');
+    assert.ok(js.includes('Proxy ON routes sites through the Ciago proxy; Direct never proxies.'), 'the home note says Proxy ON routes sites');
+    assert.ok(js.includes('Proxy ON routes sites through the Ciago proxy, Direct never proxies.'), 'the browser note says Proxy ON routes sites');
+    assert.ok(!js.includes('auto-proxies blocked sites') && !js.includes('blocked sites auto-proxy') && !js.includes('are auto-proxied'), 'no stale "blocked sites auto-proxy" wording remains');
+  });
+  test('the deploy labels name Browser fix 7', () => {
+    assert.ok(js.includes('47670665963'), 'Feeds + CI/CD name the Browser fix 7 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 7 is live'), 'the Feeds card names Browser fix 7');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 7</b>'), 'the Project Hub CI/CD tab names Browser fix 7');
+    assert.ok(!js.includes('47668482822'), 'the old run number is gone from js/app.js');
+  });
+});
+
 describe('Repair 46 — the site\'s own origin is never proxied', () => {
   const js = read('js/app.js');
   const wk = read('scripts/kv-worker.js');
@@ -4743,13 +4770,14 @@ describe('Repair 46 — the site\'s own origin is never proxied', () => {
     assert.ok(js.includes('catch(e){ return false; }'), 'an unparseable URL is not own-origin');
     assert.ok(js.includes("'https://ciago-os.anuj-7af.workers.dev'"), 'the live origin is the fallback when location is unavailable');
   });
-  test('browserFillPane frames a same-origin URL directly — no HEAD check, no auto-proxy', () => {
+  test('browserFillPane frames a same-origin URL directly; Proxy ON proxies external sites without a HEAD check', () => {
     const skip = fillFn.indexOf("if(browserRealURL(url)!==url){ showFrame(); return; }");
     const own = fillFn.indexOf('if(browserIsOwnOrigin(url)){ showFrame(); return; }');
-    assert.ok(skip !== -1 && own !== -1, 'both the proxy skip and the own-origin frame exist');
+    const px = fillFn.indexOf("if(win._brProxyMode!=='direct'){ hideProg(); browserNavTab(win, tab.id, browserProxyURL(url), false, true); return; }");
+    assert.ok(skip !== -1 && own !== -1 && px !== -1, 'the proxy skip, the own-origin frame and the Proxy ON branch exist');
     assert.ok(own > skip, 'the own-origin check runs after the proxy-URL skip');
-    assert.ok(own < fillFn.indexOf('browserHeadCheck(url, 0)'), 'the own-origin check runs BEFORE the HEAD check');
-    assert.ok(fillFn.indexOf('browserHeadCheck(url, 0)') < fillFn.indexOf('browserNavTab(win, tab.id, browserProxyURL(url), false, true)'), 'the HEAD check and auto-proxy still follow for external sites');
+    assert.ok(own < px && px < fillFn.indexOf('browserHeadCheck(url, 0)'), 'the Proxy ON branch runs after own-origin and BEFORE the HEAD check');
+    assert.ok(fillFn.indexOf('browserHeadCheck(url, 0)') < fillFn.indexOf("if(win._brProxyMode==='direct'){ pane.innerHTML=browserBlockedHTML(url,"), 'the HEAD check and its Direct-mode card still follow for Direct mode');
   });
   test('browserProxyURL never builds a proxy URL for a same-origin target', () => {
     const fn = js.slice(js.indexOf('function browserProxyURL'), js.indexOf('function browserRealURL'));
@@ -4773,7 +4801,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     const fillFn = js.slice(js.indexOf('function browserFillPane'), js.indexOf('function renderBrowser'));
     const own = fillFn.indexOf('if(browserIsOwnOrigin(url)){ showFrame(); return; }');
     assert.ok(own !== -1 && own < fillFn.indexOf('browserHeadCheck(url, 0)'), 'own-origin frames before the HEAD check');
-    assert.ok(fillFn.indexOf('browserHeadCheck(url, 0)') < fillFn.indexOf('browserNavTab(win, tab.id, browserProxyURL(url), false, true)'), 'external blocked still auto-proxies after the HEAD check');
+    const px = fillFn.indexOf("if(win._brProxyMode!=='direct'){ hideProg(); browserNavTab(win, tab.id, browserProxyURL(url), false, true); return; }");
+    assert.ok(px !== -1 && own < px && px < fillFn.indexOf('browserHeadCheck(url, 0)'), 'Proxy ON routes an external site through the proxy before the HEAD check');
+    assert.ok(fillFn.includes("if(win._brProxyMode==='direct'){ pane.innerHTML=browserBlockedHTML(url,"), 'Direct mode still shows the card instead of auto-proxying after the HEAD check');
     assert.ok(js.includes('if(browserIsOwnOrigin(url)) return url;'), 'browserProxyURL still guards own-origin targets');
     const wk = read('scripts/kv-worker.js');
     assert.ok(wk.includes('if (pageUrl.hostname === url.hostname) return proxyErrPage('), 'the worker still refuses its own hostname');
@@ -4841,9 +4871,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47668482822'), 'CI/CD names the real last deploy run (Browser fix 6)');
+    assert.ok(js.includes('47670665963'), 'CI/CD names the real last deploy run (Browser fix 7)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47668482822'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47670665963'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5307,10 +5337,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Browser fix 6', () => {
-    assert.ok(js.includes('47668482822'), 'Feeds + CI/CD name the Browser fix 6 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 6 is live'), 'the Feeds card names Browser fix 6');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 6</b>'), 'the Project Hub CI/CD tab names Browser fix 6');
+  test('4. the deploy labels name Browser fix 7', () => {
+    assert.ok(js.includes('47670665963'), 'Feeds + CI/CD name the Browser fix 7 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 7 is live'), 'the Feeds card names Browser fix 7');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 7</b>'), 'the Project Hub CI/CD tab names Browser fix 7');
   });
 });
 
@@ -5380,9 +5410,9 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Browser fix 6', () => {
-    assert.ok(js.includes('47668482822'), 'Feeds + CI/CD name the Browser fix 6 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 6 is live'), 'the Feeds card names Browser fix 6');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 6</b>'), 'the Project Hub CI/CD tab names Browser fix 6');
+  test('7. the deploy labels name Browser fix 7', () => {
+    assert.ok(js.includes('47670665963'), 'Feeds + CI/CD name the Browser fix 7 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 7 is live'), 'the Feeds card names Browser fix 7');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 7</b>'), 'the Project Hub CI/CD tab names Browser fix 7');
   });
 });

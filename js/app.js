@@ -3062,10 +3062,10 @@ function browserHomeHTML(){
     +'<div class="br-search"><input id="br-home-q" placeholder="Search the web or type a URL..." aria-label="Search the web or type a URL"></div></div>'
     +'<div class="br-tiles">'+tiles+'</div>'
     +'<div class="br-feeds"><h3>Feeds &amp; Highlights</h3>'
-    +'<div class="br-feed"><b>Latest deploy — Browser fix 6 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47668482822 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47668482822">Open run</button></div>'
+    +'<div class="br-feed"><b>Latest deploy — Browser fix 7 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47670665963 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47670665963">Open run</button></div>'
     +newest.map(p=>'<div class="br-feed"><b>Newest project: '+esc(p.name)+'</b><span>'+esc(p.tagline||'')+'</span>'+(p.githubUrl?'<button class="btn small ghost" data-bm="'+esc(p.githubUrl)+'">Open repo</button>':'<span class="muted">Private repo — no public link</span>')+'</div>').join('')
     +'<div class="br-feed"><b>Open source</b><span>'+(os.opened||0)+' PRs opened · '+(os.merged||0)+' merged · goal '+(os.goalMerged||100)+' merged</span><button class="btn small ghost" data-br-app="opensource">Open PR board</button></div>'
-    +'</div><p class="muted">Local demo browser — pages open in a sandboxed frame. Sites that block embedding are auto-proxied through the Ciago proxy.</p>'
+    +'</div><p class="muted">Local demo browser — pages open in a sandboxed frame. Proxy ON routes sites through the Ciago proxy; Direct never proxies.</p>'
     +'<p class="muted">Ciago Browser · Privately powered by CIAGO</p></div>';
 }
 function browserBlockedHTML(url, reason){
@@ -3168,6 +3168,13 @@ function browserFillPane(win, tab){
      auto-proxy. X-Frame-Options: SAMEORIGIN explicitly allows same-origin
      framing; that is exactly this case. */
   if(browserIsOwnOrigin(url)){ showFrame(); return; }
+  /* Browser fix 8: Proxy ON routes EVERY external site through the Ciago
+     proxy — no HEAD check. The HEAD check only ever decided whether to
+     proxy; framing the real URL directly leaves module scripts without
+     CORS in the opaque-origin sandbox, so the app never hydrates
+     (ciagotech.com sends no framing headers, so it was never "blocked"
+     and never proxied). Direct mode keeps the old behaviour below. */
+  if(win._brProxyMode!=='direct'){ hideProg(); browserNavTab(win, tab.id, browserProxyURL(url), false, true); return; }
   const timer=setTimeout(()=>{ if(!settled){ settled=true; hideProg(); pane.innerHTML=browserBlockedHTML(url,'no response within 6s — the site may block embedding or be unreachable'); bindBrowserPane(win,pane); } }, 6000);
   browserHeadCheck(url, 0).then(chk=>{
     if(settled) return;
@@ -3253,7 +3260,7 @@ function openBrowser(){
     +'<div class="br-side-sec"><h3><span class="br-side-ico">'+icon('clock')+'</span><span class="br-side-lbl">Recent History</span></h3><div id="br-hist"></div></div>'
     +'<div class="br-side-sec"><h3><span class="br-side-ico">'+icon('file')+'</span><span class="br-side-lbl">Bookmark Manager</span></h3><div class="br-bmarks-list">'+BROWSER_BOOKMARKS.map(bm=>{ const info=browserHostInfo(bm[1]); return '<button class="br-side-it" data-bm="'+esc(bm[1])+'"><span class="br-ico" style="background:hsl('+info.hue+',70%,45%)">'+esc(info.letter)+'</span><span>'+esc(bm[0])+'</span></button>'; }).join('')+'</div></div>'
     +'<div class="br-side-sec"><h3><span class="br-side-ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 21h16"/></svg></span><span class="br-side-lbl">System Downloads</span></h3><p class="muted">No downloads in this session. Files you download (Export CSV in DB Studio, the Resume PDF) go to your device\u2019s Downloads folder.</p></div>'
-    +'<div class="br-side-sec"><h3><span class="br-side-ico">'+icon('shield')+'</span><span class="br-side-lbl">Secure Hub</span></h3><p class="br-secure-on">Shield on</p><p class="muted">Framing check (HEAD) before every page · blocked sites auto-proxy · sandboxed frame (scripts + forms only, no same-origin). No blocked count is kept.</p></div>'
+    +'<div class="br-side-sec"><h3><span class="br-side-ico">'+icon('shield')+'</span><span class="br-side-lbl">Secure Hub</span></h3><p class="br-secure-on">Shield on</p><p class="muted">Proxy ON routes sites through the Ciago proxy · Direct checks framing (HEAD) and never proxies · sandboxed frame (scripts + forms only, no same-origin). No blocked count is kept.</p></div>'
     +'</aside>'
     +'<div class="br-main">'
     +'<div class="br-tabs" id="br-tabs"></div>'
@@ -3267,13 +3274,13 @@ function openBrowser(){
     +'<input id="br-url" placeholder="Search or type a URL\u2026" aria-label="Address bar">'
     +'<button class="btn small br-star" data-br="star" title="Bookmark this page">'+BR_STAR_SVG+'</button>'
     +'<button class="btn small" data-br="go">Go</button>'
-    +'<button class="btn small br-proxy-pill" data-br="proxy" title="Proxy mode — ON auto-proxies blocked sites, Direct never proxies">Proxy: ON</button>'
+    +'<button class="btn small br-proxy-pill" data-br="proxy" title="Proxy mode — ON routes sites through the Ciago proxy, Direct never proxies">Proxy: ON</button>'
     +'<button class="btn small" data-br="external" title="Open this page in a real browser tab">Open Externally</button>'
     +'</div>'
     +'<div class="br-bmarks" id="br-bmarks">'+BROWSER_BOOKMARKS.map(bm=>{ const info=browserHostInfo(bm[1]); return '<button class="br-bmark" data-bm="'+esc(bm[1])+'"><span class="br-ico" style="background:hsl('+info.hue+',70%,45%)">'+esc(info.letter)+'</span>'+esc(bm[0])+'</button>'; }).join('')+'</div>'
     +'<div class="br-progress" id="br-progress" style="display:none"><i></i></div>'
     +'<div class="br-body" id="br-body"></div>'
-    +'<p class="muted br-note">Local demo browser — not a full browser. Pages render in a sandboxed frame; sites that block embedding are auto-proxied.</p>'
+    +'<p class="muted br-note">Local demo browser — not a full browser. Pages render in a sandboxed frame; Proxy ON routes sites through the Ciago proxy, Direct never proxies.</p>'
     +'</div></div>';
   if(!BR.tabs.length){ BR.tabs=[{id:BR.next++,url:'home',title:'Home',hist:['home'],hi:0}]; BR.active=BR.tabs[0].id; }
   const urlInp=b.querySelector('#br-url');
@@ -3289,14 +3296,15 @@ function openBrowser(){
     else { win.classList.toggle('br-side-collapsed'); }
   };
   b.querySelector('[data-br="star"]').onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(!t||t.url==='home'){ toast('Navigate to a page first, then tap the star to bookmark it.'); return; } const added=brFavToggle(t.url); browserSideRefresh(win); toast(added?'Bookmarked '+browserRealURL(t.url):'Removed bookmark.'); };
-  /* Proxy pill: ON (default) auto-proxies blocked sites; Direct never
-     auto-proxies — blocked sites show the card instead. The card's own
-     "Open via Ciago Proxy" button still proxies that one navigation. */
+  /* Proxy pill: ON (default) routes every external site through the Ciago
+     proxy; Direct never proxies — it frames directly when allowed and shows
+     the card when blocked. The card's own "Open via Ciago Proxy" button
+     still proxies that one navigation. */
   win._brProxyMode=win._brProxyMode||'on';
   const proxyBtn=b.querySelector('[data-br="proxy"]');
   const setProxyPill=()=>{ if(proxyBtn){ proxyBtn.textContent=win._brProxyMode==='direct'?'Direct':'Proxy: ON'; proxyBtn.classList.toggle('direct', win._brProxyMode==='direct'); } };
   setProxyPill();
-  if(proxyBtn) proxyBtn.onclick=()=>{ win._brProxyMode=win._brProxyMode==='direct'?'on':'direct'; setProxyPill(); toast(win._brProxyMode==='direct'?'Direct mode — blocked sites will show the card instead of auto-proxying.':'Proxy mode ON — blocked sites auto-proxy.'); };
+  if(proxyBtn) proxyBtn.onclick=()=>{ win._brProxyMode=win._brProxyMode==='direct'?'on':'direct'; setProxyPill(); toast(win._brProxyMode==='direct'?'Direct mode — sites frame directly when allowed; blocked sites show the card.':'Proxy mode ON — sites route through the Ciago proxy.'); };
   b.querySelector('[data-br="external"]').onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(!t||t.url==='home'){ toast('Navigate to a page first.'); return; } window.open(browserRealURL(t.url), '_blank', 'noopener'); };
   b.querySelectorAll('#br-bmarks [data-bm]').forEach(x=>x.onclick=()=>browserNav(win, x.dataset.bm));
   const sideEl=b.querySelector('#br-side');
@@ -3807,8 +3815,8 @@ function phGitHTML(){
 function phCicdHTML(){
   return '<h2 class="ph-title">CI/CD Actions</h2><p class="muted">The real deploy pipeline that ships this site — nothing here is simulated.</p>'
     +'<div class="ph-card"><b>Deploy Ciago OS to Cloudflare Workers</b><p>GitHub Actions · AnujTiwari-SRE/my-portfolio</p>'
-    +'<p>Last known deploy: <b>Browser fix 6</b> · run <b>47668482822</b> · <b>success</b></p>'
-    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47668482822">Open run 47668482822 in the Browser</button></p></div>';
+    +'<p>Last known deploy: <b>Browser fix 7</b> · run <b>47670665963</b> · <b>success</b></p>'
+    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47670665963">Open run 47670665963 in the Browser</button></p></div>';
 }
 /* Pure render of the whole hub body for a given state — openProjectHub wires
    events around it, and the Node runtime check calls it directly. */
