@@ -12,6 +12,7 @@ function ok(c, msg) { assert.ok(c, msg); pass++; console.log('PASS  ' + msg); }
 const ROOT = path.join(__dirname, '..');
 const js = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
 const wk = fs.readFileSync(path.join(ROOT, 'scripts', 'kv-worker.js'), 'utf8');
+const css = fs.readFileSync(path.join(ROOT, 'css', 'styles.css'), 'utf8');
 
 function slice(a, b) {
   const i = wk.indexOf(a);
@@ -133,11 +134,42 @@ function makeReq(ip, body) {
   /* ================= (9) the UI wires to the endpoint ================= */
   ok(js.includes("fetch('/api/os/chat'"), 'copilotAsk posts to /api/os/chat');
   ok(js.includes('async function copilotAsk(q, mode)'), 'copilotAsk exists');
-  ok(js.includes("thinking.textContent=await copilotAsk(q,'ask')"), 'the ChatGPT popover asks the remote endpoint');
+  ok(js.includes("copilotAsk(q,'ask')"), 'the chat window asks the remote endpoint');
   ok(js.includes('esc(await copilotAsk(q, mode))'), 'the terminal ask command asks the remote endpoint');
   ok(js.includes('Answered locally; NVIDIA chat is unavailable right now.'), 'a failed remote call falls back to the local answerer, labelled honestly');
   ok(js.includes('function copilotAnswer(q, mode)'), 'the local answerer is kept for explain mode and the fallback');
   ok(!js.includes('NVIDIA_API_KEY'), 'page JS never references the Worker secret name');
+
+  /* ================= (10) the Chat UI rebuild: Muse shell, no popover, no sign-out ================= */
+  ok(!js.includes('copilot-popover'), 'the old ChatGPT popover is gone from page JS');
+  ok(!js.includes('function toggleCopilot(') && !js.includes('function renderCopilot('), 'toggleCopilot/renderCopilot are gone');
+  ok(js.includes('function openChat('), 'openChat opens the chat window');
+  ok(js.includes("openWindow('copilot','Chat'"), 'the chat window is titled Chat');
+  ok(js.includes("copilot:'icons/claude-spark.svg'"), 'the taskbar icon is the Claude spark');
+  ok(js.includes("if(id==='copilot'){ hideCcPanel(); return openChat(); }"), 'route(copilot) opens the chat window');
+  ok(js.includes('ciago_chats'), 'saved chats persist in localStorage');
+  ok(js.includes('function muSaveChats(') && js.includes('function muLoadChats('), 'saved chats are loaded and saved');
+  ok(js.includes('function muRenderSidebar('), 'the sidebar renders the saved chats');
+  ok(js.includes('function muRenderSearch('), 'Search searches the saved chats');
+  ok(js.includes('function muRenderProjects(') && js.includes('function muRenderArtifacts('), 'Projects and Artifacts pages render');
+  ok(js.includes('function muOpenSettings('), 'the Settings popup exists');
+  ok(js.includes('function muProfileMenu('), 'the profile menu exists');
+  ok(js.includes('anujtiwaristudent@gmail.com'), 'the profile menu shows the account email');
+  ok(js.includes('<b>Anuj</b>'), 'the avatar panel names Anuj, not Bala');
+  ok(js.includes('assets/MyPic.jpeg'), 'the avatar uses Anuj\'s own photo');
+  ok(js.includes('function muSetStatus('), 'the status updates with what the assistant is doing');
+  ok(js.includes('CHAT_GOALS'), 'the Today list carries the real goals');
+  ok(js.includes('Side chats'), 'the sidebar has a Side chats section');
+  ok(js.includes('Main chat'), 'the sidebar has a Main chat');
+  ok(!js.includes('Log out') && !js.includes('Log Out'), 'no Log out anywhere in page JS');
+  ok(!js.includes('Plugins'), 'no Plugins option anywhere in page JS');
+  const shellHtml = js.slice(js.indexOf('function muShellHTML(){'), js.indexOf('function muWire('));
+  ok(shellHtml.includes('data-mu-view="projects"') && shellHtml.includes('data-mu-view="artifacts"'), 'the sidebar nav has Projects and Artifacts');
+  ok(shellHtml.indexOf('data-mu-view="code"') === -1, 'the sidebar nav has no Code option');
+  ok(css.includes('.mu-shell{'), 'the Muse shell CSS exists');
+  ok(css.includes('@container (max-width:760px)'), 'the shell has a phone container query');
+  ok(css.includes('@container (max-width:1100px)'), 'the shell has a tablet container query');
+  ok(css.includes('@media (prefers-reduced-motion:reduce)'), 'reduced motion is respected');
 
   console.log('\nAll ' + pass + ' chat checks passed.');
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

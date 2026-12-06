@@ -62,6 +62,7 @@ def collect():
     files += sorted("projects/" + p.name for p in (ROOT / "projects").glob("*.md"))
     files += sorted("public/assets/" + p.name for p in (ROOT / "public/assets").glob("bg-*.jpg"))
     files += ["public/assets/itachi.jpg"]
+    files += ["public/assets/MyPic.jpeg"]  # Chat UI rebuild: Anuj's photo (right-panel avatar + LinkedIn card)
     files += sorted("public/assets/" + p.name for p in (ROOT / "public/assets").glob("bg-video-*.webm"))
     files += sorted("public/assets/" + p.name for p in (ROOT / "public/assets").glob("bg-video-*.jpg"))
     files += sorted("public/fonts/" + p.name for p in (ROOT / "public/fonts").iterdir() if p.is_file())

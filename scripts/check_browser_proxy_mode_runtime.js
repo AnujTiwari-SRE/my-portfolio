@@ -20,9 +20,9 @@ ok(js.includes('title="Proxy mode — ON routes sites through the Ciago proxy, D
 ok(js.includes('Proxy ON routes sites through the Ciago proxy · Direct checks framing (HEAD) and never proxies'), 'the Secure Hub text says Proxy ON routes sites');
 ok(js.includes('Proxy ON routes sites through the Ciago proxy; Direct never proxies.'), 'the home note says Proxy ON routes sites');
 ok(!js.includes('auto-proxies blocked sites') && !js.includes('blocked sites auto-proxy') && !js.includes('are auto-proxied'), 'no stale "blocked sites auto-proxy" wording remains');
-ok(js.includes('Latest deploy — Browser fix 13 is live'), 'the Feeds card names Browser fix 13');
-ok(js.includes('Last known deploy: <b>Browser fix 13</b>'), 'the Project Hub CI/CD tab names Browser fix 13');
-ok(js.includes('47693451116'), 'Feeds + CI/CD name the Browser fix 13 deploy run');
+ok(js.includes('Latest deploy — Browser fix 14 is live'), 'the Feeds card names Browser fix 14');
+ok(js.includes('Last known deploy: <b>Browser fix 14</b>'), 'the Project Hub CI/CD tab names Browser fix 14');
+ok(js.includes('47698769230'), 'Feeds + CI/CD name the Browser fix 14 deploy run');
 ok(!js.includes('47668482822'), 'the old run number is gone from js/app.js');
 ok(js.includes('sandbox="allow-scripts allow-forms allow-popups"'), 'the iframe keeps its sandbox');
 ok(!js.includes('allow-same-origin'), 'the iframe sandbox never gains allow-same-origin');
@@ -31,6 +31,8 @@ ok(!js.includes('allow-same-origin'), 'the iframe sandbox never gains allow-same
 global.location = { origin: 'https://ciago-os.anuj-7af.workers.dev' };
 const escStart = js.indexOf('const esc = ') + 'const esc = '.length;
 const esc = eval(js.slice(escStart, js.indexOf('\n', escStart)));
+/* The external-profile card reads the portfolio data (D) — mock the real shape. */
+const D = { profile: { name: 'Anuj Kumar Tiwari', title: 'Software Engineer', location: 'Bangalore, India' }, socials: [{ label: 'LinkedIn', url: 'https://www.linkedin.com/in/anuj-kumar-tiwari-770a84238' }] };
 eval(js.slice(js.indexOf('function browserIsOwnOrigin'), js.indexOf('function browserRealURL')));
 eval(js.slice(js.indexOf('function browserFrameBlocked(h){'), js.indexOf('let BR={tabs:[], active:0, next:1};')));
 eval(js.slice(js.indexOf('function browserBlockedHTML'), js.indexOf('function renderBrowser(win){')));
@@ -193,6 +195,7 @@ const proxyOf = (u) => browserProxyURL(u);
   await tick();
   ok(panes[1].innerHTML.indexOf('External Profile') !== -1, 'Proxy ON: LinkedIn shows the External Profile card');
   ok(panes[1].innerHTML.indexOf('Open in New Tab') !== -1, 'Proxy ON: the card offers Open in New Tab');
+  ok(panes[1].innerHTML.indexOf('br-profile') !== -1 && panes[1].innerHTML.indexOf('assets/MyPic.jpeg') !== -1 && panes[1].innerHTML.indexOf('Anuj Kumar Tiwari') !== -1, 'Proxy ON: the card uses Anuj\'s own photo and name, not the deprecated badge');
   ok(panes[1].innerHTML.indexOf('<iframe') === -1, 'Proxy ON: the profile is not framed');
   ok(tab.url === 'https://www.linkedin.com/in/anuj-kumar-tiwari-770a84238', 'Proxy ON: the profile does not navigate to the proxy');
   ok(headCalls === 0, 'Proxy ON: no HEAD check runs for the profile card');

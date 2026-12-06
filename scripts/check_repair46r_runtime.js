@@ -87,7 +87,7 @@ ok(hub.indexOf('Git &amp; Repos') !== -1, 'the Git & Repos tab exists');
 ok(hub.indexOf('— no public repo link') === -1 && hub.indexOf('Repo:') === -1, 'the Git tab shows a plain — for osier / campus-meet (Repair 47 — the note is gone)');
 hub = projectHubHTML('cicd', 'local-ci', '');
 ok(hub.indexOf('Deploy Ciago OS to Cloudflare Workers') !== -1, 'CI/CD names the real deploy workflow');
-ok(hub.indexOf('47693451116') !== -1, 'CI/CD names the real last deploy run (Browser fix 13)');
+ok(hub.indexOf('47698769230') !== -1, 'CI/CD names the real last deploy run (Browser fix 14)');
 ok(hub.indexOf('AnujTiwari-SRE/my-portfolio') !== -1, 'CI/CD names the real repo');
 
 /* ================= Environments: droplets at the real demo rates + KIRI ================= */
@@ -144,7 +144,7 @@ const bench = dbBench('SELECT * FROM projects', 200);
 ok(bench.runs === 200 && bench.ops > 0 && bench.p50 > 0, 'the benchmark really runs 200 times and measures ops/sec + p50');
 
 /* ================= New CSS: no blur, no new motion ================= */
-const r46css = css.slice(css.indexOf('Repair 46 revised'));
+const r46css = css.slice(css.indexOf('Repair 46 revised'), css.indexOf('Repair 47 - Browser Aero layout'));
 ok(r46css.indexOf('backdrop-filter') === -1, 'the new CSS has no backdrop-filter');
 ok(r46css.indexOf('@keyframes') === -1, 'the new CSS adds no animations');
 ok(r46css.indexOf('@media (max-width:1199px)') !== -1 && r46css.indexOf('@media (max-width:839px)') !== -1 && r46css.indexOf('@media (max-width:479px)') !== -1, 'the new CSS has the 1199 / 839 / 479 breakpoints');

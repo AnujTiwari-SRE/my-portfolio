@@ -779,7 +779,7 @@ describe('GNOME Shell top bar (v15)', () => {
     assert.ok(html.indexOf('id="tray"') < html.indexOf('id="tray-bell"') && html.indexOf('id="tray-bell"') < html.indexOf('id="clock"'), 'the bell is grouped inside the tray pill, before the clock (user, 2026-12-03)');
     assert.ok(html.includes('id="clock-time"') && html.includes('id="clock-date"'), 'the clock shows time over date, like Windows');
     assert.ok(html.includes('id="task-search"'), 'search pill lives in the taskbar');
-    assert.ok(js.includes("['ChatGPT','copilot']"), 'ChatGPT lives in the taskbar dock as a normal app icon');
+    assert.ok(js.includes("['Chat','copilot']"), 'Chat lives in the taskbar dock as a normal app icon');
     assert.ok(js.includes('icons/ciago-os-logo.png'), 'Start button uses the real Ciago OS logo PNG');
     assert.ok(!js.includes("icon('panDown')"), 'no menu carets left — the top-bar menus are gone');
   });
@@ -1049,13 +1049,13 @@ describe('v19: draggable desktop icons, icon menu, Fedora notifications, centred
     for (const n of ['.notif-card', '.notif-head', '.notif-title', '.notif-body', '.notif-foot']) assert.ok(css.includes(n), 'missing css: ' + n);
   });
 
-  test('Copilot popover and Whats New card shells exist', () => {
+  test('Chat shell and Whats New card shells exist', () => {
     const html = read('index.html');
     assert.ok(!html.includes('id="task-copilot"'), 'no Copilot taskbar button — it is a dock app now');
-    assert.ok(html.includes('id="copilot-popover"'), 'Copilot popover exists');
+    assert.ok(!html.includes('id="copilot-popover"'), 'the old ChatGPT popover element is gone');
     assert.ok(html.includes('id="whatsnew"'), 'Whats New card exists');
     const js = read('js/app.js');
-    for (const n of ['function toggleCopilot(', 'function renderCopilot(', 'function copilotAnswer(', 'const CO_CMD_DOCS=', 'function renderWhatsNew(', 'function whatsnewOn(', "tile('whatsnew'", "tile('share'"]) assert.ok(js.includes(n), 'missing: ' + n);
+    for (const n of ['function openChat(', 'function copilotAnswer(', 'const CO_CMD_DOCS=', 'function renderWhatsNew(', 'function whatsnewOn(', "tile('whatsnew'", "tile('share'"]) assert.ok(js.includes(n), 'missing: ' + n);
     assert.ok(!js.includes("fetch('/api/os/ai'"), 'Copilot and ask/explain never call the AI endpoint — answers come only from the local portfolio data');
   });
 });
@@ -1238,17 +1238,19 @@ describe('v23: wallpapers, vertical centring, Copilot alignment, Conky polish, T
     assert.ok(!js.includes('(36+(innerHeight-90)-H)/2'), 'the v24 viewport-relative formula is gone: it rendered 36px too low');
     assert.ok(!js.includes("Math.max(0,(innerHeight-H)/2))+'px'"), 'full-viewport centring is gone: it left the window sitting on the dock');
   });
-  test('Copilot is a chat panel: bubbles, chips, round send button', () => {
+  test('Chat is a full window (Muse shell): rail, sidebar, thread, composer, chips', () => {
     const css = read('css/styles.css');
     const js = read('js/app.js');
-    assert.ok(css.includes('#copilot-popover .co-row{align-items:center}'), 'input and button are vertically centred on one line');
-    assert.ok(css.includes('.co-send{margin-top:0;width:36px;height:36px'), 'the send button is a round 36px button, not the old Ask button');
-    assert.ok(css.includes('.co-log{'), 'a scrolling chat log holds the bubbles');
-    assert.ok(css.includes('.co-user{'), 'user messages get their own bubble');
-    assert.ok(css.includes('.co-ai{'), 'Copilot answers get their own bubble');
-    assert.ok(css.includes('.co-chip{'), 'suggestion chips sit above the input');
-    assert.ok(js.includes('data-q="What projects use Rust?"'), 'the Rust chip asks the first question');
-    assert.ok(js.includes('copilotAnswer(q,\'ask\')'), 'chip and typed questions both go through the local engine');
+    assert.ok(css.includes('.mu-shell{'), 'the Muse shell styles exist');
+    assert.ok(css.includes('.mu-rail{'), 'the left icon rail exists');
+    assert.ok(css.includes('.mu-side{'), 'the sidebar exists');
+    assert.ok(css.includes('.mu-composer{'), 'the composer exists');
+    assert.ok(css.includes('.mu-send{'), 'the send button exists');
+    assert.ok(css.includes('.mu-user{'), 'user messages get their own bubble');
+    assert.ok(css.includes('.mu-bot{'), 'Chat answers get their own row');
+    assert.ok(css.includes('.mu-chip{'), 'suggestion chips sit above the input');
+    assert.ok(js.includes("'What projects use Rust?'"), 'the Rust chip asks the first question');
+    assert.ok(js.includes("copilotAsk(q,'ask')"), 'chip and typed questions both go through copilotAsk (remote NVIDIA, local fallback)');
   });
   test('Conky polish rules are gone with the widgets (user, 2026-12-03)', () => {
     const css = read('css/styles.css'); const js = read('js/app.js');
@@ -2127,7 +2129,7 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
   test('Phase 4 Start launcher: avatar, Pinned Apps, Recent Files & Projects, power row', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
-    assert.ok(js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music']"), 'eight pinned apps — ChatGPT is not pinned (user, 2026-12-04)');
+    assert.ok(js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music']"), 'eight pinned apps — Chat is not pinned (user, 2026-12-04)');
     assert.ok(js.includes("localStorage.getItem('ciago_recent')"), 'recent items persist in this browser');
     assert.ok(js.includes("function pushRecent(kind, label, slug)"), 'opening a project or file records it as recent');
     assert.ok(js.includes("pushRecent('project', p.name, slug)"), 'opening a project records it');
@@ -2631,12 +2633,12 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
     assert.ok(css.includes('#taskbar-apps{display:flex;gap:4px;align-items:center;justify-content:center;justify-self:center'), 'the app row is centered in its column');
     assert.ok(css.includes('#taskbar-right{display:flex;align-items:center;gap:10px;justify-self:end'), 'the tray + clock sit at the right edge');
     assert.ok(!css.includes('#task-copilot{'), 'no Copilot button styles left');
-    assert.ok(js.includes("copilot:'copilot'"), 'the dock icon map has ChatGPT');
-    assert.ok(js.includes("['ChatGPT','copilot']"), 'ChatGPT is in the taskbar dock');
-    assert.ok(!js.includes("['ChatGPT','copilot','copilot']"), 'ChatGPT is NOT in the Start menu app list any more (user, 2026-12-04)');
-    assert.ok(js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music']"), 'ChatGPT is NOT pinned in Start (user, 2026-12-04)');
-    assert.ok(js.includes("if(id==='copilot'){ hideCcPanel(); return toggleCopilot(); }"), 'route(copilot) still opens the ChatGPT popover from the dock');
-    assert.ok(js.includes("!e.target.closest('[data-open=\"copilot\"]')"), 'clicking the dock Copilot icon does not instantly close the popover it just opened');
+    assert.ok(js.includes("copilot:'copilot'"), 'the dock icon map has Chat');
+    assert.ok(js.includes("['Chat','copilot']"), 'Chat is in the taskbar dock');
+    assert.ok(!js.includes("['Chat','copilot','copilot']"), 'Chat is NOT in the Start menu app list any more (user, 2026-12-04)');
+    assert.ok(js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music']"), 'Chat is NOT pinned in Start (user, 2026-12-04)');
+    assert.ok(js.includes("if(id==='copilot'){ hideCcPanel(); return openChat(); }"), 'route(copilot) still opens the Chat window from the dock');
+    assert.ok(!js.includes("copilot-popover"), 'the old popover click-outside closer is gone with the popover');
     assert.ok(!js.includes("$('#task-copilot')"), 'no wiring to the removed button remains');
   });
   test('dock refinement: gradient border, double chevron, breathing glow, 18px tab', () => {
@@ -2653,18 +2655,18 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
 });
 
 describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGPT, single-layer genie/wobble, maximize skip, dock refactor', () => {
-  test('ChatGPT is the name everywhere the user sees it, and it is out of the Start menu only', () => {
+  test('Chat is the name everywhere the user sees it, and it is out of the Start menu only', () => {
     const js = read('js/app.js'); const html = read('index.html');
-    assert.ok(js.includes("['ChatGPT','copilot']"), 'the taskbar dock shows ChatGPT (the icon is the ChatGPT icon)');
-    assert.ok(js.includes("['ChatGPT','copilot'],['Action Center','control']"), 'Ctrl+K Spotlight still lists ChatGPT');
-    assert.ok(js.includes('<b>ChatGPT</b>'), 'the chat panel header says ChatGPT');
-    assert.ok(js.includes("Hi, I\\u2019m ChatGPT."), 'the chat greeting says ChatGPT');
-    assert.ok(js.includes('placeholder="Ask ChatGPT…'), 'the chat input says Ask ChatGPT');
-    assert.ok(js.includes("return 'I am ChatGPT inside Ciago OS"), 'the "who are you" answer says ChatGPT');
-    assert.ok(js.includes('asks ChatGPT about Anuj'), 'the terminal ask help says ChatGPT');
-    assert.ok(!js.includes("['ChatGPT','copilot','copilot']"), 'ChatGPT is NOT in the Start menu app list (user, 2026-12-04)');
-    assert.ok(!js.includes("AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music','copilot']"), 'ChatGPT is NOT pinned in Start (user, 2026-12-04)');
-    assert.ok(js.includes("if(id==='copilot'){ hideCcPanel(); return toggleCopilot(); }"), 'the dock icon still opens the ChatGPT panel via route(copilot)');
+    assert.ok(js.includes("['Chat','copilot']"), 'the taskbar dock shows Chat (the icon is the Claude spark)');
+    assert.ok(js.includes("['Chat','copilot'],['Action Center','control']"), 'Ctrl+K Spotlight still lists Chat');
+    assert.ok(js.includes('mu-top-title">Chat<'), 'the chat window header says Chat');
+    assert.ok(js.includes('Good evening'), 'the chat greeting is time-based and addresses Anuj');
+    assert.ok(js.includes('placeholder="How can I help you today?"'), 'the chat input invites a question');
+    assert.ok(js.includes("return 'I am Chat inside Ciago OS"), 'the "who are you" answer says Chat');
+    assert.ok(js.includes('asks Chat about Anuj'), 'the terminal ask help says Chat');
+    assert.ok(!js.includes("['Chat','copilot','copilot']"), 'Chat is NOT in the Start menu app list (user, 2026-12-04)');
+    assert.ok(!js.includes("AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music','copilot']"), 'Chat is NOT pinned in Start (user, 2026-12-04)');
+    assert.ok(js.includes("if(id==='copilot'){ hideCcPanel(); return openChat(); }"), 'the dock icon still opens the Chat window via route(copilot)');
     assert.ok(js.includes("copilot:'copilot'"), 'the dock icon map still maps the copilot id (internal id unchanged)');
   });
   test('genie: one layer — a clip-path funnel from the Compiz geometry, carried to the icon by a transform', () => {
@@ -2752,9 +2754,9 @@ describe('Repair round 11c (user, 2026-12-04 00:29 IST): maximize still laggy, h
     assert.ok(!fn.includes('rotate('), 'still no rotation');
     assert.ok(fn.includes("el.style.backdropFilter=savedBlur||''") && fn.includes("el.style.webkitBackdropFilter=savedBlurW||''"), 'the blur comes back when the animation ends');
   });
-  test('the chat panel has no hidden Copilot label left', () => {
+  test('the chat window has no hidden Copilot label left', () => {
     const html = read('index.html'); const js = read('js/app.js');
-    assert.ok(html.includes('aria-label="ChatGPT"'), 'the popover dialog is labelled ChatGPT');
+    assert.ok(!html.includes('aria-label="ChatGPT"'), 'no ChatGPT aria-label anywhere in the markup');
     assert.ok(!html.includes('aria-label="Copilot"'), 'no Copilot aria-label anywhere in the markup');
     assert.ok(!js.includes('aria-label="Copilot"'), 'no Copilot aria-label built by JS either');
   });
@@ -4523,7 +4525,7 @@ describe('Repair 42 — Browser proxy + taskbar right-click menu', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'the default is the new taskbar (Home, Terminal, Music, Contact, Project Hub, DB Studio, Browser, Code, Widgets)');
     assert.ok(js.includes("localStorage.getItem('ciago_pinned')") && js.includes("localStorage.setItem('ciago_pinned'"), 'pins persist under ciago_pinned');
     assert.ok(js.includes('function renderTaskbarApps(){'), 'renderTaskbarApps exists');
-    assert.ok(js.includes("const ids=[...pins, ...running, ...TASKBAR_FIXED];"), 'the taskbar is pinned + running + the fixed ChatGPT/Widgets buttons');
+    assert.ok(js.includes("const ids=[...pins, ...running, ...TASKBAR_FIXED];"), 'the taskbar is pinned + running + the fixed Chat/Widgets buttons');
     assert.ok(js.includes("if(cur.length===ids.length && cur.every((v,i)=>v===ids[i])) return;"), 'the taskbar only re-renders when the icon set changes');
     assert.ok(js.includes("function updateTaskbar(){ renderTaskbarApps(); syncDockDots();"), 'updateTaskbar re-renders the taskbar apps');
     assert.ok(js.includes("const startBtn=document.getElementById('task-start');"), 'the logo gets a contextmenu handler');
@@ -4531,13 +4533,13 @@ describe('Repair 42 — Browser proxy + taskbar right-click menu', () => {
   test('the taskbar right-click menu has Open / Pin / Remove / Close and the right guards', () => {
     assert.ok(js.includes('function openTaskbarMenu(appId, x, y){'), 'openTaskbarMenu exists');
     assert.ok(js.includes("if(overviewOpen) return; /* never open while the overview is open */"), 'the menu never opens while the overview is open');
-    assert.ok(js.includes("if(!taskbarIsApp(appId)) return; /* ChatGPT / Widgets / logo: no menu */"), 'ChatGPT and Widgets show no menu');
+    assert.ok(js.includes("if(!taskbarIsApp(appId)) return; /* ChatGPT / Widgets / logo: no menu */"), 'Chat and Widgets show no menu');
     assert.ok(js.includes('data-a="open">') && js.includes(' Open</button>'), 'the menu has Open');
     assert.ok(js.includes('Pin to taskbar</button>') && js.includes('Remove from taskbar</button>'), 'the menu has Pin to taskbar / Remove from taskbar');
     assert.ok(js.includes('Close window</button>'), 'the menu has Close window');
     assert.ok(js.includes("const hasWin=!!w && w.style.display!=='none' && !w.classList.contains('closing');"), 'Close window only shows when the app has an open window');
     assert.ok(js.includes("dock.addEventListener('contextmenu'"), 'the taskbar uses a delegated contextmenu handler');
-    assert.ok(js.includes("e.preventDefault(); /* right-clicking ChatGPT/Widgets shows no menu (and no browser menu) */"), 'right-clicking ChatGPT/Widgets suppresses the browser menu too');
+    assert.ok(js.includes("e.preventDefault(); /* right-clicking ChatGPT/Widgets shows no menu (and no browser menu) */"), 'right-clicking Chat/Widgets suppresses the browser menu too');
     assert.ok(js.includes("function taskbarMenuAction(a, appId){") && js.includes("else if(a==='pin') pinTaskbarApp(appId);") && js.includes("else if(a==='unpin') unpinTaskbarApp(appId);"), 'choosing an item runs the pin/unpin action');
   });
   test('removing a pin does not remove the app from the launcher', () => {
@@ -4753,10 +4755,10 @@ describe('Browser fix 8 — Proxy ON routes every external site through the prox
     assert.ok(js.includes('Proxy ON routes sites through the Ciago proxy, Direct never proxies.'), 'the browser note says Proxy ON routes sites');
     assert.ok(!js.includes('auto-proxies blocked sites') && !js.includes('blocked sites auto-proxy') && !js.includes('are auto-proxied'), 'no stale "blocked sites auto-proxy" wording remains');
   });
-  test('the deploy labels name Browser fix 13', () => {
-    assert.ok(js.includes('47693451116'), 'Feeds + CI/CD name the Browser fix 13 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 13 is live'), 'the Feeds card names Browser fix 13');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 13</b>'), 'the Project Hub CI/CD tab names Browser fix 13');
+  test('the deploy labels name Browser fix 14', () => {
+    assert.ok(js.includes('47698769230'), 'Feeds + CI/CD name the Browser fix 14 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 14 is live'), 'the Feeds card names Browser fix 14');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 14</b>'), 'the Project Hub CI/CD tab names Browser fix 14');
     assert.ok(!js.includes('47668482822'), 'the old run number is gone from js/app.js');
   });
 });
@@ -4903,9 +4905,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47693451116'), 'CI/CD names the real last deploy run (Browser fix 13)');
+    assert.ok(js.includes('47698769230'), 'CI/CD names the real last deploy run (Browser fix 14)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47693451116'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47698769230'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -4981,7 +4983,7 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     }
     assert.ok(js.includes('data-db-mtab="editor"') && js.includes('data-db-mtab="tree"') && js.includes('data-db-mtab="schema"') && js.includes('data-db-mtab="logs"'), 'all four tablet panels are wired');
     assert.ok(css.includes('@media (max-width:479px)') && css.includes('@media (max-width:839px)') && css.includes('@media (max-width:1199px)'), 'the three breakpoints exist');
-    const r46 = css.slice(css.indexOf('Repair 46 revised'));
+    const r46 = css.slice(css.indexOf('Repair 46 revised'), css.indexOf('Repair 47 - Browser Aero layout'));
     assert.ok(!r46.includes('backdrop-filter'), 'the new CSS has no backdrop-filter');
     assert.ok(!r46.includes('@keyframes'), 'the new CSS adds no animations');
     assert.ok(css.includes('.ph-proj-sel{display:block}'), 'the phone dropdown shows at phone width');
@@ -5028,9 +5030,20 @@ describe('Repair 47 — Project Hub terminal, DB Studio sidebar + graph, browser
     assert.ok(js.includes('dbPlanSVG(info)'), 'the plan panel renders the SVG tree');
     assert.ok(js.includes('no server cost model'), 'the Cost analysis text is kept (real row count + exec ms)');
     assert.ok(css.includes('.db-side{width:332px;flex-shrink:0;display:flex;flex-direction:row;overflow:hidden;overflow-x:hidden;border-right:1px solid var(--border);background:rgba(35,38,51,.72)}'), 'the sidebar background is translucent dark glass');
-    const r47 = css.slice(css.indexOf('Repair 47 - Browser Aero layout'));
+    const r47 = css.slice(css.indexOf('Repair 47 - Browser Aero layout'), css.indexOf('Build 2 — Code editor'));
     assert.ok(!r47.includes('backdrop-filter'), 'the new Repair 47 CSS has no backdrop-filter blur');
     assert.ok(!r47.includes('@keyframes'), 'the new Repair 47 CSS adds no animations');
+  });
+
+  test('Chat shell animations are transform-only and respect reduced motion (lag rule, user 2026-12-05)', () => {
+    const css = read('css/styles.css');
+    const mu = css.slice(css.indexOf('Chat UI rebuild — Muse shell'));
+    assert.ok(!mu.includes('backdrop-filter'), 'the chat shell adds no backdrop-filter blur');
+    assert.ok(mu.includes('@keyframes mu-spin{to{transform:rotate(360deg)}}'), 'the working ring spins by transform only');
+    assert.ok(mu.includes('@keyframes mu-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}'), 'the working breathe is a transform scale only');
+    assert.ok(mu.includes('@keyframes mu-idle{0%,100%{transform:scale(1)}50%{transform:scale(1.015)}}'), 'the idle breathe is a transform scale only');
+    assert.ok(mu.includes('.mu-flash{animation:mu-flash .9s ease}'), 'the Today flash is a one-shot 0.9s animation, not infinite');
+    assert.ok(mu.includes('@media (prefers-reduced-motion:reduce)') && mu.includes('animation:none!important'), 'reduced motion turns the chat animations off');
   });
 
   test('4. the Project Hub has a custom hub icon in the Ciago gradient', () => {
@@ -5260,13 +5273,14 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
     assert.ok(js.includes('External Profile'), 'the card is titled External Profile');
     assert.ok(js.includes('Open in New Tab'), 'the card offers Open in New Tab');
   });
-  test('6. the LinkedIn card embeds the official dark badge', () => {
-    assert.ok(js.includes('LI-profile-badge'), 'the card has the LinkedIn badge div');
-    assert.ok(js.includes('data-theme="dark"'), 'the badge uses the dark theme');
-    assert.ok(js.includes('data-vanity="anuj-kumar-tiwari-770a84238"'), 'the badge uses the user vanity');
-    assert.ok(js.includes("s.src='https://platform.linkedin.com/badges/js/profile.js'"), 'the badge script is loaded as a real script element');
-    assert.ok(js.includes("document.querySelectorAll('script[data-li-badge]')"), 'the badge script is re-appended fresh on each card render');
-    assert.ok(css.includes('.br-external .br-badge'), 'the external card has its own badge colour');
+  test('6. the LinkedIn card uses Anuj\'s own profile data — no badge embed (badge deprecated 12/12/2026)', () => {
+    assert.ok(!js.includes('LI-profile-badge'), 'no LinkedIn badge div any more');
+    assert.ok(!js.includes("s.src='https://platform.linkedin.com/badges/js/profile.js'"), 'the badge script is gone');
+    assert.ok(!js.includes('platform.linkedin.com/badges'), 'no badge URL anywhere');
+    assert.ok(js.includes('br-profile'), 'the card has its own profile block');
+    assert.ok(js.includes('assets/MyPic.jpeg'), 'the card uses Anuj\'s own photo');
+    assert.ok(js.includes('anuj-kumar-tiwari-770a84238'), 'the card links the real LinkedIn profile');
+    assert.ok(css.includes('.br-profile{'), 'the profile card is styled');
   });
   test('7. Referer-based subresource resolution: a proxied module\'s relative imports land on the real chunks (iteration 2)', () => {
     assert.ok(wk.includes('function proxyRefererUpstream(req, url)'), 'proxyRefererUpstream exists');
@@ -5487,10 +5501,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Browser fix 13', () => {
-    assert.ok(js.includes('47693451116'), 'Feeds + CI/CD name the Browser fix 13 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 13 is live'), 'the Feeds card names Browser fix 13');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 13</b>'), 'the Project Hub CI/CD tab names Browser fix 13');
+  test('4. the deploy labels name Browser fix 14', () => {
+    assert.ok(js.includes('47698769230'), 'Feeds + CI/CD name the Browser fix 14 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 14 is live'), 'the Feeds card names Browser fix 14');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 14</b>'), 'the Project Hub CI/CD tab names Browser fix 14');
   });
 });
 
@@ -5560,10 +5574,10 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Browser fix 13', () => {
-    assert.ok(js.includes('47693451116'), 'Feeds + CI/CD name the Browser fix 13 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 13 is live'), 'the Feeds card names Browser fix 13');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 13</b>'), 'the Project Hub CI/CD tab names Browser fix 13');
+  test('7. the deploy labels name Browser fix 14', () => {
+    assert.ok(js.includes('47698769230'), 'Feeds + CI/CD name the Browser fix 14 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 14 is live'), 'the Feeds card names Browser fix 14');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 14</b>'), 'the Project Hub CI/CD tab names Browser fix 14');
   });
 });
 
@@ -5589,18 +5603,18 @@ describe('Build 3 — NVIDIA Chat (POST /api/os/chat)', () => {
     assert.ok(wk.includes('kvGet(env, "data/" + f + ".json")'), 'context is read from KV, so editing data/*.json + redeploy updates it');
     assert.ok(wk.includes('never invent facts'), 'the system prompt forbids inventing');
   });
-  test('the UI wires ChatGPT and the terminal ask command to the endpoint', () => {
+  test('the UI wires Chat and the terminal ask command to the endpoint', () => {
     assert.ok(js.includes("fetch('/api/os/chat'"), 'copilotAsk posts to /api/os/chat');
     assert.ok(js.includes('async function copilotAsk(q, mode)'), 'copilotAsk exists');
     assert.ok(js.includes('CO_HIST'), 'a short conversation history is sent');
-    assert.ok(js.includes("thinking.textContent=await copilotAsk(q,'ask')"), 'the popover asks the remote endpoint');
+    assert.ok(js.includes("copilotAsk(q,'ask')"), 'the chat window asks the remote endpoint');
     assert.ok(js.includes('esc(await copilotAsk(q, mode))'), 'the terminal ask command asks the remote endpoint');
     assert.ok(js.includes('Answered locally; NVIDIA chat is unavailable right now.'), 'a failed remote call falls back to the local answerer, labelled honestly');
     assert.ok(js.includes('function copilotAnswer(q, mode)'), 'the local answerer is kept for explain mode and the fallback');
   });
-  test('the deploy labels name Browser fix 13', () => {
-    assert.ok(js.includes('47693451116'), 'Feeds + CI/CD name the Browser fix 13 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 13 is live'), 'the Feeds card names Browser fix 13');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 13</b>'), 'the Project Hub CI/CD tab names Browser fix 13');
+  test('the deploy labels name Browser fix 14', () => {
+    assert.ok(js.includes('47698769230'), 'Feeds + CI/CD name the Browser fix 14 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 14 is live'), 'the Feeds card names Browser fix 14');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 14</b>'), 'the Project Hub CI/CD tab names Browser fix 14');
   });
 });

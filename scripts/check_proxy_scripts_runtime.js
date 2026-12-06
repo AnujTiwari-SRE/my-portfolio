@@ -198,6 +198,8 @@ const escStart = js.indexOf('const esc = ') + 'const esc = '.length;
 const esc = eval(js.slice(escStart, js.indexOf('\n', escStart)));
 /* Eval the REAL external-profile helpers: the function declarations leak
    into this scope (direct eval), closing over BR_EXTERNAL_PROFILES. */
+/* The card reads the portfolio data (D) — mock the real shape. */
+const D = { profile: { name: 'Anuj Kumar Tiwari', title: 'Software Engineer', location: 'Bangalore, India' }, socials: [{ label: 'LinkedIn', url: 'https://www.linkedin.com/in/anuj-kumar-tiwari-770a84238' }] };
 eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bindBrowserPane'))); // eslint-disable-line no-eval
 
 (async () => {
@@ -805,15 +807,17 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   const liCard = browserExternalHTML('https://www.linkedin.com/in/anuj-kumar-tiwari-770a84238');
   ok(liCard.indexOf('External Profile') !== -1, 'the LinkedIn card is titled External Profile');
   ok(liCard.indexOf('Open in New Tab') !== -1, 'the LinkedIn card offers Open in New Tab');
-  ok(liCard.indexOf('LI-profile-badge') !== -1, 'the LinkedIn card has the official badge div');
-  ok(liCard.indexOf('data-theme="dark"') !== -1, 'the badge uses the dark theme');
-  ok(liCard.indexOf('data-vanity="anuj-kumar-tiwari-770a84238"') !== -1, 'the badge uses the user vanity');
+  ok(liCard.indexOf('LI-profile-badge') === -1, 'the LinkedIn card has no badge div any more');
+  ok(liCard.indexOf('br-profile') !== -1, 'the LinkedIn card has its own profile block');
+  ok(liCard.indexOf('Anuj Kumar Tiwari') !== -1, 'the profile block names Anuj');
+  ok(liCard.indexOf('assets/MyPic.jpeg') !== -1, 'the profile block uses Anuj\'s own photo');
+  ok(liCard.indexOf('anuj-kumar-tiwari-770a84238') !== -1, 'the profile block links the real LinkedIn profile');
   ok(liCard.indexOf('/api/proxy') === -1, 'the LinkedIn card never mentions the proxy (no doomed round-trip)');
   const xCard = browserExternalHTML('https://x.com/someone');
   ok(xCard.indexOf('External Profile') !== -1 && xCard.indexOf('Open in New Tab') !== -1, 'the X card is an External Profile card with Open in New Tab');
-  ok(xCard.indexOf('LI-profile-badge') === -1, 'the X card has no LinkedIn badge');
+  ok(xCard.indexOf('br-profile') === -1, 'the X card has no profile block');
   ok(browserExternalHTML('https://www.instagram.com/foo').indexOf('Instagram') !== -1, 'the Instagram card names Instagram');
-  ok(js.indexOf("s.src='https://platform.linkedin.com/badges/js/profile.js'") !== -1, 'the badge script is loaded as a real script element (innerHTML scripts never run)');
+  ok(js.indexOf('platform.linkedin.com/badges') === -1, 'no badge URL anywhere in js/app.js');
   ok(js.indexOf("if(browserExternalProfile(extReal)){ pane.innerHTML=browserExternalHTML(extReal); bindBrowserPane(win,pane); return; }") !== -1, 'browserFillPane renders the card before the HEAD check');
   ok(js.indexOf('sandbox="allow-scripts allow-forms allow-popups"') !== -1, 'the iframe sandbox is unchanged');
   ok(js.indexOf('allow-same-origin') === -1, 'allow-same-origin appears nowhere in js/app.js');

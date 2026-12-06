@@ -128,7 +128,7 @@ const mkUrl = (target) => new URL('https://ciago-os.anuj-7af.workers.dev/api/os/
   pinTaskbarApp('browser');
   ok(getTaskbarPins().filter((x) => x === 'browser').length === 1, 'pinning twice does not duplicate');
   renderTaskbarApps();
-  ok(JSON.stringify(dockEl._items) === JSON.stringify(['home', 'terminal', 'calc', 'notes', 'calendar', 'monitor', 'music', 'contact', 'browser', 'copilot', 'widgets']), 'the taskbar renders pinned + user-pinned + the fixed ChatGPT/Widgets buttons');
+  ok(JSON.stringify(dockEl._items) === JSON.stringify(['home', 'terminal', 'calc', 'notes', 'calendar', 'monitor', 'music', 'contact', 'browser', 'copilot', 'widgets']), 'the taskbar renders pinned + user-pinned + the fixed Chat/Widgets buttons');
   // A running-but-unpinned app appears on the taskbar.
   global.windows = { dbstudio: { style: { display: 'flex' }, classList: { contains: () => false } } };
   renderTaskbarApps();
