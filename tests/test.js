@@ -4297,13 +4297,13 @@ describe('Step 5 — Browser, DB Studio, CoveStack, PDF viewer', () => {
     assert.ok(js.includes('function openBrowser(') && js.includes('function openDBStudio(') && js.includes('function openCoveStack(') && js.includes('function openPDFViewer('), 'all four open functions exist');
   });
   test('Browser: sandboxed iframe, blocked-framing card, real header check, DuckDuckGo search', () => {
-    assert.ok(js.includes('<iframe sandbox="allow-scripts allow-forms"'), 'pages render in a sandboxed iframe (no allow-same-origin)');
+    assert.ok(js.includes('<iframe sandbox="allow-scripts allow-forms allow-popups"'), 'pages render in a sandboxed iframe (no allow-same-origin; popups allowed)');
     assert.ok(js.includes('function browserFrameBlocked('), 'the framing-block detector exists');
     assert.ok(js.includes("h['x-frame-options']") && js.includes('frame-ancestors'), 'the detector reads X-Frame-Options and CSP frame-ancestors');
     assert.ok(js.includes('browserBlockedHTML'), 'the blocked-framing preview card exists');
     assert.ok(js.includes('Open Externally'), 'the card has an Open Externally button');
     assert.ok(js.includes('target="_blank" rel="noopener"'), 'external links use target _blank + noopener');
-    assert.ok(js.includes('https://duckduckgo.com/?q='), 'bare words search via DuckDuckGo');
+    assert.ok(js.includes('https://html.duckduckgo.com/html/?q='), 'bare words search via DuckDuckGo HTML');
     assert.ok(js.includes('function browserNavURL('), 'the URL normaliser exists');
     assert.ok(js.includes('Ciago Technologies') && js.includes('https://ciagotech.com'), 'bookmarks use the real links');
     assert.ok(js.includes('https://github.com/AnujTiwari-SRE'), 'GitHub bookmark is the real SRE account');
@@ -4375,7 +4375,7 @@ describe('Repair 40 — Step 5 follow-ups: PDF jumps, Browser framing race, mobi
     assert.ok(!fillFn.includes('if(done) return;') && !fillFn.includes('let done=false'), 'the done-flag race that suppressed the preview card is gone from browserFillPane');
     assert.ok(js.includes("pane.innerHTML='<p class=\"muted\">Loading '+esc(browserRealURL(url))+'…</p>';"), 'the pane shows Loading until the HEAD verdict (the real URL, so a proxied tab shows the site, not the proxy URL)');
     assert.ok(js.includes("browserNavTab(win, tab.id, browserProxyURL(url), false, true)"), 'a blocked site is auto-proxied (Repair 45: the proxy is the default, no card, no asking)');
-    assert.ok(js.includes("pane.innerHTML='<iframe sandbox=\"allow-scripts allow-forms\" src=\"'+esc(url)+'\""), 'a framable site gets the iframe only after the check');
+    assert.ok(js.includes("pane.innerHTML='<iframe sandbox=\"allow-scripts allow-forms allow-popups\" src=\"'+esc(url)+'\""), 'a framable site gets the iframe only after the check');
   });
   test('Browser toolbar wraps on narrow screens so the URL bar fits', () => {
     assert.ok(css.includes('@media (max-width:700px){.br-bar{flex-wrap:wrap}.br-bar input{flex:1 1 100%;order:9}}'), 'the URL input drops to its own row on phones');
@@ -4485,6 +4485,9 @@ describe('Repair 42 — Browser proxy + taskbar right-click menu', () => {
     assert.ok(!wk.includes('x-frame-options') || wk.indexOf('x-frame-options') < wk.indexOf('handleProxy'), 'no X-Frame-Options is set anywhere near the proxy handler');
     assert.ok(wk.includes("el.prepend('<base href=\"' + base + '\">', { html: true });"), 'a <base> tag is injected as the first child of <head>');
     assert.ok(wk.includes('el.setAttribute("href", "/api/os/proxy?url=" + encodeURIComponent(abs));'), 'links are rewritten to stay inside the proxy');
+    assert.ok(wk.includes('function handleApiProxy(') && wk.includes("el.setAttribute('href', '/api/proxy?url='+encodeURIComponent(abs));"), 'the new /api/proxy route rewrites links to stay inside /api/proxy');
+    assert.ok(wk.includes('function handleApiProxy(') && wk.includes("el.setAttribute('href', '/api/proxy?url='+encodeURIComponent(abs));"), 'the new /api/proxy route rewrites links to stay inside /api/proxy');
+    assert.ok(wk.includes('function handleApiProxy(') && wk.includes("el.setAttribute('href', '/api/proxy?url='+encodeURIComponent(abs));"), 'the new /api/proxy route rewrites links to stay inside /api/proxy');
     assert.ok(wk.includes('hop === 5') && wk.includes('redirect: "manual"'), 'redirects are followed manually, max 5 hops');
     assert.ok(wk.includes('best-effort demo proxy'), 'the route is labelled best-effort/demo');
   });
@@ -4493,8 +4496,8 @@ describe('Repair 42 — Browser proxy + taskbar right-click menu', () => {
     assert.ok(js.includes('Proxy mode renders the page; login and features that call the site'), 'the card carries the honest proxy note');
     assert.ok(js.includes('Open Externally</a>') && js.includes('data-br-retry="1">Try again</button>'), '"Open Externally" and "Try again" are kept');
     assert.ok(js.includes("browserNav(win, browserProxyURL(t.url), false, true)"), 'the proxy button navigates the tab to the proxy URL');
-    assert.ok(js.includes("return origin+'/api/os/proxy?url='+encodeURIComponent(url);"), 'the proxy URL builder encodes the target');
-    assert.ok(js.includes("if(u.pathname==='/api/os/proxy')"), 'the real URL is recovered from a proxy URL');
+    assert.ok(js.includes("return origin+'/api/proxy?url='+encodeURIComponent(url);"), 'the proxy URL builder encodes the target (/api/proxy)');
+    assert.ok(js.includes("if(u.pathname==='/api/proxy'||u.pathname==='/api/os/proxy'){"), 'the real URL is recovered from a proxy URL (both routes)');
     assert.ok(js.includes('try{ return new URL(browserRealURL(t.url)).hostname; }catch(e){ return t.url; }'), 'the tab title is the REAL hostname while proxied');
     assert.ok(js.includes("if(browserRealURL(url)!==url){ showFrame(); return; }"), 'a proxied page skips the HEAD check (it is always framable)');
   });
@@ -4653,7 +4656,8 @@ describe('Repair 45 — the Ciago proxy is the DEFAULT (no card, no asking)', ()
   const catchFn = fillFn.slice(fillFn.indexOf('}).catch(()=>{'));
   test('a blocked site is auto-proxied — the tab navigates to the proxy URL, no card', () => {
     assert.ok(thenFn.includes('browserNavTab(win, tab.id, browserProxyURL(url), false, true)'), 'a blocked site navigates the tab straight to the proxy URL');
-    assert.ok(!thenFn.includes('browserBlockedHTML'), 'the blocked path never renders the preview card');
+    assert.ok(thenFn.includes("if(win._brProxyMode==='direct'){ pane.innerHTML=browserBlockedHTML(url,"), 'Direct mode shows the preview card instead of auto-proxying');
+    assert.ok(thenFn.indexOf("win._brProxyMode==='direct'") < thenFn.indexOf('browserNavTab(win, tab.id, browserProxyURL(url), false, true)'), 'the Direct check gates the auto-proxy');
     assert.ok(thenFn.includes('hideProg();'), 'the progress bar is hidden before navigating');
     assert.ok(thenFn.includes('showFrame();'), 'a framable site still frames directly');
   });
@@ -4669,7 +4673,7 @@ describe('Repair 45 — the Ciago proxy is the DEFAULT (no card, no asking)', ()
     assert.ok(js.includes("try{ return new URL(browserRealURL(t.url)).hostname; }catch(e){ return t.url; }"), 'the tab title is the REAL hostname while proxied');
   });
   test('the iframe sandbox is unchanged — no allow-same-origin', () => {
-    assert.ok(js.includes('sandbox="allow-scripts allow-forms"'), 'the iframe keeps its sandbox');
+    assert.ok(js.includes('sandbox="allow-scripts allow-forms allow-popups"'), 'the iframe keeps its sandbox (scripts + forms + popups, no same-origin)');
     assert.ok(!js.includes('allow-same-origin'), 'allow-same-origin is never added (proxied pages must not reach the parent origin)');
   });
   test('the worker returns a clean 502, not a 500 crash, for a status outside 200-599', () => {
@@ -4733,7 +4737,7 @@ describe('Repair 46 — the site\'s own origin is never proxied', () => {
   test('browserProxyURL never builds a proxy URL for a same-origin target', () => {
     const fn = js.slice(js.indexOf('function browserProxyURL'), js.indexOf('function browserRealURL'));
     assert.ok(fn.includes('if(browserIsOwnOrigin(url)) return url;'), 'a same-origin target returns unchanged');
-    assert.ok(fn.indexOf('if(browserIsOwnOrigin(url)) return url;') < fn.indexOf("return origin+'/api/os/proxy?url='"), 'the guard runs before the proxy URL is built');
+    assert.ok(fn.indexOf('if(browserIsOwnOrigin(url)) return url;') < fn.indexOf("return origin+'/api/proxy?url='"), 'the guard runs before the proxy URL is built');
   });
   test('the worker rejects its own origin with the 403 HTML error page', () => {
     assert.ok(wk.includes('if (pageUrl.hostname === url.hostname) return proxyErrPage("proxy: the site\'s own pages load directly — no proxy needed", pageUrl, 403);'), 'the worker refuses its own hostname with a 403 error page');
@@ -4820,9 +4824,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47626515665'), 'CI/CD names the real last deploy run (Repair 52)');
+    assert.ok(js.includes('47629134651'), 'CI/CD names the real last deploy run (Build 2)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47626515665'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47629134651'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5156,16 +5160,17 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Repair 51', () => {
-    assert.ok(js.includes('47626515665'), 'Feeds + CI/CD name the Repair 52 deploy run');
-    assert.ok(js.includes('Latest deploy — Repair 52 is live'), 'the Feeds card names Repair 51');
-    assert.ok(js.includes('Last known deploy: <b>Repair 52</b>'), 'the Project Hub CI/CD tab names Repair 51');
+  test('4. the deploy labels name Build 2', () => {
+    assert.ok(js.includes('47629134651'), 'Feeds + CI/CD name the Build 2 deploy run');
+    assert.ok(js.includes('Latest deploy — Build 2 is live'), 'the Feeds card names Build 2');
+    assert.ok(js.includes('Last known deploy: <b>Build 2</b>'), 'the Project Hub CI/CD tab names Build 2');
   });
 });
 
 describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   const js = read('js/app.js');
   const css = read('css/styles.css');
+  const html = read('index.html');
   test('1. the Code app is registered in AG_APPS + route + icon + terminal command', () => {
     assert.ok(js.includes(`['Code','code','code']`), 'AG_APPS has the Code app');
     assert.ok(js.includes(`if(id==='code') return openCodeEditor();`), 'route opens the editor');
@@ -5191,16 +5196,21 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
     assert.ok(js.includes(`"_note": "sample code — demo file for the Ciago OS editor"`), 'JSON samples carry the sample note (JSON has no comments)');
     assert.ok(js.includes("'doctor.py':") && js.includes("'main.go':") && js.includes("'src/main.rs':") && js.includes("'ciago.yaml':") && js.includes("'skill.json':") && js.includes("'src/App.css':") && js.includes("'public/index.html':") && js.includes("'deploy.yaml':"), 'sample files match the real project stacks (Python, Go, Rust, YAML, JSON, CSS, HTML)');
   });
-  test('3. the editor renders tabs, breadcrumb, gutter, minimap, status bar, Dark+ colours', () => {
-    assert.ok(js.includes('code-tabs') && js.includes('code-crumb') && js.includes('code-gutter') && js.includes('code-mm') && js.includes('code-status'), 'tabs, breadcrumb, gutter, minimap and status bar exist');
-    assert.ok(js.includes('function codeHighlight('), 'the Dark+ highlighter exists');
-    assert.ok(css.includes('.cd-kw{color:#569CD6}') && css.includes('.cd-str{color:#CE9178}') && css.includes('.cd-num{color:#B5CEA8}') && css.includes('.cd-com{color:#6A9955'), 'Dark+ token colours (keyword/string/number/comment)');
-    assert.ok(css.includes('.cd-fn{color:#DCDCAA}') && css.includes('.cd-type{color:#4EC9B0}'), 'Dark+ function/type colours');
-    assert.ok(js.includes('(\\/\\/.*$)') && js.includes('(#.*$)'), 'the highlighter captures comments as a group (cd-com), not a string');
+  test('3. the editor is CodeMirror 6: bundle, toolbar, minimap, status bar, Dark+ colours', () => {
+    assert.ok(exists('public/vendor/codemirror-6.bundle.js'), 'the vendored CodeMirror 6 bundle exists');
+    assert.ok(read('public/vendor/codemirror-6.bundle.js').includes('window.CM6'), 'the bundle exposes window.CM6');
+    assert.ok(html.includes('<script src="vendor/codemirror-6.bundle.js"></script>'), 'index.html loads the bundle before js/app.js');
+    assert.ok(js.includes('function openCodeEditor()') && js.includes('new CM6.EditorView('), 'the editor mounts a real CodeMirror EditorView');
+    assert.ok(!js.includes('function codeHighlight(') && !js.includes('codeHiCLine'), 'the hand-rolled highlighter is gone — CodeMirror owns rendering (the cd-type glitch cannot recur)');
+    assert.ok(js.includes('code-tabs') && js.includes('code-crumb') && js.includes('code-cm') && js.includes('code-status'), 'tabs, breadcrumb, editor host and status bar exist');
+    assert.ok(js.includes('code-toolbar') && js.includes('data-code-tb="vim"') && js.includes('data-code-tb="mm"') && js.includes('data-code-tb="wrap"'), 'toolbar toggles for Vim, Minimap, Word Wrap');
+    assert.ok(js.includes('showMinimap.compute'), 'the minimap is the @replit/codemirror-minimap facet');
+    assert.ok(js.includes('CM6.searchKeymap'), 'Ctrl/Cmd+F search comes from @codemirror/search');
     assert.ok(css.includes('background:#1E1E1E'), 'editor background is the Dark+ #1E1E1E');
     assert.ok(css.includes('background:#007ACC'), 'status bar uses the VS Code blue');
-    assert.ok(js.includes('Spaces: 2') && js.includes('UTF-8') && js.includes('LF'), 'status bar shows real editor state (Spaces, UTF-8, LF)');
-    assert.ok(js.includes('codeCursorPos'), 'line/column come from the real cursor position');
+    assert.ok(js.includes('Spaces: ') && js.includes('UTF-8') && js.includes('LF'), 'status bar shows real editor state (Spaces, UTF-8, LF)');
+    assert.ok(js.includes('doc.lineAt(head)'), 'line/column come from the real CodeMirror cursor position');
+    assert.ok(js.includes('The editor bundle did not load (vendor/codemirror-6.bundle.js)'), 'a missing bundle shows an honest error, never a fake editor');
   });
   test('4. the integrated terminal panel reuses the real terminal engine', () => {
     assert.ok(js.includes('code-term-out') && js.includes('function codeTermExec('), 'the terminal panel exists');
@@ -5209,19 +5219,23 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
     assert.ok(js.includes('exit — this panel shares the OS terminal'), '`exit` is intercepted honestly in the panel instead of closing the main terminal tab');
     assert.ok(js.includes("Toggle Terminal Panel  (Ctrl+`)"), 'the terminal panel toggles with Ctrl+`');
   });
-  test('5. no debugging, no extensions; Run executes JavaScript for real', () => {
+  test('5. no debugging, no extensions; Run uses a Worker for JS and Piston for TS/Go/Rust/Python', () => {
     assert.ok(js.includes('No extensions in this demo editor'), 'Extensions panel is an honest empty state');
     assert.ok(js.includes('Debugging is not available in this demo editor'), 'Run and Debug offers Run only');
     assert.ok(js.includes("label:'Start Debugging',act:'debug',disabled:true"), 'the Debug menu item is disabled');
-    assert.ok(js.includes('function codeRunJS(') && js.includes("new Function('console', code)"), 'JavaScript files run for real in the browser with captured console output');
-    assert.ok(js.includes('TypeScript needs a compiler'), 'TypeScript files get an honest cannot-run note');
+    assert.ok(!js.includes("new Function('console', code)"), 'the in-page new Function run path is gone');
+    assert.ok(js.includes('function codeRunJSSource(') && js.includes('postMessage({type:"done"'), 'JavaScript runs in an isolated Web Worker with captured console');
+    assert.ok(js.includes('timed out after 5s'), 'the Worker has a 5-second kill switch for infinite loops');
+    assert.ok(js.includes('function codePistonPayload(') && js.includes('https://emkc.org/api/v2/piston/execute'), 'TypeScript, Go, Rust and Python run on the Piston API');
+    assert.ok(js.includes("typescript:'5.0.3'") && js.includes("go:'1.16.2'") && js.includes("python:'3.10.0'") && js.includes("rust:'1.68.2'"), 'Piston versions are pinned');
+    assert.ok(js.includes('Piston is unreachable'), 'an unreachable Piston shows an honest error, never fake output');
   });
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Repair 52', () => {
-    assert.ok(js.includes('47626515665'), 'Feeds + CI/CD name the Repair 52 deploy run');
-    assert.ok(js.includes('Latest deploy — Repair 52 is live'), 'the Feeds card names Repair 52');
-    assert.ok(js.includes('Last known deploy: <b>Repair 52</b>'), 'the Project Hub CI/CD tab names Repair 52');
+  test('7. the deploy labels name Build 2', () => {
+    assert.ok(js.includes('47629134651'), 'Feeds + CI/CD name the Build 2 deploy run');
+    assert.ok(js.includes('Latest deploy — Build 2 is live'), 'the Feeds card names Build 2');
+    assert.ok(js.includes('Last known deploy: <b>Build 2</b>'), 'the Project Hub CI/CD tab names Build 2');
   });
 });

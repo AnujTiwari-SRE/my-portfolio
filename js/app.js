@@ -2977,13 +2977,13 @@ function browserIsOwnOrigin(url){
 function browserProxyURL(url){
   if(browserIsOwnOrigin(url)) return url; /* never proxy our own origin — frame it directly */
   const origin=(typeof location!=='undefined' && location.origin)?location.origin:'https://ciago-os.anuj-7af.workers.dev';
-  return origin+'/api/os/proxy?url='+encodeURIComponent(url);
+  return origin+'/api/proxy?url='+encodeURIComponent(url);
 }
 function browserRealURL(url){
   try{
     const base=(typeof location!=='undefined' && location.origin)?location.origin:'https://ciago-os.anuj-7af.workers.dev';
     const u=new URL(url, base);
-    if(u.pathname==='/api/os/proxy'){
+    if(u.pathname==='/api/proxy'||u.pathname==='/api/os/proxy'){
       const t=u.searchParams.get('url');
       if(t) return t;
     }
@@ -2995,7 +2995,7 @@ function browserNavURL(raw){
   if(!q) return 'home';
   if(/^https?:\/\//i.test(q)) return q;
   if(/^[^\s]+\.[^\s]{2,}(\/\S*)?$/.test(q)) return 'https://'+q;
-  return 'https://duckduckgo.com/?q='+encodeURIComponent(q);
+  return 'https://html.duckduckgo.com/html/?q='+encodeURIComponent(q);
 }
 function browserTabTitle(t){
   if(!t||t.url==='home') return 'Home';
@@ -3062,7 +3062,7 @@ function browserHomeHTML(){
     +'<div class="br-search"><input id="br-home-q" placeholder="Search the web or type a URL..." aria-label="Search the web or type a URL"></div></div>'
     +'<div class="br-tiles">'+tiles+'</div>'
     +'<div class="br-feeds"><h3>Feeds &amp; Highlights</h3>'
-    +'<div class="br-feed"><b>Latest deploy — Repair 52 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47626515665 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47626515665">Open run</button></div>'
+    +'<div class="br-feed"><b>Latest deploy — Build 2 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47629134651 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47629134651">Open run</button></div>'
     +newest.map(p=>'<div class="br-feed"><b>Newest project: '+esc(p.name)+'</b><span>'+esc(p.tagline||'')+'</span>'+(p.githubUrl?'<button class="btn small ghost" data-bm="'+esc(p.githubUrl)+'">Open repo</button>':'<span class="muted">Private repo — no public link</span>')+'</div>').join('')
     +'<div class="br-feed"><b>Open source</b><span>'+(os.opened||0)+' PRs opened · '+(os.merged||0)+' merged · goal '+(os.goalMerged||100)+' merged</span><button class="btn small ghost" data-br-app="opensource">Open PR board</button></div>'
     +'</div><p class="muted">Local demo browser — pages open in a sandboxed frame. Sites that block embedding are auto-proxied through the Ciago proxy.</p>'
@@ -3122,7 +3122,7 @@ function browserFillPane(win, tab){
   pane.innerHTML='<p class="muted">Loading '+esc(browserRealURL(url))+'…</p>';
   brProgress(win,true);
   let settled=false;
-  const showFrame=()=>{ pane.innerHTML='<iframe sandbox="allow-scripts allow-forms" src="'+esc(url)+'" style="width:100%;height:100%;border:0" title="Browser tab"></iframe>'; const fr=pane.querySelector('iframe'); if(fr) fr.addEventListener('load',()=>{ setTimeout(hideProg, 300); }); setTimeout(hideProg, 10000); };
+  const showFrame=()=>{ pane.innerHTML='<iframe sandbox="allow-scripts allow-forms allow-popups" src="'+esc(url)+'" style="width:100%;height:100%;border:0" title="Browser tab"></iframe>'; const fr=pane.querySelector('iframe'); if(fr) fr.addEventListener('load',()=>{ setTimeout(hideProg, 300); }); setTimeout(hideProg, 10000); };
   /* Repair 42: a proxied page is served from our own origin with no framing
      headers, so it is always framable — skip the HEAD check and frame it. */
   if(browserRealURL(url)!==url){ showFrame(); return; }
@@ -3134,7 +3134,7 @@ function browserFillPane(win, tab){
   browserHeadCheck(url, 0).then(chk=>{
     if(settled) return;
     settled=true; clearTimeout(timer);
-    if(chk.blocked){ /* Repair 45: the proxy is the DEFAULT — a site that blocks framing (or cannot be verified) goes straight through the proxy; do not ask via the card. browserNavTab re-fills the pane for the proxy URL, which skips the HEAD check and frames it; the tab title stays the real hostname and the URL bar shows the proxy URL. */ hideProg(); browserNavTab(win, tab.id, browserProxyURL(url), false, true); return; }
+    if(chk.blocked){ /* Repair 45: the proxy is the DEFAULT — a site that blocks framing (or cannot be verified) goes straight through the proxy; do not ask via the card. browserNavTab re-fills the pane for the proxy URL, which skips the HEAD check and frames it; the tab title stays the real hostname and the URL bar shows the proxy URL. Direct mode (toolbar pill) never auto-proxies — it shows the card instead. */ hideProg(); if(win._brProxyMode==='direct'){ pane.innerHTML=browserBlockedHTML(url, chk.reason||'this site blocks embedding'); bindBrowserPane(win,pane); return; } browserNavTab(win, tab.id, browserProxyURL(url), false, true); return; }
     showFrame();
   }).catch(()=>{
     /* Repair 44: the check itself failed (no answer from the edge) — do not
@@ -3229,6 +3229,8 @@ function openBrowser(){
     +'<input id="br-url" placeholder="Search or type a URL\u2026" aria-label="Address bar">'
     +'<button class="btn small br-star" data-br="star" title="Bookmark this page">'+BR_STAR_SVG+'</button>'
     +'<button class="btn small" data-br="go">Go</button>'
+    +'<button class="btn small br-proxy-pill" data-br="proxy" title="Proxy mode — ON auto-proxies blocked sites, Direct never proxies">Proxy: ON</button>'
+    +'<button class="btn small" data-br="external" title="Open this page in a real browser tab">Open Externally</button>'
     +'</div>'
     +'<div class="br-bmarks" id="br-bmarks">'+BROWSER_BOOKMARKS.map(bm=>{ const info=browserHostInfo(bm[1]); return '<button class="br-bmark" data-bm="'+esc(bm[1])+'"><span class="br-ico" style="background:hsl('+info.hue+',70%,45%)">'+esc(info.letter)+'</span>'+esc(bm[0])+'</button>'; }).join('')+'</div>'
     +'<div class="br-progress" id="br-progress" style="display:none"><i></i></div>'
@@ -3249,6 +3251,15 @@ function openBrowser(){
     else { win.classList.toggle('br-side-collapsed'); }
   };
   b.querySelector('[data-br="star"]').onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(!t||t.url==='home'){ toast('Navigate to a page first, then tap the star to bookmark it.'); return; } const added=brFavToggle(t.url); browserSideRefresh(win); toast(added?'Bookmarked '+browserRealURL(t.url):'Removed bookmark.'); };
+  /* Proxy pill: ON (default) auto-proxies blocked sites; Direct never
+     auto-proxies — blocked sites show the card instead. The card's own
+     "Open via Ciago Proxy" button still proxies that one navigation. */
+  win._brProxyMode=win._brProxyMode||'on';
+  const proxyBtn=b.querySelector('[data-br="proxy"]');
+  const setProxyPill=()=>{ if(proxyBtn){ proxyBtn.textContent=win._brProxyMode==='direct'?'Direct':'Proxy: ON'; proxyBtn.classList.toggle('direct', win._brProxyMode==='direct'); } };
+  setProxyPill();
+  if(proxyBtn) proxyBtn.onclick=()=>{ win._brProxyMode=win._brProxyMode==='direct'?'on':'direct'; setProxyPill(); toast(win._brProxyMode==='direct'?'Direct mode — blocked sites will show the card instead of auto-proxying.':'Proxy mode ON — blocked sites auto-proxy.'); };
+  b.querySelector('[data-br="external"]').onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(!t||t.url==='home'){ toast('Navigate to a page first.'); return; } window.open(browserRealURL(t.url), '_blank', 'noopener'); };
   b.querySelectorAll('#br-bmarks [data-bm]').forEach(x=>x.onclick=()=>browserNav(win, x.dataset.bm));
   const sideEl=b.querySelector('#br-side');
   if(sideEl) sideEl.addEventListener('click',e=>{ const bm=e.target.closest('[data-bm]'); if(bm){ browserNav(win, bm.dataset.bm); if(win.classList.contains('br-side-open')) win.classList.remove('br-side-open'); } });
@@ -3758,8 +3769,8 @@ function phGitHTML(){
 function phCicdHTML(){
   return '<h2 class="ph-title">CI/CD Actions</h2><p class="muted">The real deploy pipeline that ships this site — nothing here is simulated.</p>'
     +'<div class="ph-card"><b>Deploy Ciago OS to Cloudflare Workers</b><p>GitHub Actions · AnujTiwari-SRE/my-portfolio</p>'
-    +'<p>Last known deploy: <b>Repair 52</b> · run <b>47626515665</b> · <b>success</b></p>'
-    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47626515665">Open run 47626515665 in the Browser</button></p></div>';
+    +'<p>Last known deploy: <b>Build 2</b> · run <b>47626515665</b> · <b>success</b></p>'
+    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47629134651">Open run 47629134651 in the Browser</button></p></div>';
 }
 /* Pure render of the whole hub body for a given state — openProjectHub wires
    events around it, and the Node runtime check calls it directly. */
@@ -5509,140 +5520,32 @@ spec:
             - containerPort: 8080`
 }
 };
-const CODE_LANGS={js:'JavaScript',ts:'TypeScript',py:'Python',go:'Go',rs:'Rust',json:'JSON',yaml:'YAML',yml:'YAML',html:'HTML',css:'CSS'};
+const CODE_LANGS={js:'JavaScript',jsx:'JavaScript',ts:'TypeScript',tsx:'TypeScript',py:'Python',go:'Go',rs:'Rust',json:'JSON',yaml:'YAML',yml:'YAML',html:'HTML',css:'CSS',md:'Markdown'};
 function codeLangOf(file){ const ext=(file||'').split('.').pop().toLowerCase(); return CODE_LANGS[ext]||'Text'; }
-/* VS Code Dark+ token colours. Tokenizers are line-based in the
-   dbHighlightSQL style: strings are matched first (raw text, so a
-   comment marker inside a string never matches), then keywords,
-   numbers and function calls on the escaped plain segments. */
-const CODE_KW_JS=['const','let','var','function','return','if','else','for','while','do','switch','case','break','continue','class','extends','import','from','export','default','new','await','async','try','catch','finally','throw','typeof','instanceof','in','of','this','true','false','null','undefined','void','delete'];
-const CODE_KW_TS=['const','let','var','function','return','if','else','for','while','do','switch','case','break','continue','class','extends','import','from','export','default','new','await','async','try','catch','finally','throw','typeof','instanceof','in','of','this','true','false','null','undefined','void','delete','interface','type','implements','readonly','public','private','protected','namespace','enum','as','satisfies'];
-const CODE_KW_PY=['def','class','return','if','elif','else','for','while','import','from','as','with','try','except','finally','raise','None','True','False','lambda','pass','in','is','not','and','or','global','yield','async','await','print'];
-const CODE_KW_GO=['package','import','func','var','const','type','struct','interface','return','if','else','for','range','go','defer','switch','case','break','continue','map','chan','select','fallthrough','nil','true','false'];
-const CODE_KW_RS=['fn','let','mut','struct','enum','impl','trait','pub','use','mod','return','if','else','for','while','loop','match','in','as','const','static','ref','move','where','unsafe','crate','super','self','Self','true','false','Some','None','Ok','Err'];
-const CODE_TYPES_TS=['string','number','boolean','void','any','unknown','never'];
-const CODE_TYPES_GO=['string','int','int64','bool','error','byte','rune','float64'];
-function codeHiPlain(raw, kwRe, typeRe, macro){
-  let s=esc(raw);
-  if(typeRe) s=s.replace(typeRe,'<span class="cd-type">$1</span>');
-  s=s.replace(kwRe,'<span class="cd-kw">$1</span>');
-  s=s.replace(/\b(\d+(?:\.\d+)?)\b/g,'<span class="cd-num">$1</span>');
-  s=s.replace(/\b([A-Za-z_][A-Za-z0-9_]*)(?=\s*\()/g,'<span class="cd-fn">$1</span>');
-  if(macro) s=s.replace(/\b([A-Za-z_][A-Za-z0-9_]*)!/g,'<span class="cd-fn">$1</span>!');
-  return s;
+/* CodeMirror language key for a file (null when CodeMirror has no
+   language for it — the editor then uses plain text). */
+function codeLangKeyOf(file){
+  const ext=(file||'').split('.').pop().toLowerCase();
+  if(typeof window==='undefined'||!window.CM6||!window.CM6.langs) return (ext in {js:1,jsx:1,ts:1,tsx:1,py:1,go:1,rs:1,json:1,html:1,css:1,md:1,yaml:1,yml:1})?ext:null;
+  return window.CM6.langs[ext]?ext:null;
 }
-function codeHiCLine(raw, kwRe, typeRe, lc, macro){
-  let out='', last=0, m;
-  const re = lc==='//'
-    ? /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\\n]|\\.)*`)|(\/\/.*$)/g
-    : /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(#.*$)/g;
-  while((m=re.exec(raw))){
-    out+=codeHiPlain(raw.slice(last,m.index),kwRe,typeRe,macro);
-    if(m[2]!==undefined) out+='<span class="cd-com">'+esc(m[2])+'</span>';
-    else out+='<span class="cd-str">'+esc(m[1])+'</span>';
-    last=m.index+m[0].length;
-  }
-  return out+codeHiPlain(raw.slice(last),kwRe,typeRe,macro);
-}
-function codeHiC(code, kw, types, lc, macro){
-  const kwRe=new RegExp('\\b('+kw.join('|')+')\\b','g');
-  let typeRe=null;
-  if(types) typeRe=new RegExp('\\b(('+types.join('|')+')|[A-Z][A-Za-z0-9_]*)\\b','g');
-  else if(lc==='//') typeRe=/\b([A-Z][A-Za-z0-9_]*)\b/g;
-  return (code||'').split('\n').map(ln=>codeHiCLine(ln,kwRe,typeRe,lc,macro)).join('\n');
-}
-/* Strings first, then key/bool/number on the plain segments only —
-   later regexes must never see the span markup of earlier ones. */
-function codeHiSegments(raw, strRe, plainFn){
-  let out='', last=0, m; strRe.lastIndex=0;
-  while((m=strRe.exec(raw))){
-    out+=plainFn(esc(raw.slice(last,m.index)));
-    out+='<span class="cd-str">'+esc(m[0])+'</span>';
-    last=m.index+m[0].length;
-  }
-  return out+plainFn(esc(raw.slice(last)));
-}
-function codeHiJSON(code){
-  return (code||'').split('\n').map(line=>{
-    let out='', last=0, m;
-    const re=/"(?:[^"\\\n]|\\.)*"/g;
-    while((m=re.exec(line))){
-      out+=line.slice(last,m.index);
-      const isKey=/^\s*:/.test(line.slice(m.index+m[0].length));
-      out+='<span class="'+(isKey?'cd-key':'cd-str')+'">'+esc(m[0])+'</span>';
-      last=m.index+m[0].length;
-    }
-    let rest=esc(line.slice(last));
-    rest=rest.replace(/\b(true|false|null)\b/g,'<span class="cd-kw">$1</span>').replace(/\b(-?\d+(?:\.\d+)?)\b/g,'<span class="cd-num">$1</span>');
-    return out+rest;
-  }).join('\n');
-}
-function codeHiYAML(code){
-  return (code||'').split('\n').map(line=>{
-    if(/^\s*#/.test(line)) return '<span class="cd-com">'+esc(line)+'</span>';
-    return codeHiSegments(line, /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/g, (seg)=>{
-      let s=seg;
-      s=s.replace(/^(\s*)([^:\s#][^:]*?)(:)(?=\s|$)/, '$1<span class="cd-key">$2</span>$3');
-      s=s.replace(/\b(true|false|null)\b/g,'<span class="cd-kw">$1</span>');
-      s=s.replace(/\b(\d+(?:\.\d+)?)\b/g,'<span class="cd-num">$1</span>');
-      return s;
-    });
-  }).join('\n');
-}
-function codeHiHTML(code){
-  return (code||'').split('\n').map(line=>{
-    const t=line.trim();
-    if(t.indexOf('<!--')===0) return '<span class="cd-com">'+esc(line)+'</span>';
-    if(t.indexOf('<!')===0) return '<span class="cd-kw">'+esc(line)+'</span>';
-    return codeHiSegments(line, /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/g, (seg)=>{
-      let s=seg;
-      s=s.replace(/([\w-]+)(?==)/g,'<span class="cd-attr">$1</span>');
-      s=s.replace(/&lt;\/?[\w-]+/g,'<span class="cd-tag">$&</span>');
-      return s;
-    });
-  }).join('\n');
-}
-function codeHiCSS(code){
-  return (code||'').split('\n').map(line=>{
-    if(/^\s*\/\*/.test(line)) return '<span class="cd-com">'+esc(line)+'</span>';
-    return codeHiSegments(line, /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/g, (seg)=>{
-      let s=seg;
-      const bi=s.indexOf('{');
-      if(bi>=0 && s.indexOf(':')===-1){
-        s='<span class="cd-sel">'+s.slice(0,bi)+'</span>'+s.slice(bi);
-      }else{
-        s=s.replace(/^(\s*)([\w-]+)(\s*:)/, '$1<span class="cd-prop">$2</span>$3');
-        s=s.replace(/#[0-9a-fA-F]{3,8}\b/g,'<span class="cd-str">$&</span>');
-        s=s.replace(/\b(\d+(?:\.\d+)?)(px|em|rem|%|s|ms|vh|vw)?\b/g,'<span class="cd-num">$1$2</span>');
-      }
-      return s;
-    });
-  }).join('\n');
-}
-function codeHighlight(code, lang){
-  const L=String(lang||'').toLowerCase();
-  if(L==='javascript') return codeHiC(code, CODE_KW_JS, null, '//', false);
-  if(L==='typescript') return codeHiC(code, CODE_KW_TS, CODE_TYPES_TS, '//', false);
-  if(L==='go') return codeHiC(code, CODE_KW_GO, CODE_TYPES_GO, '//', false);
-  if(L==='rust') return codeHiC(code, CODE_KW_RS, null, '//', true);
-  if(L==='python') return codeHiC(code, CODE_KW_PY, null, '#', false);
-  if(L==='json') return codeHiJSON(code);
-  if(L==='yaml') return codeHiYAML(code);
-  if(L==='html') return codeHiHTML(code);
-  if(L==='css') return codeHiCSS(code);
-  return esc(code||'');
-}
-function codeGutterLines(text){ const n=(text||'').split('\n').length; return Array.from({length:n},(_,i)=>i+1).join('\n'); }
 
 /* --- Editor state (pure — no DOM, so the runtime check can eval it) --- */
 const CODE_STORE_KEY='ciago_code_files';
 const CODE_TABS_KEY='ciago_code_tabs';
 const CODE_ACTIVE_KEY='ciago_code_active';
+const CODE_DELETED_KEY='ciago_code_deleted';
+const CODE_SETTINGS_KEY='ciago_code_settings';
+const CODE_LOCAL_SLUG='local';
 function codeSampleContent(slug, file){ const p=CODE_SAMPLES[slug]; return p&&p[file]!=null?p[file]:''; }
 function codeStoreRead(){
   try{ const s=JSON.parse(localStorage.getItem(CODE_STORE_KEY)||'{}'); return (s&&typeof s==='object')?s:{}; }catch(e){ return {}; }
 }
 function codeStoreWrite(store){ try{ localStorage.setItem(CODE_STORE_KEY, JSON.stringify(store)); }catch(e){} }
+function codeDeletedRead(){
+  try{ const s=JSON.parse(localStorage.getItem(CODE_DELETED_KEY)||'[]'); return Array.isArray(s)?s:[]; }catch(e){ return []; }
+}
+function codeDeletedWrite(list){ try{ localStorage.setItem(CODE_DELETED_KEY, JSON.stringify(list)); }catch(e){} }
 function codeGetContent(slug, file){
   const store=codeStoreRead();
   const key=slug+'/'+file;
@@ -5653,7 +5556,50 @@ function codeSaveContent(slug, file, text){
   store[slug+'/'+file]=text;
   codeStoreWrite(store);
 }
-function codeNewState(){ return {tabs:[], active:-1, panel:'explorer', termOpen:false, minimap:true, sidebar:true}; }
+/* Deleting a sample file only hides it (Reset Workspace restores it);
+   deleting a local file removes its stored content. */
+function codeDeleteFile(slug, file){
+  const key=slug+'/'+file;
+  const del=codeDeletedRead(); if(!del.includes(key)){ del.push(key); codeDeletedWrite(del); }
+  const store=codeStoreRead(); if(store[key]!=null){ delete store[key]; codeStoreWrite(store); }
+}
+function codeRestoreFile(slug, file){ const key=slug+'/'+file; codeDeletedWrite(codeDeletedRead().filter(k=>k!==key)); }
+function codeCreateFile(slug, file, content){
+  const key=slug+'/'+file;
+  codeRestoreFile(slug, file);
+  const store=codeStoreRead(); store[key]=(content==null?'':content); codeStoreWrite(store);
+  return key;
+}
+function codeRenameFile(slug, oldFile, newFile){
+  const oldKey=slug+'/'+oldFile, newKey=slug+'/'+newFile;
+  if(oldKey===newKey) return newKey;
+  const content=codeGetContent(slug, oldFile);
+  codeCreateFile(slug, newFile, content);
+  codeDeleteFile(slug, oldFile);
+  return newKey;
+}
+/* Workspace file list: Local Files first, then the 10 real projects.
+   Sample files minus deleted, plus created/edited files stored under
+   that slug. Files are sorted, as in VS Code. */
+function codeWorkspaceList(){
+  const store=codeStoreRead(), deleted=codeDeletedRead();
+  const out=[];
+  const localFiles=Object.keys(store).filter(k=>k.indexOf(CODE_LOCAL_SLUG+'/')===0 && !deleted.includes(k)).map(k=>k.slice(CODE_LOCAL_SLUG.length+1));
+  out.push({slug:CODE_LOCAL_SLUG, name:'Local Files', files:localFiles.sort()});
+  (D.projects||[]).forEach(p=>{
+    const samples=CODE_SAMPLES[p.slug]?Object.keys(CODE_SAMPLES[p.slug]):[];
+    const extra=Object.keys(store).filter(k=>k.indexOf(p.slug+'/')===0 && !deleted.includes(k)).map(k=>k.slice(p.slug.length+1)).filter(f=>!samples.includes(f));
+    const files=samples.filter(f=>!deleted.includes(p.slug+'/'+f)).concat(extra).sort();
+    out.push({slug:p.slug, name:p.name, files:files});
+  });
+  return out;
+}
+function codeWorkspaceFiles(){ const out=[]; codeWorkspaceList().forEach(g=>g.files.forEach(f=>out.push({slug:g.slug, file:f}))); return out; }
+function codeResetWorkspace(){
+  try{ localStorage.removeItem(CODE_STORE_KEY); localStorage.removeItem(CODE_DELETED_KEY); localStorage.removeItem(CODE_TABS_KEY); localStorage.removeItem(CODE_ACTIVE_KEY); }catch(e){}
+  return codeNewState();
+}
+function codeNewState(){ return {tabs:[], active:-1, panel:'explorer', panelOpen:null, sidebar:true}; }
 function codeTabKey(slug, file){ return slug+'/'+file; }
 function codeOpenFile(st, slug, file){
   const key=codeTabKey(slug, file);
@@ -5689,6 +5635,12 @@ function codeCloseTab(st, i){
   try{ localStorage.setItem(CODE_TABS_KEY, JSON.stringify(st.tabs.map(t=>t.key))); localStorage.setItem(CODE_ACTIVE_KEY, String(st.active)); }catch(e){}
   return st.tabs[st.active]||null;
 }
+function codeRenameTab(st, oldKey, slug, newFile){
+  const t=st.tabs.find(x=>x.key===oldKey); if(!t) return null;
+  t.key=slug+'/'+newFile; t.slug=slug; t.file=newFile; t.lang=codeLangOf(newFile);
+  try{ localStorage.setItem(CODE_TABS_KEY, JSON.stringify(st.tabs.map(x=>x.key))); }catch(e){}
+  return t;
+}
 function codeRestoreTabs(st){
   try{
     const keys=JSON.parse(localStorage.getItem(CODE_TABS_KEY)||'null');
@@ -5707,20 +5659,15 @@ function codeCursorPos(text, sel){
   const col=before.length-(before.lastIndexOf('\n')+1)+1;
   return {line:line, col:col};
 }
-/* Search across the sample files' contents (current edits included). */
+/* Search across the workspace files' contents (current edits included). */
 function codeSearchSamples(q){
   const needle=String(q||'').toLowerCase();
   if(!needle) return [];
   const out=[];
-  Object.keys(CODE_SAMPLES).forEach(slug=>{
-    Object.keys(CODE_SAMPLES[slug]).forEach(file=>{
-      const text=codeGetContent(slug, file);
-      const lines=text.split('\n');
-      lines.forEach((ln,i)=>{
-        if(ln.toLowerCase().indexOf(needle)!==-1){
-          out.push({slug:slug, file:file, line:i+1, text:ln.trim()});
-        }
-      });
+  codeWorkspaceFiles().forEach(({slug, file})=>{
+    const text=codeGetContent(slug, file);
+    text.split('\n').forEach((ln,i)=>{
+      if(ln.toLowerCase().indexOf(needle)!==-1) out.push({slug:slug, file:file, line:i+1, text:ln.trim()});
     });
   });
   return out.slice(0, 40);
@@ -5733,20 +5680,70 @@ function codeScmState(){
   }catch(e){}
   return {clones:[]};
 }
-/* Run a JavaScript file for real in the browser (demo execution):
-   plain scripts only — console output is captured and returned.
-   TypeScript and other languages cannot run here (honest note). */
-function codeRunJS(code){
-  const logs=[];
-  const fakeConsole={log:function(){ logs.push(Array.prototype.map.call(arguments,String).join(' ')); }, error:function(){ logs.push('error: '+Array.prototype.map.call(arguments,String).join(' ')); }, warn:function(){ logs.push('warn: '+Array.prototype.map.call(arguments,String).join(' ')); }};
-  try{ new Function('console', code)(fakeConsole); return {ok:true, out:logs.join('\n')}; }
-  catch(e){ return {ok:false, out:String((e&&e.message)||e)}; }
+/* --- Editor settings (persisted, applied live via CodeMirror compartments) --- */
+const CODE_SETTINGS_DEFAULT={fontSize:13, tabSize:2, wordWrap:false, minimap:true, vim:false, theme:'dark'};
+function codeSettingsRead(){
+  try{ const s=JSON.parse(localStorage.getItem(CODE_SETTINGS_KEY)||'null'); if(s&&typeof s==='object') return Object.assign({}, CODE_SETTINGS_DEFAULT, s); }catch(e){}
+  return Object.assign({}, CODE_SETTINGS_DEFAULT);
 }
+function codeSettingsWrite(s){ try{ localStorage.setItem(CODE_SETTINGS_KEY, JSON.stringify(s)); }catch(e){} }
+/* --- Code execution (pure shapes — the DOM layer does the async work) --- */
+/* JavaScript runs in an isolated Web Worker (Blob URL) with captured
+   console and a 5s kill switch. The source is built as a string so the
+   runtime check can prove its shape without a browser. */
+function codeRunJSSource(code){
+  return 'var __out=[];\n'
+    + 'var console={log:function(){__out.push(Array.prototype.map.call(arguments,String).join(" "));},warn:function(){__out.push("warn: "+Array.prototype.map.call(arguments,String).join(" "));},error:function(){__out.push("error: "+Array.prototype.map.call(arguments,String).join(" "));}};\n'
+    + 'try{\n' + String(code||'') + '\n}catch(e){__out.push("error: "+(e&&e.message?e.message:String(e)));}\n'
+    + 'postMessage({type:"done",out:__out.join("\\n")});';
+}
+function codeRunJSWorker(code, WorkerCtor, URLCtor, timeoutMs){
+  return new Promise((resolve)=>{
+    let done=false, w=null;
+    const finish=(r)=>{ if(done) return; done=true; try{ if(w) w.terminate(); }catch(e){} resolve(r); };
+    let url;
+    try{
+      url=URLCtor.createObjectURL(new Blob([codeRunJSSource(code)], {type:'text/javascript'}));
+      w=new WorkerCtor(url);
+    }catch(e){ resolve({ok:false, out:'could not start the run worker: '+((e&&e.message)||e)}); return; }
+    const to=setTimeout(()=>finish({ok:false, out:'timed out after 5s — possible infinite loop'}), timeoutMs||5000);
+    w.onmessage=(e)=>{ clearTimeout(to); const d=(e&&e.data)||{}; finish({ok:true, out:d.out||''}); };
+    w.onerror=(e)=>{ clearTimeout(to); finish({ok:false, out:'worker error: '+((e&&e.message)||e)}); };
+  });
+}
+/* Go / Rust / Python / TypeScript run on the public Piston API
+   (https://emkc.org). Versions pinned to the runtimes list fetched
+   2026-12-06 — re-check them if Piston ever rejects one. */
+const PISTON_VERSIONS={typescript:'5.0.3', go:'1.16.2', python:'3.10.0', rust:'1.68.2'};
+const PISTON_LANG_OF={TypeScript:'typescript', Go:'go', Python:'python', Rust:'rust'};
+function codePistonPayload(lang, code){
+  const pl=PISTON_LANG_OF[lang]; if(!pl) return null;
+  const ext={typescript:'main.ts', go:'main.go', python:'main.py', rust:'main.rs'}[pl];
+  return {language:pl, version:PISTON_VERSIONS[pl], files:[{name:ext, content:String(code||'')} ]};
+}
+async function codeRunPiston(lang, code, fetchFn){
+  const payload=codePistonPayload(lang, code);
+  if(!payload) return {ok:false, out:lang+' cannot run here.'};
+  const f=fetchFn||fetch;
+  const now=()=>((typeof performance!=='undefined'&&performance.now)?performance.now():Date.now());
+  const t0=now();
+  let res;
+  try{ res=await f('https://emkc.org/api/v2/piston/execute', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(payload)}); }
+  catch(e){ return {ok:false, out:'Piston is unreachable ('+((e&&e.message)||e)+') — check your connection and try again.'}; }
+  const ms=Math.round(now()-t0);
+  let d=null;
+  try{ d=await res.json(); }catch(e){ return {ok:false, out:'Piston answered, but the response could not be read.'}; }
+  if(!res.ok) return {ok:false, out:'Piston error ('+res.status+'): '+((d&&d.message)||'run failed')};
+  const run=(d&&d.run)||{};
+  const out=[run.stdout||'', run.stderr||''].filter(Boolean).join('\n');
+  return {ok:(run.code===0), out:out||'(no output)', ms:ms, code:run.code};
+}
+/* Routing only — the DOM layer runs the worker / Piston call. */
 function codeRunFile(tab){
   if(!tab) return {ok:false, out:'Open a file first.'};
-  if(tab.lang==='JavaScript') return codeRunJS(tab.content);
-  if(tab.lang==='TypeScript') return {ok:false, out:'TypeScript needs a compiler — this editor runs plain JavaScript only. Save the logic as a .js file to run it here.'};
-  return {ok:false, out:tab.lang+' cannot run in this editor — this demo runs JavaScript only. Copy the file to your local machine to run it.'};
+  if(tab.lang==='JavaScript') return {ok:true, worker:true};
+  if(PISTON_LANG_OF[tab.lang]) return {ok:true, piston:true, lang:tab.lang};
+  return {ok:false, out:tab.lang+' cannot run in this editor — JavaScript runs locally, TypeScript, Go, Rust and Python run on Piston.'};
 }
 /* Terminal panel execution: the SAME terminal engine as the OS
    Terminal app (runCmd). One guard: `exit` would close the main
@@ -5761,16 +5758,20 @@ function codeTermExec(out, raw){
 
 /* --- DOM layer --- */
 let CODE=codeNewState();
+let codeSettings=codeSettingsRead();
 const codeMenuPop=document.createElement('div'); codeMenuPop.className='code-menu-pop';
 function codeTreeHTML(){
-  return D.projects.map(p=>{
-    const files=CODE_SAMPLES[p.slug]?Object.keys(CODE_SAMPLES[p.slug]):[];
-    const rows=files.map(f=>'<div class="code-file" data-code-file="'+esc(p.slug+'/'+f)+'" title="'+esc(f)+'">'+icon('file')+'<span>'+esc(f)+'</span></div>').join('');
-    return '<div class="code-proj"><button class="code-proj-h" data-code-proj="'+esc(p.slug)+'"><span class="code-chev">▸</span>'+icon('folderW')+'<span>'+esc(p.name)+'</span></button><div class="code-proj-files" data-code-files="'+esc(p.slug)+'">'+(rows||'<div class="code-empty">No sample files yet.</div>')+'</div></div>';
+  const ws=codeWorkspaceList();
+  return ws.map(g=>{
+    const rows=g.files.map(f=>{
+      const key=g.slug+'/'+f;
+      return '<div class="code-file" data-code-file="'+esc(key)+'" title="'+esc(f)+'">'+icon('file')+'<span class="code-file-nm">'+esc(f)+'</span><button class="code-file-act" data-code-rename="'+esc(key)+'" title="Rename">✎</button><button class="code-file-act" data-code-del="'+esc(key)+'" title="Delete">×</button></div>';
+    }).join('');
+    return '<div class="code-proj"><button class="code-proj-h" data-code-proj="'+esc(g.slug)+'"><span class="code-chev">▸</span>'+icon('folderW')+'<span>'+esc(g.name)+'</span></button><div class="code-proj-files" data-code-files="'+esc(g.slug)+'">'+(rows||'<div class="code-empty">'+(g.slug===CODE_LOCAL_SLUG?'No local files yet — use + New File.':'No sample files yet.')+'</div>')+'</div></div>';
   }).join('');
 }
 function codeSideHTML(){
-  if(CODE.panel==='search') return '<div class="code-side-h">Search</div><input class="code-search-in" id="code-search-in" placeholder="Search sample files..." value="'+esc(CODE.searchQ||'')+'"><div class="code-search-out" id="code-search-out"></div>';
+  if(CODE.panel==='search') return '<div class="code-side-h">Search</div><input class="code-search-in" id="code-search-in" placeholder="Search workspace files..." value="'+esc(CODE.searchQ||'')+'"><div class="code-search-out" id="code-search-out"></div>';
   if(CODE.panel==='scm'){
     const s=codeScmState();
     return '<div class="code-side-h">Source Control</div><div class="code-panel-body">'
@@ -5779,9 +5780,20 @@ function codeSideHTML(){
         : '<p class="muted">No repositories cloned yet — run <b>git clone &lt;slug&gt;</b> in the Terminal.</p>')
       +'</div>';
   }
-  if(CODE.panel==='run') return '<div class="code-side-h">Run and Debug</div><div class="code-panel-body"><button class="btn" id="code-run-btn">Run Current File</button><p class="muted">Runs plain JavaScript files in the browser (demo execution). TypeScript and other languages cannot run here.</p><p class="muted">Debugging is not available in this demo editor.</p></div>';
+  if(CODE.panel==='run') return '<div class="code-side-h">Run and Debug</div><div class="code-panel-body"><button class="btn" id="code-run-btn">Run Current File</button><p class="muted">JavaScript runs locally in an isolated worker (5s limit). TypeScript, Go, Rust and Python run on the public Piston API.</p><p class="muted">Debugging is not available in this demo editor.</p></div>';
   if(CODE.panel==='ext') return '<div class="code-side-h">Extensions</div><div class="code-panel-body"><p class="muted">No extensions in this demo editor.</p></div>';
-  return '<div class="code-side-h">Explorer</div><div class="code-tree" id="code-tree">'+codeTreeHTML()+'</div>';
+  if(CODE.panel==='settings'){
+    const s=codeSettings;
+    return '<div class="code-side-h">Settings</div><div class="code-panel-body code-settings">'
+      +'<label>Font size <select id="code-set-font">'+[12,13,14,15,16,17,18].map(n=>'<option value="'+n+'"'+(s.fontSize===n?' selected':'')+'>'+n+'px</option>').join('')+'</select></label>'
+      +'<label>Tab size <select id="code-set-tab">'+[2,4,8].map(n=>'<option value="'+n+'"'+(s.tabSize===n?' selected':'')+'>'+n+' spaces</option>').join('')+'</select></label>'
+      +'<label class="code-set-chk"><input type="checkbox" id="code-set-wrap"'+(s.wordWrap?' checked':'')+'> Word wrap</label>'
+      +'<label class="code-set-chk"><input type="checkbox" id="code-set-mm"'+(s.minimap?' checked':'')+'> Minimap</label>'
+      +'<label class="code-set-chk"><input type="checkbox" id="code-set-vim"'+(s.vim?' checked':'')+'> Vim mode</label>'
+      +'<label>Theme <select id="code-set-theme"><option value="dark"'+(s.theme==='dark'?' selected':'')+'>Dark+</option><option value="light"'+(s.theme==='light'?' selected':'')+'>Light</option></select></label>'
+      +'<p class="muted">Editor settings only — the OS Settings app is unchanged. Saved in this browser.</p></div>';
+  }
+  return '<div class="code-side-h">Explorer</div><div class="code-side-tools"><button class="btn small" id="code-new-file">+ New File</button><button class="btn small ghost" id="code-reset-ws" title="Restore the 21 sample files">Reset Workspace</button></div><div class="code-tree" id="code-tree">'+codeTreeHTML()+'</div>';
 }
 function codeEditorHTML(){
   return '<div class="code-wrap" id="code-wrap">'
@@ -5796,29 +5808,42 @@ function codeEditorHTML(){
   +'<button class="code-act" data-code-panel="run" title="Run and Debug">'+icon('codePlay')+'</button>'
   +'<button class="code-act" data-code-panel="ext" title="Extensions">'+icon('grid')+'</button>'
   +'<span class="code-act-sp"></span>'
-  +'<button class="code-act" data-code-act="settings" title="Manage — Settings">'+icon('gear')+'</button>'
+  +'<button class="code-act" data-code-act="settings" title="Manage — Editor Settings">'+icon('gear')+'</button>'
   +'</nav>'
   +'<aside class="code-side" id="code-side"></aside>'
   +'<div class="code-main">'
   +'<div class="code-tabs" id="code-tabs"></div>'
   +'<div class="code-crumb" id="code-crumb"></div>'
-  +'<div class="code-edrow"><div class="code-editor">'
-  +'<div class="code-gutter" id="code-gutter">1</div>'
-  +'<div class="code-ed-wrap"><pre class="code-hl" id="code-hl" aria-hidden="true"></pre><textarea id="code-q" class="code-q" spellcheck="false" wrap="off" aria-label="Editor"></textarea></div>'
-  +'<div class="code-mm" id="code-mm" title="Minimap — click to jump"><pre id="code-mm-pre" aria-hidden="true"></pre></div>'
-  +'</div></div>'
-  +'<div class="code-term" id="code-term"><div class="code-term-head"><span>TERMINAL</span><span class="code-term-hint">same terminal as the Terminal app — type help</span><button id="code-term-x" title="Close panel">×</button></div><div class="code-term-out" id="code-term-out"></div><div class="code-term-line"><span class="code-term-prompt" id="code-term-prompt"></span><input id="code-term-in" spellcheck="false" autocomplete="off" aria-label="Terminal input"></div></div>'
+  +'<div class="code-toolbar" id="code-toolbar">'
+  +'<button class="code-tb" data-code-tb="vim" title="Vim mode">Vim</button>'
+  +'<button class="code-tb" data-code-tb="mm" title="Minimap">Minimap</button>'
+  +'<button class="code-tb" data-code-tb="wrap" title="Word wrap">Wrap</button>'
+  +'<span class="code-tb-sep"></span>'
+  +'<button class="code-tb" data-code-tb="fontminus" title="Smaller font">A−</button>'
+  +'<span class="code-tb-font" id="code-tb-font">13px</span>'
+  +'<button class="code-tb" data-code-tb="fontplus" title="Larger font">A+</button>'
+  +'<span class="code-tb-sep"></span>'
+  +'<button class="code-tb code-tb-run" data-code-tb="run" title="Run current file (Ctrl+Enter)">▶ Run</button>'
+  +'</div>'
+  +'<div class="code-edrow"><div class="code-cm" id="code-cm"></div></div>'
+  +'<div class="code-panel" id="code-panel">'
+  +'<div class="code-panel-head"><button class="code-panel-tab on" data-code-ptab="term">TERMINAL</button><button class="code-panel-tab" data-code-ptab="out">OUTPUT</button><span class="code-term-hint">terminal: same session as the Terminal app — type help</span><button id="code-panel-x" title="Close panel">×</button></div>'
+  +'<div class="code-panel-pane" id="code-panel-term"><div class="code-term-out" id="code-term-out"></div><div class="code-term-line"><span class="code-term-prompt" id="code-term-prompt"></span><input id="code-term-in" spellcheck="false" autocomplete="off" aria-label="Terminal input"></div></div>'
+  +'<div class="code-panel-pane" id="code-panel-out" style="display:none"><div class="code-out-bar"><button class="btn small" id="code-out-run">Run</button><button class="btn small ghost" id="code-out-clear">Clear</button><span class="muted" id="code-out-hint">Run the active file (Ctrl+Enter) — output appears here.</span></div><pre class="code-out" id="code-out"></pre></div>'
+  +'</div>'
   +'<div class="code-status" id="code-status"></div>'
-  +'</div></div></div>';
+  +'</div></div></div>'
+  +'<input type="file" id="code-file-pick" multiple style="display:none" aria-hidden="true">'
+  +'<input type="file" id="code-folder-pick" style="display:none" webkitdirectory aria-hidden="true">';
 }
 function codeMenuItems(menu){
   switch(menu){
-    case 'file': return [{label:'New Untitled File',act:'new'},{label:'Save  (Ctrl+S)',act:'save'},{label:'Close Tab',act:'closetab'}];
+    case 'file': return [{label:'New Untitled File',act:'new'},{label:'Open File...',act:'open'},{label:'Open Folder...',act:'openfolder'},{label:'Save  (Ctrl+S)',act:'save'},{label:'Download File',act:'download'},{label:'Reset Workspace',act:'resetws'},{label:'Close Tab',act:'closetab'}];
     case 'edit': return [{label:'Undo  (Ctrl+Z)',act:'undo'},{label:'Redo  (Ctrl+Y)',act:'redo'},{label:'Select All',act:'selectall'}];
     case 'selection': return [{label:'Select All',act:'selectall'},{label:'Copy Line Up',act:'copylineup'},{label:'Move Line Down',act:'movelinedown'}];
-    case 'view': return [{label:'Toggle Terminal Panel  (Ctrl+`)',act:'toggletterm'},{label:'Toggle Minimap',act:'togglemm'},{label:'Toggle Sidebar',act:'toggleside'}];
+    case 'view': return [{label:'Toggle Terminal Panel  (Ctrl+`)',act:'toggletterm'},{label:'Toggle Output Panel',act:'toggleout'},{label:'Toggle Minimap',act:'togglemm'},{label:'Toggle Sidebar',act:'toggleside'},{label:'Toggle Vim Mode',act:'togglevim'}];
     case 'go': return [{label:'Next Tab',act:'nexttab'},{label:'Previous Tab',act:'prevtab'},{label:'Go to File...',act:'gotofile'}];
-    case 'run': return [{label:'Run Current File',act:'run'},{label:'Start Debugging',act:'debug',disabled:true}];
+    case 'run': return [{label:'Run Current File  (Ctrl+Enter)',act:'run'},{label:'Start Debugging',act:'debug',disabled:true}];
     case 'terminal': return [{label:'New Terminal',act:'newterm'},{label:'Toggle Panel  (Ctrl+`)',act:'toggletterm'},{label:'Clear Panel',act:'clearterm'}];
     case 'help': return [{label:'About This Editor',act:'about'},{label:'Keyboard Shortcuts',act:'shortcuts'}];
     default: return [];
@@ -5831,44 +5856,116 @@ function openCodeEditor(){
   b.classList.add('code-body-wrap');
   b.innerHTML=codeEditorHTML();
   const wrap=b.querySelector('#code-wrap');
-  const qBox=b.querySelector('#code-q');
+  const cmHost=b.querySelector('#code-cm');
   const termOut=b.querySelector('#code-term-out');
   const termIn=b.querySelector('#code-term-in');
+  const outEl=b.querySelector('#code-out');
+  /* CodeMirror is vendored (public/vendor/codemirror-6.bundle.js). If it
+     did not load, say so honestly instead of a broken editor. */
+  if(typeof window==='undefined'||!window.CM6){
+    cmHost.innerHTML='<p class="muted" style="padding:20px">The editor bundle did not load (vendor/codemirror-6.bundle.js) — check your connection and reopen Code.</p>';
+    return;
+  }
+  const CM6=window.CM6;
+  /* --- CodeMirror compartments (live-reconfigurable settings) --- */
+  const langComp=new CM6.Compartment(), vimComp=new CM6.Compartment(), wrapComp=new CM6.Compartment(), fontComp=new CM6.Compartment(), themeComp=new CM6.Compartment(), mmComp=new CM6.Compartment(), tabComp=new CM6.Compartment();
+  const mmExt=()=>CM6.showMinimap.compute(['doc'], ()=>({
+    create: (v)=>{ const dom=document.createElement('div'); return {dom:dom}; },
+    displayText: 'characters', showOverlay: 'always',
+    eventHandlers: {click: (e, v)=>{ const r=e.currentTarget.getBoundingClientRect(); const f=Math.max(0, Math.min(1, (e.clientY-r.top)/r.height)); const sc=v.scrollDOM; sc.scrollTop=f*Math.max(0, sc.scrollHeight-sc.clientHeight); }},
+  }));
+  const themeExt=()=>codeSettings.theme==='light' ? [CM6.lightHighlight, CM6.lightTheme] : [CM6.darkPlusHighlight, CM6.darkPlusTheme];
+  let view=null;
+  const langExtFor=(tab)=>{ const k=codeLangKeyOf(tab.file); return (k&&CM6.langs[k])?CM6.langs[k]() : []; };
+  const buildState=(tab)=>CM6.EditorState.create({
+    doc: tab.content,
+    extensions: [
+      CM6.lineNumbers(),
+      CM6.highlightActiveLineGutter(),
+      CM6.highlightActiveLine(),
+      CM6.foldGutter(),
+      CM6.bracketMatching(),
+      CM6.closeBrackets(),
+      CM6.indentOnInput(),
+      CM6.history(),
+      CM6.drawSelection(),
+      CM6.highlightSelectionMatches(),
+      tabComp.of(CM6.EditorState.tabSize.of(codeSettings.tabSize)),
+      langComp.of(langExtFor(tab)),
+      vimComp.of(codeSettings.vim?CM6.vim():[]),
+      wrapComp.of(codeSettings.wordWrap?CM6.EditorView.lineWrapping:[]),
+      fontComp.of(CM6.fontTheme(codeSettings.fontSize)),
+      themeComp.of(themeExt()),
+      mmComp.of(codeSettings.minimap?mmExt():[]),
+      CM6.keymap.of([
+        CM6.indentWithTab,
+        ...CM6.defaultKeymap, ...CM6.historyKeymap, ...CM6.foldKeymap, ...CM6.searchKeymap, ...CM6.closeBracketsKeymap,
+      ]),
+      CM6.Prec.highest(CM6.keymap.of([
+        {key:'Mod-s', run:()=>{ menuAct('save'); return true; }},
+        {key:'Mod-Enter', run:()=>{ runCurrent(); return true; }},
+        {key:'Mod-`', run:()=>{ menuAct('toggletterm'); return true; }},
+      ])),
+      CM6.EditorView.updateListener.of((u)=>{
+        if(u.docChanged){ const t=CODE.tabs[CODE.active]; if(t){ codeEditTab(CODE, view.state.doc.toString()); renderTabs(); } }
+        if(u.selectionSet||u.docChanged) renderStatus();
+      }),
+    ],
+  });
+  const mountView=(tab)=>{
+    if(view){ view.destroy(); view=null; }
+    if(!tab){ cmHost.innerHTML='<p class="muted" style="padding:20px">Open a file from the Explorer to start editing.</p>'; return; }
+    cmHost.innerHTML='';
+    view=new CM6.EditorView({state: buildState(tab), parent: cmHost});
+  };
+  const syncTabContent=()=>{ const t=CODE.tabs[CODE.active]; if(t&&view){ const txt=view.state.doc.toString(); if(txt!==t.content) codeEditTab(CODE, txt); } };
+  const switchToTab=(i)=>{
+    syncTabContent();
+    const t=codeSwitchTab(CODE, i); if(!t) return;
+    mountView(t); renderTabs(); renderCrumb(); renderStatus();
+  };
   if(!codeRestoreTabs(CODE) && !CODE.tabs.length) codeOpenFile(CODE, 'campus-meet', 'src/api.js');
   const renderStatus=()=>{
     const st=b.querySelector('#code-status'); if(!st) return;
     const t=CODE.tabs[CODE.active];
-    if(!t){ st.innerHTML='<span>Ln 1, Col 1</span><span>Spaces: 2</span><span>UTF-8</span><span>LF</span><span>Text</span><span class="code-status-sp"></span><span>Sample files — demo editor</span>'; return; }
-    const pos=codeCursorPos(t.content, qBox.selectionStart||0);
-    st.innerHTML='<span>Ln '+pos.line+', Col '+pos.col+'</span><span>Spaces: 2</span><span>UTF-8</span><span>LF</span><span>'+esc(t.lang)+'</span><span class="code-status-sp"></span><span>Sample files — demo editor</span>';
+    if(!t||!view){ st.innerHTML='<span>Ln 1, Col 1</span><span>Spaces: '+codeSettings.tabSize+'</span><span>UTF-8</span><span>LF</span><span>Text</span><span class="code-status-sp"></span><span>Sample files — demo editor</span>'; return; }
+    const head=view.state.selection.main.head;
+    const ln=view.state.doc.lineAt(head);
+    st.innerHTML='<span>Ln '+ln.number+', Col '+(head-ln.from+1)+'</span><span>Spaces: '+codeSettings.tabSize+'</span><span>UTF-8</span><span>LF</span><span>'+esc(t.lang)+'</span><span class="code-status-sp"></span><span>Sample files — demo editor</span>';
   };
   const renderCrumb=()=>{
     const c=b.querySelector('#code-crumb'); if(!c) return;
     const t=CODE.tabs[CODE.active];
     c.textContent=t? (t.slug+' › '+t.file) : 'No file open';
   };
-  const syncEditor=()=>{
-    const t=CODE.tabs[CODE.active];
-    const hl=b.querySelector('#code-hl'), g=b.querySelector('#code-gutter'), mm=b.querySelector('#code-mm-pre');
-    if(!t){
-      if(hl) hl.textContent='Open a file from the Explorer to start editing.';
-      if(g) g.textContent='1'; if(mm) mm.textContent='';
-      qBox.value=''; qBox.disabled=true; renderCrumb(); renderStatus(); return;
-    }
-    qBox.disabled=false;
-    if(qBox.value!==t.content) qBox.value=t.content;
-    const html=codeHighlight(t.content, t.lang);
-    if(hl) hl.innerHTML=html+'\n';
-    if(g) g.textContent=codeGutterLines(t.content);
-    if(mm) mm.innerHTML=html+'\n';
-    renderCrumb(); renderStatus();
+  const renderToolbar=()=>{
+    const tb=b.querySelector('#code-toolbar'); if(!tb) return;
+    const set=(act,on)=>{ const el=tb.querySelector('[data-code-tb="'+act+'"]'); if(el) el.classList.toggle('on', !!on); };
+    set('vim', codeSettings.vim); set('mm', codeSettings.minimap); set('wrap', codeSettings.wordWrap);
+    const fl=b.querySelector('#code-tb-font'); if(fl) fl.textContent=codeSettings.fontSize+'px';
   };
   const renderTabs=()=>{
     const bar=b.querySelector('#code-tabs'); if(!bar) return;
     bar.innerHTML=CODE.tabs.map((t,i)=>{
       const name=t.file.split('/').pop();
-      return '<button class="code-tab'+(i===CODE.active?' on':'')+'" data-code-tab="'+i+'" title="'+esc(t.key)+'">'+esc(name)+(t.dirty?'<span class="code-dot" title="Unsaved changes"></span>':'')+'<span class="code-tab-x" data-code-x="'+i+'" title="Close">×</span></button>';
+      const ext=(t.file.split('.').pop()||'').toLowerCase();
+      return '<button class="code-tab'+(i===CODE.active?' on':'')+'" data-code-tab="'+i+'" title="'+esc(t.key)+'"><span class="code-tab-lang">'+esc(ext)+'</span>'+esc(name)+(t.dirty?'<span class="code-dot" title="Unsaved changes"></span>':'')+'<span class="code-tab-x" data-code-x="'+i+'" title="Close">×</span></button>';
     }).join('') || '<span class="code-tabs-empty">No files open</span>';
+  };
+  const renderSearch=()=>{
+    const outEl2=b.querySelector('#code-search-out'); if(!outEl2) return;
+    const q=(CODE.searchQ||'').trim();
+    if(!q){ outEl2.innerHTML='<p class="muted">Type to search across the workspace files.</p>'; return; }
+    const res=codeSearchSamples(q);
+    outEl2.innerHTML=res.length? res.map((r,i)=>'<button class="code-search-it" data-code-sr="'+i+'"><b>'+esc(r.slug+'/'+r.file)+'</b><span>Ln '+r.line+': '+esc(r.text)+'</span></button>').join('') : '<p class="muted">No matches for “'+esc(q)+'”.</p>';
+    outEl2.querySelectorAll('[data-code-sr]').forEach(el=>el.onclick=()=>{
+      const r=res[+el.dataset.codeSr]; if(!r) return;
+      codeOpenFile(CODE, r.slug, r.file); mountView(CODE.tabs[CODE.active]); renderTabs(); renderCrumb(); renderStatus();
+      const t=CODE.tabs[CODE.active];
+      const lines=(t.content||'').split('\n');
+      let off=0; for(let i=0;i<r.line-1 && i<lines.length;i++) off+=lines[i].length+1;
+      if(view){ view.dispatch({selection:{anchor:off}, effects: CM6.EditorView.scrollIntoView(off, {y:'center'})}); view.focus(); }
+    });
   };
   const renderSide=()=>{
     const side=b.querySelector('#code-side'); if(!side) return;
@@ -5882,56 +5979,162 @@ function openCodeEditor(){
     }
     const rb=b.querySelector('#code-run-btn');
     if(rb) rb.onclick=()=>runCurrent();
+    const nf=b.querySelector('#code-new-file');
+    if(nf) nf.onclick=()=>startNewFile();
+    const rw=b.querySelector('#code-reset-ws');
+    if(rw) rw.onclick=()=>{ CODE=codeResetWorkspace(); codeOpenFile(CODE, 'campus-meet', 'src/api.js'); mountView(CODE.tabs[CODE.active]); renderAll(); toast('Workspace reset — the 21 sample files are restored.'); };
+    const fs=b.querySelector('#code-set-font');
+    if(fs) fs.onchange=()=>{ codeSettings.fontSize=parseInt(fs.value,10)||13; applyCodeSettings(); renderToolbar(); };
+    const ts=b.querySelector('#code-set-tab');
+    if(ts) ts.onchange=()=>{ codeSettings.tabSize=parseInt(ts.value,10)||2; applyCodeSettings(); renderStatus(); };
+    const ww=b.querySelector('#code-set-wrap');
+    if(ww) ww.onchange=()=>{ codeSettings.wordWrap=ww.checked; applyCodeSettings(); renderToolbar(); };
+    const mm=b.querySelector('#code-set-mm');
+    if(mm) mm.onchange=()=>{ codeSettings.minimap=mm.checked; applyCodeSettings(); renderToolbar(); };
+    const vm=b.querySelector('#code-set-vim');
+    if(vm) vm.onchange=()=>{ codeSettings.vim=vm.checked; applyCodeSettings(); renderToolbar(); };
+    const th=b.querySelector('#code-set-theme');
+    if(th) th.onchange=()=>{ codeSettings.theme=th.value==='light'?'light':'dark'; applyCodeSettings(); };
   };
-  const renderSearch=()=>{
-    const outEl=b.querySelector('#code-search-out'); if(!outEl) return;
-    const q=(CODE.searchQ||'').trim();
-    if(!q){ outEl.innerHTML='<p class="muted">Type to search across the sample files.</p>'; return; }
-    const res=codeSearchSamples(q);
-    outEl.innerHTML=res.length? res.map((r,i)=>'<button class="code-search-it" data-code-sr="'+i+'"><b>'+esc(r.slug+'/'+r.file)+'</b><span>Ln '+r.line+': '+esc(r.text)+'</span></button>').join('') : '<p class="muted">No matches for “'+esc(q)+'”.</p>';
-    outEl.querySelectorAll('[data-code-sr]').forEach(el=>el.onclick=()=>{
-      const r=res[+el.dataset.codeSr]; if(!r) return;
-      codeOpenFile(CODE, r.slug, r.file); renderTabs(); syncEditor();
-      const t=CODE.tabs[CODE.active];
-      const lines=(t.content||'').split('\n');
-      let off=0; for(let i=0;i<r.line-1 && i<lines.length;i++) off+=lines[i].length+1;
-      qBox.focus(); qBox.setSelectionRange(off, off); qBox.scrollTop=Math.max(0,(r.line-1)*18); renderStatus();
-    });
+  const renderAll=()=>{ renderTabs(); renderSide(); renderCrumb(); renderStatus(); renderToolbar(); };
+  const applyCodeSettings=()=>{
+    codeSettingsWrite(codeSettings);
+    if(!view) return;
+    view.dispatch({effects:[
+      vimComp.reconfigure(codeSettings.vim?CM6.vim():[]),
+      wrapComp.reconfigure(codeSettings.wordWrap?CM6.EditorView.lineWrapping:[]),
+      fontComp.reconfigure(CM6.fontTheme(codeSettings.fontSize)),
+      themeComp.reconfigure(themeExt()),
+      mmComp.reconfigure(codeSettings.minimap?mmExt():[]),
+      tabComp.reconfigure(CM6.EditorState.tabSize.of(codeSettings.tabSize)),
+    ]});
   };
-  const renderAll=()=>{ renderTabs(); renderSide(); syncEditor(); };
   const codeTermPrompt=()=>{ const p=b.querySelector('#code-term-prompt'); if(p) p.textContent='anuj@ciago-os '+(cwd==='/home/anuj'?'~':cwd)+' $ '; };
+  const setPanel=(which)=>{
+    CODE.panelOpen=which;
+    const panel=b.querySelector('#code-panel');
+    panel.classList.toggle('open', !!which);
+    b.querySelector('#code-panel-term').style.display=which==='term'?'':'none';
+    b.querySelector('#code-panel-out').style.display=which==='out'?'':'none';
+    b.querySelectorAll('[data-code-ptab]').forEach(x=>x.classList.toggle('on', x.dataset.codePtab===which));
+  };
   const showTerm=()=>{
-    CODE.termOpen=true;
-    b.querySelector('#code-term').classList.add('open');
+    setPanel('term');
     if(!termOut.dataset.init){ termOut.dataset.init='1'; print(termOut,'<span class="ok">Ciago OS terminal — same session as the Terminal app. Type help.</span>\n'); }
     codeTermPrompt(); termIn.focus();
   };
-  const hideTerm=()=>{ CODE.termOpen=false; b.querySelector('#code-term').classList.remove('open'); };
-  const runCurrent=()=>{
+  const showOutput=()=>{ setPanel('out'); };
+  const hidePanel=()=>setPanel(null);
+  const printOut=(s)=>{ if(outEl){ outEl.textContent+=(outEl.textContent||'')+s; outEl.scrollTop=outEl.scrollHeight; } };
+  const runCurrent=async()=>{
     const t=CODE.tabs[CODE.active];
     if(!t){ toast('Open a file first.'); return; }
-    showTerm();
-    print(termOut, '<span class="dim">// running '+esc(t.file)+' in the browser — demo execution</span>\n');
-    const r=codeRunFile(t);
-    print(termOut, r.ok? esc(r.out||'(no output)')+'\n' : '<span class="err">'+esc(r.out)+'</span>\n');
-    termOut.scrollTop=termOut.scrollHeight;
+    syncTabContent();
+    showOutput();
+    printOut('// running '+t.file+'\n');
+    const route=codeRunFile(t);
+    if(!route.ok){ printOut(route.out+'\n'); return; }
+    if(route.worker){
+      printOut('(JavaScript — isolated worker, 5s limit)\n');
+      const r=await codeRunJSWorker(t.content, Worker, URL);
+      printOut((r.out||'(no output)')+'\n');
+      if(!r.ok) printOut('// run failed\n');
+      return;
+    }
+    if(route.piston){
+      printOut('('+route.lang+' — Piston API)\n');
+      const r=await codeRunPiston(route.lang, t.content);
+      printOut((r.out||'(no output)')+'\n');
+      if(r.ms!=null) printOut('// finished in '+r.ms+'ms, exit '+r.code+'\n');
+      return;
+    }
+  };
+  const downloadActive=()=>{
+    const t=CODE.tabs[CODE.active]; if(!t){ toast('Open a file first.'); return; }
+    syncTabContent();
+    const blob=new Blob([t.content], {type:'text/plain'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob); a.download=t.file.split('/').pop();
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+    toast('Downloaded '+a.download);
+  };
+  const startRename=(slug, oldFile, rowEl)=>{
+    const nm=rowEl.querySelector('.code-file-nm'); if(!nm) return;
+    const inp=document.createElement('input');
+    inp.className='code-rename-in'; inp.value=oldFile; inp.setAttribute('aria-label','Rename file');
+    nm.replaceWith(inp); inp.focus(); inp.select();
+    let done=false;
+    const commit=(ok)=>{
+      if(done) return; done=true;
+      const nv=inp.value.trim();
+      if(ok && nv && nv!==oldFile){
+        const oldKey=slug+'/'+oldFile;
+        codeRenameFile(slug, oldFile, nv);
+        codeRenameTab(CODE, oldKey, slug, nv);
+        const t=CODE.tabs[CODE.active];
+        renderAll();
+        if(t && t.key===slug+'/'+nv) mountView(t);
+        toast('Renamed to '+nv);
+      } else renderSide();
+    };
+    inp.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); commit(true); } else if(e.key==='Escape'){ e.preventDefault(); commit(false); } e.stopPropagation(); });
+    inp.addEventListener('blur', ()=>commit(true));
+  };
+  const startNewFile=()=>{
+    const list=b.querySelector('[data-code-files="local"]');
+    if(!list) return;
+    list.style.display='';
+    const row=document.createElement('div');
+    row.className='code-file';
+    row.innerHTML='<input class="code-rename-in" placeholder="new-file.js" aria-label="New file name">';
+    list.appendChild(row);
+    const inp=row.querySelector('input'); inp.focus();
+    let done=false;
+    const commit=(ok)=>{
+      if(done) return; done=true;
+      const nv=inp.value.trim();
+      if(ok && nv){
+        if(nv.indexOf('/')!==-1 || nv.indexOf('\\')!==-1){ toast('Use a plain file name like notes.md — no slashes.'); renderSide(); return; }
+        codeCreateFile(CODE_LOCAL_SLUG, nv, '');
+        codeOpenFile(CODE, CODE_LOCAL_SLUG, nv);
+        renderAll(); mountView(CODE.tabs[CODE.active]);
+        toast('Created '+nv+' in Local Files.');
+      } else renderSide();
+    };
+    inp.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); commit(true); } else if(e.key==='Escape'){ e.preventDefault(); commit(false); } e.stopPropagation(); });
+    inp.addEventListener('blur', ()=>commit(true));
+  };
+  const openPickedFiles=async(files)=>{
+    let opened=0, skipped=0;
+    for(const f of files){
+      const rel=f.webkitRelativePath||f.name;
+      if(!/\.(js|jsx|ts|tsx|py|go|rs|json|md|html|css|yaml|yml|txt)$/i.test(rel)){ skipped++; continue; }
+      let text='';
+      try{ text=await f.text(); if(text.indexOf('\0')!==-1){ skipped++; continue; } }
+      catch(e){ skipped++; continue; }
+      codeCreateFile(CODE_LOCAL_SLUG, rel, text);
+      codeOpenFile(CODE, CODE_LOCAL_SLUG, rel);
+      opened++;
+    }
+    renderAll();
+    if(CODE.tabs[CODE.active]) mountView(CODE.tabs[CODE.active]);
+    if(opened) toast('Opened '+opened+' file'+(opened>1?'s':'')+' in Local Files'+(skipped?' ('+skipped+' skipped — not a text file)':'')+'.');
+    else toast('Nothing opened — only text files (.js, .ts, .py, .go, .rs, .json, .md, .html, .css, .yaml) can be opened here.');
   };
   const lineOp=(op)=>{
-    const t=CODE.tabs[CODE.active]; if(!t) return;
-    const val=qBox.value, pos=qBox.selectionStart||0;
-    const lines=val.split('\n');
-    let idx=0, acc=0;
-    for(let i=0;i<lines.length;i++){ if(acc+lines[i].length>=pos){ idx=i; break; } acc+=lines[i].length+1; idx=i; }
-    if(op==='copylineup'){ lines.splice(idx,0,lines[idx]); }
-    else if(op==='movelinedown'){ if(idx>=lines.length-1) return; const tmp=lines[idx]; lines[idx]=lines[idx+1]; lines[idx+1]=tmp; }
-    else return;
-    const next=lines.join('\n');
-    qBox.value=next;
-    codeEditTab(CODE, next);
-    let off=0; for(let i=0;i<idx && i<lines.length;i++) off+=lines[i].length+1;
-    if(op==='movelinedown'){ const movedLen2=lines[idx+1].length; off+=movedLen2+1; }
-    qBox.setSelectionRange(off, off);
-    renderTabs(); syncEditor();
+    const t=CODE.tabs[CODE.active]; if(!t||!view) return;
+    const state=view.state, head=state.selection.main.head;
+    const line=state.doc.lineAt(head);
+    if(op==='copylineup'){ view.dispatch({changes:{from:line.from, insert:line.text+'\n'}}); }
+    else if(op==='movelinedown'){
+      if(line.number>=state.doc.lines) return;
+      const next=state.doc.line(line.number+1);
+      view.dispatch({changes:[
+        {from:line.from, to:line.to, insert:next.text},
+        {from:next.from, to:next.to, insert:line.text},
+      ]});
+    }
   };
   const menuOutside=(e)=>{ if(!e.target.closest('.code-menu-pop') && !e.target.closest('[data-code-menu]')) closeMenu(); };
   const closeMenu=()=>{ if(codeMenuPop.parentNode) codeMenuPop.parentNode.removeChild(codeMenuPop); document.removeEventListener('click', menuOutside); };
@@ -5953,25 +6156,32 @@ function openCodeEditor(){
   const menuAct=(act)=>{
     const t=CODE.tabs[CODE.active];
     switch(act){
-      case 'new': { CODE.untitledN=(CODE.untitledN||0)+1; codeOpenFile(CODE, 'untitled', 'untitled-'+CODE.untitledN+'.js'); renderTabs(); syncEditor(); qBox.focus(); break; }
-      case 'save': if(t){ codeSaveTab(CODE); renderTabs(); toast('Saved '+t.file); } break;
-      case 'closetab': if(t){ codeCloseTab(CODE, CODE.active); renderTabs(); syncEditor(); } break;
-      case 'undo': case 'redo': qBox.focus(); try{ document.execCommand(act); codeEditTab(CODE, qBox.value); }catch(e){ toast(act==='undo'?'Undo is not available here — use Ctrl+Z in the editor.':'Redo is not available here.'); } renderTabs(); syncEditor(); break;
-      case 'selectall': qBox.focus(); qBox.select(); renderStatus(); break;
+      case 'new': { CODE.untitledN=(CODE.untitledN||0)+1; const nm='untitled-'+CODE.untitledN+'.js'; codeCreateFile(CODE_LOCAL_SLUG, nm, ''); codeOpenFile(CODE, CODE_LOCAL_SLUG, nm); mountView(CODE.tabs[CODE.active]); renderAll(); if(view) view.focus(); break; }
+      case 'open': b.querySelector('#code-file-pick').click(); break;
+      case 'openfolder': b.querySelector('#code-folder-pick').click(); break;
+      case 'save': if(t){ syncTabContent(); codeSaveTab(CODE); renderTabs(); toast('Saved '+t.file); } break;
+      case 'download': downloadActive(); break;
+      case 'resetws': { CODE=codeResetWorkspace(); codeOpenFile(CODE, 'campus-meet', 'src/api.js'); mountView(CODE.tabs[CODE.active]); renderAll(); toast('Workspace reset — the 21 sample files are restored.'); break; }
+      case 'closetab': if(t){ codeCloseTab(CODE, CODE.active); mountView(CODE.tabs[CODE.active]); renderAll(); } break;
+      case 'undo': if(view){ CM6.undo(view); } break;
+      case 'redo': if(view){ CM6.redo(view); } break;
+      case 'selectall': if(view){ CM6.selectAll(view); view.focus(); } break;
       case 'copylineup': lineOp('copylineup'); break;
       case 'movelinedown': lineOp('movelinedown'); break;
-      case 'toggletterm': CODE.termOpen? hideTerm() : showTerm(); break;
-      case 'togglemm': CODE.minimap=!CODE.minimap; wrap.classList.toggle('no-mm', !CODE.minimap); break;
+      case 'toggletterm': CODE.panelOpen==='term'? hidePanel() : showTerm(); break;
+      case 'toggleout': CODE.panelOpen==='out'? hidePanel() : showOutput(); break;
+      case 'togglemm': codeSettings.minimap=!codeSettings.minimap; applyCodeSettings(); renderToolbar(); break;
       case 'toggleside': CODE.sidebar=!CODE.sidebar; renderSide(); break;
-      case 'nexttab': if(CODE.tabs.length){ codeSwitchTab(CODE, (CODE.active+1)%CODE.tabs.length); renderTabs(); syncEditor(); } break;
-      case 'prevtab': if(CODE.tabs.length){ codeSwitchTab(CODE, (CODE.active+CODE.tabs.length-1)%CODE.tabs.length); renderTabs(); syncEditor(); } break;
+      case 'togglevim': codeSettings.vim=!codeSettings.vim; applyCodeSettings(); renderToolbar(); break;
+      case 'nexttab': if(CODE.tabs.length){ switchToTab((CODE.active+1)%CODE.tabs.length); if(view) view.focus(); } break;
+      case 'prevtab': if(CODE.tabs.length){ switchToTab((CODE.active+CODE.tabs.length-1)%CODE.tabs.length); if(view) view.focus(); } break;
       case 'gotofile': CODE.panel='search'; renderSide(); b.querySelectorAll('.code-act').forEach(a=>a.classList.toggle('on', a.dataset.codePanel==='search')); { const si=b.querySelector('#code-search-in'); if(si) si.focus(); } break;
       case 'run': runCurrent(); break;
       case 'debug': toast('Debugging is not available in this demo editor.'); break;
       case 'newterm': showTerm(); break;
       case 'clearterm': termOut.innerHTML=''; break;
-      case 'about': toast('Code — a VS Code-like demo editor for the Ciago OS projects. Sample files only, no local disk access, no debugging or extensions.'); break;
-      case 'shortcuts': toast('Shortcuts: Ctrl+S save · Ctrl+` terminal · Ctrl+Enter run file · Tab inserts two spaces.'); break;
+      case 'about': toast('Code — a VS Code-like editor for the Ciago OS projects, powered by CodeMirror 6. Sample files only, no debugging or extensions.'); break;
+      case 'shortcuts': toast('Shortcuts: Ctrl+S save · Ctrl+` terminal · Ctrl+Enter run file · Ctrl+F search · Tab indents.'); break;
     }
   };
   /* --- wiring --- */
@@ -5982,8 +6192,27 @@ function openCodeEditor(){
     b.querySelectorAll('.code-act[data-code-panel]').forEach(a=>a.classList.toggle('on', a===btn));
     renderSide();
   });
-  b.querySelector('[data-code-act="settings"]').onclick=()=>route('settings');
+  b.querySelector('[data-code-act="settings"]').onclick=()=>{
+    CODE.panel='settings';
+    if(!CODE.sidebar){ CODE.sidebar=true; }
+    b.querySelectorAll('.code-act[data-code-panel]').forEach(a=>a.classList.remove('on'));
+    renderSide();
+  };
   b.querySelector('#code-side').addEventListener('click', (e)=>{
+    const rn=e.target.closest('[data-code-rename]');
+    if(rn){ e.stopPropagation(); const k=rn.dataset.codeRename, s=k.indexOf('/'); startRename(k.slice(0,s), k.slice(s+1), rn.closest('.code-file')); return; }
+    const dl=e.target.closest('[data-code-del]');
+    if(dl){
+      e.stopPropagation();
+      const k=dl.dataset.codeDel, s=k.indexOf('/');
+      const slug=k.slice(0,s), file=k.slice(s+1);
+      codeDeleteFile(slug, file);
+      const ti=CODE.tabs.findIndex(t=>t.key===k);
+      if(ti>=0){ codeCloseTab(CODE, ti); }
+      mountView(CODE.tabs[CODE.active]); renderAll();
+      toast('Deleted '+file+' — Reset Workspace restores sample files.');
+      return;
+    }
     const proj=e.target.closest('[data-code-proj]');
     if(proj){
       const slug=proj.dataset.codeProj;
@@ -5995,36 +6224,33 @@ function openCodeEditor(){
     if(f){
       const k=f.dataset.codeFile, s=k.indexOf('/');
       codeOpenFile(CODE, k.slice(0,s), k.slice(s+1));
-      renderTabs(); syncEditor(); qBox.focus();
+      mountView(CODE.tabs[CODE.active]); renderTabs(); renderCrumb(); renderStatus();
+      if(view) view.focus();
     }
   });
   b.querySelector('#code-tabs').addEventListener('click', (e)=>{
     const x=e.target.closest('[data-code-x]');
-    if(x){ e.stopPropagation(); codeCloseTab(CODE, +x.dataset.codeX); renderTabs(); syncEditor(); return; }
+    if(x){ e.stopPropagation(); codeCloseTab(CODE, +x.dataset.codeX); mountView(CODE.tabs[CODE.active]); renderAll(); return; }
     const tab=e.target.closest('[data-code-tab]');
-    if(tab){ codeSwitchTab(CODE, +tab.dataset.codeTab); renderTabs(); syncEditor(); qBox.focus(); }
+    if(tab){ switchToTab(+tab.dataset.codeTab); if(view) view.focus(); }
   });
-  qBox.addEventListener('input', ()=>{ codeEditTab(CODE, qBox.value); renderTabs(); syncEditor(); });
-  qBox.addEventListener('scroll', ()=>{
-    const hl=b.querySelector('#code-hl'), g=b.querySelector('#code-gutter'), mmBox=b.querySelector('#code-mm');
-    if(hl){ hl.scrollTop=qBox.scrollTop; hl.scrollLeft=qBox.scrollLeft; }
-    if(g) g.scrollTop=qBox.scrollTop;
-    if(mmBox){ const maxE=qBox.scrollHeight-qBox.clientHeight, maxM=mmBox.scrollHeight-mmBox.clientHeight; mmBox.scrollTop=maxE>0?(qBox.scrollTop/maxE)*maxM:0; }
+  b.querySelectorAll('[data-code-tb]').forEach(btn=>btn.onclick=()=>{
+    const a=btn.dataset.codeTb;
+    if(a==='vim'){ codeSettings.vim=!codeSettings.vim; applyCodeSettings(); renderToolbar(); }
+    else if(a==='mm'){ codeSettings.minimap=!codeSettings.minimap; applyCodeSettings(); renderToolbar(); }
+    else if(a==='wrap'){ codeSettings.wordWrap=!codeSettings.wordWrap; applyCodeSettings(); renderToolbar(); }
+    else if(a==='fontminus'){ codeSettings.fontSize=Math.max(12, codeSettings.fontSize-1); applyCodeSettings(); renderToolbar(); }
+    else if(a==='fontplus'){ codeSettings.fontSize=Math.min(18, codeSettings.fontSize+1); applyCodeSettings(); renderToolbar(); }
+    else if(a==='run'){ runCurrent(); }
   });
-  qBox.addEventListener('keyup', renderStatus);
-  qBox.addEventListener('click', renderStatus);
-  qBox.addEventListener('keydown', (e)=>{
-    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){ e.preventDefault(); menuAct('save'); }
-    else if((e.ctrlKey||e.metaKey)&&e.key==='`'){ e.preventDefault(); menuAct('toggletterm'); }
-    else if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){ e.preventDefault(); runCurrent(); }
-    else if(e.key==='Tab'){ e.preventDefault(); const s=qBox.selectionStart, en=qBox.selectionEnd; qBox.value=qBox.value.slice(0,s)+'  '+qBox.value.slice(en); qBox.setSelectionRange(s+2, s+2); codeEditTab(CODE, qBox.value); renderTabs(); syncEditor(); }
-  });
-  b.querySelector('#code-mm').addEventListener('click', (e)=>{
-    const mmBox=b.querySelector('#code-mm'), r=mmBox.getBoundingClientRect();
-    const maxE=qBox.scrollHeight-qBox.clientHeight;
-    if(maxE>0) qBox.scrollTop=Math.max(0, Math.min(1, (e.clientY-r.top)/r.height))*maxE;
-  });
-  b.querySelector('#code-term-x').onclick=()=>hideTerm();
+  b.querySelectorAll('[data-code-ptab]').forEach(btn=>btn.onclick=()=>{ const w=btn.dataset.codePtab; if(w==='term') showTerm(); else showOutput(); });
+  b.querySelector('#code-panel-x').onclick=()=>hidePanel();
+  b.querySelector('#code-out-run').onclick=()=>runCurrent();
+  b.querySelector('#code-out-clear').onclick=()=>{ if(outEl) outEl.textContent=''; };
+  const pickInput=b.querySelector('#code-file-pick');
+  pickInput.addEventListener('change', ()=>{ openPickedFiles(Array.from(pickInput.files||[])); pickInput.value=''; });
+  const folderInput=b.querySelector('#code-folder-pick');
+  folderInput.addEventListener('change', ()=>{ openPickedFiles(Array.from(folderInput.files||[])); folderInput.value=''; });
   termIn.addEventListener('keydown', (e)=>{
     if(e.key==='Enter'){
       const cmd=termIn.value.trim();
@@ -6039,11 +6265,10 @@ function openCodeEditor(){
     else if(e.key==='ArrowDown'){ e.preventDefault(); histIdx=Math.min(termHist.length, histIdx+1); termIn.value=termHist[histIdx]||''; }
     else if(e.key==='l'&&e.ctrlKey){ e.preventDefault(); termOut.innerHTML=''; }
   });
-  if(CODE.termOpen) showTerm();
-  if(!CODE.minimap) wrap.classList.add('no-mm');
+  mountView(CODE.tabs[CODE.active]);
+  if(CODE.panelOpen==='term') showTerm();
   renderAll();
-  syncEditor();
-  qBox.focus();
+  if(view) view.focus();
 }
 
 function openTerminal(){
