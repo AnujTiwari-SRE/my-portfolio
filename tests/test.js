@@ -4752,10 +4752,10 @@ describe('Browser fix 8 — Proxy ON routes every external site through the prox
     assert.ok(js.includes('Proxy ON routes sites through the Ciago proxy, Direct never proxies.'), 'the browser note says Proxy ON routes sites');
     assert.ok(!js.includes('auto-proxies blocked sites') && !js.includes('blocked sites auto-proxy') && !js.includes('are auto-proxied'), 'no stale "blocked sites auto-proxy" wording remains');
   });
-  test('the deploy labels name Browser fix 9', () => {
-    assert.ok(js.includes('47674814909'), 'Feeds + CI/CD name the Browser fix 9 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 9 is live'), 'the Feeds card names Browser fix 9');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 9</b>'), 'the Project Hub CI/CD tab names Browser fix 9');
+  test('the deploy labels name Browser fix 10', () => {
+    assert.ok(js.includes('47676677422'), 'Feeds + CI/CD name the Browser fix 10 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 10 is live'), 'the Feeds card names Browser fix 10');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 10</b>'), 'the Project Hub CI/CD tab names Browser fix 10');
     assert.ok(!js.includes('47668482822'), 'the old run number is gone from js/app.js');
   });
 });
@@ -4770,6 +4770,24 @@ describe('Browser fix 10 — rewriteJsImports must not append the match offset',
   test('all three import regexes still call sub, and the dynamic one still captures its closing paren', () => {
     assert.strictEqual((rwFn.match(/, sub\);/g) || []).length, 3, 'the static, side-effect and dynamic replaces all still use sub');
     assert.ok(rwFn.includes('(\\s*\\))'), 'the dynamic-import regex still has its 4th group (the closing paren)');
+  });
+});
+
+describe('Browser fix 11 — a failed resource beacons its HTTP status; script bucket is 240/min', () => {
+  const wk = read('scripts/kv-worker.js');
+  const shim = wk.slice(wk.indexOf('const PROXY_SHIM = `'), wk.indexOf('`;', wk.indexOf('const PROXY_SHIM = `')));
+  test('the shim re-fetches a failed resource and beacons its HTTP status', () => {
+    assert.ok(shim.includes("resource status: '+_fu+' -> '+_r.status"), 'the shim beacons resource status: <url> -> <status>');
+    assert.ok(shim.includes("fetch(_fu,{cache:'no-store'})"), 'the status re-fetch uses cache:no-store so it measures the live path, not a cache');
+    assert.ok(shim.includes("String(_tx||'').slice(0,200)"), 'a non-200 status beacon carries the first 200 chars of the body');
+    assert.ok(shim.includes("fetch failed: '+(_er&&_er.message?_er.message:String(_er))"), 'a rejected re-fetch is beaconed too (a worker error response carries no ACAO, so CORS rejects the read — the rejection is itself the signal)');
+    assert.ok(shim.includes("msg='resource failed: '+(t.tagName||'').toLowerCase()+' '+_fu;"), 'the original resource failed: <tag> <url> beacon is kept');
+  });
+  test('the script rate-limit bucket is 240/min, documents stay at 10/min', () => {
+    assert.ok(wk.includes("isScriptFetch?'apiproxy-js':'apiproxy'"), 'the bucket is still chosen by Sec-Fetch-Dest');
+    assert.ok(wk.includes('isScriptFetch?240:10'), 'scripts get 240/min, documents keep 10/min');
+    assert.ok(!wk.includes('isScriptFetch?60:10'), 'the old 60/min script limit is gone — a real app module graph is 91 files');
+    assert.ok(wk.includes('bounded bucket (240/min)'), 'the comment names the new limit');
   });
 });
 
@@ -4884,9 +4902,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47674814909'), 'CI/CD names the real last deploy run (Browser fix 9)');
+    assert.ok(js.includes('47676677422'), 'CI/CD names the real last deploy run (Browser fix 10)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47674814909'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47676677422'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5223,9 +5241,9 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
     assert.ok(wk.includes('proxy: only text/html and JavaScript are proxied'), 'the 415 names the two proxied types');
     assert.ok(!wk.includes("only text/html is proxied (got '+ct.split"), 'the old text/html-only gate is gone from /api/proxy');
   });
-  test('3. script fetches get their own rate-limit bucket (60/min), documents keep 10/min', () => {
+  test('3. script fetches get their own rate-limit bucket (240/min), documents keep 10/min', () => {
     assert.ok(wk.includes("isScriptFetch?'apiproxy-js':'apiproxy'"), 'the bucket is chosen by Sec-Fetch-Dest');
-    assert.ok(wk.includes('isScriptFetch?60:10'), 'scripts get 60/min, documents keep 10/min');
+    assert.ok(wk.includes('isScriptFetch?240:10'), 'scripts get 240/min, documents keep 10/min');
     assert.ok(wk.includes("req.headers.get('sec-fetch-dest')"), 'the worker reads Sec-Fetch-Dest');
   });
   test('4. the sandbox still has no allow-same-origin and /api/os/proxy is untouched', () => {
@@ -5362,10 +5380,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Browser fix 9', () => {
-    assert.ok(js.includes('47674814909'), 'Feeds + CI/CD name the Browser fix 9 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 9 is live'), 'the Feeds card names Browser fix 9');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 9</b>'), 'the Project Hub CI/CD tab names Browser fix 9');
+  test('4. the deploy labels name Browser fix 10', () => {
+    assert.ok(js.includes('47676677422'), 'Feeds + CI/CD name the Browser fix 10 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 10 is live'), 'the Feeds card names Browser fix 10');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 10</b>'), 'the Project Hub CI/CD tab names Browser fix 10');
   });
 });
 
@@ -5435,9 +5453,9 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Browser fix 9', () => {
-    assert.ok(js.includes('47674814909'), 'Feeds + CI/CD name the Browser fix 9 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 9 is live'), 'the Feeds card names Browser fix 9');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 9</b>'), 'the Project Hub CI/CD tab names Browser fix 9');
+  test('7. the deploy labels name Browser fix 10', () => {
+    assert.ok(js.includes('47676677422'), 'Feeds + CI/CD name the Browser fix 10 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 10 is live'), 'the Feeds card names Browser fix 10');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 10</b>'), 'the Project Hub CI/CD tab names Browser fix 10');
   });
 });

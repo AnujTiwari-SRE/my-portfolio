@@ -296,7 +296,23 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(rateCalls.length === 1 && rateCalls[0].route === 'apiproxy' && rateCalls[0].max === 10, 'a document fetch uses the apiproxy bucket at 10/min');
   rateCalls.length = 0;
   await handleApiProxy(mkReq('https://example.com/assets/index-B_uKpE9F.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/index-B_uKpE9F.js'));
-  ok(rateCalls.length === 1 && rateCalls[0].route === 'apiproxy-js' && rateCalls[0].max === 60, 'a script fetch uses the apiproxy-js bucket at 60/min');
+  ok(rateCalls.length === 1 && rateCalls[0].route === 'apiproxy-js' && rateCalls[0].max === 240, 'a script fetch uses the apiproxy-js bucket at 240/min');
+  /* (b) iteration 11: the limit value in the worker source, and the burst
+     test — 70 rapid script fetches through the REAL rate limiter must NOT
+     429. The old 60/min limit is what the one-random-chunk-per-run pattern
+     pointed at; this test would have caught it. */
+  ok(wk.includes('isScriptFetch?240:10'), 'the worker source gives scripts 240/min (isScriptFetch?240:10)');
+  ok(wk.includes('bounded bucket (240/min)'), 'the worker comment names the 240/min script bucket');
+  const rateFnSrc = wk.slice(wk.indexOf('function rateLimited(ip, route, max, windowMs)'), wk.indexOf('/* ---------- sanitising ---------- */'));
+  const realRateLimited = new Function('MEM', rateFnSrc + '\nreturn rateLimited;')({ kv: {}, rl: {} }); // eslint-disable-line no-new-func
+  const burstMax = Number((wk.match(/isScriptFetch\?(\d+):10/) || [])[1]);
+  ok(burstMax === 240, 'the parsed script-bucket max from the worker source is 240');
+  let burstLimited = false;
+  for (let i = 0; i < 70; i++) { if (realRateLimited('9.9.9.9', 'apiproxy-js', burstMax, 60 * 1000)) burstLimited = true; }
+  ok(!burstLimited, '70 rapid script fetches through the real rate limiter do NOT 429');
+  let burstLimited60 = false;
+  for (let i = 0; i < 70; i++) { if (realRateLimited('8.8.8.8', 'apiproxy-js', 60, 60 * 1000)) burstLimited60 = true; }
+  ok(burstLimited60, 'the same 70 fetches WOULD 429 at the old 60/min limit (the burst test is sensitive to the limit)');
 
   /* ---------- Referer-based proxy subresource resolution (iteration 2) ---------- */
   const ENTRY_REF = 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=' + encodeURIComponent('https://example.com/assets/index-B_uKpE9F.js');
@@ -336,7 +352,7 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   /* the subresource path uses the script rate bucket */
   rateCalls.length = 0;
   await handleProxySubresource(mkSubReq('/api/useStore-DAs5vFz2.js', ENTRY_REF, { 'sec-fetch-dest': 'script' }), {}, mkSubUrl('/api/useStore-DAs5vFz2.js'));
-  ok(rateCalls.length === 1 && rateCalls[0].route === 'apiproxy-js' && rateCalls[0].max === 60, 'a chunk import uses the apiproxy-js bucket at 60/min');
+  ok(rateCalls.length === 1 && rateCalls[0].route === 'apiproxy-js' && rateCalls[0].max === 240, 'a chunk import uses the apiproxy-js bucket at 240/min');
 
   /* ---------- iteration 3: a .js KV miss is a 404, not the SPA fallback ---------- */
   /* Eval the real default fetch handler (the KV-miss branch) with a mocked KV. */
@@ -423,6 +439,13 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(body.indexOf("navigator.sendBeacon(_lu,_b)") !== -1, 'the served shim beacons via the derived absolute log URL (a bare relative URL would resolve against <base> and be sent to the upstream)');
   ok(body.indexOf("window.location.origin") === -1, 'the served shim never reads location.origin (it is "null" in the opaque-origin iframe)');
   ok(body.indexOf('resource failed: ') !== -1, 'the served shim reports failed resource elements (tag + src/href)');
+  /* (e2) iteration 11: the shim re-fetches a failed resource and beacons its
+     HTTP status — the error event carries no status, so without this the log
+     can only name the failed URL. */
+  ok(body.indexOf('resource status: ') !== -1, 'the served shim beacons resource status: <url> -> <status> for a failed resource');
+  ok(body.indexOf("fetch(_fu,{cache:'no-store'})") !== -1, 'the status re-fetch uses cache:no-store (it measures the live path, not a cache)');
+  ok(body.indexOf("String(_tx||'').slice(0,200)") !== -1, 'a non-200 status beacon carries the first 200 chars of the body');
+  ok(body.indexOf('fetch failed: ') !== -1, 'a rejected re-fetch is beaconed too (a worker error response carries no ACAO, so CORS rejects the read)');
   ok(body.indexOf('shim-loaded: ') !== -1 && body.indexOf('page-loaded') !== -1, 'the served shim beacons the iteration-6 heartbeat (shim-loaded + page-loaded)');
   ok(body.indexOf('keepalive:true') !== -1, 'the served shim falls back to fetch keepalive when sendBeacon is unavailable');
   /* (f) iteration 5: the shim wraps console.error/console.warn functionally —
@@ -512,6 +535,58 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(hb.beacons.length === 1 && hb.beacons[0].url === '/api/os/proxy-log', 'with no window.location the beacon falls back to the relative URL');
   hb = runShim({ location: { href: 'about:blank' }, readyState: 'loading', sendBeacon: true });
   ok(hb.beacons.length === 1 && hb.beacons[0].url === '/api/os/proxy-log', 'with an unparseable href (no ://) the beacon falls back to the relative URL');
+
+  /* (i) iteration 11: the status diagnostic functionally — fire a fake
+     resource error on a <link> in the vm and assert the shim (1) still
+     beacons resource failed, (2) re-fetches the failed URL with
+     cache:no-store, and (3) beacons the HTTP status from the re-fetch. */
+  const stBeacons = [];
+  const stFetchCalls = [];
+  const stListeners = [];
+  const sandbox3 = {
+    window: {
+      location: { href: 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2F' },
+      addEventListener(type, fn, cap) { stListeners.push({ type, fn, cap }); },
+    },
+    document: { readyState: 'loading', baseURI: 'https://ciago-os.anuj-7af.workers.dev/' },
+    navigator: { sendBeacon(url, b) { stBeacons.push({ url, body: String(b) }); return true; } },
+    fetch(url, init) {
+      stFetchCalls.push({ url, init });
+      return Promise.resolve({ status: 429, statusText: 'Too Many Requests', text: async () => '{"error":"rate limited — try again in a minute"}' });
+    },
+    console: { error() {}, warn() {}, log() {}, info() {}, debug() {} },
+  };
+  vm.createContext(sandbox3);
+  vm.runInContext(shimJs, sandbox3);
+  stBeacons.length = 0; // drop the shim-loaded heartbeat; only the error path is asserted
+  const errListeners = stListeners.filter((l) => l.type === 'error');
+  ok(errListeners.length === 1 && errListeners[0].cap === true, 'the shim registers exactly one capture-phase error listener');
+  errListeners[0].fn({ target: { tagName: 'LINK', href: 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Faccordion.js' } });
+  ok(stBeacons.length === 1 && stBeacons[0].body.indexOf('resource failed: link https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Faccordion.js') !== -1, 'a failed link still beacons resource failed: link <url>');
+  ok(stFetchCalls.length === 1 && stFetchCalls[0].url === 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Faccordion.js' && stFetchCalls[0].init.cache === 'no-store', 'the shim re-fetches the failed URL with cache:no-store');
+  await new Promise((r) => setTimeout(r, 25));
+  ok(stBeacons.length === 2 && stBeacons[1].body.indexOf('resource status: https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Faccordion.js -> 429 Too Many Requests') !== -1, 'the re-fetch beacons the HTTP status (429 here)');
+  ok(stBeacons[1].body.indexOf('rate limited') !== -1, 'a non-200 status beacon carries the first 200 chars of the body');
+  /* a rejected re-fetch (e.g. a worker error response with no ACAO, so CORS
+     rejects the read) is beaconed as fetch failed, not swallowed */
+  const stBeacons2 = [];
+  const stListeners2 = [];
+  const sandbox4 = {
+    window: {
+      location: { href: 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2F' },
+      addEventListener(type, fn, cap) { stListeners2.push({ type, fn, cap }); },
+    },
+    document: { readyState: 'loading', baseURI: 'https://ciago-os.anuj-7af.workers.dev/' },
+    navigator: { sendBeacon(url, b) { stBeacons2.push({ url, body: String(b) }); return true; } },
+    fetch() { return Promise.reject(new TypeError('Failed to fetch')); },
+    console: { error() {}, warn() {}, log() {}, info() {}, debug() {} },
+  };
+  vm.createContext(sandbox4);
+  vm.runInContext(shimJs, sandbox4);
+  stBeacons2.length = 0;
+  stListeners2.filter((l) => l.type === 'error')[0].fn({ target: { tagName: 'SCRIPT', src: 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Findex.js' } });
+  await new Promise((r) => setTimeout(r, 25));
+  ok(stBeacons2.length === 2 && stBeacons2[1].body.indexOf('resource status: https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Findex.js -> fetch failed: Failed to fetch') !== -1, 'a rejected re-fetch beacons resource status: <url> -> fetch failed: <reason>');
 
   /* ---------- /api/proxy: non-HTML, non-JS still 415s ---------- */
   r = await handleApiProxy(mkReq('https://example.com/doc.pdf', OWN), {}, mkUrl('https://example.com/doc.pdf'));
