@@ -368,7 +368,8 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(body.indexOf("window.addEventListener('error'") !== -1, 'the served shim installs a window error listener');
   ok(body.indexOf('}},true)') !== -1, 'the served error listener uses the capture phase (catches resource-load failures too)');
   ok(body.indexOf("window.addEventListener('unhandledrejection'") !== -1, 'the served shim installs an unhandledrejection listener');
-  ok(body.indexOf("navigator.sendBeacon('/api/os/proxy-log'") !== -1, 'the served shim beacons to /api/os/proxy-log');
+  ok(body.indexOf("navigator.sendBeacon(_lu,_b)") !== -1, 'the served shim beacons via the derived absolute log URL (a bare relative URL would resolve against <base> and be sent to the upstream)');
+  ok(body.indexOf("window.location.origin") === -1, 'the served shim never reads location.origin (it is "null" in the opaque-origin iframe)');
   ok(body.indexOf('resource failed: ') !== -1, 'the served shim reports failed resource elements (tag + src/href)');
   ok(body.indexOf('shim-loaded: ') !== -1 && body.indexOf('page-loaded') !== -1, 'the served shim beacons the iteration-6 heartbeat (shim-loaded + page-loaded)');
   ok(body.indexOf('keepalive:true') !== -1, 'the served shim falls back to fetch keepalive when sendBeacon is unavailable');
@@ -411,7 +412,7 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
         location: opts.location,
         addEventListener(type, fn) { listeners.push({ type, fn }); },
       },
-      document: { readyState: opts.readyState },
+      document: { readyState: opts.readyState, baseURI: opts.baseURI || 'https://ciago-os.anuj-7af.workers.dev/' },
       navigator: opts.sendBeacon === undefined
         ? {}
         : { sendBeacon(url, b) { beacons.push({ url, body: String(b) }); return opts.sendBeacon; } },
@@ -425,6 +426,7 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   const longUrl = 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fciagotech.com%2F' + 'x'.repeat(250);
   let hb = runShim({ location: { href: longUrl }, readyState: 'loading', sendBeacon: true });
   ok(hb.beacons.length === 1 && hb.beacons[0].body.indexOf('shim-loaded: ') !== -1, 'with readyState loading, shim-loaded is the only beacon on execution');
+  ok(hb.beacons[0].url === 'https://ciago-os.anuj-7af.workers.dev/api/os/proxy-log', 'the heartbeat beacons to the worker origin parsed from the document URL (not a bare relative URL)');
   ok(hb.beacons[0].body.indexOf(longUrl.slice(0, 200)) !== -1 && hb.beacons[0].body.indexOf(longUrl) === -1, 'the shim-loaded beacon carries the page URL truncated to 200 chars');
   ok(hb.beacons[0].body.indexOf('page-loaded') === -1, 'page-loaded has not fired yet while the page is still loading');
   const loadListener = hb.listeners.filter((l) => l.type === 'load');
@@ -437,10 +439,27 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(hb.listeners.filter((l) => l.type === 'load').length === 0, 'with readyState complete no load listener is registered (it already fired)');
   hb = runShim({ location: { href: 'https://ciagotech.com/' }, readyState: 'loading', sendBeacon: undefined });
   ok(hb.beacons.length === 0 && hb.fetchCalls.length === 1, 'with sendBeacon undefined the heartbeat goes out via the fetch fallback');
-  ok(hb.fetchCalls[0].url === '/api/os/proxy-log' && hb.fetchCalls[0].init.method === 'POST' && hb.fetchCalls[0].init.keepalive === true, 'the fallback POSTs to /api/os/proxy-log with keepalive');
+  ok(hb.fetchCalls[0].url === 'https://ciagotech.com/api/os/proxy-log' && hb.fetchCalls[0].init.method === 'POST' && hb.fetchCalls[0].init.keepalive === true, 'the fallback POSTs to the origin parsed from the document URL with keepalive');
   ok(JSON.parse(hb.fetchCalls[0].init.body).m.indexOf('shim-loaded: https://ciagotech.com/') !== -1, 'the fallback body carries the same shim-loaded message');
   hb = runShim({ location: { href: 'https://ciagotech.com/' }, readyState: 'loading', sendBeacon: false });
   ok(hb.fetchCalls.length === 1 && JSON.parse(hb.fetchCalls[0].init.body).m.indexOf('shim-loaded: ') !== -1, 'when sendBeacon returns false the heartbeat also falls back to fetch (the mock records the failed sendBeacon attempt, so only the fallback delivery is asserted)');
+
+  /* (h) iteration 7: the beacon URL is derived from window.location.href, so
+     it targets the DOCUMENT origin even though the injected <base> points at
+     the upstream — and even though location.origin is the string "null" in
+     the opaque-origin sandboxed iframe (so origin + path would rebuild a
+     relative URL and the beacon would again be lost against <base>) */
+  hb = runShim({ location: { origin: 'null', href: 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fciagotech.com%2F' }, baseURI: 'https://ciagotech.com/', readyState: 'loading', sendBeacon: true });
+  ok(hb.beacons.length === 1 && hb.beacons[0].url === 'https://ciago-os.anuj-7af.workers.dev/api/os/proxy-log', 'with location.origin "null" (opaque iframe) and a <base> at ciagotech.com, the beacon still targets the worker origin parsed from the document URL');
+  ok(hb.beacons[0].url.indexOf('ciagotech.com') === -1 && hb.beacons[0].url.indexOf('null/') === -1, 'the beacon URL is neither the base origin nor a "null" origin');
+  hb = runShim({ location: { origin: 'null', href: 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fciagotech.com%2F' }, baseURI: 'https://ciagotech.com/', readyState: 'loading', sendBeacon: undefined });
+  ok(hb.fetchCalls.length === 1 && hb.fetchCalls[0].url === 'https://ciago-os.anuj-7af.workers.dev/api/os/proxy-log', 'the fetch fallback uses the same derived absolute URL');
+  hb = runShim({ location: { origin: 'https://anujtiwari-sre.github.io', href: 'https://anujtiwari-sre.github.io/api/proxy?url=https%3A%2F%2Fexample.com%2F' }, readyState: 'loading', sendBeacon: true });
+  ok(hb.beacons.length === 1 && hb.beacons[0].url === 'https://anujtiwari-sre.github.io/api/os/proxy-log', 'on the Pages preview origin the beacon targets the Pages origin (no hardcoded worker origin)');
+  hb = runShim({ location: undefined, readyState: 'loading', sendBeacon: true });
+  ok(hb.beacons.length === 1 && hb.beacons[0].url === '/api/os/proxy-log', 'with no window.location the beacon falls back to the relative URL');
+  hb = runShim({ location: { href: 'about:blank' }, readyState: 'loading', sendBeacon: true });
+  ok(hb.beacons.length === 1 && hb.beacons[0].url === '/api/os/proxy-log', 'with an unparseable href (no ://) the beacon falls back to the relative URL');
 
   /* ---------- /api/proxy: non-HTML, non-JS still 415s ---------- */
   r = await handleApiProxy(mkReq('https://example.com/doc.pdf', OWN), {}, mkUrl('https://example.com/doc.pdf'));

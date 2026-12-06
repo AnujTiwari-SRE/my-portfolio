@@ -77,9 +77,9 @@ ok(musicSvg.includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBo
 ok(!musicSvg.includes('<image') && !musicSvg.includes('xlink:href'), 'the Music SVG is self-contained (no external image refs)');
 ok(fs.existsSync('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
 
-/* ================= 4. the deploy labels name Browser fix 5 ================= */
-ok(js.includes('Latest deploy — Browser fix 5 is live'), 'the Feeds card names Browser fix 5');
-ok(js.includes('Last known deploy: <b>Browser fix 5</b>'), 'the Project Hub CI/CD tab names Browser fix 5');
-ok(js.includes('47666375731'), 'Feeds + CI/CD name the Browser fix 5 deploy run');
+/* ================= 4. the deploy labels name Browser fix 6 ================= */
+ok(js.includes('Latest deploy — Browser fix 6 is live'), 'the Feeds card names Browser fix 6');
+ok(js.includes('Last known deploy: <b>Browser fix 6</b>'), 'the Project Hub CI/CD tab names Browser fix 6');
+ok(js.includes('47668482822'), 'Feeds + CI/CD name the Browser fix 6 deploy run');
 
 console.log('\nAll Repair 52 runtime checks passed (' + pass + ' checks).');

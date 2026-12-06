@@ -4841,9 +4841,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47666375731'), 'CI/CD names the real last deploy run (Browser fix 5)');
+    assert.ok(js.includes('47668482822'), 'CI/CD names the real last deploy run (Browser fix 6)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47666375731'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47668482822'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5228,7 +5228,7 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
     assert.ok(shim.includes("window.addEventListener('error'"), 'the shim installs a window error listener');
     assert.ok(shim.includes("}},true)"), 'the error listener uses the capture phase (so it also catches resource-load failures)');
     assert.ok(shim.includes("window.addEventListener('unhandledrejection'"), 'the shim installs an unhandledrejection listener');
-    assert.ok(shim.includes("navigator.sendBeacon('/api/os/proxy-log'"), 'the listeners beacon to /api/os/proxy-log');
+    assert.ok(shim.includes("navigator.sendBeacon(_lu,_b)"), 'the listeners beacon via _blog to the derived absolute log URL');
     assert.ok(shim.includes("typeof navigator!=='undefined'&&navigator.sendBeacon"), 'sendBeacon is guarded (skips silently when unavailable)');
     assert.ok(shim.includes('resource failed: '), 'a resource error reports the failed element tag + src/href');
     assert.ok(shim.includes('unhandled rejection: '), 'a rejected promise reports its reason');
@@ -5255,9 +5255,18 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
     assert.ok(shim.includes("document.readyState==='complete'"), 'page-loaded beacons immediately when the load event already fired');
     assert.ok(shim.includes("window.addEventListener('load'"), 'page-loaded otherwise beacons on the window load event');
     assert.ok(shim.includes("'page-loaded'"), 'the shim beacons page-loaded');
-    assert.ok(shim.includes("_ok=!!navigator.sendBeacon('/api/os/proxy-log',_b)"), 'sendBeacon is still tried first and its boolean result is kept');
-    assert.ok(shim.includes("fetch('/api/os/proxy-log',{method:'POST',headers:{'content-type':'application/json'},body:_b,keepalive:true})"), 'when sendBeacon is unavailable or returns false the beacon falls back to fetch with keepalive');
+    assert.ok(shim.includes("_ok=!!navigator.sendBeacon(_lu,_b)"), 'sendBeacon is still tried first and its boolean result is kept');
+    assert.ok(shim.includes("fetch(_lu,{method:'POST',headers:{'content-type':'application/json'},body:_b,keepalive:true})"), 'when sendBeacon is unavailable or returns false the beacon falls back to fetch with keepalive');
     assert.ok(shim.includes("typeof fetch!=='undefined'"), 'the fetch fallback is guarded (skips silently when fetch is unavailable)');
+  });
+  test('12. iteration 7: the beacon URL is derived from window.location.href — a bare relative URL resolves against the injected <base> (the upstream) and is silently lost, and location.origin is the string "null" in the opaque-origin iframe so it cannot be used either', () => {
+    const shim = wk.slice(wk.indexOf('const PROXY_SHIM'), wk.indexOf('`;', wk.indexOf('const PROXY_SHIM')));
+    assert.ok(shim.includes("var _lu='/api/os/proxy-log';"), 'the beacon URL falls back to the relative path when no document URL is available');
+    assert.ok(shim.includes("var _h=String(window.location&&window.location.href||'');var _p=_h.indexOf('://');"), 'the origin is parsed from window.location.href (the full proxy URL, readable even in the opaque-origin iframe)');
+    assert.ok(shim.includes("_lu=(_s>0?_h.slice(0,_s):_h)+'/api/os/proxy-log';"), 'the parsed origin + /api/os/proxy-log is the absolute beacon URL');
+    assert.ok(shim.includes("navigator.sendBeacon(_lu,_b)"), 'sendBeacon posts to the derived absolute URL');
+    assert.ok(shim.includes("fetch(_lu,{method:'POST'"), 'the fetch fallback posts to the same derived absolute URL');
+    assert.ok(!shim.includes('location.origin'), 'the shim never reads location.origin — it is the string "null" in the opaque-origin sandboxed iframe, so origin + path would rebuild a relative URL and the beacon would again be lost against <base>');
   });
 });
 
@@ -5298,10 +5307,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Browser fix 5', () => {
-    assert.ok(js.includes('47666375731'), 'Feeds + CI/CD name the Browser fix 5 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 5 is live'), 'the Feeds card names Browser fix 5');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 5</b>'), 'the Project Hub CI/CD tab names Browser fix 5');
+  test('4. the deploy labels name Browser fix 6', () => {
+    assert.ok(js.includes('47668482822'), 'Feeds + CI/CD name the Browser fix 6 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 6 is live'), 'the Feeds card names Browser fix 6');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 6</b>'), 'the Project Hub CI/CD tab names Browser fix 6');
   });
 });
 
@@ -5371,9 +5380,9 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Browser fix 5', () => {
-    assert.ok(js.includes('47666375731'), 'Feeds + CI/CD name the Browser fix 5 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 5 is live'), 'the Feeds card names Browser fix 5');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 5</b>'), 'the Project Hub CI/CD tab names Browser fix 5');
+  test('7. the deploy labels name Browser fix 6', () => {
+    assert.ok(js.includes('47668482822'), 'Feeds + CI/CD name the Browser fix 6 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 6 is live'), 'the Feeds card names Browser fix 6');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 6</b>'), 'the Project Hub CI/CD tab names Browser fix 6');
   });
 });
