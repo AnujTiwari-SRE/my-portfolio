@@ -409,7 +409,7 @@ const AERO_GRAD={
  browser:['#38BDF8','#0369A1'], dbstudio:['#A78BFA','#6D28D9'], projecthub:['#22D3EE','#8B5CF6'], pdfviewer:['#F87171','#B91C1C'], code:['#007ACC','#0F3A9E']
 };
 const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc',widgets:'grid',browser:'search',dbstudio:'chart',projecthub:'hub',pdfviewer:'doc',code:'code'};
-const APP_ICON_IMG={browser:'icons/ciago-browser-icon.svg',files:'icons/mac/finder.png',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/music-app-icon.svg',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/mac/chatgpt.png',search:'icons/mac/raycast.png',widgets:'icons/win/widgets-white.png',dbstudio:'icons/db-studio-icon.svg',projecthub:'icons/project-hub-icon.svg',settings:'icons/ciago-settings-icon.svg',scheduler:'icons/scheduler-playground-icon.svg',code:'icons/code-editor-icon.svg'};
+const APP_ICON_IMG={browser:'icons/ciago-browser-icon.svg',files:'icons/mac/finder.png',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/music-app-icon.svg',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/mac/chatgpt.png',search:'icons/mac/raycast.png',widgets:'icons/win/widgets-white.png',dbstudio:'icons/db-studio-icon.svg',projecthub:'icons/project-hub-icon.svg',settings:'icons/ciago-settings-icon.svg',scheduler:'icons/scheduler-playground-icon.svg',code:'icons/code-editor-icon.svg',about:'icons/about-icon.svg'};
 function aeroIcon(id){ const img=APP_ICON_IMG[id]; if(img) return '<span class="aero-ico aero-img"><img src="'+img+'" alt="" draggable="false"></span>'; const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='doc'||id==='resume')?'#2563EB':'#fff'; const gl=icon(AERO_GLYPH[id]||'grid'); const g24=gl.includes('viewBox="0 0 24 24"'); return '<span class="aero-ico'+(g24?' aero-g24':'')+'" style="--g1:'+g[0]+';--g2:'+g[1]+';color:'+ink+'">'+gl+'</span>'; }
 function updateTray(){
   const w=$('#tray-wifi'), bt=$('#tray-batt'), v=$('#tray-vol');
@@ -3062,7 +3062,7 @@ function browserHomeHTML(){
     +'<div class="br-search"><input id="br-home-q" placeholder="Search the web or type a URL..." aria-label="Search the web or type a URL"></div></div>'
     +'<div class="br-tiles">'+tiles+'</div>'
     +'<div class="br-feeds"><h3>Feeds &amp; Highlights</h3>'
-    +'<div class="br-feed"><b>Latest deploy — Build 2 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47629134651 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47629134651">Open run</button></div>'
+    +'<div class="br-feed"><b>Latest deploy — CodeMirror 6 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47635071949 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47635071949">Open run</button></div>'
     +newest.map(p=>'<div class="br-feed"><b>Newest project: '+esc(p.name)+'</b><span>'+esc(p.tagline||'')+'</span>'+(p.githubUrl?'<button class="btn small ghost" data-bm="'+esc(p.githubUrl)+'">Open repo</button>':'<span class="muted">Private repo — no public link</span>')+'</div>').join('')
     +'<div class="br-feed"><b>Open source</b><span>'+(os.opened||0)+' PRs opened · '+(os.merged||0)+' merged · goal '+(os.goalMerged||100)+' merged</span><button class="btn small ghost" data-br-app="opensource">Open PR board</button></div>'
     +'</div><p class="muted">Local demo browser — pages open in a sandboxed frame. Sites that block embedding are auto-proxied through the Ciago proxy.</p>'
@@ -3769,8 +3769,8 @@ function phGitHTML(){
 function phCicdHTML(){
   return '<h2 class="ph-title">CI/CD Actions</h2><p class="muted">The real deploy pipeline that ships this site — nothing here is simulated.</p>'
     +'<div class="ph-card"><b>Deploy Ciago OS to Cloudflare Workers</b><p>GitHub Actions · AnujTiwari-SRE/my-portfolio</p>'
-    +'<p>Last known deploy: <b>Build 2</b> · run <b>47626515665</b> · <b>success</b></p>'
-    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47629134651">Open run 47629134651 in the Browser</button></p></div>';
+    +'<p>Last known deploy: <b>CodeMirror 6</b> · run <b>47635071949</b> · <b>success</b></p>'
+    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47635071949">Open run 47635071949 in the Browser</button></p></div>';
 }
 /* Pure render of the whole hub body for a given state — openProjectHub wires
    events around it, and the Node runtime check calls it directly. */

@@ -78,8 +78,8 @@ ok(!musicSvg.includes('<image') && !musicSvg.includes('xlink:href'), 'the Music 
 ok(fs.existsSync('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
 
 /* ================= 4. the deploy labels name Build 2 ================= */
-ok(js.includes('Latest deploy — Build 2 is live'), 'the Feeds card names Repair 52');
-ok(js.includes('Last known deploy: <b>Build 2</b>'), 'the Project Hub CI/CD tab names Repair 52');
-ok(js.includes('47629134651'), 'Feeds + CI/CD name the Repair 52 deploy run');
+ok(js.includes('Latest deploy — CodeMirror 6 is live'), 'the Feeds card names CodeMirror 6');
+ok(js.includes('Last known deploy: <b>CodeMirror 6</b>'), 'the Project Hub CI/CD tab names CodeMirror 6');
+ok(js.includes('47635071949'), 'Feeds + CI/CD name the CodeMirror 6 deploy run');
 
 console.log('\nAll Repair 52 runtime checks passed (' + pass + ' checks).');

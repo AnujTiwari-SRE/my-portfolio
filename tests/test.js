@@ -4841,9 +4841,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47629134651'), 'CI/CD names the real last deploy run (Build 2)');
+    assert.ok(js.includes('47635071949'), 'CI/CD names the real last deploy run (CodeMirror 6)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47629134651'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47635071949'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5140,6 +5140,16 @@ describe('Repair 51 — the 5 new user-supplied app icons (SVG)', () => {
   });
 });
 
+describe('About icon — user-supplied SVG (2026-12-06)', () => {
+  const js = read('js/app.js');
+  test('the About app uses the user-supplied teal info SVG icon', () => {
+    assert.ok(js.includes("about:'icons/about-icon.svg'"), 'APP_ICON_IMG points About at the new SVG icon');
+    assert.ok(exists('public/icons/about-icon.svg'), 'public/icons/about-icon.svg exists');
+    assert.ok(read('public/icons/about-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the About SVG is a 1024 viewBox icon');
+    assert.ok(js.includes("['About','about','about']"), 'the About app is still registered in AG_APPS');
+  });
+});
+
 describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener back + new Music icon', () => {
   const js = read('js/app.js');
   const css = read('css/styles.css');
@@ -5177,10 +5187,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Build 2', () => {
-    assert.ok(js.includes('47629134651'), 'Feeds + CI/CD name the Build 2 deploy run');
-    assert.ok(js.includes('Latest deploy — Build 2 is live'), 'the Feeds card names Build 2');
-    assert.ok(js.includes('Last known deploy: <b>Build 2</b>'), 'the Project Hub CI/CD tab names Build 2');
+  test('4. the deploy labels name CodeMirror 6', () => {
+    assert.ok(js.includes('47635071949'), 'Feeds + CI/CD name the CodeMirror 6 deploy run');
+    assert.ok(js.includes('Latest deploy — CodeMirror 6 is live'), 'the Feeds card names CodeMirror 6');
+    assert.ok(js.includes('Last known deploy: <b>CodeMirror 6</b>'), 'the Project Hub CI/CD tab names CodeMirror 6');
   });
 });
 
@@ -5250,9 +5260,9 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Build 2', () => {
-    assert.ok(js.includes('47629134651'), 'Feeds + CI/CD name the Build 2 deploy run');
-    assert.ok(js.includes('Latest deploy — Build 2 is live'), 'the Feeds card names Build 2');
-    assert.ok(js.includes('Last known deploy: <b>Build 2</b>'), 'the Project Hub CI/CD tab names Build 2');
+  test('7. the deploy labels name CodeMirror 6', () => {
+    assert.ok(js.includes('47635071949'), 'Feeds + CI/CD name the CodeMirror 6 deploy run');
+    assert.ok(js.includes('Latest deploy — CodeMirror 6 is live'), 'the Feeds card names CodeMirror 6');
+    assert.ok(js.includes('Last known deploy: <b>CodeMirror 6</b>'), 'the Project Hub CI/CD tab names CodeMirror 6');
   });
 });
