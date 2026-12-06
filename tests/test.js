@@ -4841,9 +4841,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47658911227'), 'CI/CD names the real last deploy run (Browser fix 2)');
+    assert.ok(js.includes('47660996319'), 'CI/CD names the real last deploy run (Browser fix 3)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47658911227'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47660996319'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5212,6 +5212,28 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
     assert.ok(wk.includes("out=out.replace(/(\\bimport\\s*\\(\\s*)(['\"`])((?:\\.{1,2}\\/|\\/)[^'\"`]+)\\2(\\s*\\))/g, sub);"), 'dynamic imports are rewritten, including backtick template literals');
     assert.ok(wk.includes('if (path.endsWith(".js") || path.endsWith(".mjs")) return new Response("not found", { status: 404'), 'a .js/.mjs KV miss returns 404, not the SPA fallback');
   });
+  test('9. iteration 4: /api/os/proxy-log error-beacon diagnostics (the cloud browser has no DevTools, so proxied pages beacon their errors here)', () => {
+    assert.ok(wk.includes('function handleProxyLog(req, env, url)'), 'handleProxyLog exists');
+    assert.ok(wk.includes('if (p === "/api/os/proxy-log") return handleProxyLog(req, env, url);'), 'the route is registered under /api/os/');
+    assert.ok(wk.includes("const PROXY_LOG_KEY = 'os:proxy-errors:v1'"), 'the log lives in KV key os:proxy-errors:v1');
+    assert.ok(wk.includes('const PROXY_LOG_MAX = 20'), 'the log is capped at 20 entries');
+    assert.ok(wk.includes('arr.slice(arr.length - PROXY_LOG_MAX)'), 'old entries are dropped once the cap is hit (newest last)');
+    assert.ok(wk.includes("body.m.slice(0, 500)"), 'the posted message is capped at 500 chars');
+    assert.ok(wk.includes("function proxyLogRes(obj, status)"), 'proxyLogRes builds the log responses');
+    assert.ok(wk.includes("'access-control-allow-origin': '*'"), 'the log responses carry Access-Control-Allow-Origin: *');
+    const h = wk.slice(wk.indexOf('async function handleProxyLog'), wk.indexOf('async function handleApiOs'));
+    assert.ok(h.split('proxyAllowedReferer').length - 1 === 1, 'exactly one Referer gate inside handleProxyLog (the GET branch); the POST is ungated because the beacon comes from an opaque-origin iframe');
+    assert.ok(h.includes("if (req.method === 'POST')") && h.includes("if (req.method === 'GET')"), 'the handler serves POST (store) and GET (read)');
+    const shim = wk.slice(wk.indexOf('const PROXY_SHIM'), wk.indexOf('`;', wk.indexOf('const PROXY_SHIM')));
+    assert.ok(shim.includes("window.addEventListener('error'"), 'the shim installs a window error listener');
+    assert.ok(shim.includes("}},true)"), 'the error listener uses the capture phase (so it also catches resource-load failures)');
+    assert.ok(shim.includes("window.addEventListener('unhandledrejection'"), 'the shim installs an unhandledrejection listener');
+    assert.ok(shim.includes("navigator.sendBeacon('/api/os/proxy-log'"), 'the listeners beacon to /api/os/proxy-log');
+    assert.ok(shim.includes("typeof navigator!=='undefined'&&navigator.sendBeacon"), 'sendBeacon is guarded (skips silently when unavailable)');
+    assert.ok(shim.includes('resource failed: '), 'a resource error reports the failed element tag + src/href');
+    assert.ok(shim.includes('unhandled rejection: '), 'a rejected promise reports its reason');
+    assert.ok(shim.includes('String(m).slice(0,500)'), 'the beaconed message is sliced to 500 chars');
+  });
 });
 
 describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener back + new Music icon', () => {
@@ -5251,10 +5273,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Browser fix 2', () => {
-    assert.ok(js.includes('47658911227'), 'Feeds + CI/CD name the Browser fix 2 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 2 is live'), 'the Feeds card names Browser fix 2');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 2</b>'), 'the Project Hub CI/CD tab names Browser fix 2');
+  test('4. the deploy labels name Browser fix 3', () => {
+    assert.ok(js.includes('47660996319'), 'Feeds + CI/CD name the Browser fix 3 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 3 is live'), 'the Feeds card names Browser fix 3');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 3</b>'), 'the Project Hub CI/CD tab names Browser fix 3');
   });
 });
 
@@ -5324,9 +5346,9 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Browser fix 2', () => {
-    assert.ok(js.includes('47658911227'), 'Feeds + CI/CD name the Browser fix 2 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 2 is live'), 'the Feeds card names Browser fix 2');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 2</b>'), 'the Project Hub CI/CD tab names Browser fix 2');
+  test('7. the deploy labels name Browser fix 3', () => {
+    assert.ok(js.includes('47660996319'), 'Feeds + CI/CD name the Browser fix 3 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 3 is live'), 'the Feeds card names Browser fix 3');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 3</b>'), 'the Project Hub CI/CD tab names Browser fix 3');
   });
 });

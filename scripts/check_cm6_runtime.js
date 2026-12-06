@@ -267,7 +267,7 @@ const PAGES = 'https://anujtiwari-sre.github.io/my-portfolio/';
   ok(body.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fpage') !== -1, 'a relative link is rewritten to stay inside /api/proxy');
   ok(body.indexOf('href="#top"') !== -1, 'an in-page # anchor is left alone');
   ok(body.indexOf('<form action="/api/proxy?url=https%3A%2F%2Fexample.com%2Fsearch"') !== -1, 'a form action is rewritten to stay inside /api/proxy');
-  ok(body.indexOf('/api/os/proxy') === -1, 'no link or form leaks to the old /api/os/proxy route');
+  ok(body.indexOf('/api/os/proxy?url=') === -1, 'no link or form leaks to the old /api/os/proxy route (the /api/os/proxy-log beacon is not a link/form leak)');
   // 5. The framing/CSP response headers are stripped.
   ok(r.headers.get('x-frame-options') === null, 'x-frame-options is stripped from the response');
   ok(r.headers.get('content-security-policy') === null, 'content-security-policy is stripped from the response');

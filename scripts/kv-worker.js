@@ -612,7 +612,7 @@ async function handleFeed(req, env, ctx) {
    site's JS init (GitHub's React/Turbo bundles touch all three). This tiny
    inline script runs FIRST in <head> and shadows them with in-memory stores,
    so page JS never throws. No persistence, no data leaves the tab. */
-const PROXY_SHIM = `<script>(function(){try{function ms(){var s={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(s,k)?s[k]:null;},setItem:function(k,v){s[String(k)]=String(v);},removeItem:function(k){delete s[String(k)];},clear:function(){for(var k in s){delete s[k];}},key:function(i){var a=Object.keys(s);return i>=0&&i<a.length?a[i]:null;},get length(){return Object.keys(s).length;}};}var _ls=ms(),_ss=ms();try{Object.defineProperty(window,'localStorage',{value:_ls,configurable:true,writable:true});}catch(e){try{window.localStorage=_ls;}catch(e2){}}try{Object.defineProperty(window,'sessionStorage',{value:_ss,configurable:true,writable:true});}catch(e){try{window.sessionStorage=_ss;}catch(e2){}}var _cj={};try{Object.defineProperty(document,'cookie',{configurable:true,get:function(){var a=[];for(var k in _cj){a.push(k+'='+_cj[k]);}return a.join('; ');},set:function(v){try{var f=String(v).split(';')[0];var i=f.indexOf('=');if(i>0){var n=f.slice(0,i).trim();var val=f.slice(i+1).trim();if(val){_cj[n]=val;}else{delete _cj[n];}}}catch(e){}}});}catch(e){}}catch(e){}})();</script>`;
+const PROXY_SHIM = `<script>(function(){try{function ms(){var s={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(s,k)?s[k]:null;},setItem:function(k,v){s[String(k)]=String(v);},removeItem:function(k){delete s[String(k)];},clear:function(){for(var k in s){delete s[k];}},key:function(i){var a=Object.keys(s);return i>=0&&i<a.length?a[i]:null;},get length(){return Object.keys(s).length;}};}var _ls=ms(),_ss=ms();try{Object.defineProperty(window,'localStorage',{value:_ls,configurable:true,writable:true});}catch(e){try{window.localStorage=_ls;}catch(e2){}}try{Object.defineProperty(window,'sessionStorage',{value:_ss,configurable:true,writable:true});}catch(e){try{window.sessionStorage=_ss;}catch(e2){}}var _cj={};try{Object.defineProperty(document,'cookie',{configurable:true,get:function(){var a=[];for(var k in _cj){a.push(k+'='+_cj[k]);}return a.join('; ');},set:function(v){try{var f=String(v).split(';')[0];var i=f.indexOf('=');if(i>0){var n=f.slice(0,i).trim();var val=f.slice(i+1).trim();if(val){_cj[n]=val;}else{delete _cj[n];}}}catch(e){}}});}catch(e){}try{var _blog=function(m){try{if(typeof navigator!=='undefined'&&navigator.sendBeacon){navigator.sendBeacon('/api/os/proxy-log',JSON.stringify({m:String(m).slice(0,500)}));}}catch(e){}};window.addEventListener('error',function(ev){try{var msg='';if(ev.message){msg=ev.message;if(ev.filename){msg+=' @ '+ev.filename;if(ev.lineno){msg+=':'+ev.lineno;if(ev.colno){msg+=':'+ev.colno;}}}}else{var t=ev.target||ev.srcElement;if(t&&t!==window){msg='resource failed: '+(t.tagName||'').toLowerCase()+' '+(t.src||t.href||'');}else{msg='unknown error';}}_blog(msg);}catch(e){}},true);window.addEventListener('unhandledrejection',function(ev){try{var r=ev.reason;_blog('unhandled rejection: '+(r&&r.message?r.message:String(r)));}catch(e){}});}catch(e){}}catch(e){}})();</script>`;
 
 /* Repair 45: readable HTML error page for proxy failures. When the proxy cannot
    serve a page, the client auto-proxies and the iframe shows this page — a
@@ -921,12 +921,50 @@ async function handleProxySubresource(req, env, url){
   return handleApiProxy(req, env, proxyUrl);
 }
 
+/* ---------- /api/os/proxy-log — error-beacon diagnostics (browser button
+   fix, iteration 4) ----------
+   The cloud browser cannot open DevTools, so proxied pages beacon their
+   window errors here (via the listeners PROXY_SHIM installs) and the
+   parent reads the log to find the real cause. POST is NOT Referer-gated
+   (the beacon comes from an opaque-origin iframe whose Origin is null);
+   GET uses the same Referer/Origin rule as /api/proxy so the log is not
+   publicly readable. KV key os:proxy-errors:v1, newest last, capped at
+   20 entries to bound abuse. */
+const PROXY_LOG_KEY = 'os:proxy-errors:v1';
+const PROXY_LOG_MAX = 20;
+function proxyLogRes(obj, status) {
+  return new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*' } });
+}
+async function handleProxyLog(req, env, url) {
+  if (!env.ASSETS) return proxyLogRes({ error: 'no KV binding' }, 503);
+  if (req.method === 'POST') {
+    let body = null;
+    try { body = JSON.parse(await req.text()); } catch (e) { return proxyLogRes({ error: 'bad JSON body' }, 400); }
+    const m = body && typeof body.m === 'string' ? body.m.slice(0, 500) : '';
+    if (!m) return proxyLogRes({ error: 'missing m' }, 400);
+    let arr = [];
+    try { const raw = await env.ASSETS.get(PROXY_LOG_KEY); arr = raw ? JSON.parse(raw) : []; if (!Array.isArray(arr)) arr = []; } catch (e) { arr = []; }
+    arr.push({ t: new Date().toISOString(), m });
+    if (arr.length > PROXY_LOG_MAX) arr = arr.slice(arr.length - PROXY_LOG_MAX);
+    await env.ASSETS.put(PROXY_LOG_KEY, JSON.stringify(arr));
+    return proxyLogRes({ ok: true });
+  }
+  if (req.method === 'GET') {
+    if (!proxyAllowedReferer(req, url)) return proxyLogRes({ error: 'proxy-log: bad referer — this endpoint only serves the Ciago OS site' }, 403);
+    let arr = [];
+    try { const raw = await env.ASSETS.get(PROXY_LOG_KEY); arr = raw ? JSON.parse(raw) : []; if (!Array.isArray(arr)) arr = []; } catch (e) { arr = []; }
+    return proxyLogRes(arr);
+  }
+  return proxyLogRes({ error: 'method not allowed' }, 405);
+}
+
 async function handleApiOs(req, env, url, ctx) {
   const p = url.pathname;
   if (p === "/api/os/sysinfo") return handleSysinfo(req, env);
   if (p === "/api/os/guestbook") return handleGuestbook(req, env);
   if (p === "/api/os/net") return handleNet(req, env);
   if (p === "/api/os/proxy") return handleProxy(req, env, url);
+  if (p === "/api/os/proxy-log") return handleProxyLog(req, env, url);
   if (p === "/api/os/mail") return handleMail(req, env);
   if (p === "/api/os/wall") return handleWall(req, env);
   if (p === "/api/os/ip") return handleIp();

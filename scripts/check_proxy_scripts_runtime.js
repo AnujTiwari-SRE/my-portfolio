@@ -154,7 +154,7 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(body.indexOf('<script>(function(){') < body.indexOf('<base href='), 'the shim comes BEFORE the base tag (first in <head>)');
   ok(body.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fpage') !== -1, 'a relative link is rewritten to stay inside /api/proxy');
   ok(body.indexOf('<form action="/api/proxy?url=https%3A%2F%2Fexample.com%2Fsearch"') !== -1, 'a form action is rewritten to stay inside /api/proxy');
-  ok(body.indexOf('/api/os/proxy') === -1, 'no link or form leaks to the old /api/os/proxy route');
+  ok(body.indexOf('/api/os/proxy?url=') === -1, 'no link or form leaks to the old /api/os/proxy route (the /api/os/proxy-log beacon is not a link/form leak)');
   ok(r.headers.get('x-frame-options') === null, 'x-frame-options is stripped from the HTML response');
   ok(r.headers.get('content-security-policy') === null, 'content-security-policy is stripped from the HTML response');
   ok(r.headers.get('set-cookie') === null, 'set-cookie is stripped from the HTML response');
@@ -276,6 +276,52 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(r.status === 200 && (await r.text()).indexOf('SPA') !== -1, 'a non-.js path still gets the SPA fallback');
   r = await globalThis.__workerDefault.fetch(mkFetchReq('/js/app.js', null), mockEnv, {});
   ok(r.status === 200 && (await r.text()).indexOf("console.log('app')") !== -1, 'a real KV asset (/js/app.js) still serves from KV');
+
+  /* ---------- iteration 4: /api/os/proxy-log error-beacon diagnostics ---------- */
+  /* handleProxyLog is eval'd by the same worker slice as handleApiProxy
+     (it sits between handleProxySubresource and handleApiOs). */
+  const kvStore = new Map();
+  const logEnv = { ASSETS: { get: async (k) => (kvStore.has(k) ? kvStore.get(k) : null), put: async (k, v) => { kvStore.set(k, v); } } };
+  const mkLogReq = (method, body, referer) => {
+    const h = new Headers();
+    if (referer) h.set('referer', referer);
+    return { method, headers: h, url: 'https://ciago-os.anuj-7af.workers.dev/api/os/proxy-log', text: async () => body };
+  };
+  const mkLogUrl = () => new URL('https://ciago-os.anuj-7af.workers.dev/api/os/proxy-log');
+  /* (a) POST with NO Referer stores an entry (the beacon is ungated — it
+     comes from an opaque-origin iframe); GET with the site Referer reads it */
+  r = await handleProxyLog(mkLogReq('POST', JSON.stringify({ m: 'boom: test error @ https://example.com/assets/index.js:42:7' }), null), logEnv, mkLogUrl());
+  ok(r.status === 200 && (await r.json()).ok === true, 'POST /api/os/proxy-log with no Referer stores the error and returns {ok:true}');
+  ok(r.headers.get('access-control-allow-origin') === '*', 'the POST response carries Access-Control-Allow-Origin: *');
+  ok(r.headers.get('cache-control') === 'no-store', 'the POST response is no-store');
+  r = await handleProxyLog(mkLogReq('GET', null, OWN), logEnv, mkLogUrl());
+  ok(r.status === 200, 'GET /api/os/proxy-log with the site Referer returns 200');
+  let logArr = await r.json();
+  ok(Array.isArray(logArr) && logArr.length === 1 && logArr[0].m.indexOf('boom: test error') === 0 && typeof logArr[0].t === 'string', 'the GET returns the stored entry with its message and ISO timestamp');
+  /* (b) the array caps at 20, newest last */
+  for (let i = 2; i <= 22; i++) {
+    await handleProxyLog(mkLogReq('POST', JSON.stringify({ m: 'err ' + i }), null), logEnv, mkLogUrl());
+  }
+  r = await handleProxyLog(mkLogReq('GET', null, OWN), logEnv, mkLogUrl());
+  logArr = await r.json();
+  ok(logArr.length === 20, 'after 22 posts the log holds 20 entries');
+  ok(logArr[0].m === 'err 3' && logArr[19].m === 'err 22', 'the oldest entries are dropped (newest last: err 3 .. err 22)');
+  /* (c) GET without a Referer is refused */
+  r = await handleProxyLog(mkLogReq('GET', null, null), logEnv, mkLogUrl());
+  ok(r.status === 403, 'GET /api/os/proxy-log without a Referer is refused with 403');
+  /* (d) a bad body is a 400, not a stored entry */
+  r = await handleProxyLog(mkLogReq('POST', 'not json', null), logEnv, mkLogUrl());
+  ok(r.status === 400, 'a POST with an unparsable body returns 400');
+  r = await handleProxyLog(mkLogReq('POST', JSON.stringify({ m: 42 }), null), logEnv, mkLogUrl());
+  ok(r.status === 400, 'a POST with a non-string m returns 400');
+  /* (e) the served shim contains the beacon listeners */
+  r = await handleApiProxy(mkReq('https://example.com/', OWN), {}, mkUrl('https://example.com/'));
+  body = await r.text();
+  ok(body.indexOf("window.addEventListener('error'") !== -1, 'the served shim installs a window error listener');
+  ok(body.indexOf('}},true)') !== -1, 'the served error listener uses the capture phase (catches resource-load failures too)');
+  ok(body.indexOf("window.addEventListener('unhandledrejection'") !== -1, 'the served shim installs an unhandledrejection listener');
+  ok(body.indexOf("navigator.sendBeacon('/api/os/proxy-log'") !== -1, 'the served shim beacons to /api/os/proxy-log');
+  ok(body.indexOf('resource failed: ') !== -1, 'the served shim reports failed resource elements (tag + src/href)');
 
   /* ---------- /api/proxy: non-HTML, non-JS still 415s ---------- */
   r = await handleApiProxy(mkReq('https://example.com/doc.pdf', OWN), {}, mkUrl('https://example.com/doc.pdf'));
