@@ -264,9 +264,10 @@ const PAGES = 'https://anujtiwari-sre.github.io/my-portfolio/';
   ok(body.indexOf('<base href="https://example.com/"') !== -1, 'the base tag is injected');
   ok(body.indexOf('<script>(function(){') !== -1, 'the storage/cookie shim script is injected');
   ok(body.indexOf('<script>(function(){') < body.indexOf('<base href='), 'the shim comes BEFORE the base tag (first in <head>)');
-  ok(body.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fpage') !== -1, 'a relative link is rewritten to stay inside /api/proxy');
+  ok(body.indexOf('href="https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2Fpage"') !== -1, 'a relative link is rewritten to an ABSOLUTE worker-origin proxy URL (iteration 9: a relative one would resolve against <base> and point at the upstream)');
   ok(body.indexOf('href="#top"') !== -1, 'an in-page # anchor is left alone');
-  ok(body.indexOf('<form action="/api/proxy?url=https%3A%2F%2Fexample.com%2Fsearch"') !== -1, 'a form action is rewritten to stay inside /api/proxy');
+  ok(body.indexOf('<form action="https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2Fsearch"') !== -1, 'a form action is rewritten to an ABSOLUTE proxy URL');
+  ok(body.indexOf('"/api/proxy?url=') === -1 && body.indexOf("='/api/proxy?url=") === -1, 'the served HTML contains ZERO relative /api/proxy?url= URLs');
   ok(body.indexOf('/api/os/proxy?url=') === -1, 'no link or form leaks to the old /api/os/proxy route (the /api/os/proxy-log beacon is not a link/form leak)');
   // 5. The framing/CSP response headers are stripped.
   ok(r.headers.get('x-frame-options') === null, 'x-frame-options is stripped from the response');

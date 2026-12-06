@@ -675,6 +675,10 @@ async function handleProxy(req, env, url) {
   if (!ct.toLowerCase().includes("text/html")) return proxyErrPage("proxy: only text/html is proxied (got " + ct.split(";")[0].trim() + ")", pageUrl, 415);
   const escAttr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   const base = escAttr(cur.toString());
+  /* Browser button fix, iteration 9 (same as /api/proxy): the rewritten
+     link must be ABSOLUTE — a relative /api/os/proxy?url= resolves
+     against the injected <base> and points at the upstream, where it
+     404s. The origin is derived from the incoming request URL. */
   const rw = new HTMLRewriter()
     .on("head", { element(el) { el.prepend('<base href="' + base + '">', { html: true }); /* Repair 45: the shim goes in after the base tag, so prepend puts it FIRST in <head> — it must run before the site's own scripts. */ el.prepend(PROXY_SHIM, { html: true }); } })
     .on("a", { element(el) {
@@ -682,7 +686,7 @@ async function handleProxy(req, env, url) {
       if (!href || href.startsWith("#") || href.startsWith("javascript:") || href.startsWith("mailto:") || href.startsWith("tel:")) return;
       try {
         const abs = new URL(href, cur).toString();
-        if (/^https?:/.test(abs)) el.setAttribute("href", "/api/os/proxy?url=" + encodeURIComponent(abs));
+        if (/^https?:/.test(abs)) el.setAttribute("href", url.origin + "/api/os/proxy?url=" + encodeURIComponent(abs));
       } catch (e) {}
     } });
   const out = new Response(r.body, { status: r.status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
@@ -851,6 +855,15 @@ async function handleApiProxy(req, env, url){
   outHeaders.set('referrer-policy', 'no-referrer-when-downgrade');
   const escAttr=(s)=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   const base=escAttr(cur.toString());
+  /* Browser button fix, iteration 9: rewritten URLs in proxied HTML are
+     ABSOLUTE (request origin + /api/proxy?url=...). Relative proxy URLs
+     resolve against the injected <base href="<upstream>">, so they pointed
+     at <upstream>/api/proxy?... and 404'd there — the modulepreload links
+     failed, the entry module never loaded, the app never hydrated (the
+     error log's "resource failed: link https://ciagotech.com/api/proxy?url=..."
+     entries). The origin is derived from the incoming request URL, so the
+     Pages preview works too. rewriteJsImports stays relative — module
+     specifiers resolve against the referring module's URL, not <base>. */
   const rw=new HTMLRewriter()
     .on('head', {element(el){ el.prepend('<base href="'+base+'">', {html:true}); el.prepend(PROXY_SHIM, {html:true}); }})
     .on('meta', {element(el){
@@ -862,12 +875,12 @@ async function handleApiProxy(req, env, url){
     .on('a', {element(el){
       const href=el.getAttribute('href');
       if(!href||href.startsWith('#')||href.startsWith('javascript:')||href.startsWith('mailto:')||href.startsWith('tel:')) return;
-      try{ const abs=new URL(href, cur).toString(); if(/^https?:/.test(abs)) el.setAttribute('href', '/api/proxy?url='+encodeURIComponent(abs)); }catch(e){}
+      try{ const abs=new URL(href, cur).toString(); if(/^https?:/.test(abs)) el.setAttribute('href', url.origin+'/api/proxy?url='+encodeURIComponent(abs)); }catch(e){}
     }})
     .on('form', {element(el){
       const act=el.getAttribute('action');
       if(!act) return;
-      try{ const abs=new URL(act, cur).toString(); if(/^https?:/.test(abs)) el.setAttribute('action', '/api/proxy?url='+encodeURIComponent(abs)); }catch(e){}
+      try{ const abs=new URL(act, cur).toString(); if(/^https?:/.test(abs)) el.setAttribute('action', url.origin+'/api/proxy?url='+encodeURIComponent(abs)); }catch(e){}
     }})
     .on('script', {element(el){
       /* Proxy scripts: the entry module (<script type="module" src>) must
@@ -876,7 +889,7 @@ async function handleApiProxy(req, env, url){
          the proxy too. Inline scripts have no src and are left alone. */
       const src=el.getAttribute('src');
       if(!src) return;
-      try{ const abs=new URL(src, cur).toString(); if(/^https?:/.test(abs)) el.setAttribute('src', '/api/proxy?url='+encodeURIComponent(abs)); }catch(e){}
+      try{ const abs=new URL(src, cur).toString(); if(/^https?:/.test(abs)) el.setAttribute('src', url.origin+'/api/proxy?url='+encodeURIComponent(abs)); }catch(e){}
     }})
     .on('link', {element(el){
       /* Module preloads fetch with CORS mode too: <link rel="modulepreload">
@@ -889,7 +902,7 @@ async function handleApiProxy(req, env, url){
       if(!rel.includes('modulepreload')&&!(rel.includes('preload')&&as==='script')) return;
       const href=el.getAttribute('href');
       if(!href) return;
-      try{ const abs=new URL(href, cur).toString(); if(/^https?:/.test(abs)) el.setAttribute('href', '/api/proxy?url='+encodeURIComponent(abs)); }catch(e){}
+      try{ const abs=new URL(href, cur).toString(); if(/^https?:/.test(abs)) el.setAttribute('href', url.origin+'/api/proxy?url='+encodeURIComponent(abs)); }catch(e){}
     }});
   const out=new Response(r.body, {status:r.status, headers:outHeaders});
   return rw.transform(out);

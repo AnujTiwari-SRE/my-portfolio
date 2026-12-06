@@ -4501,10 +4501,10 @@ describe('Repair 42 — Browser proxy + taskbar right-click menu', () => {
     assert.ok(wk.includes('headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }'), 'the proxied response sets its own content-type and forwards NO X-Frame-Options / CSP');
     assert.ok(!wk.includes('x-frame-options') || wk.indexOf('x-frame-options') < wk.indexOf('handleProxy'), 'no X-Frame-Options is set anywhere near the proxy handler');
     assert.ok(wk.includes("el.prepend('<base href=\"' + base + '\">', { html: true });"), 'a <base> tag is injected as the first child of <head>');
-    assert.ok(wk.includes('el.setAttribute("href", "/api/os/proxy?url=" + encodeURIComponent(abs));'), 'links are rewritten to stay inside the proxy');
-    assert.ok(wk.includes('function handleApiProxy(') && wk.includes("el.setAttribute('href', '/api/proxy?url='+encodeURIComponent(abs));"), 'the new /api/proxy route rewrites links to stay inside /api/proxy');
-    assert.ok(wk.includes('function handleApiProxy(') && wk.includes("el.setAttribute('href', '/api/proxy?url='+encodeURIComponent(abs));"), 'the new /api/proxy route rewrites links to stay inside /api/proxy');
-    assert.ok(wk.includes('function handleApiProxy(') && wk.includes("el.setAttribute('href', '/api/proxy?url='+encodeURIComponent(abs));"), 'the new /api/proxy route rewrites links to stay inside /api/proxy');
+    assert.ok(wk.includes('el.setAttribute("href", url.origin + "/api/os/proxy?url=" + encodeURIComponent(abs));'), 'links are rewritten to stay inside the proxy');
+    assert.ok(wk.includes('function handleApiProxy(') && wk.includes("el.setAttribute('href', url.origin+'/api/proxy?url='+encodeURIComponent(abs));"), 'the new /api/proxy route rewrites links to stay inside /api/proxy');
+    assert.ok(wk.includes('function handleApiProxy(') && wk.includes("el.setAttribute('href', url.origin+'/api/proxy?url='+encodeURIComponent(abs));"), 'the new /api/proxy route rewrites links to stay inside /api/proxy');
+    assert.ok(wk.includes('function handleApiProxy(') && wk.includes("el.setAttribute('href', url.origin+'/api/proxy?url='+encodeURIComponent(abs));"), 'the new /api/proxy route rewrites links to stay inside /api/proxy');
     assert.ok(wk.includes('hop === 5') && wk.includes('redirect: "manual"'), 'redirects are followed manually, max 5 hops');
     assert.ok(wk.includes('best-effort demo proxy'), 'the route is labelled best-effort/demo');
   });
@@ -4719,7 +4719,7 @@ describe('Repair 45 — the Ciago proxy is the DEFAULT (no card, no asking)', ()
   });
   test('the base tag and link rewriting are unchanged', () => {
     assert.ok(wk.includes("el.prepend('<base href=\"' + base + '\">', { html: true });"), 'a <base> tag is still injected as the first child of <head>');
-    assert.ok(wk.includes('el.setAttribute("href", "/api/os/proxy?url=" + encodeURIComponent(abs));'), 'links are still rewritten to stay inside the proxy');
+    assert.ok(wk.includes('el.setAttribute("href", url.origin + "/api/os/proxy?url=" + encodeURIComponent(abs));'), 'links are still rewritten to stay inside the proxy');
     assert.ok(wk.includes('rateLimited(ip, "proxy", 10, 60 * 1000)'), 'the proxy rate limit (10/min) is unchanged');
     assert.ok(wk.includes('const res = await resolvePublic(cur.hostname);'), 'every hop is still validated with resolvePublic (SSRF guard)');
     assert.ok(wk.includes('hop === 5') && wk.includes('redirect: "manual"'), 'redirects are still followed manually, max 5 hops');
@@ -4752,10 +4752,10 @@ describe('Browser fix 8 — Proxy ON routes every external site through the prox
     assert.ok(js.includes('Proxy ON routes sites through the Ciago proxy, Direct never proxies.'), 'the browser note says Proxy ON routes sites');
     assert.ok(!js.includes('auto-proxies blocked sites') && !js.includes('blocked sites auto-proxy') && !js.includes('are auto-proxied'), 'no stale "blocked sites auto-proxy" wording remains');
   });
-  test('the deploy labels name Browser fix 7', () => {
-    assert.ok(js.includes('47670665963'), 'Feeds + CI/CD name the Browser fix 7 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 7 is live'), 'the Feeds card names Browser fix 7');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 7</b>'), 'the Project Hub CI/CD tab names Browser fix 7');
+  test('the deploy labels name Browser fix 8', () => {
+    assert.ok(js.includes('47672927323'), 'Feeds + CI/CD name the Browser fix 8 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 8 is live'), 'the Feeds card names Browser fix 8');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 8</b>'), 'the Project Hub CI/CD tab names Browser fix 8');
     assert.ok(!js.includes('47668482822'), 'the old run number is gone from js/app.js');
   });
 });
@@ -4871,9 +4871,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47670665963'), 'CI/CD names the real last deploy run (Browser fix 7)');
+    assert.ok(js.includes('47672927323'), 'CI/CD names the real last deploy run (Browser fix 8)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47670665963'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47672927323'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5186,11 +5186,23 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
   const css = read('css/styles.css');
   test('1. /api/proxy rewrites <script src> and module preloads to stay inside the proxy', () => {
     assert.ok(wk.includes(".on('script'"), '/api/proxy registers a script rewriter');
-    assert.ok(wk.includes("el.setAttribute('src', '/api/proxy?url='+encodeURIComponent(abs))"), 'script src is rewritten to /api/proxy');
+    assert.ok(wk.includes("el.setAttribute('src', url.origin+'/api/proxy?url='+encodeURIComponent(abs))"), 'script src is rewritten to /api/proxy');
     assert.ok(wk.includes(".on('link'"), '/api/proxy registers a link rewriter');
     assert.ok(wk.includes("rel.includes('modulepreload')"), 'modulepreload links are rewritten');
     assert.ok(wk.includes("rel.includes('preload')&&as==='script'"), 'preload-as-script links are rewritten');
-    assert.ok(wk.includes("el.setAttribute('href', '/api/proxy?url='+encodeURIComponent(abs))"), 'preload href is rewritten to /api/proxy');
+    assert.ok(wk.includes("el.setAttribute('href', url.origin+'/api/proxy?url='+encodeURIComponent(abs))"), 'preload href is rewritten to /api/proxy');
+  });
+  test('13. iteration 9: rewritten URLs in proxied HTML are ABSOLUTE (request origin + /api/proxy?url=...)', () => {
+    /* A relative /api/proxy?url= in proxied HTML resolves against the
+       injected <base href="<upstream>"> and points at the upstream, where
+       it 404s — the modulepreload links failed, the entry module never
+       loaded, the app never hydrated (error log: "resource failed: link
+       https://ciagotech.com/api/proxy?url=..."). */
+    assert.ok(wk.includes("el.setAttribute('href', url.origin+'/api/proxy?url='+encodeURIComponent(abs));"), 'link hrefs (a + modulepreload) are rewritten to absolute worker-origin proxy URLs');
+    assert.ok(wk.includes("el.setAttribute('action', url.origin+'/api/proxy?url='+encodeURIComponent(abs));"), 'form actions are rewritten to absolute proxy URLs');
+    assert.ok(wk.includes("el.setAttribute('src', url.origin+'/api/proxy?url='+encodeURIComponent(abs));"), 'script srcs are rewritten to absolute proxy URLs');
+    assert.ok(!wk.includes("el.setAttribute('href', '/api/proxy?url='") && !wk.includes("el.setAttribute('action', '/api/proxy?url='") && !wk.includes("el.setAttribute('src', '/api/proxy?url='"), 'no relative proxy URL survives in any HTMLRewriter setAttribute');
+    assert.ok(wk.includes("return '/api/proxy?url='+encodeURIComponent(abs);"), 'rewriteJsImports stays relative — module specifiers resolve against the referring module URL, not <base>');
   });
   test('2. proxied JavaScript is served with Access-Control-Allow-Origin: *', () => {
     assert.ok(wk.includes("const isJs=['application/javascript','text/javascript','application/x-javascript','text/ecmascript']"), 'the worker recognises script MIME types');
@@ -5337,10 +5349,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Browser fix 7', () => {
-    assert.ok(js.includes('47670665963'), 'Feeds + CI/CD name the Browser fix 7 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 7 is live'), 'the Feeds card names Browser fix 7');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 7</b>'), 'the Project Hub CI/CD tab names Browser fix 7');
+  test('4. the deploy labels name Browser fix 8', () => {
+    assert.ok(js.includes('47672927323'), 'Feeds + CI/CD name the Browser fix 8 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 8 is live'), 'the Feeds card names Browser fix 8');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 8</b>'), 'the Project Hub CI/CD tab names Browser fix 8');
   });
 });
 
@@ -5410,9 +5422,9 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Browser fix 7', () => {
-    assert.ok(js.includes('47670665963'), 'Feeds + CI/CD name the Browser fix 7 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 7 is live'), 'the Feeds card names Browser fix 7');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 7</b>'), 'the Project Hub CI/CD tab names Browser fix 7');
+  test('7. the deploy labels name Browser fix 8', () => {
+    assert.ok(js.includes('47672927323'), 'Feeds + CI/CD name the Browser fix 8 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 8 is live'), 'the Feeds card names Browser fix 8');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 8</b>'), 'the Project Hub CI/CD tab names Browser fix 8');
   });
 });

@@ -173,8 +173,13 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(body.indexOf('<base href="https://example.com/"') !== -1, 'the base tag is injected');
   ok(body.indexOf('<script>(function(){') !== -1, 'the storage/cookie shim script is injected');
   ok(body.indexOf('<script>(function(){') < body.indexOf('<base href='), 'the shim comes BEFORE the base tag (first in <head>)');
-  ok(body.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fpage') !== -1, 'a relative link is rewritten to stay inside /api/proxy');
-  ok(body.indexOf('<form action="/api/proxy?url=https%3A%2F%2Fexample.com%2Fsearch"') !== -1, 'a form action is rewritten to stay inside /api/proxy');
+  ok(body.indexOf('href="https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2Fpage"') !== -1, 'a relative link is rewritten to an ABSOLUTE worker-origin proxy URL (iteration 9)');
+  ok(body.indexOf('<form action="https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2Fsearch"') !== -1, 'a form action is rewritten to an ABSOLUTE proxy URL');
+  /* Iteration 9: ZERO relative /api/proxy?url= URLs may survive in the
+     served HTML — a relative one resolves against the injected <base> and
+     points at the upstream, where it 404s (the error log's "resource
+     failed: link https://ciagotech.com/api/proxy?url=..." entries). */
+  ok(body.indexOf('"/api/proxy?url=') === -1 && body.indexOf("='/api/proxy?url=") === -1, 'the served HTML contains ZERO relative /api/proxy?url= URLs (every rewritten URL is absolute)');
   ok(body.indexOf('/api/os/proxy?url=') === -1, 'no link or form leaks to the old /api/os/proxy route (the /api/os/proxy-log beacon is not a link/form leak)');
   ok(r.headers.get('x-frame-options') === null, 'x-frame-options is stripped from the HTML response');
   ok(r.headers.get('content-security-policy') === null, 'content-security-policy is stripped from the HTML response');
@@ -185,11 +190,25 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(body.indexOf('content="no-referrer"') === -1, 'the old no-referrer meta value is gone');
 
   /* ---------- /api/proxy: script + modulepreload rewriting ---------- */
-  ok(body.indexOf('src="/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Findex-B_uKpE9F.js"') !== -1, 'the module entry script src is rewritten to /api/proxy');
-  ok(body.indexOf('src="/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fclassic.js"') !== -1, 'a classic script src is rewritten to /api/proxy too');
+  ok(body.indexOf('src="https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Findex-B_uKpE9F.js"') !== -1, 'the module entry script src is rewritten to an ABSOLUTE worker-origin proxy URL');
+  ok(body.indexOf('src="https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fclassic.js"') !== -1, 'a classic script src is rewritten to an ABSOLUTE proxy URL too');
   ok(body.indexOf('<script>console.log("inline");</script>') !== -1, 'an inline script is left alone (no src added)');
-  ok(body.indexOf('href="/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fchunk-1.js"') !== -1, 'a modulepreload link is rewritten to /api/proxy');
+  ok(body.indexOf('href="https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fchunk-1.js"') !== -1, 'a modulepreload link is rewritten to an ABSOLUTE proxy URL');
   ok(body.indexOf('href="/assets/styles.css"') !== -1, 'a stylesheet link is NOT rewritten (still loads directly from the origin)');
+
+  /* ---------- iteration 9: the Pages preview origin produces absolute URLs with that origin ---------- */
+  const mkPagesReq = (target) => {
+    const h = new Headers();
+    h.set('referer', 'https://anujtiwari-sre.github.io/');
+    return { method: 'GET', headers: h, url: 'https://anujtiwari-sre.github.io/api/proxy?url=' + encodeURIComponent(target) };
+  };
+  const mkPagesUrl = (target) => new URL('https://anujtiwari-sre.github.io/api/proxy?url=' + encodeURIComponent(target));
+  r = await handleApiProxy(mkPagesReq('https://example.com/'), {}, mkPagesUrl('https://example.com/'));
+  ok(r.status === 200, 'the Pages preview origin proxies the page with 200 too');
+  const pagesBody = await r.text();
+  ok(pagesBody.indexOf('src="https://anujtiwari-sre.github.io/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Findex-B_uKpE9F.js"') !== -1, 'on the Pages origin the entry script src is absolute with the Pages origin (no hardcoded worker origin)');
+  ok(pagesBody.indexOf('href="https://anujtiwari-sre.github.io/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fchunk-1.js"') !== -1, 'on the Pages origin the modulepreload link is absolute with the Pages origin too');
+  ok(pagesBody.indexOf('"/api/proxy?url=') === -1 && pagesBody.indexOf("='/api/proxy?url=") === -1, 'on the Pages origin the served HTML also contains zero relative /api/proxy?url= URLs');
 
   /* ---------- /api/proxy: JavaScript served with CORS ---------- */
   r = await handleApiProxy(mkReq('https://example.com/assets/index-B_uKpE9F.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/index-B_uKpE9F.js'));
