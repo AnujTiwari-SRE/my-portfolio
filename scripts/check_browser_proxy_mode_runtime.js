@@ -20,9 +20,9 @@ ok(js.includes('title="Proxy mode — ON routes sites through the Ciago proxy, D
 ok(js.includes('Proxy ON routes sites through the Ciago proxy · Direct checks framing (HEAD) and never proxies'), 'the Secure Hub text says Proxy ON routes sites');
 ok(js.includes('Proxy ON routes sites through the Ciago proxy; Direct never proxies.'), 'the home note says Proxy ON routes sites');
 ok(!js.includes('auto-proxies blocked sites') && !js.includes('blocked sites auto-proxy') && !js.includes('are auto-proxied'), 'no stale "blocked sites auto-proxy" wording remains');
-ok(js.includes('Latest deploy — Build 3 NVIDIA Chat is live'), 'the Feeds card names Build 3 NVIDIA Chat');
-ok(js.includes('Last known deploy: <b>Build 3 NVIDIA Chat</b>'), 'the Project Hub CI/CD tab names Build 3 NVIDIA Chat');
-ok(js.includes('47679826742'), 'Feeds + CI/CD name the Build 3 NVIDIA Chat deploy run');
+ok(js.includes('Latest deploy — Browser fix 11 is live'), 'the Feeds card names Browser fix 11');
+ok(js.includes('Last known deploy: <b>Browser fix 11</b>'), 'the Project Hub CI/CD tab names Browser fix 11');
+ok(js.includes('47682139944'), 'Feeds + CI/CD name the Browser fix 11 deploy run');
 ok(!js.includes('47668482822'), 'the old run number is gone from js/app.js');
 ok(js.includes('sandbox="allow-scripts allow-forms allow-popups"'), 'the iframe keeps its sandbox');
 ok(!js.includes('allow-same-origin'), 'the iframe sandbox never gains allow-same-origin');

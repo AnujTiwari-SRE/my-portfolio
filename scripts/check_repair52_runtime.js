@@ -77,9 +77,9 @@ ok(musicSvg.includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBo
 ok(!musicSvg.includes('<image') && !musicSvg.includes('xlink:href'), 'the Music SVG is self-contained (no external image refs)');
 ok(fs.existsSync('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
 
-/* ================= 4. the deploy labels name Build 3 NVIDIA Chat ================= */
-ok(js.includes('Latest deploy — Build 3 NVIDIA Chat is live'), 'the Feeds card names Build 3 NVIDIA Chat');
-ok(js.includes('Last known deploy: <b>Build 3 NVIDIA Chat</b>'), 'the Project Hub CI/CD tab names Build 3 NVIDIA Chat');
-ok(js.includes('47679826742'), 'Feeds + CI/CD name the Build 3 NVIDIA Chat deploy run');
+/* ================= 4. the deploy labels name Browser fix 11 ================= */
+ok(js.includes('Latest deploy — Browser fix 11 is live'), 'the Feeds card names Browser fix 11');
+ok(js.includes('Last known deploy: <b>Browser fix 11</b>'), 'the Project Hub CI/CD tab names Browser fix 11');
+ok(js.includes('47682139944'), 'Feeds + CI/CD name the Browser fix 11 deploy run');
 
 console.log('\nAll Repair 52 runtime checks passed (' + pass + ' checks).');

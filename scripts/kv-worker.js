@@ -682,7 +682,7 @@ async function handleFeed(req, env, ctx) {
    href is the full proxy URL, so parsing its origin targets the worker (or
    the Pages preview) correctly; a missing/unparseable href falls back to
    the relative URL. */
-const PROXY_SHIM = `<script>(function(){try{function ms(){var s={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(s,k)?s[k]:null;},setItem:function(k,v){s[String(k)]=String(v);},removeItem:function(k){delete s[String(k)];},clear:function(){for(var k in s){delete s[k];}},key:function(i){var a=Object.keys(s);return i>=0&&i<a.length?a[i]:null;},get length(){return Object.keys(s).length;}};}var _ls=ms(),_ss=ms();try{Object.defineProperty(window,'localStorage',{value:_ls,configurable:true,writable:true});}catch(e){try{window.localStorage=_ls;}catch(e2){}}try{Object.defineProperty(window,'sessionStorage',{value:_ss,configurable:true,writable:true});}catch(e){try{window.sessionStorage=_ss;}catch(e2){}}var _cj={};try{Object.defineProperty(document,'cookie',{configurable:true,get:function(){var a=[];for(var k in _cj){a.push(k+'='+_cj[k]);}return a.join('; ');},set:function(v){try{var f=String(v).split(';')[0];var i=f.indexOf('=');if(i>0){var n=f.slice(0,i).trim();var val=f.slice(i+1).trim();if(val){_cj[n]=val;}else{delete _cj[n];}}}catch(e){}}});}catch(e){}try{var _blog=function(m){try{var _b=JSON.stringify({m:String(m).slice(0,500)});var _lu='/api/os/proxy-log';try{var _h=String(window.location&&window.location.href||'');var _p=_h.indexOf('://');if(_p>0){var _s=_h.indexOf('/',_p+3);_lu=(_s>0?_h.slice(0,_s):_h)+'/api/os/proxy-log';}}catch(e){}var _ok=false;try{if(typeof navigator!=='undefined'&&navigator.sendBeacon){_ok=!!navigator.sendBeacon(_lu,_b);}}catch(e){}if(!_ok){try{if(typeof fetch!=='undefined'){fetch(_lu,{method:'POST',headers:{'content-type':'application/json'},body:_b,keepalive:true});}}catch(e){}}}catch(e){}};try{var _oce=console.error,_ocw=console.warn;console.error=function(){try{_blog('console.error: '+Array.prototype.slice.call(arguments).map(function(a){return a&&a.message?a.message:String(a);}).join(' '));}catch(e){}try{return _oce.apply(console,arguments);}catch(e){}};console.warn=function(){try{_blog('console.warn: '+Array.prototype.slice.call(arguments).map(function(a){return a&&a.message?a.message:String(a);}).join(' '));}catch(e){}try{return _ocw.apply(console,arguments);}catch(e){}};}catch(e){}window.addEventListener('error',function(ev){try{var msg='';if(ev.message){msg=ev.message;if(ev.filename){msg+=' @ '+ev.filename;if(ev.lineno){msg+=':'+ev.lineno;if(ev.colno){msg+=':'+ev.colno;}}}}else{var t=ev.target||ev.srcElement;if(t&&t!==window){var _fu=t.src||t.href||'';msg='resource failed: '+(t.tagName||'').toLowerCase()+' '+_fu;try{if(_fu&&typeof fetch!=='undefined'){fetch(_fu,{cache:'no-store'}).then(function(_r){try{var _s='resource status: '+_fu+' -> '+_r.status+' '+(_r.statusText||'');if(_r.status!==200){try{_r.text().then(function(_tx){try{_blog(_s+' | '+String(_tx||'').slice(0,200));}catch(e){}}).catch(function(){try{_blog(_s);}catch(e){}});}catch(e){try{_blog(_s);}catch(e){}}}else{try{_blog(_s);}catch(e){}}}catch(e){}}).catch(function(_er){try{_blog('resource status: '+_fu+' -> fetch failed: '+(_er&&_er.message?_er.message:String(_er)));}catch(e){}});}}catch(e){}}else{msg='unknown error';}}_blog(msg);}catch(e){}},true);window.addEventListener('unhandledrejection',function(ev){try{var r=ev.reason;_blog('unhandled rejection: '+(r&&r.message?r.message:String(r)));}catch(e){}});try{var _u='';try{_u=String(window.location&&window.location.href||'').slice(0,200);}catch(e){}_blog('shim-loaded: '+_u);}catch(e){}try{if(document.readyState==='complete'){_blog('page-loaded');}else{window.addEventListener('load',function(){try{_blog('page-loaded');}catch(e){}});}}catch(e){}}catch(e){}}catch(e){}})();</script>`;
+const PROXY_SHIM = `<script>(function(){try{function ms(){var s={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(s,k)?s[k]:null;},setItem:function(k,v){s[String(k)]=String(v);},removeItem:function(k){delete s[String(k)];},clear:function(){for(var k in s){delete s[k];}},key:function(i){var a=Object.keys(s);return i>=0&&i<a.length?a[i]:null;},get length(){return Object.keys(s).length;}};}var _ls=ms(),_ss=ms();try{Object.defineProperty(window,'localStorage',{value:_ls,configurable:true,writable:true});}catch(e){try{window.localStorage=_ls;}catch(e2){}}try{Object.defineProperty(window,'sessionStorage',{value:_ss,configurable:true,writable:true});}catch(e){try{window.sessionStorage=_ss;}catch(e2){}}var _cj={};try{Object.defineProperty(document,'cookie',{configurable:true,get:function(){var a=[];for(var k in _cj){a.push(k+'='+_cj[k]);}return a.join('; ');},set:function(v){try{var f=String(v).split(';')[0];var i=f.indexOf('=');if(i>0){var n=f.slice(0,i).trim();var val=f.slice(i+1).trim();if(val){_cj[n]=val;}else{delete _cj[n];}}}catch(e){}}});}catch(e){}try{if(typeof history!=='undefined'&&history){var _hp=history.pushState,_hr=history.replaceState;history.pushState=function(){try{return _hp.apply(history,arguments);}catch(e){}};history.replaceState=function(){try{return _hr.apply(history,arguments);}catch(e){}};}}catch(e){}try{var _bq=[],_bt=null,_bmax=null;var _blu=function(){var _lu='/api/os/proxy-log';try{var _h=String(window.location&&window.location.href||'');var _p=_h.indexOf('://');if(_p>0){var _s=_h.indexOf('/',_p+3);_lu=(_s>0?_h.slice(0,_s):_h)+'/api/os/proxy-log';}}catch(e){}return _lu;};var _flush=function(){try{if(!_bq.length)return;var _e=_bq.splice(0,_bq.length);var _b=JSON.stringify({entries:_e});var _lu=_blu();var _ok=false;try{if(typeof navigator!=='undefined'&&navigator.sendBeacon){_ok=!!navigator.sendBeacon(_lu,_b);}}catch(e){}if(!_ok){try{if(typeof fetch!=='undefined'){fetch(_lu,{method:'POST',headers:{'content-type':'application/json'},body:_b,keepalive:true});}}catch(e){}}}catch(e){}};var _blog=function(m){try{_bq.push({t:new Date().toISOString(),m:String(m).slice(0,500)});if(_bq.length>50)_bq.splice(0,_bq.length-50);if(typeof setTimeout==='function'){if(!_bmax){_bmax=setTimeout(function(){_bmax=null;if(_bt){clearTimeout(_bt);_bt=null;}_flush();},2000);}if(_bt)clearTimeout(_bt);_bt=setTimeout(function(){_bt=null;if(_bmax){clearTimeout(_bmax);_bmax=null;}_flush();},500);}else{_flush();}}catch(e){}};try{if(typeof window!=='undefined'&&window.addEventListener){window.addEventListener('pagehide',function(){try{if(_bt){clearTimeout(_bt);_bt=null;}if(_bmax){clearTimeout(_bmax);_bmax=null;}_flush();}catch(e){}});}}catch(e){};try{var _oce=console.error,_ocw=console.warn;console.error=function(){try{_blog('console.error: '+Array.prototype.slice.call(arguments).map(function(a){return a&&a.message?a.message:String(a);}).join(' '));}catch(e){}try{return _oce.apply(console,arguments);}catch(e){}};console.warn=function(){try{_blog('console.warn: '+Array.prototype.slice.call(arguments).map(function(a){return a&&a.message?a.message:String(a);}).join(' '));}catch(e){}try{return _ocw.apply(console,arguments);}catch(e){}};}catch(e){}window.addEventListener('error',function(ev){try{var msg='';if(ev.message){msg=ev.message;if(ev.filename){msg+=' @ '+ev.filename;if(ev.lineno){msg+=':'+ev.lineno;if(ev.colno){msg+=':'+ev.colno;}}}try{if(ev.error&&ev.error.stack){msg+=' | '+String(ev.error.stack).slice(0,300);}}catch(e){}}else{var t=ev.target||ev.srcElement;if(t&&t!==window){var _fu=t.src||t.href||'';msg='resource failed: '+(t.tagName||'').toLowerCase()+' '+_fu;try{if(_fu&&typeof fetch!=='undefined'){fetch(_fu,{cache:'no-store'}).then(function(_r){try{var _s='resource status: '+_fu+' -> '+_r.status+' '+(_r.statusText||'');if(_r.status!==200){try{_r.text().then(function(_tx){try{_blog(_s+' | '+String(_tx||'').slice(0,200));}catch(e){}}).catch(function(){try{_blog(_s);}catch(e){}});}catch(e){try{_blog(_s);}catch(e){}}}else{try{_blog(_s);}catch(e){}}}catch(e){}}).catch(function(_er){try{_blog('resource status: '+_fu+' -> fetch failed: '+(_er&&_er.message?_er.message:String(_er)));}catch(e){}});}}catch(e){}}else{msg='unknown error';}}_blog(msg);}catch(e){}},true);window.addEventListener('unhandledrejection',function(ev){try{var r=ev.reason;_blog('unhandled rejection: '+(r&&r.message?r.message:String(r)));}catch(e){}});try{var _u='';try{_u=String(window.location&&window.location.href||'').slice(0,200);}catch(e){}_blog('shim-loaded: '+_u);}catch(e){}try{if(document.readyState==='complete'){_blog('page-loaded');}else{window.addEventListener('load',function(){try{_blog('page-loaded');}catch(e){}});}}catch(e){}}catch(e){}}catch(e){}})();</script>`;
 
 /* Repair 45: readable HTML error page for proxy failures. When the proxy cannot
    serve a page, the client auto-proxies and the iframe shows this page — a
@@ -710,7 +710,7 @@ async function handleProxy(req, env, url) {
   let cur = pageUrl;
   let r = null;
   for (let hop = 0; hop <= 5; hop++) {
-    const res = await resolvePublic(cur.hostname);
+    const res = await resolvePublicCached(cur.hostname);
     if (!res.ok) return proxyErrPage("proxy: " + res.reason, pageUrl, 403);
     try {
       r = await fetch(cur.toString(), { method: "GET", redirect: "manual", signal: AbortSignal.timeout(8000) });
@@ -781,7 +781,7 @@ async function handleProxy(req, env, url) {
    are static template literals (import(`./route-....js`)). Specifiers
    with ${...} substitutions are left alone — they are computed at
    runtime and fall back to the Referer-based subresource handler. */
-function rewriteJsImports(js, baseUrl){
+function rewriteJsImports(js, baseUrl, pt){
   const toProxy=(spec)=>{
     if(spec.indexOf('${')!==-1) return null;
     let abs;
@@ -789,7 +789,7 @@ function rewriteJsImports(js, baseUrl){
       abs=spec.startsWith('/') ? new URL(spec, baseUrl.origin).toString() : new URL(spec, baseUrl).toString();
     }catch(e){ return null; }
     if(!/^https?:/.test(abs)) return null;
-    return '/api/proxy?url='+encodeURIComponent(abs);
+    return '/api/proxy?url='+encodeURIComponent(abs)+(pt?'&_pt='+pt:'');
   };
   const sub=(m, pre, q, spec, post)=>{
     const p=toProxy(spec);
@@ -822,32 +822,159 @@ function proxyAllowedReferer(req, url){
   const ok=(v)=>{ if(!v) return false; try{ return allowed.has(new URL(v).origin); }catch(e){ return false; } };
   return ok(req.headers.get('referer'))||ok(req.headers.get('origin'));
 }
-async function handleApiProxy(req, env, url){
-  if(req.method!=='GET') return jres({error:'method not allowed'}, 405);
-  if(!proxyAllowedReferer(req, url)) return jres({error:'proxy: bad referer — this endpoint only serves the Ciago OS site'}, 403);
+/* ---------- DoH cache + dedupe, proxy log (plog:), proxy token ----------
+   Browser button fix, iteration 12.
+   DoH cache: a real browser fires 1 entry module + 23 modulepreload
+   requests within ~50ms, and each one calls resolvePublic() — 24
+   concurrent DoH fetches for the same hostname. Cache successful lookups
+   for 60s and collapse concurrent identical lookups into one in-flight
+   Promise, so a burst performs 1 DoH lookup instead of 24. Only
+   successful results are cached (a transient DNS failure must not poison
+   the cache); the in-flight map still dedupes concurrent identical
+   lookups even when they fail. */
+const DOH_CACHE = globalThis.__ciago_doh || (globalThis.__ciago_doh = { cache: new Map(), inflight: new Map() });
+async function resolvePublicCached(host){
+  const key=String(host||'').toLowerCase();
+  const now=Date.now();
+  const hit=DOH_CACHE.cache.get(key);
+  if(hit && now-hit.t<60000) return hit.v;
+  const inflight=DOH_CACHE.inflight.get(key);
+  if(inflight) return inflight;
+  const p=resolvePublic(host).then(v=>{ if(v&&v.ok) DOH_CACHE.cache.set(key,{t:Date.now(),v}); DOH_CACHE.inflight.delete(key); return v; }).catch(e=>{ DOH_CACHE.inflight.delete(key); throw e; });
+  DOH_CACHE.inflight.set(key,p);
+  return p;
+}
+/* Proxy log (plog:): the old single-key read-modify-write
+   (os:proxy-errors:v1, capped at 20) lost entries when 20+ beacons
+   landed in the same second — every concurrent writer read the same
+   array and overwrote the others. Each write is now its own KV key,
+   plog:<ms>:<uuid8>, 1h TTL, so writes never clobber each other. The
+   seq field (per-isolate monotonic counter) orders entries written in
+   the same millisecond. plogWrite is best-effort (returns false when
+   there is no KV binding) so logging can never break the proxy. */
+const PLOG_SEQ = globalThis.__ciago_plog_seq || (globalThis.__ciago_plog_seq = { n: 0 });
+async function plogWrite(env, entry){
+  const e=(entry&&typeof entry==='object')?entry:{};
+  if(!e.t) e.t=new Date().toISOString();
+  if(typeof e.seq!=='number') e.seq=++PLOG_SEQ.n;
+  if(!env||!env.ASSETS) return false;
+  const key='plog:'+Date.now()+':'+(crypto.randomUUID?crypto.randomUUID().slice(0,8):Math.floor(Math.random()*1e9).toString(36));
+  try{ await env.ASSETS.put(key, JSON.stringify(e), {expirationTtl:3600}); return true; }catch(err){ return false; }
+}
+function plogLog(env, ctx, entry){
+  let p=null;
+  try{ p=plogWrite(env, entry); }catch(e){ p=null; }
+  if(p && typeof p.catch==='function') p.catch(()=>{});
+  if(p && ctx && ctx.waitUntil){ try{ ctx.waitUntil(p); }catch(e){} }
+  return p;
+}
+/* Server-side proxy error log: every non-200 /api/proxy response is
+   logged fire-and-forget (ctx.waitUntil when available) into the same
+   plog: prefix, with a reason the log reader can act on. */
+function logProxyErr(env, ctx, status, reason, req, targetUrl){
+  const h=(req&&req.headers&&typeof req.headers.get==='function')?req.headers:null;
+  const entry={
+    tag:'proxy-err',
+    status:status,
+    reason:reason,
+    dest:h?(h.get('sec-fetch-dest')||null):null,
+    referer:h?((h.get('referer')||'').slice(0,100)||null):null,
+    origin:h?(h.get('origin')||null):null,
+    url:String(targetUrl||'').slice(0,140),
+  };
+  entry.m='proxy-err '+status+' '+reason+' '+entry.url;
+  plogLog(env, ctx, entry);
+}
+/* Signed short-lived proxy token: the Referer gate fails when the browser
+   strips the Referer (opaque origin + a strict upstream referrer policy),
+   so rewritten subresource URLs carry &_pt=<exp>.<hmac> — HMAC-SHA256
+   over the TARGET ORIGIN + expiry, 10-minute TTL, bound to the origin
+   (not the exact URL) because the HTMLRewriter callbacks are synchronous
+   and cannot await HMAC per URL; one token per document/module origin is
+   computed and reused for all its subresources. The key is
+   env.PROXY_TOKEN_KEY (a Worker secret). If it is not set, a constant
+   fallback key is used — that fallback is NOT secure (anyone can read it
+   from the repo), so the Worker secret is the secure path; the token
+   still proves the URL was minted by a page the proxy served, it just
+   does not prove it against someone who read the repo. */
+const PROXY_TOKEN_FALLBACK_KEY='ciago-proxy-token-fallback-not-a-secret';
+async function proxyTokenHmac(key, msg){
+  const enc=new TextEncoder();
+  const k=await crypto.subtle.importKey('raw', enc.encode(key), {name:'HMAC', hash:'SHA-256'}, false, ['sign']);
+  const sig=await crypto.subtle.sign('HMAC', k, enc.encode(msg));
+  return Array.from(new Uint8Array(sig)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function proxyToken(env, origin){
+  try{
+    const exp=Math.floor(Date.now()/1000)+600;
+    const key=(env&&env.PROXY_TOKEN_KEY)||PROXY_TOKEN_FALLBACK_KEY;
+    const h=await proxyTokenHmac(key, String(origin||'')+'.'+exp);
+    return exp+'.'+h;
+  }catch(e){ return ''; }
+}
+async function proxyTokenValid(env, reqUrl){
+  try{
+    const pt=reqUrl.searchParams.get('_pt')||'';
+    const dot=pt.indexOf('.');
+    if(dot<=0) return false;
+    const exp=Number(pt.slice(0,dot));
+    if(!Number.isFinite(exp)||exp<=Math.floor(Date.now()/1000)) return false;
+    const target=reqUrl.searchParams.get('url')||'';
+    let origin='';
+    try{ origin=new URL(target).origin; }catch(e){ return false; }
+    const key=(env&&env.PROXY_TOKEN_KEY)||PROXY_TOKEN_FALLBACK_KEY;
+    const expect=await proxyTokenHmac(key, origin+'.'+exp);
+    const got=pt.slice(dot+1);
+    if(got.length!==expect.length) return false;
+    let diff=0;
+    for(let i=0;i<expect.length;i++) diff|=(got.charCodeAt(i)^expect.charCodeAt(i));
+    return diff===0;
+  }catch(e){ return false; }
+}
+async function proxyGateOk(req, env, url){
+  if(proxyAllowedReferer(req, url)) return true;
+  return proxyTokenValid(env, url);
+}
+function isProxyScriptTarget(req, pageUrl){
+  const dest=(req.headers.get('sec-fetch-dest')||'').toLowerCase();
+  if(dest==='script') return true;
+  const p=String((pageUrl&&pageUrl.pathname)||'').toLowerCase();
+  return p.endsWith('.js')||p.endsWith('.mjs')||p.endsWith('.css');
+}
+async function handleApiProxy(req, env, url, ctx){
+  const target=url.searchParams.get('url')||'';
+  /* Iteration 12: every non-200 response is logged server-side (fire-and-
+     forget, one atomic plog: key per write) with a reason the log reader
+     can act on. perr() wraps an error response so the log entry and the
+     response are produced together. */
+  const perr=(status, reason, res)=>{ logProxyErr(env, ctx, status, reason, req, target); return res; };
+  if(req.method!=='GET') return perr(405, 'bad-url', jres({error:'method not allowed'}, 405));
+  if(!(await proxyGateOk(req, env, url))) return perr(403, 'referer-gate', jres({error:'proxy: bad referer — this endpoint only serves the Ciago OS site'}, 403));
   const ip=clientIp(req);
+  let pageUrl;
+  try{ pageUrl=new URL(target); }catch(e){ return perr(400, 'bad-url', jres({error:'bad URL'}, 400)); }
   /* Proxy scripts: a Vite/SPA page is one document plus many module chunks
      (ciagotech.com preloads 23). The document bucket (10/min) would 429 the
      chunks and break exactly the pages the script proxy exists to fix, so
-     script fetches — browsers send Sec-Fetch-Dest: script for <script> and
-     modulepreload — get their own bounded bucket (240/min). Every fetch
-     still passes the Referer + resolvePublic SSRF guards below. */
-  const isScriptFetch=(req.headers.get('sec-fetch-dest')||'').toLowerCase()==='script';
-  if(rateLimited(ip, isScriptFetch?'apiproxy-js':'apiproxy', isScriptFetch?240:10, 60*1000)) return jres({error:'rate limited — try again in a minute'}, 429);
-  const target=url.searchParams.get('url')||'';
-  let pageUrl;
-  try{ pageUrl=new URL(target); }catch(e){ return jres({error:'bad URL'}, 400); }
-  if(pageUrl.protocol!=='http:'&&pageUrl.protocol!=='https:') return jres({error:'only http(s) allowed'}, 403);
-  if(pageUrl.username||pageUrl.password) return jres({error:'credentials in URL are not allowed'}, 403);
-  if(pageUrl.hostname===url.hostname) return proxyErrPage("proxy: the site's own pages load directly — no proxy needed", pageUrl, 403);
-  if(isPrivateIPLiteral(pageUrl.hostname)) return proxyErrPage('proxy: private/loopback targets are not allowed', pageUrl, 403);
-  if(blockedHostname(pageUrl.hostname)) return proxyErrPage('proxy: blocked host', pageUrl, 403);
+     script fetches get their own bounded bucket (240/min). A request is a
+     script/asset fetch when the browser says so (Sec-Fetch-Dest: script)
+     OR when the target URL ends in .js/.mjs/.css — modulepreload and
+     dynamic import() do not always send the header, and a chunk that
+     lands in the 10/min document bucket 429s exactly like before.
+     Every fetch still passes the Referer + resolvePublic SSRF guards below. */
+  const isScriptFetch=isProxyScriptTarget(req, pageUrl);
+  if(rateLimited(ip, isScriptFetch?'apiproxy-js':'apiproxy', isScriptFetch?240:10, 60*1000)) return perr(429, 'rate-limit', jres({error:'rate limited — try again in a minute'}, 429));
+  if(pageUrl.protocol!=='http:'&&pageUrl.protocol!=='https:') return perr(403, 'bad-url', jres({error:'only http(s) allowed'}, 403));
+  if(pageUrl.username||pageUrl.password) return perr(403, 'bad-url', jres({error:'credentials in URL are not allowed'}, 403));
+  if(pageUrl.hostname===url.hostname) return perr(403, 'bad-url', proxyErrPage("proxy: the site's own pages load directly — no proxy needed", pageUrl, 403));
+  if(isPrivateIPLiteral(pageUrl.hostname)) return perr(403, 'ssrf', proxyErrPage('proxy: private/loopback targets are not allowed', pageUrl, 403));
+  if(blockedHostname(pageUrl.hostname)) return perr(403, 'ssrf', proxyErrPage('proxy: blocked host', pageUrl, 403));
   let cur=pageUrl;
   let r=null;
   for(let hop=0; hop<=5; hop++){
-    const res=await resolvePublic(cur.hostname);
-    if(!res.ok) return proxyErrPage('proxy: '+res.reason, pageUrl, 403);
-    if(isPrivateIPLiteral(cur.hostname)) return proxyErrPage('proxy: private/loopback targets are not allowed', pageUrl, 403);
+    const res=await resolvePublicCached(cur.hostname);
+    if(!res.ok) return perr(403, 'ssrf', proxyErrPage('proxy: '+res.reason, pageUrl, 403));
+    if(isPrivateIPLiteral(cur.hostname)) return perr(403, 'ssrf', proxyErrPage('proxy: private/loopback targets are not allowed', pageUrl, 403));
     /* Strip Cloudflare forwarding headers before the upstream fetch, so
        Cloudflare-to-Cloudflare requests do not trigger Error 1000; no
        cookies or Authorization are forwarded either. */
@@ -859,21 +986,21 @@ async function handleApiProxy(req, env, url){
     });
     try{
       r=await fetch(cur.toString(), {method:'GET', headers:fwd, redirect:'manual', signal:AbortSignal.timeout(8000)});
-    }catch(e){ return proxyErrPage('proxy: '+e.message, pageUrl, 502); }
+    }catch(e){ return perr(502, (e&&e.name==='TimeoutError')?'timeout':'upstream', proxyErrPage('proxy: '+e.message, pageUrl, 502)); }
     const st=r.status;
     if(st===301||st===302||st===303||st===307||st===308){
       const loc=r.headers.get('location');
-      if(!loc||hop===5) return proxyErrPage('proxy: too many redirects', pageUrl, 502);
-      try{ cur=new URL(loc, cur); }catch(e){ return proxyErrPage('proxy: bad redirect', pageUrl, 502); }
-      if(cur.protocol!=='http:'&&cur.protocol!=='https:') return proxyErrPage('proxy: redirect to a non-http(s) URL', pageUrl, 403);
-      if(cur.username||cur.password) return proxyErrPage('proxy: credentials in redirect URL are not allowed', pageUrl, 403);
-      if(isPrivateIPLiteral(cur.hostname)) return proxyErrPage('proxy: redirect to a private/loopback target', pageUrl, 403);
+      if(!loc||hop===5) return perr(502, 'upstream', proxyErrPage('proxy: too many redirects', pageUrl, 502));
+      try{ cur=new URL(loc, cur); }catch(e){ return perr(502, 'upstream', proxyErrPage('proxy: bad redirect', pageUrl, 502)); }
+      if(cur.protocol!=='http:'&&cur.protocol!=='https:') return perr(403, 'bad-url', proxyErrPage('proxy: redirect to a non-http(s) URL', pageUrl, 403));
+      if(cur.username||cur.password) return perr(403, 'bad-url', proxyErrPage('proxy: credentials in redirect URL are not allowed', pageUrl, 403));
+      if(isPrivateIPLiteral(cur.hostname)) return perr(403, 'ssrf', proxyErrPage('proxy: redirect to a private/loopback target', pageUrl, 403));
       continue;
     }
     break;
   }
-  if(!r) return proxyErrPage('proxy: no response', pageUrl, 502);
-  if(r.status<200||r.status>599) return proxyErrPage('proxy: the site answered '+r.status+' (the site refused the request)', pageUrl, 502);
+  if(!r) return perr(502, 'upstream', proxyErrPage('proxy: no response', pageUrl, 502));
+  if(r.status<200||r.status>599) return perr(502, 'upstream', proxyErrPage('proxy: the site answered '+r.status+' (the site refused the request)', pageUrl, 502));
   const ct=r.headers.get('content-type')||'';
   const ctBase=ct.split(';')[0].trim().toLowerCase();
   const isHtml=ctBase==='text/html';
@@ -885,14 +1012,21 @@ async function handleApiProxy(req, env, url){
      that; the entry module's relative imports then resolve through the
      proxy too, so the chunks get CORS as well. */
   const isJs=['application/javascript','text/javascript','application/x-javascript','text/ecmascript'].includes(ctBase);
-  if(!isHtml&&!isJs) return proxyErrPage('proxy: only text/html and JavaScript are proxied (got '+ctBase+')', pageUrl, 415);
+  if(!isHtml&&!isJs) return perr(415, 'upstream', proxyErrPage('proxy: only text/html and JavaScript are proxied (got '+ctBase+')', pageUrl, 415));
+  /* Iteration 12: one signed token per document/module origin, computed
+     once and passed to every subresource rewrite below (HTMLRewriter
+     callbacks are synchronous and cannot await HMAC). The token lets a
+     subresource fetch pass the Referer gate even when the browser strips
+     the Referer. */
+  const pt=await proxyToken(env, cur.origin);
   if(isJs){
     /* Iteration 3: rewrite the module's relative import/export
        specifiers to absolute /api/proxy URLs (resolved against the
        upstream module URL, cur) before serving — otherwise the imports
        arrive as /api/<chunk>.js and the module loader gets HTML. */
     const jsText=await r.text();
-    const rewritten=rewriteJsImports(jsText, cur);
+    const rewritten=rewriteJsImports(jsText, cur, pt);
+    if(r.status>=400) logProxyErr(env, ctx, r.status, 'upstream', req, target);
     const jsHeaders=new Headers(r.headers);
     ['x-frame-options','content-security-policy','content-security-policy-report-only','cross-origin-opener-policy','cross-origin-embedder-policy','set-cookie'].forEach(h=>jsHeaders.delete(h));
     jsHeaders.set('content-type', ct||'application/javascript');
@@ -931,13 +1065,16 @@ async function handleApiProxy(req, env, url){
      entries). The origin is derived from the incoming request URL, so the
      Pages preview works too. rewriteJsImports stays relative — module
      specifiers resolve against the referring module's URL, not <base>. */
+  let _tsrBuf='';
   const rw=new HTMLRewriter()
-    .on('head', {element(el){ el.prepend('<base href="'+base+'">', {html:true}); el.prepend(PROXY_SHIM, {html:true}); }})
+    .on('head', {element(el){ el.prepend('<base href="'+base+'">', {html:true}); el.prepend('<meta name="referrer" content="no-referrer-when-downgrade">', {html:true}); el.prepend(PROXY_SHIM, {html:true}); }})
     .on('meta', {element(el){
-      /* Iteration 5: a <meta name="referrer"> in the page would override
-         the Referrer-Policy header set above — force it to the same policy
-         so the subresource handler keeps receiving the full proxy Referer. */
-      if((el.getAttribute('name')||'').toLowerCase()==='referrer') el.setAttribute('content','no-referrer-when-downgrade');
+      /* Iteration 12: a <meta name="referrer"> in the page would override
+         the Referrer-Policy header set above — remove it (the head handler
+         injects the policy we want) unless it already says
+         no-referrer-when-downgrade. Removing beats rewriting: a rewritten
+         meta still counts as a meta element the browser may honour. */
+      if((el.getAttribute('name')||'').toLowerCase()==='referrer'&&(el.getAttribute('content')||'').toLowerCase()!=='no-referrer-when-downgrade') el.remove();
     }})
     .on('a', {element(el){
       const href=el.getAttribute('href');
@@ -956,7 +1093,7 @@ async function handleApiProxy(req, env, url){
          the proxy too. Inline scripts have no src and are left alone. */
       const src=el.getAttribute('src');
       if(!src) return;
-      try{ const abs=new URL(src, cur).toString(); if(/^https?:/.test(abs)) el.setAttribute('src', url.origin+'/api/proxy?url='+encodeURIComponent(abs)); }catch(e){}
+      try{ const abs=new URL(src, cur).toString(); if(/^https?:/.test(abs)) el.setAttribute('src', url.origin+'/api/proxy?url='+encodeURIComponent(abs)+(pt?'&_pt='+pt:'')); }catch(e){}
     }})
     .on('link', {element(el){
       /* Module preloads fetch with CORS mode too: <link rel="modulepreload">
@@ -969,8 +1106,25 @@ async function handleApiProxy(req, env, url){
       if(!rel.includes('modulepreload')&&!(rel.includes('preload')&&as==='script')) return;
       const href=el.getAttribute('href');
       if(!href) return;
-      try{ const abs=new URL(href, cur).toString(); if(/^https?:/.test(abs)) el.setAttribute('href', url.origin+'/api/proxy?url='+encodeURIComponent(abs)); }catch(e){}
+      try{ const abs=new URL(href, cur).toString(); if(/^https?:/.test(abs)) el.setAttribute('href', url.origin+'/api/proxy?url='+encodeURIComponent(abs)+(pt?'&_pt='+pt:'')); }catch(e){}
+    }})
+    .on('script[class="$tsr"]', {text(t){
+      /* Iteration 12: the TanStack Router manifest is an INLINE script
+         (class="$tsr") the HTMLRewriter never touches — it lists the route
+         chunks as root-relative "/assets/*.js" strings, and at runtime the
+         router dynamic-import()s them against the WORKER origin (the
+         document URL), where they 404. Rewrite those asset strings to
+         absolute signed proxy URLs. Buffer the whole text node (it is one
+         node; chunk it defensively) and rewrite on the last chunk. */
+      _tsrBuf+=t.text;
+      if(t.lastInTextNode){
+        const rw2=_tsrBuf.replace(/"\/assets\/([^"]+\.js)"/g, (m, name)=>'"'+url.origin+'/api/proxy?url='+encodeURIComponent(cur.origin+'/assets/'+name)+(pt?'&_pt='+pt:'')+'"');
+        if(rw2!==_tsrBuf) t.replace(rw2, {html:false});
+      }else{
+        t.replace('', {html:false});
+      }
     }});
+  if(r.status>=400) logProxyErr(env, ctx, r.status, 'upstream', req, target);
   const out=new Response(r.body, {status:r.status, headers:outHeaders});
   return rw.transform(out);
 }
@@ -1008,7 +1162,7 @@ function proxyRefererUpstream(req, url){
   let refUrl; try{ refUrl=new URL(ref); }catch(e){ return null; }
   const allowed=new Set([url.origin, 'https://anujtiwari-sre.github.io']);
   if(!allowed.has(refUrl.origin)) return null;
-  if(refUrl.pathname!=='/api/proxy') return null;
+  if(refUrl.pathname!=='/api/proxy'&&refUrl.pathname!=='/api/os/proxy') return null;
   let upstream; try{ upstream=new URL(refUrl.searchParams.get('url')||''); }catch(e){ return null; }
   if(upstream.protocol!=='http:'&&upstream.protocol!=='https:') return null;
   return upstream;
@@ -1026,7 +1180,7 @@ function resolveProxySubresource(reqUrl, upstream){
   }catch(e){ return null; }
   return null;
 }
-async function handleProxySubresource(req, env, url){
+async function handleProxySubresource(req, env, url, ctx){
   if(req.method!=='GET') return null;
   const upstream=proxyRefererUpstream(req, url);
   if(!upstream) return null;
@@ -1039,20 +1193,25 @@ async function handleProxySubresource(req, env, url){
      (the proxy URL on our own origin), applies the script/document rate
      buckets, the SSRF guards and the JS/HTML serving. */
   const proxyUrl=new URL('/api/proxy?url='+encodeURIComponent(target.toString()), url.origin);
-  return handleApiProxy(req, env, proxyUrl);
+  return handleApiProxy(req, env, proxyUrl, ctx);
 }
 
 /* ---------- /api/os/proxy-log — error-beacon diagnostics (browser button
-   fix, iteration 4) ----------
+   fix, iteration 4; atomic plog: keys + batched beacons, iteration 12) ----------
    The cloud browser cannot open DevTools, so proxied pages beacon their
    window errors here (via the listeners PROXY_SHIM installs) and the
    parent reads the log to find the real cause. POST is NOT Referer-gated
    (the beacon comes from an opaque-origin iframe whose Origin is null);
    GET uses the same Referer/Origin rule as /api/proxy so the log is not
-   publicly readable. KV key os:proxy-errors:v1, newest last, capped at
-   20 entries to bound abuse. */
-const PROXY_LOG_KEY = 'os:proxy-errors:v1';
-const PROXY_LOG_MAX = 20;
+   publicly readable. Iteration 12: each write is its own KV key
+   (plog:<ms>:<uuid8>, 1h TTL) so concurrent beacons can never clobber each
+   other (the old single-key read-modify-write lost entries under a burst);
+   the shim batches beacons into one POST per page load; the server also
+   logs every non-200 /api/proxy response (tag proxy-err) into the same
+   prefix. GET returns the latest 50 entries, chronological.
+   GET ?clear=1 deletes the whole prefix (same Referer gate). */
+const PROXY_LOG_PREFIX = 'plog:';
+const PROXY_LOG_MAX = 50;
 function proxyLogRes(obj, status) {
   return new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*' } });
 }
@@ -1061,20 +1220,53 @@ async function handleProxyLog(req, env, url) {
   if (req.method === 'POST') {
     let body = null;
     try { body = JSON.parse(await req.text()); } catch (e) { return proxyLogRes({ error: 'bad JSON body' }, 400); }
-    const m = body && typeof body.m === 'string' ? body.m.slice(0, 500) : '';
-    if (!m) return proxyLogRes({ error: 'missing m' }, 400);
-    let arr = [];
-    try { const raw = await env.ASSETS.get(PROXY_LOG_KEY); arr = raw ? JSON.parse(raw) : []; if (!Array.isArray(arr)) arr = []; } catch (e) { arr = []; }
-    arr.push({ t: new Date().toISOString(), m });
-    if (arr.length > PROXY_LOG_MAX) arr = arr.slice(arr.length - PROXY_LOG_MAX);
-    await env.ASSETS.put(PROXY_LOG_KEY, JSON.stringify(arr));
-    return proxyLogRes({ ok: true });
+    /* Batched (iteration 12): {entries:[{t,m},...]} — one POST per page
+       load. A single {m} is still accepted (old clients / direct posts). */
+    const entries = Array.isArray(body && body.entries) ? body.entries : (body && typeof body.m === 'string' ? [{ m: body.m }] : null);
+    if (!entries || !entries.length) return proxyLogRes({ error: 'missing m' }, 400);
+    let stored = 0;
+    for (const en of entries) {
+      const m = en && typeof en.m === 'string' ? en.m.slice(0, 500) : '';
+      if (!m) continue;
+      const entry = { t: (en && typeof en.t === 'string' ? en.t : new Date().toISOString()), m };
+      if (en && typeof en.tag === 'string') entry.tag = en.tag;
+      if (await plogWrite(env, entry)) stored++;
+    }
+    if (!stored) return proxyLogRes({ error: 'missing m' }, 400);
+    return proxyLogRes({ ok: true, stored });
   }
   if (req.method === 'GET') {
     if (!proxyAllowedReferer(req, url)) return proxyLogRes({ error: 'proxy-log: bad referer — this endpoint only serves the Ciago OS site' }, 403);
-    let arr = [];
-    try { const raw = await env.ASSETS.get(PROXY_LOG_KEY); arr = raw ? JSON.parse(raw) : []; if (!Array.isArray(arr)) arr = []; } catch (e) { arr = []; }
-    return proxyLogRes(arr);
+    if (url.searchParams.get('clear') === '1') {
+      try {
+        const listed = await env.ASSETS.list({ prefix: PROXY_LOG_PREFIX });
+        const keys = (listed && listed.keys) || [];
+        for (const k of keys) { try { await env.ASSETS.delete(k.name); } catch (e) {} }
+      } catch (e) {}
+      return proxyLogRes({ ok: true, cleared: true });
+    }
+    let keys = [];
+    try {
+      let cursor = undefined;
+      for (let page = 0; page < 10; page++) {
+        const listed = await env.ASSETS.list({ prefix: PROXY_LOG_PREFIX, cursor });
+        keys = keys.concat((listed && listed.keys) || []);
+        if (!listed || listed.list_complete) break;
+        cursor = listed.cursor;
+        if (!cursor) break;
+      }
+    } catch (e) { keys = []; }
+    /* Keys sort chronologically (plog:<ms>:<uuid8>); keep a generous window
+       (the last 200) and order by (t, seq) so entries written in the same
+       millisecond still come back in insertion order. */
+    keys.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    const windowKeys = keys.slice(-200);
+    const arr = [];
+    for (const k of windowKeys) {
+      try { const raw = await env.ASSETS.get(k.name); if (raw) { const v = JSON.parse(raw); if (v && typeof v === 'object') arr.push(v); } } catch (e) {}
+    }
+    arr.sort((a, b) => String(a.t || '').localeCompare(String(b.t || '')) || (a.seq || 0) - (b.seq || 0));
+    return proxyLogRes(arr.slice(-PROXY_LOG_MAX));
   }
   return proxyLogRes({ error: 'method not allowed' }, 405);
 }
@@ -1105,8 +1297,8 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname === "/api/proxy") {
-      try { return await handleApiProxy(req, env, url); }
-      catch (e) { return jres({ error: "edge error: " + (e && e.message ? e.message : "unknown") }, 500); }
+      try { return await handleApiProxy(req, env, url, ctx); }
+      catch (e) { logProxyErr(env, ctx, 500, 'exception', req, url.searchParams.get('url')||''); return jres({ error: "edge error: " + (e && e.message ? e.message : "unknown") }, 500); }
     }
     if (url.pathname.startsWith("/api/os/")) {
       try { return await handleApiOs(req, env, url, ctx); }
@@ -1171,7 +1363,7 @@ export default {
          only with a proxy Referer; otherwise the SPA fallback below is
          unchanged. */
       if (req.method === "GET") {
-        const proxied = await handleProxySubresource(req, env, url);
+        const proxied = await handleProxySubresource(req, env, url, ctx);
         if (proxied) return proxied;
       }
       /* Browser button fix, iteration 3: a .js/.mjs path that is not a

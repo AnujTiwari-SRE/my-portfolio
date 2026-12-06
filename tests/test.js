@@ -4496,7 +4496,8 @@ describe('Repair 42 — Browser proxy + taskbar right-click menu', () => {
     assert.ok(wk.includes('async function handleProxy(req, env, url) {'), 'handleProxy exists');
     assert.ok(wk.includes('if (req.method !== "GET") return jres({ error: "method not allowed" }, 405);'), 'only GET is proxied (no form POSTs)');
     assert.ok(wk.includes('rateLimited(ip, "proxy", 10, 60 * 1000)'), 'the proxy is rate-limited (10/min per IP)');
-    assert.ok(wk.includes('const res = await resolvePublic(cur.hostname);'), 'every hop is validated with resolvePublic (SSRF guard, incl. redirects)');
+    assert.ok(wk.includes('const res = await resolvePublicCached(cur.hostname);'), 'every hop is validated with the cached/deduped resolvePublic (SSRF guard, incl. redirects)');
+    assert.ok(wk.includes('async function resolvePublicCached(host)') && wk.includes('const p=resolvePublic(host).then'), 'the cached lookup still calls resolvePublic (the SSRF guard) on a cache miss');
     assert.ok(wk.includes('if (!ct.toLowerCase().includes("text/html")) return proxyErrPage("proxy: only text/html is proxied (got "'), 'non-HTML responses return a 415 naming the type (Repair 45: as a readable HTML error page)');
     assert.ok(wk.includes('headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }'), 'the proxied response sets its own content-type and forwards NO X-Frame-Options / CSP');
     assert.ok(!wk.includes('x-frame-options') || wk.indexOf('x-frame-options') < wk.indexOf('handleProxy'), 'no X-Frame-Options is set anywhere near the proxy handler');
@@ -4721,7 +4722,7 @@ describe('Repair 45 — the Ciago proxy is the DEFAULT (no card, no asking)', ()
     assert.ok(wk.includes("el.prepend('<base href=\"' + base + '\">', { html: true });"), 'a <base> tag is still injected as the first child of <head>');
     assert.ok(wk.includes('el.setAttribute("href", url.origin + "/api/os/proxy?url=" + encodeURIComponent(abs));'), 'links are still rewritten to stay inside the proxy');
     assert.ok(wk.includes('rateLimited(ip, "proxy", 10, 60 * 1000)'), 'the proxy rate limit (10/min) is unchanged');
-    assert.ok(wk.includes('const res = await resolvePublic(cur.hostname);'), 'every hop is still validated with resolvePublic (SSRF guard)');
+    assert.ok(wk.includes('const res = await resolvePublicCached(cur.hostname);'), 'every hop is still validated with the cached/deduped resolvePublic (SSRF guard)');
     assert.ok(wk.includes('hop === 5') && wk.includes('redirect: "manual"'), 'redirects are still followed manually, max 5 hops');
   });
   test('the card buttons resolve the active tab by id — the old array index was a dead button', () => {
@@ -4752,10 +4753,10 @@ describe('Browser fix 8 — Proxy ON routes every external site through the prox
     assert.ok(js.includes('Proxy ON routes sites through the Ciago proxy, Direct never proxies.'), 'the browser note says Proxy ON routes sites');
     assert.ok(!js.includes('auto-proxies blocked sites') && !js.includes('blocked sites auto-proxy') && !js.includes('are auto-proxied'), 'no stale "blocked sites auto-proxy" wording remains');
   });
-  test('the deploy labels name Build 3 NVIDIA Chat', () => {
-    assert.ok(js.includes('47679826742'), 'Feeds + CI/CD name the Build 3 NVIDIA Chat deploy run');
-    assert.ok(js.includes('Latest deploy — Build 3 NVIDIA Chat is live'), 'the Feeds card names Build 3 NVIDIA Chat');
-    assert.ok(js.includes('Last known deploy: <b>Build 3 NVIDIA Chat</b>'), 'the Project Hub CI/CD tab names Build 3 NVIDIA Chat');
+  test('the deploy labels name Browser fix 11', () => {
+    assert.ok(js.includes('47682139944'), 'Feeds + CI/CD name the Browser fix 11 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 11 is live'), 'the Feeds card names Browser fix 11');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 11</b>'), 'the Project Hub CI/CD tab names Browser fix 11');
     assert.ok(!js.includes('47668482822'), 'the old run number is gone from js/app.js');
   });
 });
@@ -4902,9 +4903,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47679826742'), 'CI/CD names the real last deploy run (Build 3 NVIDIA Chat)');
+    assert.ok(js.includes('47682139944'), 'CI/CD names the real last deploy run (Browser fix 11)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47679826742'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47682139944'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5217,7 +5218,7 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
   const css = read('css/styles.css');
   test('1. /api/proxy rewrites <script src> and module preloads to stay inside the proxy', () => {
     assert.ok(wk.includes(".on('script'"), '/api/proxy registers a script rewriter');
-    assert.ok(wk.includes("el.setAttribute('src', url.origin+'/api/proxy?url='+encodeURIComponent(abs))"), 'script src is rewritten to /api/proxy');
+    assert.ok(wk.includes("el.setAttribute('src', url.origin+'/api/proxy?url='+encodeURIComponent(abs)+(pt?'&_pt='+pt:''))"), 'script src is rewritten to /api/proxy (signed with &_pt=)');
     assert.ok(wk.includes(".on('link'"), '/api/proxy registers a link rewriter');
     assert.ok(wk.includes("rel.includes('modulepreload')"), 'modulepreload links are rewritten');
     assert.ok(wk.includes("rel.includes('preload')&&as==='script'"), 'preload-as-script links are rewritten');
@@ -5231,9 +5232,9 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
        https://ciagotech.com/api/proxy?url=..."). */
     assert.ok(wk.includes("el.setAttribute('href', url.origin+'/api/proxy?url='+encodeURIComponent(abs));"), 'link hrefs (a + modulepreload) are rewritten to absolute worker-origin proxy URLs');
     assert.ok(wk.includes("el.setAttribute('action', url.origin+'/api/proxy?url='+encodeURIComponent(abs));"), 'form actions are rewritten to absolute proxy URLs');
-    assert.ok(wk.includes("el.setAttribute('src', url.origin+'/api/proxy?url='+encodeURIComponent(abs));"), 'script srcs are rewritten to absolute proxy URLs');
+    assert.ok(wk.includes("el.setAttribute('src', url.origin+'/api/proxy?url='+encodeURIComponent(abs)+(pt?'&_pt='+pt:''));"), 'script srcs are rewritten to absolute proxy URLs (signed with &_pt=)');
     assert.ok(!wk.includes("el.setAttribute('href', '/api/proxy?url='") && !wk.includes("el.setAttribute('action', '/api/proxy?url='") && !wk.includes("el.setAttribute('src', '/api/proxy?url='"), 'no relative proxy URL survives in any HTMLRewriter setAttribute');
-    assert.ok(wk.includes("return '/api/proxy?url='+encodeURIComponent(abs);"), 'rewriteJsImports stays relative — module specifiers resolve against the referring module URL, not <base>');
+    assert.ok(wk.includes("return '/api/proxy?url='+encodeURIComponent(abs)+(pt?'&_pt='+pt:'');"), 'rewriteJsImports stays relative — module specifiers resolve against the referring module URL, not <base> (signed with &_pt= when a token is passed)');
   });
   test('2. proxied JavaScript is served with Access-Control-Allow-Origin: *', () => {
     assert.ok(wk.includes("const isJs=['application/javascript','text/javascript','application/x-javascript','text/ecmascript']"), 'the worker recognises script MIME types');
@@ -5270,16 +5271,16 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
   test('7. Referer-based subresource resolution: a proxied module\'s relative imports land on the real chunks (iteration 2)', () => {
     assert.ok(wk.includes('function proxyRefererUpstream(req, url)'), 'proxyRefererUpstream exists');
     assert.ok(wk.includes('function resolveProxySubresource(reqUrl, upstream)'), 'resolveProxySubresource exists');
-    assert.ok(wk.includes('function handleProxySubresource(req, env, url)'), 'handleProxySubresource exists');
+    assert.ok(wk.includes('function handleProxySubresource(req, env, url, ctx)'), 'handleProxySubresource exists (ctx threaded for server-side logging)');
     assert.ok(wk.includes("if(p.startsWith('/api/')) return new URL(p.slice(5)+q, upstream);"), 'a /api/<chunk> path is resolved next to the upstream entry module');
-    assert.ok(wk.includes('const proxied = await handleProxySubresource(req, env, url);'), 'the fetch handler tries the subresource proxy on a KV miss');
+    assert.ok(wk.includes('const proxied = await handleProxySubresource(req, env, url, ctx);'), 'the fetch handler tries the subresource proxy on a KV miss (ctx threaded)');
     assert.ok(wk.includes('if (proxied) return proxied;'), 'a proxied subresource is returned instead of the SPA fallback');
     assert.ok(wk.includes("const proxyUrl=new URL('/api/proxy?url='+encodeURIComponent(target.toString()), url.origin);"), 'the subresource is served by the same /api/proxy machinery');
-    assert.ok(wk.includes("if(refUrl.pathname!=='/api/proxy') return null;"), 'only a Referer that is our own proxy URL is proxied');
+    assert.ok(wk.includes("if(refUrl.pathname!=='/api/proxy'&&refUrl.pathname!=='/api/os/proxy') return null;"), 'a Referer that is our own proxy URL is proxied — /api/proxy or /api/os/proxy (generalized, iteration 12)');
   });
   test('8. iteration 3: relative import/export specifiers inside proxied JavaScript are rewritten to /api/proxy, and a .js KV miss is a 404 not the SPA fallback', () => {
-    assert.ok(wk.includes('function rewriteJsImports(js, baseUrl)'), 'rewriteJsImports exists');
-    assert.ok(wk.includes('const rewritten=rewriteJsImports(jsText, cur);'), 'proxied JavaScript is rewritten against the upstream module URL before serving');
+    assert.ok(wk.includes('function rewriteJsImports(js, baseUrl, pt)'), 'rewriteJsImports exists (pt token param)');
+    assert.ok(wk.includes('const rewritten=rewriteJsImports(jsText, cur, pt);'), 'proxied JavaScript is rewritten against the upstream module URL before serving (signed with the origin token)');
     assert.ok(wk.includes("if(spec.indexOf('${')!==-1) return null;"), 'specifiers with ${...} substitutions are left alone (computed at runtime)');
     assert.ok(wk.includes("out=out.replace(/(\\bfrom\\s*)(['\"])((?:\\.{1,2}\\/|\\/)[^'\"]+)\\2/g, sub);"), 'static from-imports are rewritten (minified from"./x.js" has no space)');
     assert.ok(wk.includes("out=out.replace(/(\\bimport\\s*\\(\\s*)(['\"`])((?:\\.{1,2}\\/|\\/)[^'\"`]+)\\2(\\s*\\))/g, sub);"), 'dynamic imports are rewritten, including backtick template literals');
@@ -5288,10 +5289,15 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
   test('9. iteration 4: /api/os/proxy-log error-beacon diagnostics (the cloud browser has no DevTools, so proxied pages beacon their errors here)', () => {
     assert.ok(wk.includes('function handleProxyLog(req, env, url)'), 'handleProxyLog exists');
     assert.ok(wk.includes('if (p === "/api/os/proxy-log") return handleProxyLog(req, env, url);'), 'the route is registered under /api/os/');
-    assert.ok(wk.includes("const PROXY_LOG_KEY = 'os:proxy-errors:v1'"), 'the log lives in KV key os:proxy-errors:v1');
-    assert.ok(wk.includes('const PROXY_LOG_MAX = 20'), 'the log is capped at 20 entries');
-    assert.ok(wk.includes('arr.slice(arr.length - PROXY_LOG_MAX)'), 'old entries are dropped once the cap is hit (newest last)');
-    assert.ok(wk.includes("body.m.slice(0, 500)"), 'the posted message is capped at 500 chars');
+    assert.ok(wk.includes("const PROXY_LOG_PREFIX = 'plog:'"), 'the log lives under the plog: prefix (one atomic key per write — the old single-key read-modify-write lost entries under a burst)');
+    assert.ok(wk.includes('const PROXY_LOG_MAX = 50'), 'the log returns the latest 50 entries');
+    assert.ok(wk.includes('arr.slice(-PROXY_LOG_MAX)'), 'old entries are dropped once the cap is hit (newest last)');
+    assert.ok(wk.includes("en.m.slice(0, 500)"), 'the posted message is capped at 500 chars');
+    assert.ok(wk.includes("const key='plog:'+Date.now()+':'"), 'each write gets a unique timestamp:uuid key (no read-modify-write race)');
+    assert.ok(wk.includes('{expirationTtl:3600}'), 'each plog: key expires after 1h');
+    assert.ok(wk.includes('Array.isArray(body && body.entries)'), 'a batched POST {entries:[...]} is accepted (one POST per page load)');
+    assert.ok(wk.includes("url.searchParams.get('clear') === '1'"), 'GET ?clear=1 wipes the prefix');
+    assert.ok(wk.includes('function plogWrite(env, entry)'), 'plogWrite writes one atomic plog: key per entry');
     assert.ok(wk.includes("function proxyLogRes(obj, status)"), 'proxyLogRes builds the log responses');
     assert.ok(wk.includes("'access-control-allow-origin': '*'"), 'the log responses carry Access-Control-Allow-Origin: *');
     const h = wk.slice(wk.indexOf('async function handleProxyLog'), wk.indexOf('async function handleApiOs'));
@@ -5311,7 +5317,8 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
     assert.ok(wk.includes("if(p.startsWith('/')) return new URL(p+q, upstream.origin);"), 'an absolute /assets/... path resolves against the upstream ORIGIN (the handler already covers any path — iteration 5 makes the Referer arrive so it fires)');
     assert.ok(wk.includes("outHeaders.set('referrer-policy', 'no-referrer-when-downgrade');"), 'the proxied HTML sets Referrer-Policy: no-referrer-when-downgrade');
     assert.ok(wk.includes("'referrer-policy'") && wk.includes("['x-frame-options','content-security-policy','content-security-policy-report-only','cross-origin-opener-policy','cross-origin-embedder-policy','set-cookie','referrer-policy']"), 'the upstream referrer-policy header is stripped before the new one is set (an upstream strict-origin-when-cross-origin + the opaque-origin iframe made the browser send only the origin as Referer, so the handler never triggered and the route chunks 404d)');
-    assert.ok(wk.includes("if((el.getAttribute('name')||'').toLowerCase()==='referrer') el.setAttribute('content','no-referrer-when-downgrade');"), 'a <meta name="referrer"> in the page is forced to the same policy (it would otherwise override the header)');
+    assert.ok(wk.includes("el.prepend('<meta name=\"referrer\" content=\"no-referrer-when-downgrade\">', {html:true});"), 'the head handler injects a <meta name="referrer"> with the policy we want');
+    assert.ok(wk.includes("!=='no-referrer-when-downgrade') el.remove();"), 'an existing <meta name="referrer"> is removed (it would otherwise override the header) unless it already says no-referrer-when-downgrade');
     const shim = wk.slice(wk.indexOf('const PROXY_SHIM'), wk.indexOf('`;', wk.indexOf('const PROXY_SHIM')));
     assert.ok(shim.includes('var _oce=console.error,_ocw=console.warn;'), 'the shim saves the original console.error/console.warn');
     assert.ok(shim.includes('console.error=function(){'), 'the shim wraps console.error');
@@ -5340,6 +5347,67 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
     assert.ok(shim.includes("navigator.sendBeacon(_lu,_b)"), 'sendBeacon posts to the derived absolute URL');
     assert.ok(shim.includes("fetch(_lu,{method:'POST'"), 'the fetch fallback posts to the same derived absolute URL');
     assert.ok(!shim.includes('location.origin'), 'the shim never reads location.origin — it is the string "null" in the opaque-origin sandboxed iframe, so origin + path would rebuild a relative URL and the beacon would again be lost against <base>');
+  });
+  test('14. iteration 12: the proxy log is one atomic KV key per write (plog:) and the shim batches its beacons', () => {
+    assert.ok(wk.includes("const PROXY_LOG_PREFIX = 'plog:'"), 'the log prefix is plog:');
+    assert.ok(wk.includes('function plogWrite(env, entry)'), 'plogWrite exists');
+    assert.ok(wk.includes("const key='plog:'+Date.now()+':'"), 'each write gets a unique timestamp:uuid key (no read-modify-write race)');
+    assert.ok(wk.includes('{expirationTtl:3600}'), 'each plog: key expires after 1h');
+    assert.ok(wk.includes('const PROXY_LOG_MAX = 50'), 'GET returns the latest 50');
+    assert.ok(wk.includes('Array.isArray(body && body.entries)'), 'a batched POST {entries:[...]} is accepted (one POST per page load)');
+    assert.ok(wk.includes("url.searchParams.get('clear') === '1'"), 'GET ?clear=1 wipes the prefix');
+    const shim = wk.slice(wk.indexOf('const PROXY_SHIM'), wk.indexOf('`;', wk.indexOf('const PROXY_SHIM')));
+    assert.ok(shim.includes('var _bq=[],_bt=null,_bmax=null;'), 'the shim queues beacons instead of sending one POST each');
+    assert.ok(shim.includes('_bmax=setTimeout(function(){_bmax=null;if(_bt){clearTimeout(_bt);_bt=null;}_flush();},2000);'), 'the flush has a 2000ms max wait');
+    assert.ok(shim.includes('_bt=setTimeout(function(){_bt=null;if(_bmax){clearTimeout(_bmax);_bmax=null;}_flush();},500);'), 'the flush debounces 500ms');
+    assert.ok(shim.includes("window.addEventListener('pagehide'"), 'the queue flushes on pagehide');
+    assert.ok(shim.includes('JSON.stringify({entries:_e})'), 'the flush sends {"entries":[...]} in one POST');
+    assert.ok(shim.includes('}else{_flush();}'), 'the flush is synchronous when setTimeout is unavailable (node vm harness)');
+    assert.ok(shim.includes('String(ev.error.stack).slice(0,300)'), 'JS ErrorEvents capture the stack (first 300 chars)');
+  });
+  test('15. iteration 12: the rate limit is isolate-local memory (not KV), stays 240/min for scripts, and classifies by extension too', () => {
+    assert.ok(wk.includes('function rateLimited(ip, route, max, windowMs)'), 'rateLimited exists');
+    assert.ok(wk.includes('const rec = MEM.rl[k]'), 'the rate limit is isolate-local memory (MEM.rl), not KV — 24 parallel chunk requests do not serialize on one KV key');
+    assert.ok(wk.includes('isScriptFetch?240:10'), 'scripts keep 240/min, documents keep 10/min (iteration 11 raised it; iteration 12 does not lower it)');
+    assert.ok(wk.includes('function isProxyScriptTarget(req, pageUrl)'), 'isProxyScriptTarget exists');
+    assert.ok(wk.includes("if(dest==='script') return true;"), 'Sec-Fetch-Dest: script is a script fetch');
+    assert.ok(wk.includes("return p.endsWith('.js')||p.endsWith('.mjs')||p.endsWith('.css');"), 'a .js/.mjs/.css target is a script/asset fetch even without Sec-Fetch-Dest');
+    assert.ok(wk.includes('const isScriptFetch=isProxyScriptTarget(req, pageUrl);'), 'the proxy classifies with isProxyScriptTarget');
+  });
+  test('16. iteration 12: resolvePublic DoH lookups are cached (60s) and deduped in-flight', () => {
+    assert.ok(wk.includes('async function resolvePublicCached(host)'), 'resolvePublicCached exists');
+    assert.ok(wk.includes('if(hit && now-hit.t<60000) return hit.v;'), 'a hit younger than 60s is returned from the cache');
+    assert.ok(wk.includes('DOH_CACHE.inflight.get(key)'), 'concurrent lookups for the same host share one in-flight promise');
+    assert.ok(wk.includes('const p=resolvePublic(host).then'), 'the underlying lookup still calls resolvePublic (the SSRF guard)');
+    assert.ok(wk.includes('if(v&&v.ok) DOH_CACHE.cache.set(key,{t:Date.now(),v});'), 'only successful lookups are cached (a failure is retried next time)');
+    assert.ok(wk.includes('const res=await resolvePublicCached(cur.hostname);'), 'the proxy uses the cached/deduped lookup on every hop');
+  });
+  test('17. iteration 12: rewritten subresource URLs carry a signed short-lived &_pt token, and the gate accepts it', () => {
+    assert.ok(wk.includes('async function proxyToken(env, origin)'), 'proxyToken mints a token');
+    assert.ok(wk.includes('async function proxyTokenValid(env, reqUrl)'), 'proxyTokenValid validates a token');
+    assert.ok(wk.includes('const exp=Math.floor(Date.now()/1000)+600;'), 'the token lives 10 minutes');
+    assert.ok(wk.includes("const key=(env&&env.PROXY_TOKEN_KEY)||PROXY_TOKEN_FALLBACK_KEY;"), 'the HMAC key is env.PROXY_TOKEN_KEY (a Worker secret) with a documented fallback constant');
+    assert.ok(wk.includes('async function proxyGateOk(req, env, url)'), 'proxyGateOk exists');
+    assert.ok(wk.includes('return proxyTokenValid(env, url);'), 'the gate accepts a valid _pt token as well as a matching Referer/Origin');
+    assert.ok(wk.includes("if(!(await proxyGateOk(req, env, url))) return perr(403, 'referer-gate'"), 'the proxy is gated by proxyGateOk');
+    assert.ok(wk.includes("if(!Number.isFinite(exp)||exp<=Math.floor(Date.now()/1000)) return false;"), 'an expired token is rejected');
+    assert.ok(wk.includes('return diff===0;'), 'the HMAC is compared in constant time');
+  });
+  test('18. iteration 12: PROXY_SHIM wraps history.pushState/replaceState so TanStack Router createBrowserHistory() cannot throw in the opaque-origin iframe', () => {
+    const shim = wk.slice(wk.indexOf('const PROXY_SHIM'), wk.indexOf('`;', wk.indexOf('const PROXY_SHIM')));
+    assert.ok(shim.includes("history.pushState=function(){try{return _hp.apply(history,arguments);}catch(e){}};"), 'pushState is wrapped in try/catch (a SecurityError becomes a silent no-op)');
+    assert.ok(shim.includes("history.replaceState=function(){try{return _hr.apply(history,arguments);}catch(e){}};"), 'replaceState is wrapped the same way');
+  });
+  test('19. iteration 12: the subresource handler is generalized and the $tsr manifest asset strings are rewritten to absolute signed proxy URLs; every non-200 proxy response is logged server-side', () => {
+    assert.ok(wk.includes("if(refUrl.pathname!=='/api/proxy'&&refUrl.pathname!=='/api/os/proxy') return null;"), 'a Referer that is our own proxy URL is proxied — /api/proxy or /api/os/proxy');
+    assert.ok(wk.includes(".on('script[class=\"$tsr\"]'"), 'the $tsr manifest script is rewritten');
+    assert.ok(wk.includes("url.origin+'/api/proxy?url='+encodeURIComponent(cur.origin+'/assets/'+name)"), 'a $tsr "/assets/<chunk>.js" string becomes an absolute signed proxy URL');
+    assert.ok(wk.includes('function logProxyErr(env, ctx, status, reason, req, targetUrl)'), 'logProxyErr exists');
+    assert.ok(wk.includes("tag:'proxy-err'"), 'server-side proxy errors are tagged proxy-err');
+    assert.ok(wk.includes("const perr=(status, reason, res)=>{ logProxyErr(env, ctx, status, reason, req, target); return res; };"), 'every error return in handleApiProxy logs server-side with its reason');
+    assert.ok(wk.includes("perr(403, 'referer-gate'"), 'a referer-gate 403 is logged as referer-gate');
+    assert.ok(wk.includes("perr(429, 'rate-limit'"), 'a rate-limit 429 is logged as rate-limit');
+    assert.ok(wk.includes("(e&&e.name==='TimeoutError')?'timeout':'upstream'"), 'a fetch throw is logged as timeout or upstream');
   });
 });
 
@@ -5380,10 +5448,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Build 3 NVIDIA Chat', () => {
-    assert.ok(js.includes('47679826742'), 'Feeds + CI/CD name the Build 3 NVIDIA Chat deploy run');
-    assert.ok(js.includes('Latest deploy — Build 3 NVIDIA Chat is live'), 'the Feeds card names Build 3 NVIDIA Chat');
-    assert.ok(js.includes('Last known deploy: <b>Build 3 NVIDIA Chat</b>'), 'the Project Hub CI/CD tab names Build 3 NVIDIA Chat');
+  test('4. the deploy labels name Browser fix 11', () => {
+    assert.ok(js.includes('47682139944'), 'Feeds + CI/CD name the Browser fix 11 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 11 is live'), 'the Feeds card names Browser fix 11');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 11</b>'), 'the Project Hub CI/CD tab names Browser fix 11');
   });
 });
 
@@ -5453,10 +5521,10 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Build 3 NVIDIA Chat', () => {
-    assert.ok(js.includes('47679826742'), 'Feeds + CI/CD name the Build 3 NVIDIA Chat deploy run');
-    assert.ok(js.includes('Latest deploy — Build 3 NVIDIA Chat is live'), 'the Feeds card names Build 3 NVIDIA Chat');
-    assert.ok(js.includes('Last known deploy: <b>Build 3 NVIDIA Chat</b>'), 'the Project Hub CI/CD tab names Build 3 NVIDIA Chat');
+  test('7. the deploy labels name Browser fix 11', () => {
+    assert.ok(js.includes('47682139944'), 'Feeds + CI/CD name the Browser fix 11 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 11 is live'), 'the Feeds card names Browser fix 11');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 11</b>'), 'the Project Hub CI/CD tab names Browser fix 11');
   });
 });
 
@@ -5491,9 +5559,9 @@ describe('Build 3 — NVIDIA Chat (POST /api/os/chat)', () => {
     assert.ok(js.includes('Answered locally; NVIDIA chat is unavailable right now.'), 'a failed remote call falls back to the local answerer, labelled honestly');
     assert.ok(js.includes('function copilotAnswer(q, mode)'), 'the local answerer is kept for explain mode and the fallback');
   });
-  test('the deploy labels name Build 3 NVIDIA Chat', () => {
-    assert.ok(js.includes('47679826742'), 'Feeds + CI/CD name the Build 3 deploy run');
-    assert.ok(js.includes('Latest deploy — Build 3 NVIDIA Chat is live'), 'the Feeds card names Build 3');
-    assert.ok(js.includes('Last known deploy: <b>Build 3 NVIDIA Chat</b>'), 'the Project Hub CI/CD tab names Build 3');
+  test('the deploy labels name Browser fix 11', () => {
+    assert.ok(js.includes('47682139944'), 'Feeds + CI/CD name the Build 3 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 11 is live'), 'the Feeds card names Build 3');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 11</b>'), 'the Project Hub CI/CD tab names Build 3');
   });
 });
