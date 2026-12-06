@@ -370,6 +370,8 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(body.indexOf("window.addEventListener('unhandledrejection'") !== -1, 'the served shim installs an unhandledrejection listener');
   ok(body.indexOf("navigator.sendBeacon('/api/os/proxy-log'") !== -1, 'the served shim beacons to /api/os/proxy-log');
   ok(body.indexOf('resource failed: ') !== -1, 'the served shim reports failed resource elements (tag + src/href)');
+  ok(body.indexOf('shim-loaded: ') !== -1 && body.indexOf('page-loaded') !== -1, 'the served shim beacons the iteration-6 heartbeat (shim-loaded + page-loaded)');
+  ok(body.indexOf('keepalive:true') !== -1, 'the served shim falls back to fetch keepalive when sendBeacon is unavailable');
   /* (f) iteration 5: the shim wraps console.error/console.warn functionally —
      run the REAL shim in a vm with mocked window/document/navigator/console */
   const shimSrc = wk.slice(wk.indexOf('const PROXY_SHIM = `') + 'const PROXY_SHIM = `'.length, wk.indexOf('`;', wk.indexOf('const PROXY_SHIM = `')));
@@ -385,15 +387,60 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   };
   vm.createContext(sandbox);
   vm.runInContext(shimJs, sandbox);
+  ok(beacons.length === 1 && beacons[0].url === '/api/os/proxy-log' && beacons[0].body.indexOf('shim-loaded: ') !== -1, 'the shim beacons shim-loaded on execution (heartbeat — proves the shim ran and the beacon works)');
   sandbox.console.error('boom', new Error('kaput'), { x: 1 });
-  ok(beacons.length === 1 && beacons[0].url === '/api/os/proxy-log', 'calling console.error beacons to /api/os/proxy-log');
-  ok(beacons[0].body.indexOf('console.error: boom') !== -1 && beacons[0].body.indexOf('kaput') !== -1, 'the beaconed console.error message carries the args (string + Error message)');
+  ok(beacons.length === 2 && beacons[1].url === '/api/os/proxy-log', 'calling console.error beacons to /api/os/proxy-log');
+  ok(beacons[1].body.indexOf('console.error: boom') !== -1 && beacons[1].body.indexOf('kaput') !== -1, 'the beaconed console.error message carries the args (string + Error message)');
   ok(origErrCalls.length === 1 && origErrCalls[0][0] === 'boom', 'the original console.error is still called with the same args');
   sandbox.console.warn('heads up', 42);
-  ok(beacons.length === 2 && beacons[1].body.indexOf('console.warn: heads up 42') !== -1, 'calling console.warn beacons with a console.warn: prefix');
+  ok(beacons.length === 3 && beacons[2].body.indexOf('console.warn: heads up 42') !== -1, 'calling console.warn beacons with a console.warn: prefix');
   ok(origWarnCalls.length === 1, 'the original console.warn is still called');
   sandbox.console.log('noisy');
-  ok(beacons.length === 2, 'console.log is NOT beaconed');
+  ok(beacons.length === 3, 'console.log is NOT beaconed');
+
+  /* (g) iteration 6: the heartbeat functionally — shim-loaded carries the page
+     URL (truncated), page-loaded fires on the load event (or immediately when
+     readyState is already complete), and the fetch keepalive fallback fires
+     when sendBeacon is undefined or returns false */
+  function runShim(opts) {
+    const beacons = [];
+    const fetchCalls = [];
+    const listeners = [];
+    const sandbox2 = {
+      window: {
+        location: opts.location,
+        addEventListener(type, fn) { listeners.push({ type, fn }); },
+      },
+      document: { readyState: opts.readyState },
+      navigator: opts.sendBeacon === undefined
+        ? {}
+        : { sendBeacon(url, b) { beacons.push({ url, body: String(b) }); return opts.sendBeacon; } },
+      fetch(url, init) { fetchCalls.push({ url, init }); },
+      console: { error() {}, warn() {}, log() {}, info() {}, debug() {} },
+    };
+    vm.createContext(sandbox2);
+    vm.runInContext(shimJs, sandbox2);
+    return { beacons, fetchCalls, listeners };
+  }
+  const longUrl = 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=https%3A%2F%2Fciagotech.com%2F' + 'x'.repeat(250);
+  let hb = runShim({ location: { href: longUrl }, readyState: 'loading', sendBeacon: true });
+  ok(hb.beacons.length === 1 && hb.beacons[0].body.indexOf('shim-loaded: ') !== -1, 'with readyState loading, shim-loaded is the only beacon on execution');
+  ok(hb.beacons[0].body.indexOf(longUrl.slice(0, 200)) !== -1 && hb.beacons[0].body.indexOf(longUrl) === -1, 'the shim-loaded beacon carries the page URL truncated to 200 chars');
+  ok(hb.beacons[0].body.indexOf('page-loaded') === -1, 'page-loaded has not fired yet while the page is still loading');
+  const loadListener = hb.listeners.filter((l) => l.type === 'load');
+  ok(loadListener.length === 1, 'the shim registers a window load listener while the page is still loading');
+  loadListener[0].fn();
+  ok(hb.beacons.length === 2 && hb.beacons[1].body.indexOf('page-loaded') !== -1, 'firing the load event beacons page-loaded');
+  ok(hb.fetchCalls.length === 0, 'no fetch fallback is used while sendBeacon succeeds');
+  hb = runShim({ location: { href: 'https://ciagotech.com/' }, readyState: 'complete', sendBeacon: true });
+  ok(hb.beacons.length === 2 && hb.beacons[0].body.indexOf('shim-loaded: https://ciagotech.com/') !== -1 && hb.beacons[1].body.indexOf('page-loaded') !== -1, 'with readyState complete, page-loaded beacons immediately after shim-loaded');
+  ok(hb.listeners.filter((l) => l.type === 'load').length === 0, 'with readyState complete no load listener is registered (it already fired)');
+  hb = runShim({ location: { href: 'https://ciagotech.com/' }, readyState: 'loading', sendBeacon: undefined });
+  ok(hb.beacons.length === 0 && hb.fetchCalls.length === 1, 'with sendBeacon undefined the heartbeat goes out via the fetch fallback');
+  ok(hb.fetchCalls[0].url === '/api/os/proxy-log' && hb.fetchCalls[0].init.method === 'POST' && hb.fetchCalls[0].init.keepalive === true, 'the fallback POSTs to /api/os/proxy-log with keepalive');
+  ok(JSON.parse(hb.fetchCalls[0].init.body).m.indexOf('shim-loaded: https://ciagotech.com/') !== -1, 'the fallback body carries the same shim-loaded message');
+  hb = runShim({ location: { href: 'https://ciagotech.com/' }, readyState: 'loading', sendBeacon: false });
+  ok(hb.fetchCalls.length === 1 && JSON.parse(hb.fetchCalls[0].init.body).m.indexOf('shim-loaded: ') !== -1, 'when sendBeacon returns false the heartbeat also falls back to fetch (the mock records the failed sendBeacon attempt, so only the fallback delivery is asserted)');
 
   /* ---------- /api/proxy: non-HTML, non-JS still 415s ---------- */
   r = await handleApiProxy(mkReq('https://example.com/doc.pdf', OWN), {}, mkUrl('https://example.com/doc.pdf'));
