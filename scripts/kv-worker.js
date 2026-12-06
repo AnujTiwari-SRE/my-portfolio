@@ -687,8 +687,10 @@ async function handleProxy(req, env, url) {
    Pages preview), literal private/loopback IPs are blocked before fetching,
    cf-* and x-forwarded-* request headers are stripped (so
    Cloudflare-to-Cloudflare requests do not trigger Error 1000), and the
-   framing/CSP response headers are stripped. Links and forms are rewritten
-   to stay inside /api/proxy. GET only, text/html only. */
+   framing/CSP response headers are stripped. Links, forms, scripts and
+   module preloads are rewritten to stay inside /api/proxy. GET only;
+   text/html and JavaScript are proxied (module scripts need CORS — see
+   the script branch below). */
 function isPrivateIPLiteral(host){
   const h=String(host||'').toLowerCase().replace(/\.$/, '');
   if(!h) return true;
@@ -706,7 +708,14 @@ async function handleApiProxy(req, env, url){
   if(req.method!=='GET') return jres({error:'method not allowed'}, 405);
   if(!proxyAllowedReferer(req, url)) return jres({error:'proxy: bad referer — this endpoint only serves the Ciago OS site'}, 403);
   const ip=clientIp(req);
-  if(rateLimited(ip, 'apiproxy', 10, 60*1000)) return jres({error:'rate limited — try again in a minute'}, 429);
+  /* Proxy scripts: a Vite/SPA page is one document plus many module chunks
+     (ciagotech.com preloads 23). The document bucket (10/min) would 429 the
+     chunks and break exactly the pages the script proxy exists to fix, so
+     script fetches — browsers send Sec-Fetch-Dest: script for <script> and
+     modulepreload — get their own bounded bucket (60/min). Every fetch
+     still passes the Referer + resolvePublic SSRF guards below. */
+  const isScriptFetch=(req.headers.get('sec-fetch-dest')||'').toLowerCase()==='script';
+  if(rateLimited(ip, isScriptFetch?'apiproxy-js':'apiproxy', isScriptFetch?60:10, 60*1000)) return jres({error:'rate limited — try again in a minute'}, 429);
   const target=url.searchParams.get('url')||'';
   let pageUrl;
   try{ pageUrl=new URL(target); }catch(e){ return jres({error:'bad URL'}, 400); }
@@ -748,7 +757,25 @@ async function handleApiProxy(req, env, url){
   if(!r) return proxyErrPage('proxy: no response', pageUrl, 502);
   if(r.status<200||r.status>599) return proxyErrPage('proxy: the site answered '+r.status+' (the site refused the request)', pageUrl, 502);
   const ct=r.headers.get('content-type')||'';
-  if(!ct.toLowerCase().includes('text/html')) return proxyErrPage('proxy: only text/html is proxied (got '+ct.split(';')[0].trim()+')', pageUrl, 415);
+  const ctBase=ct.split(';')[0].trim().toLowerCase();
+  const isHtml=ctBase==='text/html';
+  /* Proxy scripts: a module script (<script type="module">, modulepreload)
+     fetched from a foreign origin needs Access-Control-Allow-Origin, or the
+     sandboxed iframe (opaque origin, no allow-same-origin) refuses to load
+     it — the page renders from its prerendered HTML but stays dead, no
+     button works. Serving the script through the proxy with ACAO * fixes
+     that; the entry module's relative imports then resolve through the
+     proxy too, so the chunks get CORS as well. */
+  const isJs=['application/javascript','text/javascript','application/x-javascript','text/ecmascript'].includes(ctBase);
+  if(!isHtml&&!isJs) return proxyErrPage('proxy: only text/html and JavaScript are proxied (got '+ctBase+')', pageUrl, 415);
+  if(isJs){
+    const jsHeaders=new Headers(r.headers);
+    ['x-frame-options','content-security-policy','content-security-policy-report-only','cross-origin-opener-policy','cross-origin-embedder-policy','set-cookie'].forEach(h=>jsHeaders.delete(h));
+    jsHeaders.set('content-type', ct||'application/javascript');
+    jsHeaders.set('cache-control', 'no-store');
+    jsHeaders.set('access-control-allow-origin', '*');
+    return new Response(r.body, {status:r.status, headers:jsHeaders});
+  }
   /* Strip the framing/CSP response headers (and any upstream cookies) —
      the page is re-served from our own origin, so it must frame. */
   const outHeaders=new Headers(r.headers);
@@ -768,6 +795,28 @@ async function handleApiProxy(req, env, url){
       const act=el.getAttribute('action');
       if(!act) return;
       try{ const abs=new URL(act, cur).toString(); if(/^https?:/.test(abs)) el.setAttribute('action', '/api/proxy?url='+encodeURIComponent(abs)); }catch(e){}
+    }})
+    .on('script', {element(el){
+      /* Proxy scripts: the entry module (<script type="module" src>) must
+         load through the proxy or the sandboxed iframe refuses it (no CORS
+         headers on the origin). Its relative imports then resolve through
+         the proxy too. Inline scripts have no src and are left alone. */
+      const src=el.getAttribute('src');
+      if(!src) return;
+      try{ const abs=new URL(src, cur).toString(); if(/^https?:/.test(abs)) el.setAttribute('src', '/api/proxy?url='+encodeURIComponent(abs)); }catch(e){}
+    }})
+    .on('link', {element(el){
+      /* Module preloads fetch with CORS mode too: <link rel="modulepreload">
+         (and <link rel="preload" as="script">) for the chunks would fail the
+         same way the entry module did if left pointing at the origin.
+         Route those through the proxy; stylesheets and other links keep
+         loading directly from the origin. */
+      const rel=(el.getAttribute('rel')||'').toLowerCase().split(/\s+/);
+      const as=(el.getAttribute('as')||'').toLowerCase();
+      if(!rel.includes('modulepreload')&&!(rel.includes('preload')&&as==='script')) return;
+      const href=el.getAttribute('href');
+      if(!href) return;
+      try{ const abs=new URL(href, cur).toString(); if(/^https?:/.test(abs)) el.setAttribute('href', '/api/proxy?url='+encodeURIComponent(abs)); }catch(e){}
     }});
   const out=new Response(r.body, {status:r.status, headers:outHeaders});
   return rw.transform(out);

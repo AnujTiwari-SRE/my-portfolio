@@ -305,7 +305,7 @@ const PAGES = 'https://anujtiwari-sre.github.io/my-portfolio/';
   r = await handleApiProxy(mkReq('https://example.com/doc.pdf', OWN), {}, mkUrl('https://example.com/doc.pdf'));
   ok(r.status === 415, 'a PDF upstream returns 415');
   body = await r.text();
-  ok(body.indexOf('<!doctype html>') === 0 && /only text\/html is proxied/.test(body), 'the 415 is an HTML error page naming the type');
+  ok(body.indexOf('<!doctype html>') === 0 && /only text\/html and JavaScript are proxied/.test(body), 'the 415 is an HTML error page naming the two proxied types');
   // 10. A blocked host is rejected.
   r = await handleApiProxy(mkReq('https://blocked.example/', OWN), {}, mkUrl('https://blocked.example/'));
   ok(r.status === 403, 'a blocked host returns 403');

@@ -1,0 +1,218 @@
+/* Runtime check: /api/proxy serves module scripts with CORS + rewrites
+   script/modulepreload URLs, and the browser shows the External Profile
+   card for login-walled sites. Runs the REAL eval'd code (worker
+   handleApiProxy, browser browserExternalProfile/browserExternalHTML)
+   against mocks (node, no browser).
+   Run: node scripts/check_proxy_scripts_runtime.js */
+const fs = require('fs');
+const path = require('path');
+const assert = require('node:assert');
+let pass = 0;
+function ok(c, msg) { assert.ok(c, msg); pass++; console.log('PASS  ' + msg); }
+const ROOT = path.join(__dirname, '..');
+const js = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
+const wk = fs.readFileSync(path.join(ROOT, 'scripts', 'kv-worker.js'), 'utf8');
+
+/* ================= (1) the worker /api/proxy route ================= */
+const JSON_HDR = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
+function jres(obj, status = 200) { return new Response(JSON.stringify(obj), { status, headers: JSON_HDR }); }
+function clientIp() { return '1.2.3.4'; }
+const rateCalls = [];
+function rateLimited(ip, route, max, windowMs) { rateCalls.push({ route, max }); return false; }
+const pubHosts = { 'example.com': true };
+async function resolvePublic(host) {
+  if (pubHosts[host]) return { ok: true, ips: ['93.184.216.34'] };
+  return { ok: false, reason: 'blocked host' };
+}
+/* Functional HTMLRewriter mock (as in the CM6 check): applies the
+   registered handlers to the HTML string. Extended with script[src] and
+   link[href] handlers, so the proxy's script/modulepreload rewrites are
+   exercised for real. */
+class HTMLRewriter {
+  constructor() { this.handlers = {}; }
+  on(sel, h) { this.handlers[sel] = h; return this; }
+  async transform(res) {
+    let html = await res.text();
+    const headH = this.handlers['head'];
+    if (headH) {
+      const el = { prepend(content) { html = html.replace(/<head[^>]*>/i, (m) => m + content); } };
+      headH.element(el);
+    }
+    const aH = this.handlers['a'];
+    if (aH) {
+      html = html.replace(/<a([^>]*?)href="([^"]*)"([^>]*)>/gi, (m, pre, href, post) => {
+        let cur = href;
+        const el = { getAttribute: () => cur, setAttribute: (k, v) => { if (k === 'href') cur = v; } };
+        aH.element(el);
+        return '<a' + pre + 'href="' + cur + '"' + post + '>';
+      });
+    }
+    const fH = this.handlers['form'];
+    if (fH) {
+      html = html.replace(/<form([^>]*?)action="([^"]*)"([^>]*)>/gi, (m, pre, act, post) => {
+        let cur = act;
+        const el = { getAttribute: () => cur, setAttribute: (k, v) => { if (k === 'action') cur = v; } };
+        fH.element(el);
+        return '<form' + pre + 'action="' + cur + '"' + post + '>';
+      });
+    }
+    const sH = this.handlers['script'];
+    if (sH) {
+      html = html.replace(/<script([^>]*?)src="([^"]*)"([^>]*)>/gi, (m, pre, src, post) => {
+        let cur = src;
+        const el = { getAttribute: (k) => (k === 'src' ? cur : null), setAttribute: (k, v) => { if (k === 'src') cur = v; } };
+        sH.element(el);
+        return '<script' + pre + 'src="' + cur + '"' + post + '>';
+      });
+    }
+    const lH = this.handlers['link'];
+    if (lH) {
+      html = html.replace(/<link([^>]*?)href="([^"]*)"([^>]*)>/gi, (m, pre, href, post) => {
+        const attrs = {};
+        m.replace(/([\w-]+)="([^"]*)"/g, (_, k, v) => { attrs[k.toLowerCase()] = v; return ''; });
+        let cur = href;
+        const el = {
+          getAttribute: (k) => { const lk = String(k).toLowerCase(); if (lk === 'href') return cur; return lk in attrs ? attrs[lk] : null; },
+          setAttribute: (k, v) => { if (String(k).toLowerCase() === 'href') cur = v; },
+        };
+        lH.element(el);
+        return '<link' + pre + 'href="' + cur + '"' + post + '>';
+      });
+    }
+    return new Response(html, { status: res.status, headers: res.headers });
+  }
+}
+const GH_HTML = '<!doctype html><html><head><title>Example</title>'
+  + '<link rel="modulepreload" href="/assets/chunk-1.js">'
+  + '<link rel="stylesheet" href="/assets/styles.css">'
+  + '<script type="module" async src="/assets/index-B_uKpE9F.js"></script>'
+  + '<script src="/assets/classic.js"></script>'
+  + '<script>console.log("inline");</script>'
+  + '</head><body><a href="/page">Page</a><form action="/search"><input name="q"></form></body></html>';
+const workerFetch = async (u, opts) => {
+  if (u === 'https://example.com/') return new Response(GH_HTML, {
+    status: 200,
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'x-frame-options': 'DENY',
+      'content-security-policy': "frame-ancestors 'none'",
+      'set-cookie': 'session=abc; Path=/',
+    },
+  });
+  if (u === 'https://example.com/assets/index-B_uKpE9F.js') return new Response("console.log('bundle');", { status: 200, headers: { 'content-type': 'application/javascript; charset=utf-8' } });
+  if (u === 'https://example.com/assets/chunk-1.js') return new Response("export const x = 1;", { status: 200, headers: { 'content-type': 'text/javascript' } });
+  if (u === 'https://example.com/assets/classic.js') return new Response("console.log('classic');", { status: 200, headers: { 'content-type': 'application/x-javascript' } });
+  if (u === 'https://example.com/doc.pdf') return new Response('%PDF-1.4', { status: 200, headers: { 'content-type': 'application/pdf' } });
+  return new Response('not found', { status: 404, headers: { 'content-type': 'text/html' } });
+};
+global.fetch = workerFetch;
+function sliceWk(fromMarker, toMarker) {
+  const a = wk.indexOf(fromMarker);
+  if (a === -1) throw new Error('worker marker missing: ' + fromMarker);
+  const b = toMarker ? wk.indexOf(toMarker, a) : wk.length;
+  if (b === -1) throw new Error('worker end marker missing: ' + toMarker);
+  return wk.slice(a, b);
+}
+/* The real SSRF guards (pure) + the real proxy section. */
+eval(sliceWk('function ipToNum(ip)', 'async function doh('));
+eval(sliceWk('/* ---------- /api/os/proxy', 'async function handleApiOs'));
+const mkReq = (target, referer, extraHeaders) => {
+  const h = new Headers();
+  if (referer !== null) h.set('referer', referer);
+  if (extraHeaders) for (const [k, v] of Object.entries(extraHeaders)) h.set(k, v);
+  return {
+    method: 'GET',
+    headers: h,
+    url: 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=' + encodeURIComponent(target),
+  };
+};
+const mkUrl = (target) => new URL('https://ciago-os.anuj-7af.workers.dev/api/proxy?url=' + encodeURIComponent(target));
+const OWN = 'https://ciago-os.anuj-7af.workers.dev/';
+
+/* ================= (2) the browser external-profile helpers ================= */
+const escStart = js.indexOf('const esc = ') + 'const esc = '.length;
+const esc = eval(js.slice(escStart, js.indexOf('\n', escStart)));
+/* Eval the REAL external-profile helpers: the function declarations leak
+   into this scope (direct eval), closing over BR_EXTERNAL_PROFILES. */
+eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bindBrowserPane'))); // eslint-disable-line no-eval
+
+(async () => {
+  /* ---------- /api/proxy: HTML rewriting ---------- */
+  let r = await handleApiProxy(mkReq('https://example.com/', OWN), {}, mkUrl('https://example.com/'));
+  ok(r.status === 200, 'the own origin proxies a framable HTML page with 200');
+  let body = await r.text();
+  ok(body.indexOf('<base href="https://example.com/"') !== -1, 'the base tag is injected');
+  ok(body.indexOf('<script>(function(){') !== -1, 'the storage/cookie shim script is injected');
+  ok(body.indexOf('<script>(function(){') < body.indexOf('<base href='), 'the shim comes BEFORE the base tag (first in <head>)');
+  ok(body.indexOf('/api/proxy?url=https%3A%2F%2Fexample.com%2Fpage') !== -1, 'a relative link is rewritten to stay inside /api/proxy');
+  ok(body.indexOf('<form action="/api/proxy?url=https%3A%2F%2Fexample.com%2Fsearch"') !== -1, 'a form action is rewritten to stay inside /api/proxy');
+  ok(body.indexOf('/api/os/proxy') === -1, 'no link or form leaks to the old /api/os/proxy route');
+  ok(r.headers.get('x-frame-options') === null, 'x-frame-options is stripped from the HTML response');
+  ok(r.headers.get('content-security-policy') === null, 'content-security-policy is stripped from the HTML response');
+  ok(r.headers.get('set-cookie') === null, 'set-cookie is stripped from the HTML response');
+
+  /* ---------- /api/proxy: script + modulepreload rewriting ---------- */
+  ok(body.indexOf('src="/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Findex-B_uKpE9F.js"') !== -1, 'the module entry script src is rewritten to /api/proxy');
+  ok(body.indexOf('src="/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fclassic.js"') !== -1, 'a classic script src is rewritten to /api/proxy too');
+  ok(body.indexOf('<script>console.log("inline");</script>') !== -1, 'an inline script is left alone (no src added)');
+  ok(body.indexOf('href="/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Fchunk-1.js"') !== -1, 'a modulepreload link is rewritten to /api/proxy');
+  ok(body.indexOf('href="/assets/styles.css"') !== -1, 'a stylesheet link is NOT rewritten (still loads directly from the origin)');
+
+  /* ---------- /api/proxy: JavaScript served with CORS ---------- */
+  r = await handleApiProxy(mkReq('https://example.com/assets/index-B_uKpE9F.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/index-B_uKpE9F.js'));
+  ok(r.status === 200, 'a proxied module script returns 200');
+  ok(r.headers.get('access-control-allow-origin') === '*', 'the proxied script carries Access-Control-Allow-Origin: *');
+  ok((r.headers.get('content-type') || '').indexOf('application/javascript') === 0, 'the proxied script keeps its JavaScript content-type');
+  ok((await r.text()).indexOf("console.log('bundle')") !== -1, 'the proxied script body is served intact');
+  r = await handleApiProxy(mkReq('https://example.com/assets/chunk-1.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/chunk-1.js'));
+  ok(r.status === 200 && r.headers.get('access-control-allow-origin') === '*', 'a text/javascript chunk is served with ACAO * too');
+  r = await handleApiProxy(mkReq('https://example.com/assets/classic.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/classic.js'));
+  ok(r.status === 200 && r.headers.get('access-control-allow-origin') === '*', 'an application/x-javascript classic script is served with ACAO * too');
+  ok(r.headers.get('set-cookie') === null, 'set-cookie is stripped from a proxied script response');
+
+  /* ---------- /api/proxy: rate-limit buckets ---------- */
+  rateCalls.length = 0;
+  await handleApiProxy(mkReq('https://example.com/', OWN), {}, mkUrl('https://example.com/'));
+  ok(rateCalls.length === 1 && rateCalls[0].route === 'apiproxy' && rateCalls[0].max === 10, 'a document fetch uses the apiproxy bucket at 10/min');
+  rateCalls.length = 0;
+  await handleApiProxy(mkReq('https://example.com/assets/index-B_uKpE9F.js', OWN, { 'sec-fetch-dest': 'script' }), {}, mkUrl('https://example.com/assets/index-B_uKpE9F.js'));
+  ok(rateCalls.length === 1 && rateCalls[0].route === 'apiproxy-js' && rateCalls[0].max === 60, 'a script fetch uses the apiproxy-js bucket at 60/min');
+
+  /* ---------- /api/proxy: non-HTML, non-JS still 415s ---------- */
+  r = await handleApiProxy(mkReq('https://example.com/doc.pdf', OWN), {}, mkUrl('https://example.com/doc.pdf'));
+  ok(r.status === 415, 'a PDF upstream still returns 415');
+  body = await r.text();
+  ok(body.indexOf('<!doctype html>') === 0 && /only text\/html and JavaScript are proxied/.test(body), 'the 415 is an HTML error page naming the two proxied types');
+
+  /* ---------- browser: external-profile fast path ---------- */
+  ok(browserExternalProfile('https://www.linkedin.com/in/anuj-kumar-tiwari-770a84238') === 'linkedin.com', 'www.linkedin.com matches linkedin.com');
+  ok(browserExternalProfile('https://linkedin.com/in/anuj-kumar-tiwari-770a84238') === 'linkedin.com', 'linkedin.com matches');
+  ok(browserExternalProfile('https://x.com/someone') === 'x.com', 'x.com matches');
+  ok(browserExternalProfile('https://www.x.com/someone') === 'x.com', 'www.x.com matches');
+  ok(browserExternalProfile('https://www.instagram.com/foo') === 'instagram.com', 'instagram.com matches');
+  ok(browserExternalProfile('https://ciagotech.com/') === '', 'ciagotech.com does NOT match (it proxies normally)');
+  ok(browserExternalProfile('https://example.com/') === '', 'a normal site does NOT match');
+  ok(browserExternalProfile('https://notlinkedin.com/') === '', 'notlinkedin.com does NOT match (no substring match)');
+  ok(browserExternalProfile('home') === '', 'the browser home page does NOT match');
+  const liCard = browserExternalHTML('https://www.linkedin.com/in/anuj-kumar-tiwari-770a84238');
+  ok(liCard.indexOf('External Profile') !== -1, 'the LinkedIn card is titled External Profile');
+  ok(liCard.indexOf('Open in New Tab') !== -1, 'the LinkedIn card offers Open in New Tab');
+  ok(liCard.indexOf('LI-profile-badge') !== -1, 'the LinkedIn card has the official badge div');
+  ok(liCard.indexOf('data-theme="dark"') !== -1, 'the badge uses the dark theme');
+  ok(liCard.indexOf('data-vanity="anuj-kumar-tiwari-770a84238"') !== -1, 'the badge uses the user vanity');
+  ok(liCard.indexOf('/api/proxy') === -1, 'the LinkedIn card never mentions the proxy (no doomed round-trip)');
+  const xCard = browserExternalHTML('https://x.com/someone');
+  ok(xCard.indexOf('External Profile') !== -1 && xCard.indexOf('Open in New Tab') !== -1, 'the X card is an External Profile card with Open in New Tab');
+  ok(xCard.indexOf('LI-profile-badge') === -1, 'the X card has no LinkedIn badge');
+  ok(browserExternalHTML('https://www.instagram.com/foo').indexOf('Instagram') !== -1, 'the Instagram card names Instagram');
+  ok(js.indexOf("s.src='https://platform.linkedin.com/badges/js/profile.js'") !== -1, 'the badge script is loaded as a real script element (innerHTML scripts never run)');
+  ok(js.indexOf("if(browserExternalProfile(extReal)){ pane.innerHTML=browserExternalHTML(extReal); bindBrowserPane(win,pane); return; }") !== -1, 'browserFillPane renders the card before the HEAD check');
+  ok(js.indexOf('sandbox="allow-scripts allow-forms allow-popups"') !== -1, 'the iframe sandbox is unchanged');
+  ok(js.indexOf('allow-same-origin') === -1, 'allow-same-origin appears nowhere in js/app.js');
+
+  console.log('---');
+  console.log('All proxy-scripts runtime checks passed (' + pass + ' checks).');
+})().catch((e) => {
+  console.error('RUNTIME CHECK CRASHED:', e && e.stack || e);
+  process.exitCode = 1;
+});

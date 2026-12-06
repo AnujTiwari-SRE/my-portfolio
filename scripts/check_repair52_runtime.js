@@ -77,9 +77,9 @@ ok(musicSvg.includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBo
 ok(!musicSvg.includes('<image') && !musicSvg.includes('xlink:href'), 'the Music SVG is self-contained (no external image refs)');
 ok(fs.existsSync('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
 
-/* ================= 4. the deploy labels name Build 2 ================= */
-ok(js.includes('Latest deploy — CodeMirror 6 is live'), 'the Feeds card names CodeMirror 6');
-ok(js.includes('Last known deploy: <b>CodeMirror 6</b>'), 'the Project Hub CI/CD tab names CodeMirror 6');
-ok(js.includes('47635071949'), 'Feeds + CI/CD name the CodeMirror 6 deploy run');
+/* ================= 4. the deploy labels name About icon ================= */
+ok(js.includes('Latest deploy — About icon is live'), 'the Feeds card names About icon');
+ok(js.includes('Last known deploy: <b>About icon</b>'), 'the Project Hub CI/CD tab names About icon');
+ok(js.includes('47652215086'), 'Feeds + CI/CD name the About icon deploy run');
 
 console.log('\nAll Repair 52 runtime checks passed (' + pass + ' checks).');

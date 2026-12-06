@@ -4841,9 +4841,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47635071949'), 'CI/CD names the real last deploy run (CodeMirror 6)');
+    assert.ok(js.includes('47652215086'), 'CI/CD names the real last deploy run (About icon)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47635071949'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47652215086'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5150,6 +5150,52 @@ describe('About icon — user-supplied SVG (2026-12-06)', () => {
   });
 });
 
+describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', () => {
+  const js = read('js/app.js');
+  const wk = read('scripts/kv-worker.js');
+  const css = read('css/styles.css');
+  test('1. /api/proxy rewrites <script src> and module preloads to stay inside the proxy', () => {
+    assert.ok(wk.includes(".on('script'"), '/api/proxy registers a script rewriter');
+    assert.ok(wk.includes("el.setAttribute('src', '/api/proxy?url='+encodeURIComponent(abs))"), 'script src is rewritten to /api/proxy');
+    assert.ok(wk.includes(".on('link'"), '/api/proxy registers a link rewriter');
+    assert.ok(wk.includes("rel.includes('modulepreload')"), 'modulepreload links are rewritten');
+    assert.ok(wk.includes("rel.includes('preload')&&as==='script'"), 'preload-as-script links are rewritten');
+    assert.ok(wk.includes("el.setAttribute('href', '/api/proxy?url='+encodeURIComponent(abs))"), 'preload href is rewritten to /api/proxy');
+  });
+  test('2. proxied JavaScript is served with Access-Control-Allow-Origin: *', () => {
+    assert.ok(wk.includes("const isJs=['application/javascript','text/javascript','application/x-javascript','text/ecmascript']"), 'the worker recognises script MIME types');
+    assert.ok(wk.includes("jsHeaders.set('access-control-allow-origin', '*')"), 'proxied JS carries ACAO *');
+    assert.ok(wk.includes('proxy: only text/html and JavaScript are proxied'), 'the 415 names the two proxied types');
+    assert.ok(!wk.includes("only text/html is proxied (got '+ct.split"), 'the old text/html-only gate is gone from /api/proxy');
+  });
+  test('3. script fetches get their own rate-limit bucket (60/min), documents keep 10/min', () => {
+    assert.ok(wk.includes("isScriptFetch?'apiproxy-js':'apiproxy'"), 'the bucket is chosen by Sec-Fetch-Dest');
+    assert.ok(wk.includes('isScriptFetch?60:10'), 'scripts get 60/min, documents keep 10/min');
+    assert.ok(wk.includes("req.headers.get('sec-fetch-dest')"), 'the worker reads Sec-Fetch-Dest');
+  });
+  test('4. the sandbox still has no allow-same-origin and /api/os/proxy is untouched', () => {
+    assert.ok(js.includes('sandbox="allow-scripts allow-forms allow-popups"'), 'the iframe sandbox is unchanged (no allow-same-origin)');
+    assert.ok(!js.includes('allow-same-origin'), 'allow-same-origin appears nowhere in js/app.js');
+    assert.ok(wk.includes('proxy: only text/html is proxied (got " + ct.split(";")[0].trim() + ")'), '/api/os/proxy keeps its text/html-only gate');
+  });
+  test('5. login-walled profiles show the External Profile card at once, no proxy round-trip', () => {
+    assert.ok(js.includes("const BR_EXTERNAL_PROFILES=['linkedin.com','x.com','instagram.com'];"), 'the blocked list is linkedin.com, x.com, instagram.com');
+    assert.ok(js.includes('function browserExternalProfile(url)'), 'browserExternalProfile exists');
+    assert.ok(js.includes('function browserExternalHTML(url)'), 'browserExternalHTML exists');
+    assert.ok(js.includes('if(browserExternalProfile(extReal)){ pane.innerHTML=browserExternalHTML(extReal); bindBrowserPane(win,pane); return; }'), 'browserFillPane renders the card before the HEAD check');
+    assert.ok(js.includes('External Profile'), 'the card is titled External Profile');
+    assert.ok(js.includes('Open in New Tab'), 'the card offers Open in New Tab');
+  });
+  test('6. the LinkedIn card embeds the official dark badge', () => {
+    assert.ok(js.includes('LI-profile-badge'), 'the card has the LinkedIn badge div');
+    assert.ok(js.includes('data-theme="dark"'), 'the badge uses the dark theme');
+    assert.ok(js.includes('data-vanity="anuj-kumar-tiwari-770a84238"'), 'the badge uses the user vanity');
+    assert.ok(js.includes("s.src='https://platform.linkedin.com/badges/js/profile.js'"), 'the badge script is loaded as a real script element');
+    assert.ok(js.includes("document.querySelectorAll('script[data-li-badge]')"), 'the badge script is re-appended fresh on each card render');
+    assert.ok(css.includes('.br-external .br-badge'), 'the external card has its own badge colour');
+  });
+});
+
 describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener back + new Music icon', () => {
   const js = read('js/app.js');
   const css = read('css/styles.css');
@@ -5187,10 +5233,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name CodeMirror 6', () => {
-    assert.ok(js.includes('47635071949'), 'Feeds + CI/CD name the CodeMirror 6 deploy run');
-    assert.ok(js.includes('Latest deploy — CodeMirror 6 is live'), 'the Feeds card names CodeMirror 6');
-    assert.ok(js.includes('Last known deploy: <b>CodeMirror 6</b>'), 'the Project Hub CI/CD tab names CodeMirror 6');
+  test('4. the deploy labels name About icon', () => {
+    assert.ok(js.includes('47652215086'), 'Feeds + CI/CD name the About icon deploy run');
+    assert.ok(js.includes('Latest deploy — About icon is live'), 'the Feeds card names About icon');
+    assert.ok(js.includes('Last known deploy: <b>About icon</b>'), 'the Project Hub CI/CD tab names About icon');
   });
 });
 
@@ -5260,9 +5306,9 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name CodeMirror 6', () => {
-    assert.ok(js.includes('47635071949'), 'Feeds + CI/CD name the CodeMirror 6 deploy run');
-    assert.ok(js.includes('Latest deploy — CodeMirror 6 is live'), 'the Feeds card names CodeMirror 6');
-    assert.ok(js.includes('Last known deploy: <b>CodeMirror 6</b>'), 'the Project Hub CI/CD tab names CodeMirror 6');
+  test('7. the deploy labels name About icon', () => {
+    assert.ok(js.includes('47652215086'), 'Feeds + CI/CD name the About icon deploy run');
+    assert.ok(js.includes('Latest deploy — About icon is live'), 'the Feeds card names About icon');
+    assert.ok(js.includes('Last known deploy: <b>About icon</b>'), 'the Project Hub CI/CD tab names About icon');
   });
 });

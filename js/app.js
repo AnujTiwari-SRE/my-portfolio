@@ -3062,7 +3062,7 @@ function browserHomeHTML(){
     +'<div class="br-search"><input id="br-home-q" placeholder="Search the web or type a URL..." aria-label="Search the web or type a URL"></div></div>'
     +'<div class="br-tiles">'+tiles+'</div>'
     +'<div class="br-feeds"><h3>Feeds &amp; Highlights</h3>'
-    +'<div class="br-feed"><b>Latest deploy — CodeMirror 6 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47635071949 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47635071949">Open run</button></div>'
+    +'<div class="br-feed"><b>Latest deploy — About icon is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47652215086 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47652215086">Open run</button></div>'
     +newest.map(p=>'<div class="br-feed"><b>Newest project: '+esc(p.name)+'</b><span>'+esc(p.tagline||'')+'</span>'+(p.githubUrl?'<button class="btn small ghost" data-bm="'+esc(p.githubUrl)+'">Open repo</button>':'<span class="muted">Private repo — no public link</span>')+'</div>').join('')
     +'<div class="br-feed"><b>Open source</b><span>'+(os.opened||0)+' PRs opened · '+(os.merged||0)+' merged · goal '+(os.goalMerged||100)+' merged</span><button class="btn small ghost" data-br-app="opensource">Open PR board</button></div>'
     +'</div><p class="muted">Local demo browser — pages open in a sandboxed frame. Sites that block embedding are auto-proxied through the Ciago proxy.</p>'
@@ -3073,6 +3073,28 @@ function browserBlockedHTML(url, reason){
   const r=reason||'X-Frame-Options / CSP frame-ancestors';
   return '<div class="br-blocked"><span class="br-badge">Blocked</span><h3>'+esc(host)+'</h3><p>'+esc(url)+'</p><p class="br-reason">'+esc(r)+'</p><p class="muted">This site blocks embedding, so it cannot render inside Ciago Browser. Nothing is broken — the site refuses to be framed.</p><a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener">Open Externally</a> <button class="btn" data-br-proxy="1">Open via Ciago Proxy</button> <button class="btn ghost" data-br-retry="1">Try again</button><p class="muted">Proxy mode renders the page; login and features that call the site\u2019s own API may not work.</p></div>';
 }
+/* Login-walled external profiles: LinkedIn, X and Instagram only serve
+   profiles to signed-in visitors and answer the Worker with 999, so
+   proxying them is a doomed round-trip. The browser shows this card at
+   once — no HEAD check, no proxy fetch, zero latency. */
+const BR_EXTERNAL_PROFILES=['linkedin.com','x.com','instagram.com'];
+function browserExternalProfile(url){
+  try{
+    const host=new URL(url).hostname.toLowerCase().replace(/^www\./,'');
+    for(const d of BR_EXTERNAL_PROFILES){ if(host===d||host.endsWith('.'+d)) return d; }
+  }catch(e){}
+  return '';
+}
+function browserExternalHTML(url){
+  const host=browserExternalProfile(url);
+  const name=host==='linkedin.com'?'LinkedIn':host==='x.com'?'X':'Instagram';
+  /* LinkedIn's official profile badge — it runs in the visitor's own
+     browser from their IP, not through the Worker, so it renders here. */
+  const badge=host==='linkedin.com'
+    ? '<div class="badge-base LI-profile-badge" data-locale="en_US" data-size="medium" data-theme="dark" data-type="VERTICAL" data-vanity="anuj-kumar-tiwari-770a84238" data-version="v1"><a class="badge-base__link LI-simple-link" href="https://www.linkedin.com/in/anuj-kumar-tiwari-770a84238?trk=profile-badge">Anuj Kumar Tiwari</a></div>'
+    : '';
+  return '<div class="br-blocked br-external"><span class="br-badge">External Profile</span><h3>'+esc(name)+'</h3><p>'+esc(url)+'</p><p class="br-reason">'+esc(name)+' only shows profiles to signed-in visitors, so it cannot render inside Ciago Browser — the proxy would be refused too.</p>'+badge+'<a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener">Open in New Tab</a></div>';
+}
 function bindBrowserPane(win, pane){
   pane.querySelectorAll('[data-bm]').forEach(x=>x.onclick=()=>browserNav(win, x.dataset.bm));
   pane.querySelectorAll('[data-br-app]').forEach(x=>x.onclick=()=>{ const a=x.dataset.brApp; if(a==='dbstudio') openDBStudio(); else if(a==='files') openFiles('/home/anuj'); else if(a==='opensource') route('opensource'); });
@@ -3080,6 +3102,18 @@ function bindBrowserPane(win, pane){
   if(hq) hq.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); browserNav(win, browserNavURL(hq.value)); } });
   pane.querySelectorAll('[data-br-retry]').forEach(x=>x.onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(t) browserNav(win, t.url, true); });
   pane.querySelectorAll('[data-br-proxy]').forEach(x=>x.onclick=()=>{ const t=BR.tabs.find(x=>x.id===BR.active); if(t) browserNav(win, browserProxyURL(t.url), false, true); });
+  /* The LinkedIn badge script only runs when loaded as a real <script>
+     element — a script set through innerHTML never executes. Re-append a
+     fresh element each time the card renders so it scans the new badge div;
+     the browser cache makes the re-fetch cheap. */
+  if(pane.querySelector('.LI-profile-badge')){
+    document.querySelectorAll('script[data-li-badge]').forEach(s=>s.remove());
+    const s=document.createElement('script');
+    s.setAttribute('data-li-badge','1');
+    s.src='https://platform.linkedin.com/badges/js/profile.js';
+    s.async=true; s.defer=true;
+    document.head.appendChild(s);
+  }
 }
 /* Repair 40: HEAD-check the URL FIRST (the edge returns the real headers),
    following redirects client-side (up to 3 hops — each hop is re-validated by
@@ -3115,6 +3149,10 @@ function browserFillPane(win, tab){
   const pane=win.querySelector('#br-pane-'+tab.id); if(!pane) return;
   if(tab.url==='home'){ brProgress(win,false); pane.innerHTML=browserHomeHTML(); bindBrowserPane(win,pane); return; }
   const url=tab.url;
+  /* External profiles (LinkedIn/X/Instagram) are login-walled — skip the
+     HEAD check and the doomed proxy round-trip and show the card at once. */
+  const extReal=browserRealURL(url);
+  if(browserExternalProfile(extReal)){ pane.innerHTML=browserExternalHTML(extReal); bindBrowserPane(win,pane); return; }
   /* A per-navigation token: a stale HEAD/iframe callback must not hide the
      progress bar of a newer navigation in the same window. */
   win._brProgTok=(win._brProgTok||0)+1; const tok=win._brProgTok;
@@ -3769,8 +3807,8 @@ function phGitHTML(){
 function phCicdHTML(){
   return '<h2 class="ph-title">CI/CD Actions</h2><p class="muted">The real deploy pipeline that ships this site — nothing here is simulated.</p>'
     +'<div class="ph-card"><b>Deploy Ciago OS to Cloudflare Workers</b><p>GitHub Actions · AnujTiwari-SRE/my-portfolio</p>'
-    +'<p>Last known deploy: <b>CodeMirror 6</b> · run <b>47635071949</b> · <b>success</b></p>'
-    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47635071949">Open run 47635071949 in the Browser</button></p></div>';
+    +'<p>Last known deploy: <b>About icon</b> · run <b>47652215086</b> · <b>success</b></p>'
+    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47652215086">Open run 47652215086 in the Browser</button></p></div>';
 }
 /* Pure render of the whole hub body for a given state — openProjectHub wires
    events around it, and the Node runtime check calls it directly. */
