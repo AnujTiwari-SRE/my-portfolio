@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('node:assert');
+const vm = require('node:vm');
 let pass = 0;
 function ok(c, msg) { assert.ok(c, msg); pass++; console.log('PASS  ' + msg); }
 const ROOT = path.join(__dirname, '..');
@@ -37,6 +38,20 @@ class HTMLRewriter {
     if (headH) {
       const el = { prepend(content) { html = html.replace(/<head[^>]*>/i, (m) => m + content); } };
       headH.element(el);
+    }
+    const mH = this.handlers['meta'];
+    if (mH) {
+      html = html.replace(/<meta([^>]*?)>/gi, (m, attrs) => {
+        const a = {};
+        m.replace(/([\w-]+)="([^"]*)"/g, (_, k, v) => { a[k.toLowerCase()] = v; return ''; });
+        let content = 'content' in a ? a['content'] : null;
+        const el = {
+          getAttribute: (k) => { const lk = String(k).toLowerCase(); if (lk === 'content') return content; return lk in a ? a[lk] : null; },
+          setAttribute: (k, v) => { if (String(k).toLowerCase() === 'content') content = v; },
+        };
+        mH.element(el);
+        return content === null ? m : '<meta' + attrs.replace(/content="[^"]*"/i, 'content="' + content + '"') + '>';
+      });
     }
     const aH = this.handlers['a'];
     if (aH) {
@@ -83,6 +98,7 @@ class HTMLRewriter {
   }
 }
 const GH_HTML = '<!doctype html><html><head><title>Example</title>'
+  + '<meta name="referrer" content="no-referrer">'
   + '<link rel="modulepreload" href="/assets/chunk-1.js">'
   + '<link rel="stylesheet" href="/assets/styles.css">'
   + '<script type="module" async src="/assets/index-B_uKpE9F.js"></script>'
@@ -96,6 +112,7 @@ const workerFetch = async (u, opts) => {
       'content-type': 'text/html; charset=utf-8',
       'x-frame-options': 'DENY',
       'content-security-policy': "frame-ancestors 'none'",
+      'referrer-policy': 'strict-origin-when-cross-origin',
       'set-cookie': 'session=abc; Path=/',
     },
   });
@@ -109,6 +126,10 @@ const workerFetch = async (u, opts) => {
   if (u === 'https://example.com/assets/about-D-Tq3Hqx.js') return new Response('export const About = {};', { status: 200, headers: { 'content-type': 'application/javascript' } });
   if (u === 'https://example.com/assets/nested-D123.js') return new Response('export const helper = 1;', { status: 200, headers: { 'content-type': 'application/javascript' } });
   if (u === 'https://example.com/shared.js') return new Response("export const shared = 1;", { status: 200, headers: { 'content-type': 'application/javascript' } });
+  /* The TanStack Router manifest's route chunks (iteration 5) — absolute
+     /assets/ paths, loaded by the router via dynamic import(). */
+  if (u === 'https://example.com/assets/routes-DsahHUTw.js') return new Response('import{useStore}from"./useStore-DAs5vFz2.js";export const routes = {};', { status: 200, headers: { 'content-type': 'application/javascript' } });
+  if (u === 'https://example.com/assets/accordion-BCeHEaV_.js') return new Response('export const Accordion = {};', { status: 200, headers: { 'content-type': 'application/javascript' } });
   if (u === 'https://example.com/assets/classic.js') return new Response("console.log('classic');", { status: 200, headers: { 'content-type': 'application/x-javascript' } });
   if (u === 'https://example.com/doc.pdf') return new Response('%PDF-1.4', { status: 200, headers: { 'content-type': 'application/pdf' } });
   return new Response('not found', { status: 404, headers: { 'content-type': 'text/html' } });
@@ -158,6 +179,10 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(r.headers.get('x-frame-options') === null, 'x-frame-options is stripped from the HTML response');
   ok(r.headers.get('content-security-policy') === null, 'content-security-policy is stripped from the HTML response');
   ok(r.headers.get('set-cookie') === null, 'set-cookie is stripped from the HTML response');
+  /* ---------- iteration 5: the proxied document sends the full proxy Referer ---------- */
+  ok(r.headers.get('referrer-policy') === 'no-referrer-when-downgrade', 'the proxied HTML sets Referrer-Policy: no-referrer-when-downgrade (the upstream strict-origin-when-cross-origin is stripped — with the opaque-origin iframe it made the browser send only the origin as Referer, so the subresource handler never fired)');
+  ok(body.indexOf('content="no-referrer-when-downgrade"') !== -1, 'a <meta name="referrer"> in the page is forced to the same policy (it would otherwise override the header)');
+  ok(body.indexOf('content="no-referrer"') === -1, 'the old no-referrer meta value is gone');
 
   /* ---------- /api/proxy: script + modulepreload rewriting ---------- */
   ok(body.indexOf('src="/api/proxy?url=https%3A%2F%2Fexample.com%2Fassets%2Findex-B_uKpE9F.js"') !== -1, 'the module entry script src is rewritten to /api/proxy');
@@ -253,6 +278,9 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(r !== null && r.status === 403 && (await r.text()).indexOf('private/loopback') !== -1, 'a proxy Referer pointing at a loopback upstream is refused with 403');
   r = await handleProxySubresource(mkSubReq('/api/x.js', 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=' + encodeURIComponent('http://169.254.169.254/latest/meta-data/'), { 'sec-fetch-dest': 'script' }), {}, mkSubUrl('/api/x.js'));
   ok(r !== null && r.status === 403, 'a proxy Referer pointing at the cloud metadata IP is refused with 403');
+  /* (d2) the SSRF guards apply to absolute-path subresources too */
+  r = await handleProxySubresource(mkSubReq('/assets/x.js', 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=' + encodeURIComponent('http://127.0.0.1/assets/index.js'), { 'sec-fetch-dest': 'script' }), {}, mkSubUrl('/assets/x.js'));
+  ok(r !== null && r.status === 403 && (await r.text()).indexOf('private/loopback') !== -1, 'an absolute-path chunk with a loopback upstream Referer is refused with 403');
   /* the subresource path uses the script rate bucket */
   rateCalls.length = 0;
   await handleProxySubresource(mkSubReq('/api/useStore-DAs5vFz2.js', ENTRY_REF, { 'sec-fetch-dest': 'script' }), {}, mkSubUrl('/api/useStore-DAs5vFz2.js'));
@@ -262,7 +290,7 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   /* Eval the real default fetch handler (the KV-miss branch) with a mocked KV. */
   const fetchSrc = wk.slice(wk.indexOf('export default {')).replace('export default {', 'globalThis.__workerDefault = {');
   eval(fetchSrc);
-  const mockEnv = { ASSETS: { get: async (key) => { if (key === 'js/app.js') return "console.log('app');"; if (key === 'index.html') return '<!doctype html><html><head></head><body>SPA</body></html>'; return null; } } };
+  const mockEnv = { ASSETS: { get: async (key) => { if (key === 'js/app.js') return "console.log('app');"; if (key === 'assets/kv-chunk.js') return "export const kvChunk = 'from-kv';"; if (key === 'index.html') return '<!doctype html><html><head></head><body>SPA</body></html>'; return null; } } };
   const mkFetchReq = (path, referer) => { const h = new Headers(); if (referer) h.set('referer', referer); h.set('sec-fetch-dest', 'script'); return { method: 'GET', headers: h, url: 'https://ciago-os.anuj-7af.workers.dev' + path }; };
   r = await globalThis.__workerDefault.fetch(mkFetchReq('/api/useStore-DAs5vFz2.js', null), mockEnv, {});
   ok(r.status === 404, 'a .js path with no proxy Referer returns 404 (not the SPA fallback)');
@@ -276,6 +304,26 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(r.status === 200 && (await r.text()).indexOf('SPA') !== -1, 'a non-.js path still gets the SPA fallback');
   r = await globalThis.__workerDefault.fetch(mkFetchReq('/js/app.js', null), mockEnv, {});
   ok(r.status === 200 && (await r.text()).indexOf("console.log('app')") !== -1, 'a real KV asset (/js/app.js) still serves from KV');
+
+  /* ---------- iteration 5: absolute-path manifest chunks via the KV-miss branch ---------- */
+  const PAGE_REF = 'https://ciago-os.anuj-7af.workers.dev/api/proxy?url=' + encodeURIComponent('https://example.com/');
+  /* (a) a manifest chunk at an absolute /assets/ path with a full proxy Referer (the page URL, root) returns real JS with ACAO * */
+  r = await globalThis.__workerDefault.fetch(mkFetchReq('/assets/routes-DsahHUTw.js', PAGE_REF), mockEnv, {});
+  ok(r.status === 200 && (r.headers.get('content-type') || '').indexOf('javascript') !== -1, 'a manifest chunk /assets/routes-DsahHUTw.js with a full proxy Referer returns JavaScript');
+  ok(r.headers.get('access-control-allow-origin') === '*', 'the manifest chunk carries Access-Control-Allow-Origin: *');
+  ok((await r.text()).indexOf('routes') !== -1, 'the manifest chunk body is the real chunk, not HTML');
+  r = await globalThis.__workerDefault.fetch(mkFetchReq('/assets/accordion-BCeHEaV_.js', PAGE_REF), mockEnv, {});
+  ok(r.status === 200 && (await r.text()).indexOf('Accordion') !== -1, 'the accordion chunk loads as real JavaScript too');
+  /* (b) the same path with an ORIGIN-ONLY Referer still 404s — that is the
+     Referer the real browser sends under strict-origin-when-cross-origin
+     from an opaque-origin iframe, and it carries no upstream information,
+     so it cannot be resolved. The iteration-5 Referrer-Policy header is
+     what makes the browser send the full proxy Referer instead. */
+  r = await globalThis.__workerDefault.fetch(mkFetchReq('/assets/routes-DsahHUTw.js', OWN), mockEnv, {});
+  ok(r.status === 404, 'the same chunk with an origin-only Referer still 404s (no upstream information in the Referer)');
+  /* (c) a real KV asset under /assets/ still wins over the proxy */
+  r = await globalThis.__workerDefault.fetch(mkFetchReq('/assets/kv-chunk.js', PAGE_REF), mockEnv, {});
+  ok(r.status === 200 && (await r.text()).indexOf('from-kv') !== -1, 'a real KV asset under /assets/ serves from KV even with a proxy Referer');
 
   /* ---------- iteration 4: /api/os/proxy-log error-beacon diagnostics ---------- */
   /* handleProxyLog is eval'd by the same worker slice as handleApiProxy
@@ -322,6 +370,30 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   ok(body.indexOf("window.addEventListener('unhandledrejection'") !== -1, 'the served shim installs an unhandledrejection listener');
   ok(body.indexOf("navigator.sendBeacon('/api/os/proxy-log'") !== -1, 'the served shim beacons to /api/os/proxy-log');
   ok(body.indexOf('resource failed: ') !== -1, 'the served shim reports failed resource elements (tag + src/href)');
+  /* (f) iteration 5: the shim wraps console.error/console.warn functionally —
+     run the REAL shim in a vm with mocked window/document/navigator/console */
+  const shimSrc = wk.slice(wk.indexOf('const PROXY_SHIM = `') + 'const PROXY_SHIM = `'.length, wk.indexOf('`;', wk.indexOf('const PROXY_SHIM = `')));
+  const shimJs = shimSrc.replace(/^<script>/, '').replace(/<\/script>$/, '');
+  const beacons = [];
+  const origErrCalls = [];
+  const origWarnCalls = [];
+  const sandbox = {
+    window: { addEventListener() {} },
+    document: {},
+    navigator: { sendBeacon(url, b) { beacons.push({ url, body: String(b) }); return true; } },
+    console: { error(...a) { origErrCalls.push(a); }, warn(...a) { origWarnCalls.push(a); }, log() {}, info() {}, debug() {} },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(shimJs, sandbox);
+  sandbox.console.error('boom', new Error('kaput'), { x: 1 });
+  ok(beacons.length === 1 && beacons[0].url === '/api/os/proxy-log', 'calling console.error beacons to /api/os/proxy-log');
+  ok(beacons[0].body.indexOf('console.error: boom') !== -1 && beacons[0].body.indexOf('kaput') !== -1, 'the beaconed console.error message carries the args (string + Error message)');
+  ok(origErrCalls.length === 1 && origErrCalls[0][0] === 'boom', 'the original console.error is still called with the same args');
+  sandbox.console.warn('heads up', 42);
+  ok(beacons.length === 2 && beacons[1].body.indexOf('console.warn: heads up 42') !== -1, 'calling console.warn beacons with a console.warn: prefix');
+  ok(origWarnCalls.length === 1, 'the original console.warn is still called');
+  sandbox.console.log('noisy');
+  ok(beacons.length === 2, 'console.log is NOT beaconed');
 
   /* ---------- /api/proxy: non-HTML, non-JS still 415s ---------- */
   r = await handleApiProxy(mkReq('https://example.com/doc.pdf', OWN), {}, mkUrl('https://example.com/doc.pdf'));

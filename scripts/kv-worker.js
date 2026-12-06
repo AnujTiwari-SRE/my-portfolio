@@ -612,7 +612,7 @@ async function handleFeed(req, env, ctx) {
    site's JS init (GitHub's React/Turbo bundles touch all three). This tiny
    inline script runs FIRST in <head> and shadows them with in-memory stores,
    so page JS never throws. No persistence, no data leaves the tab. */
-const PROXY_SHIM = `<script>(function(){try{function ms(){var s={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(s,k)?s[k]:null;},setItem:function(k,v){s[String(k)]=String(v);},removeItem:function(k){delete s[String(k)];},clear:function(){for(var k in s){delete s[k];}},key:function(i){var a=Object.keys(s);return i>=0&&i<a.length?a[i]:null;},get length(){return Object.keys(s).length;}};}var _ls=ms(),_ss=ms();try{Object.defineProperty(window,'localStorage',{value:_ls,configurable:true,writable:true});}catch(e){try{window.localStorage=_ls;}catch(e2){}}try{Object.defineProperty(window,'sessionStorage',{value:_ss,configurable:true,writable:true});}catch(e){try{window.sessionStorage=_ss;}catch(e2){}}var _cj={};try{Object.defineProperty(document,'cookie',{configurable:true,get:function(){var a=[];for(var k in _cj){a.push(k+'='+_cj[k]);}return a.join('; ');},set:function(v){try{var f=String(v).split(';')[0];var i=f.indexOf('=');if(i>0){var n=f.slice(0,i).trim();var val=f.slice(i+1).trim();if(val){_cj[n]=val;}else{delete _cj[n];}}}catch(e){}}});}catch(e){}try{var _blog=function(m){try{if(typeof navigator!=='undefined'&&navigator.sendBeacon){navigator.sendBeacon('/api/os/proxy-log',JSON.stringify({m:String(m).slice(0,500)}));}}catch(e){}};window.addEventListener('error',function(ev){try{var msg='';if(ev.message){msg=ev.message;if(ev.filename){msg+=' @ '+ev.filename;if(ev.lineno){msg+=':'+ev.lineno;if(ev.colno){msg+=':'+ev.colno;}}}}else{var t=ev.target||ev.srcElement;if(t&&t!==window){msg='resource failed: '+(t.tagName||'').toLowerCase()+' '+(t.src||t.href||'');}else{msg='unknown error';}}_blog(msg);}catch(e){}},true);window.addEventListener('unhandledrejection',function(ev){try{var r=ev.reason;_blog('unhandled rejection: '+(r&&r.message?r.message:String(r)));}catch(e){}});}catch(e){}}catch(e){}})();</script>`;
+const PROXY_SHIM = `<script>(function(){try{function ms(){var s={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(s,k)?s[k]:null;},setItem:function(k,v){s[String(k)]=String(v);},removeItem:function(k){delete s[String(k)];},clear:function(){for(var k in s){delete s[k];}},key:function(i){var a=Object.keys(s);return i>=0&&i<a.length?a[i]:null;},get length(){return Object.keys(s).length;}};}var _ls=ms(),_ss=ms();try{Object.defineProperty(window,'localStorage',{value:_ls,configurable:true,writable:true});}catch(e){try{window.localStorage=_ls;}catch(e2){}}try{Object.defineProperty(window,'sessionStorage',{value:_ss,configurable:true,writable:true});}catch(e){try{window.sessionStorage=_ss;}catch(e2){}}var _cj={};try{Object.defineProperty(document,'cookie',{configurable:true,get:function(){var a=[];for(var k in _cj){a.push(k+'='+_cj[k]);}return a.join('; ');},set:function(v){try{var f=String(v).split(';')[0];var i=f.indexOf('=');if(i>0){var n=f.slice(0,i).trim();var val=f.slice(i+1).trim();if(val){_cj[n]=val;}else{delete _cj[n];}}}catch(e){}}});}catch(e){}try{var _blog=function(m){try{if(typeof navigator!=='undefined'&&navigator.sendBeacon){navigator.sendBeacon('/api/os/proxy-log',JSON.stringify({m:String(m).slice(0,500)}));}}catch(e){}};try{var _oce=console.error,_ocw=console.warn;console.error=function(){try{_blog('console.error: '+Array.prototype.slice.call(arguments).map(function(a){return a&&a.message?a.message:String(a);}).join(' '));}catch(e){}try{return _oce.apply(console,arguments);}catch(e){}};console.warn=function(){try{_blog('console.warn: '+Array.prototype.slice.call(arguments).map(function(a){return a&&a.message?a.message:String(a);}).join(' '));}catch(e){}try{return _ocw.apply(console,arguments);}catch(e){}};}catch(e){}window.addEventListener('error',function(ev){try{var msg='';if(ev.message){msg=ev.message;if(ev.filename){msg+=' @ '+ev.filename;if(ev.lineno){msg+=':'+ev.lineno;if(ev.colno){msg+=':'+ev.colno;}}}}else{var t=ev.target||ev.srcElement;if(t&&t!==window){msg='resource failed: '+(t.tagName||'').toLowerCase()+' '+(t.src||t.href||'');}else{msg='unknown error';}}_blog(msg);}catch(e){}},true);window.addEventListener('unhandledrejection',function(ev){try{var r=ev.reason;_blog('unhandled rejection: '+(r&&r.message?r.message:String(r)));}catch(e){}});}catch(e){}}catch(e){}})();</script>`;
 
 /* Repair 45: readable HTML error page for proxy failures. When the proxy cannot
    serve a page, the client auto-proxies and the iframe shows this page — a
@@ -824,13 +824,33 @@ async function handleApiProxy(req, env, url){
   /* Strip the framing/CSP response headers (and any upstream cookies) —
      the page is re-served from our own origin, so it must frame. */
   const outHeaders=new Headers(r.headers);
-  ['x-frame-options','content-security-policy','content-security-policy-report-only','cross-origin-opener-policy','cross-origin-embedder-policy','set-cookie'].forEach(h=>outHeaders.delete(h));
+  ['x-frame-options','content-security-policy','content-security-policy-report-only','cross-origin-opener-policy','cross-origin-embedder-policy','set-cookie','referrer-policy'].forEach(h=>outHeaders.delete(h));
   outHeaders.set('content-type', 'text/html; charset=utf-8');
   outHeaders.set('cache-control', 'no-store');
+  /* Browser button fix, iteration 5: the document's referrer policy
+     decides what Referer the browser sends for subresource fetches. The
+     upstream's strict-origin-when-cross-origin (passed through until now)
+     plus the sandboxed iframe's opaque origin made every fetch
+     cross-origin, so the browser sent only the origin as Referer — and
+     proxyRefererUpstream() (which needs the full /api/proxy?url= Referer)
+     never triggered, so the router's absolute /assets/ chunks 404'd and
+     hydration died silently (verified by curl: origin-only Referer -> 404,
+     full proxy Referer -> 200 application/javascript). Sending the full
+     document URL for https subresource fetches makes the subresource
+     handler resolve any path against the upstream origin. Note: this also
+     means direct third-party subresource loads (fonts, images) now send
+     the full proxy URL as Referer instead of just the origin. */
+  outHeaders.set('referrer-policy', 'no-referrer-when-downgrade');
   const escAttr=(s)=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   const base=escAttr(cur.toString());
   const rw=new HTMLRewriter()
     .on('head', {element(el){ el.prepend('<base href="'+base+'">', {html:true}); el.prepend(PROXY_SHIM, {html:true}); }})
+    .on('meta', {element(el){
+      /* Iteration 5: a <meta name="referrer"> in the page would override
+         the Referrer-Policy header set above — force it to the same policy
+         so the subresource handler keeps receiving the full proxy Referer. */
+      if((el.getAttribute('name')||'').toLowerCase()==='referrer') el.setAttribute('content','no-referrer-when-downgrade');
+    }})
     .on('a', {element(el){
       const href=el.getAttribute('href');
       if(!href||href.startsWith('#')||href.startsWith('javascript:')||href.startsWith('mailto:')||href.startsWith('tel:')) return;
@@ -881,7 +901,20 @@ async function handleApiProxy(req, env, url){
    Only GET. Only when the Referer is our own proxy URL. A request with
    no proxy Referer is not proxied at all (falls through to the SPA
    fallback below, exactly as before). The /api/proxy URL scheme and
-   /api/os/proxy are untouched. */
+   /api/os/proxy are untouched.
+   Iteration 5: the handler already covers ANY path — absolute /assets/...
+   paths resolve against the upstream ORIGIN (resolveProxySubresource), so
+   the TanStack Router manifest's route chunks are proxied too. What was
+   missing was the Referer itself: the proxied document carried the
+   upstream's strict-origin-when-cross-origin policy, and the sandboxed
+   iframe's opaque origin made every fetch cross-origin, so the browser
+   sent only the origin as Referer and this handler never triggered (the
+   chunks 404'd). handleApiProxy now sets Referrer-Policy:
+   no-referrer-when-downgrade on the proxied HTML (and rewrites any
+   <meta name="referrer"> to match), so the browser sends the full proxy
+   URL as Referer and this handler fires. An origin-only Referer cannot
+   be resolved — it carries no upstream information — so it still falls
+   through to the 404 below. */
 function proxyRefererUpstream(req, url){
   const ref=req.headers.get('referer')||'';
   let refUrl; try{ refUrl=new URL(ref); }catch(e){ return null; }

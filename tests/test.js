@@ -4841,9 +4841,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47660996319'), 'CI/CD names the real last deploy run (Browser fix 3)');
+    assert.ok(js.includes('47663518519'), 'CI/CD names the real last deploy run (Browser fix 4)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47660996319'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47663518519'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5234,6 +5234,19 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
     assert.ok(shim.includes('unhandled rejection: '), 'a rejected promise reports its reason');
     assert.ok(shim.includes('String(m).slice(0,500)'), 'the beaconed message is sliced to 500 chars');
   });
+  test('10. iteration 5: the proxied document sends the full proxy Referer (so the any-path subresource handler fires), and console.error/warn are beaconed too', () => {
+    assert.ok(wk.includes("if(p.startsWith('/')) return new URL(p+q, upstream.origin);"), 'an absolute /assets/... path resolves against the upstream ORIGIN (the handler already covers any path — iteration 5 makes the Referer arrive so it fires)');
+    assert.ok(wk.includes("outHeaders.set('referrer-policy', 'no-referrer-when-downgrade');"), 'the proxied HTML sets Referrer-Policy: no-referrer-when-downgrade');
+    assert.ok(wk.includes("'referrer-policy'") && wk.includes("['x-frame-options','content-security-policy','content-security-policy-report-only','cross-origin-opener-policy','cross-origin-embedder-policy','set-cookie','referrer-policy']"), 'the upstream referrer-policy header is stripped before the new one is set (an upstream strict-origin-when-cross-origin + the opaque-origin iframe made the browser send only the origin as Referer, so the handler never triggered and the route chunks 404d)');
+    assert.ok(wk.includes("if((el.getAttribute('name')||'').toLowerCase()==='referrer') el.setAttribute('content','no-referrer-when-downgrade');"), 'a <meta name="referrer"> in the page is forced to the same policy (it would otherwise override the header)');
+    const shim = wk.slice(wk.indexOf('const PROXY_SHIM'), wk.indexOf('`;', wk.indexOf('const PROXY_SHIM')));
+    assert.ok(shim.includes('var _oce=console.error,_ocw=console.warn;'), 'the shim saves the original console.error/console.warn');
+    assert.ok(shim.includes('console.error=function(){'), 'the shim wraps console.error');
+    assert.ok(shim.includes('console.warn=function(){'), 'the shim wraps console.warn');
+    assert.ok(shim.includes("'console.error: '") && shim.includes("'console.warn: '"), 'the beaconed console messages are labelled by level');
+    assert.ok(shim.includes('_oce.apply(console,arguments)') && shim.includes('_ocw.apply(console,arguments)'), 'the originals are still called (the page keeps its console output)');
+    assert.ok(!shim.includes('console.log=function') && !shim.includes('console.info=function') && !shim.includes('console.debug=function'), 'console.log/info/debug are NOT wrapped (too noisy)');
+  });
 });
 
 describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener back + new Music icon', () => {
@@ -5273,10 +5286,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Browser fix 3', () => {
-    assert.ok(js.includes('47660996319'), 'Feeds + CI/CD name the Browser fix 3 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 3 is live'), 'the Feeds card names Browser fix 3');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 3</b>'), 'the Project Hub CI/CD tab names Browser fix 3');
+  test('4. the deploy labels name Browser fix 4', () => {
+    assert.ok(js.includes('47663518519'), 'Feeds + CI/CD name the Browser fix 4 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 4 is live'), 'the Feeds card names Browser fix 4');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 4</b>'), 'the Project Hub CI/CD tab names Browser fix 4');
   });
 });
 
@@ -5346,9 +5359,9 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Browser fix 3', () => {
-    assert.ok(js.includes('47660996319'), 'Feeds + CI/CD name the Browser fix 3 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 3 is live'), 'the Feeds card names Browser fix 3');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 3</b>'), 'the Project Hub CI/CD tab names Browser fix 3');
+  test('7. the deploy labels name Browser fix 4', () => {
+    assert.ok(js.includes('47663518519'), 'Feeds + CI/CD name the Browser fix 4 deploy run');
+    assert.ok(js.includes('Latest deploy — Browser fix 4 is live'), 'the Feeds card names Browser fix 4');
+    assert.ok(js.includes('Last known deploy: <b>Browser fix 4</b>'), 'the Project Hub CI/CD tab names Browser fix 4');
   });
 });
