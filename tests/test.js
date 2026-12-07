@@ -5755,13 +5755,20 @@ describe('muse.ai replication repair — Settings, side chats, activity, feed im
     assert.ok(chatJs.includes("if(!ent.title) ent.title=ent.desc||ent.summary||'Activity';"), 'muLogActivity always sets a title');
   });
 
-  test('4. the activity popup is two columns: steps + subagent on the left, the current step detail on the right', () => {
+  test('4. the activity popup matches the Muse reference: badge + title head, timeline steps, Summary or live step detail', () => {
+    assert.ok(chatJs.includes('mu-act-head'), 'the popup has its own head with the badge, title and close button');
+    assert.ok(chatJs.includes("'In progress':'Complete'"), 'the head shows the In progress / Complete badge above the title');
+    assert.ok(chatJs.includes('id="mu-act-x"'), 'the popup head has its own close button');
     assert.ok(chatJs.includes('mu-act-cols'), 'the popup uses a two-column layout');
-    assert.ok(chatJs.includes('Current step'), 'the right column shows the current step');
-    assert.ok(chatJs.includes('Path / arguments') && chatJs.includes('a.work.command'), 'the right column shows the tool path/arguments and the real command');
-    assert.ok(chatJs.includes('a.work.output'), 'the right column shows the real result/output');
-    assert.ok(chatCss.includes('.mu-act-cols{display:grid;grid-template-columns:1fr 1.15fr;'), 'the two columns are a grid');
+    assert.ok(chatJs.includes('mu-step-final'), 'the final Completed step is highlighted');
+    assert.ok(chatJs.includes('Current step') && chatJs.includes('mu-act-cur-t'), 'the working right column shows the current step title');
+    assert.ok(chatJs.includes('a.work.command') && chatJs.includes('a.work.output'), 'the working right column shows the real command and its real output');
+    assert.ok(chatJs.includes('<h4 class="mu-act-sec">Result</h4>'), 'the working right column labels the output Result');
+    assert.ok(chatJs.includes('mu-act-sum'), 'the completed right column shows the Summary');
+    assert.ok(chatCss.includes('.mu-act-steps::before'), 'the steps sit on a vertical timeline line');
+    assert.ok(chatCss.includes('.mu-act-cols{display:grid;grid-template-columns:0.8fr 1.2fr;'), 'the two columns are a grid with the narrower steps column');
     assert.ok(chatCss.includes('.mu-modal-card.mu-act-card{width:min(780px,94%)}'), 'the activity card is narrower than the full modal');
+    assert.ok(chatCss.includes('.mu-modal.mu-act-mode .mu-modal-head{display:none}'), 'the generic modal head is hidden while the activity popup shows its own head');
   });
 
   test('5. Feed posts show the real post image, with the GitHub source icon as fallback', () => {
@@ -5798,11 +5805,14 @@ describe('muse.ai replication repair — Settings, side chats, activity, feed im
     assert.ok(chatCss.includes('.mu-pill{position:absolute;top:64px;left:50%;transform:translateX(-50%);'), 'the pill stays top centre');
   });
 
-  test('10. activity icons differ by state: working sparkles, done checkmark', () => {
+  test('10. activity icons are the exact Muse marks: outlined circle, checkmark when done, sparkles when working', () => {
+    assert.ok(chatCss.includes('.mu-act-check{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.28);color:#d6d6d2;'), 'done rows show a checkmark in a subtle outlined circle');
+    assert.ok(chatCss.includes('.mu-act-working{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.28);color:#d6d6d2;'), 'working rows show the sparkles in the same outlined circle');
+    assert.ok(!chatCss.includes('.mu-act-check{width:20px'), 'no green filled-circle checkmark remains');
     assert.ok(chatJs.includes("working:'"), 'a working sparkles icon exists');
     assert.ok(chatJs.includes('mu-act-working') && chatJs.includes("muRailIcon('working')"), 'working rows show the sparkles icon');
     assert.ok(chatJs.includes('mu-act-check'), 'done rows keep the checkmark');
-    assert.ok(chatCss.includes('.mu-act-working{'), 'the working icon has its own style');
+    assert.ok(chatCss.includes('.mu-step-ico{width:28px;height:28px;border-radius:50%;background:#1a1a1a;border:1px solid rgba(255,255,255,.28);'), 'the popup steps use the same outlined circle');
   });
 
   test('11. the header status tracks the live activity: Thinking... briefly, then the live step, then Connected', () => {
@@ -5846,5 +5856,44 @@ describe('muse.ai replication repair — Settings, side chats, activity, feed im
     assert.ok(rf.includes('const prev = await kvJson(env, "os:feed:v1", null);'), 'the fallback reads the previous cached feed');
     assert.ok(rf.includes("if (prev && Array.isArray(prev.commits) && prev.commits.length) list = prev.commits;"), 'a non-empty cached feed is kept when the refresh yields nothing');
     assert.ok(rf.includes('const feed = { t: Date.now(), commits: list, health: health.services };'), 'the feed is built from the kept list');
+  });
+
+  test('16. the file picker fits inside the chat window: its height is capped to the space above the composer', () => {
+    assert.ok(chatJs.includes('pop.style.maxHeight=Math.max(200,Math.min(440,avail))'), 'the picker height is capped between 200px and 440px');
+    assert.ok(chatJs.includes('wrap.getBoundingClientRect().top-shell.getBoundingClientRect().top-22'), 'the cap is measured from the space above the composer inside the chat window');
+    assert.ok(chatCss.includes('.mu-fp-grid{flex:1;overflow-y:auto;'), 'the file grid scrolls inside the popover');
+    assert.ok(chatCss.includes('.mu-attach-pop{position:absolute;left:0;right:0;bottom:calc(100% + 10px);'), 'the picker is still anchored above the composer');
+  });
+
+  test('17. Settings is one fixed size on every tab, with the content scrolling inside', () => {
+    assert.ok(chatJs.includes("muModalMode('set')"), 'Settings opens in set mode');
+    assert.ok(chatJs.includes("c.classList.toggle('mu-settings-card', mode==='set')"), 'the mode switch toggles the fixed-size settings card');
+    assert.ok(chatCss.includes('.mu-modal-card.mu-settings-card{width:min(680px,94%);height:min(560px,86%);max-height:86%;overflow:hidden;display:flex;flex-direction:column}'), 'the Settings popup has one fixed width and height');
+    assert.ok(chatCss.includes('.mu-modal-card.mu-settings-card .mu-set-content{overflow-y:auto;min-height:0}'), 'the settings content scrolls inside the fixed popup');
+    assert.ok(chatCss.includes('.mu-modal-card.mu-settings-card .mu-set-nav{overflow-y:auto;min-height:0;align-self:stretch}'), 'the settings nav scrolls inside the fixed popup');
+    assert.ok(!chatJs.includes("['messaging'") && !chatJs.includes('Messaging channels'), 'still no Messaging channels');
+    assert.ok(!chatJs.includes('Log out'), 'still no Log out anywhere in the chat');
+  });
+
+  test('18. rail pages are a centred column like the Muse app', () => {
+    assert.ok(chatCss.includes('.mu-page>*{max-width:720px;margin-left:auto;margin-right:auto}'), 'page content sits in a centred 720px column');
+    assert.ok(chatCss.includes('#mu-lib-list{max-width:1040px}'), 'the Library two-pane layout gets the wider column');
+    assert.ok(chatCss.includes('.mu-idea-ico{width:38px;height:38px;border-radius:50%;'), 'idea rows use a circular icon');
+    assert.ok(chatCss.includes('.mu-modal-card.mu-search-card{width:min(600px,94%)}'), 'the search overlay is a narrower top panel');
+  });
+
+  test('19. the Library is a sidebar + main Spaces page', () => {
+    assert.ok(chatJs.includes('mu-lib-side') && chatJs.includes('mu-lib-main'), 'the Library has a sidebar and a main pane');
+    assert.ok(chatJs.includes('data-mu-lib-nav="spaces"') && chatJs.includes('data-mu-lib-nav="docs"') && chatJs.includes('data-mu-lib-nav="images"') && chatJs.includes('data-mu-lib-nav="videos"') && chatJs.includes('data-mu-lib-nav="podcasts"') && chatJs.includes('data-mu-lib-nav="system"'), 'the sidebar lists Spaces, Documents, Images, Videos, Podcasts and System files');
+    assert.ok(chatJs.includes('id="mu-lib-select"') && chatJs.includes('id="mu-lib-new-space"'), 'the Spaces head has Select and + Create a space');
+    assert.ok(chatJs.includes('No spaces yet.'), 'an empty Spaces list is still the honest empty state');
+    assert.ok(chatJs.includes('No podcasts — nothing saved here yet.'), 'an empty Podcasts list is honest');
+  });
+
+  test('20. the modal mode switch covers search, activity and Settings', () => {
+    assert.ok(chatJs.includes("m.classList.toggle('mu-top', mode==='top')"), 'search mode puts the modal at the top');
+    assert.ok(chatJs.includes("m.classList.toggle('mu-act-mode', mode==='act')"), 'activity mode hides the generic modal head');
+    assert.ok(chatJs.includes("c.classList.toggle('mu-act-card', mode==='act')"), 'activity mode narrows the card');
+    assert.ok(chatJs.includes("c.classList.toggle('mu-search-card', mode==='top')"), 'search mode narrows the card');
   });
 });

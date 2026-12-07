@@ -219,5 +219,74 @@ const pillTxt = () => els['#mu-pill-txt'].textContent;
   sandbox.muOpenSettings = realSettings;
   sandbox.muOpenShortcuts = realShortcuts;
 
+  /* ============ (7) the activity popup matches the Muse reference ============ */
+  const recCls = () => { const s = {}; return { _s: s, add(c) { s[c] = true; }, remove(c) { delete s[c]; }, toggle(c, v) { if (v === undefined) v = !s[c]; if (v) s[c] = true; else delete s[c]; } }; };
+  els['#mu-modal'] = { ...makeEl(), hidden: false, classList: recCls() };
+  els['.mu-modal-card'] = { ...makeEl(), classList: recCls() };
+  els['#mu-modal-body'] = { ...makeEl(), querySelector: () => null, querySelectorAll: () => [] };
+  els['#mu-modal-title'] = makeEl();
+  const doneAct = { id: 'a1', title: 'Asked: hi', desc: 'Chat · Nemotron 3 Ultra', t: Date.now() - 60000, status: 'done',
+    steps: [{ label: 'Started', state: 'done' }, { label: 'Sent the question', state: 'done' }, { label: 'Waiting for the answer', state: 'done' }, { label: 'Received the answer', state: 'done' }, { label: 'Completed', state: 'done' }],
+    subagent: { name: 'Nemotron 3 Ultra', steps: [{ label: 'Started', state: 'done' }, { label: 'Answered', state: 'done' }] },
+    work: { command: 'POST /api/os/chat', output: 'Hello, Anuj.' }, summary: 'hi → Hello, Anuj.' };
+  MU.activity = [doneAct];
+  sandbox.muActivityDetail('a1');
+  let detHtml = els['#mu-modal-body'].innerHTML;
+  ok(detHtml.includes('mu-act-head') && detHtml.includes('Complete') && detHtml.includes('Asked: hi'), 'done popup: head shows the Complete badge and the title');
+  ok(detHtml.includes('id="mu-act-x"'), 'done popup: the head has its own close button');
+  ok(detHtml.includes('mu-act-cols') && detHtml.includes('mu-act-steps'), 'done popup: two columns with the steps list');
+  ok(detHtml.includes('mu-step-final') && detHtml.includes('Completed'), 'done popup: the final Completed step is highlighted');
+  ok(detHtml.includes('Subagent — Nemotron 3 Ultra'), 'done popup: the SUBAGENT section names the subagent');
+  ok(detHtml.includes('Summary') && detHtml.includes('hi → Hello, Anuj.'), 'done popup: the right column is the Summary');
+  ok(!detHtml.includes('Current step'), 'done popup: no live-step section once complete');
+  ok(els['#mu-modal'].classList._s['mu-act-mode'] === true, 'the activity popup hides the generic modal head (mu-act-mode)');
+  const workAct = { id: 'a2', title: 'Replicate muse.ai UI', desc: '', t: Date.now(), status: 'working',
+    steps: [{ label: 'Started', state: 'done' }, { label: 'Launched subagent', state: 'done' }, { label: 'Working...', state: 'working' }, { label: 'Completed', state: 'pending' }],
+    subagent: { name: 'Nemotron 3 Ultra', steps: [{ label: 'Started', state: 'done' }, { label: 'Generating the answer', state: 'working' }] },
+    work: { command: 'POST /api/os/chat', output: 'Waiting for the answer…' }, summary: '' };
+  MU.activity = [doneAct, workAct];
+  sandbox.muActivityDetail('a2');
+  detHtml = els['#mu-modal-body'].innerHTML;
+  ok(detHtml.includes('In progress') && detHtml.includes('Replicate muse.ai UI'), 'working popup: head shows the In progress badge and the title');
+  ok(detHtml.includes('Current step') && detHtml.includes('Working...'), 'working popup: the right column shows the current step');
+  ok(detHtml.includes('POST /api/os/chat') && detHtml.includes('Result'), 'working popup: the right column shows the real command and its Result');
+  ok(detHtml.includes('Waiting for the answer…'), 'working popup: the right column shows the real output');
+
+  /* ============ (8) the modal mode switch ============ */
+  sandbox.muModalMode('set');
+  ok(els['.mu-modal-card'].classList._s['mu-settings-card'] === true, 'set mode: the card gets the fixed-size settings class');
+  ok(!els['.mu-modal-card'].classList._s['mu-act-card'] && !els['#mu-modal'].classList._s['mu-act-mode'], 'set mode: no activity classes');
+  sandbox.muModalMode('top');
+  ok(els['.mu-modal-card'].classList._s['mu-search-card'] === true, 'top mode: the card gets the narrow search class');
+  ok(!els['.mu-modal-card'].classList._s['mu-settings-card'], 'top mode: the settings class is gone');
+  sandbox.muModalMode('');
+  ok(!els['.mu-modal-card'].classList._s['mu-search-card'] && !els['.mu-modal-card'].classList._s['mu-settings-card'], 'empty mode: all variant classes are off');
+
+  /* ============ (9) the right-panel rows use the Muse icons by state ============ */
+  els['#mu-tabpane'] = { ...makeEl(), querySelector: () => null, querySelectorAll: () => [] };
+  MU.rightTab = 'activity';
+  MU.activity = [workAct, doneAct];
+  sandbox.muRenderTabPane();
+  const paneHtml = els['#mu-tabpane'].innerHTML;
+  ok(paneHtml.includes('mu-act-working') && paneHtml.includes('Replicate muse.ai UI'), 'the working row shows the sparkles icon');
+  ok(paneHtml.includes('mu-act-check') && paneHtml.includes('Asked: hi'), 'the done row shows the checkmark icon');
+  ok(paneHtml.indexOf('mu-act-working') < paneHtml.indexOf('Asked: hi'), 'the sparkles icon sits on the working row, not the done one');
+
+  /* ============ (10) the Library is a sidebar + main Spaces page ============ */
+  const libPane = { ...makeEl(), querySelector: () => null, querySelectorAll: () => [] };
+  const libTitle = makeEl(), libTools = makeEl(), libQ = { ...makeEl(), addEventListener() {} }, libSel = makeEl(), libNew = makeEl();
+  const libBox = { ...makeEl(), querySelector: (sel) => ({ '#mu-lib-pane': libPane, '#mu-lib-title': libTitle, '#mu-lib-tools': libTools, '#mu-lib-q': libQ, '#mu-lib-select': libSel, '#mu-lib-new-space': libNew }[sel] || null), querySelectorAll: () => [] };
+  els['#mu-lib-list'] = libBox;
+  MU.spaces = ['Space 1'];
+  sandbox.muRenderLibrary();
+  const libHtml = libBox.innerHTML;
+  ok(libHtml.includes('mu-lib-side') && libHtml.includes('mu-lib-main'), 'the Library renders a sidebar and a main pane');
+  ok(libHtml.includes('data-mu-lib-nav="spaces"') && libHtml.includes('data-mu-lib-nav="system"'), 'the sidebar lists Spaces through System files');
+  ok(libHtml.includes('id="mu-lib-select"') && libHtml.includes('id="mu-lib-new-space"'), 'the Spaces head has Select and + Create a space');
+  ok(libPane.innerHTML.includes('Space 1'), 'the Spaces pane lists the real saved space');
+  MU.spaces = [];
+  sandbox.muRenderLibrary();
+  ok(libPane.innerHTML.includes('No spaces yet.'), 'with no spaces the pane shows the honest empty state');
+
   console.log('\nAll ' + pass + ' muse.ai repair runtime checks passed.');
 })();
