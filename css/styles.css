@@ -2111,6 +2111,47 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
   .mu-shell .mu-modal-card{padding:12px}
   .mu-shell .mu-kbd-row kbd{min-width:70px}
 }
+/* ---- Phase 5 — phone/tablet chat layouts, tablet terminal, phone launcher ----
+   Chat phone (shell <700px): single column — main on top, the rail re-laid as a
+   bottom nav bar; sidebar and right panel stay overlays. Chat tablet
+   (tablet/fold viewport, shell >=760px): rail + sidebar + main + right panel,
+   like the tablet reference. No blur, no animation loop. */
+/* Phone chat: single column + bottom nav. Scoped by body[data-vp], NOT by a
+   container query: a container query cannot restyle its own container, so
+   the shell's flip to a column has to be a plain rule. Applies on
+   phone/cover viewports, where the chat is a full sheet. */
+body[data-vp="phone"] .mu-shell,body[data-vp="cover"] .mu-shell{flex-direction:column}
+body[data-vp="phone"] .mu-shell .mu-main,body[data-vp="cover"] .mu-shell .mu-main{order:1;flex:1;min-height:0}
+body[data-vp="phone"] .mu-shell .mu-rail,body[data-vp="cover"] .mu-shell .mu-rail{order:10;width:100%;min-width:0;height:calc(56px + env(safe-area-inset-bottom,0px));flex:none;flex-direction:row;align-items:center;justify-content:space-evenly;padding:0 6px env(safe-area-inset-bottom,0px);border-right:0;border-top:1px solid rgba(255,255,255,.08)}
+body[data-vp="phone"] .mu-shell .mu-rail-main,body[data-vp="cover"] .mu-shell .mu-rail-main{margin:0;flex-direction:row;align-items:center;gap:2px}
+body[data-vp="phone"] .mu-shell .mu-rail-bottom,body[data-vp="cover"] .mu-shell .mu-rail-bottom{flex-direction:row;align-items:center;gap:2px}
+body[data-vp="phone"] .mu-shell .mu-rail-sp,body[data-vp="cover"] .mu-shell .mu-rail-sp{display:none}
+body[data-vp="phone"] .mu-shell .mu-rail button,body[data-vp="cover"] .mu-shell .mu-rail button{width:40px;height:40px}
+body[data-vp="phone"] .mu-shell .mu-rail button svg,body[data-vp="cover"] .mu-shell .mu-rail button svg{width:20px;height:20px}
+body[data-vp="phone"] .mu-shell .mu-side,body[data-vp="cover"] .mu-shell .mu-side{left:0}
+body[data-vp="phone"] .mu-shell .mu-top,body[data-vp="cover"] .mu-shell .mu-top{min-height:52px;padding:8px 10px}
+body[data-vp="phone"] .mu-shell .mu-composer-wrap,body[data-vp="cover"] .mu-shell .mu-composer-wrap{padding:0 12px 12px}
+body[data-vp="phone"] .mu-shell .mu-hello,body[data-vp="cover"] .mu-shell .mu-hello{padding:0 12px 4vh}
+/* Tablet chat: three panes — rail + sidebar + main + right panel. The shell is
+   wide enough here (>=760px) for all three; the right panel is visible by
+   default on tablet/fold (muRightVisible mirrors this in JS). */
+@container (min-width:760px){
+  body[data-vp="tablet"] .mu-shell .mu-side,
+  body[data-vp="fold"] .mu-shell .mu-side{position:static;left:auto;transform:none;transition:none;width:240px;z-index:4}
+  body[data-vp="tablet"] .mu-shell .mu-right,
+  body[data-vp="fold"] .mu-shell .mu-right{display:flex;position:static;width:260px;z-index:4}
+  body[data-vp="tablet"] .mu-shell.mu-right-hidden .mu-right,
+  body[data-vp="fold"] .mu-shell.mu-right-hidden .mu-right{display:none}
+}
+/* Phase 5 — Start launcher stacks on phone: A-Z full width, Pinned/Recent below. */
+body[data-vp="phone"] .ag-launch,body[data-vp="cover"] .ag-launch{flex-direction:column;gap:8px}
+body[data-vp="phone"] .ag-az,body[data-vp="cover"] .ag-az{width:100%}
+body[data-vp="phone"] .ag-az-list,body[data-vp="cover"] .ag-az-list{max-height:36vh;min-height:120px}
+/* Phase 5 — pinned tiles use equal columns (minmax(0,1fr) lets tracks shrink
+   below content size; repeat(4,1fr) let one long label widen its column).
+   #app-grid #ag-pinned (2,0,0) beats the #app-grid .ag-grid rule (1,1,0). */
+#app-grid #ag-pinned{grid-template-columns:repeat(4,minmax(0,1fr))}
+
 /* ---- One-shot flash + reduced motion (lag rule) ---- */
 .mu-flash{animation:mu-flash .9s ease}
 @keyframes mu-flash{from{background:rgba(34,211,238,.18)}to{background:transparent}}

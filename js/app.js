@@ -6318,6 +6318,9 @@ function openTerminal(){
   const existed=!!windows['terminal'];
   const win=openWindow('terminal','Terminal', '<div id="term"><div id="term-tabs"></div><div id="term-out"></div><div id="term-line"><div id="term-prompt1"></div><div id="term-line2"><span id="term-prompt2"></span><span class="term-input-wrap"><span id="term-hl"></span><input id="term-input" autocomplete="off" spellcheck="false" aria-label="Terminal input"></span></div></div></div>', 720, 460);
   win.classList.add('term-window');
+  /* Phase 5: the terminal opens full-screen on tablet/fold, like on phone.
+     Only on first open — if the user unmaximised it, reopening keeps their size. */
+  if(!existed && ['tablet','fold'].includes(viewportProfile())) win.classList.add('max');
   const bar=win.querySelector('.win-title');
   if(!bar.dataset.termHdr){
     bar.dataset.termHdr='1';
@@ -6791,8 +6794,13 @@ function muShellHTML(){
   +'</div>';
 }
 function openChat(){
+  const isNew=!windows['copilot'];
   const w=openWindow('copilot','Chat', muShellHTML());
   if(!w) return;
+  /* Phase 5: on tablet/fold the chat opens full-screen, like the tablet
+     reference (rail + sidebar + main + right panel). Only on first open —
+     if the user unmaximised it, reopening keeps their size. */
+  if(isNew && ['tablet','fold'].includes(viewportProfile())) w.classList.add('max');
   const body=w.querySelector('.win-body'); if(body){ body.style.padding='0'; body.style.overflow='hidden'; body.style.position='relative'; }
   if(!w._muWired){ w._muWired=true; muWire(w); }
   muRefresh();
@@ -6864,9 +6872,18 @@ function muSyncBackdrop(){ const s=muShell(); if(!s) return; const w=s.clientWid
 /* The avatar pill shows when the right panel is closed: at phone/tablet
    widths the panel is hidden by default, and on desktop the toggle hides it.
    It sits top-centre of the chat window, below the Dynamic Island. */
+/* Phase 5: on tablet/fold viewports the right panel is visible by default
+   when the shell is wide enough for three panes (>=760px) — the tablet
+   reference shows rail + sidebar + main + right panel. */
+function muTabletPane(){
+  const s=muShell(); if(!s) return false;
+  const vp=document.body.dataset.vp;
+  return (vp==='tablet'||vp==='fold') && (s.clientWidth||0)>=760;
+}
 function muRightVisible(){
   const s=muShell(); if(!s) return true;
   if(s.classList.contains('mu-right-hidden')) return false;
+  if(muTabletPane()) return true;
   return (s.clientWidth||0)>1100 || s.classList.contains('mu-right-open');
 }
 function muSyncPill(){
@@ -6877,7 +6894,15 @@ function muSyncPill(){
 function muToggleRight(){
   const s=muShell(); if(!s) return;
   const w=s.clientWidth||0;
-  if(w<=1100){ s.classList.toggle('mu-right-open'); }
+  if(w<=1100){
+    if(muTabletPane()){
+      /* Tablet: the panel is visible by default; the toggle hides/shows it. */
+      if(muRightVisible()){ s.classList.add('mu-right-hidden'); s.classList.remove('mu-right-open'); }
+      else { s.classList.remove('mu-right-hidden'); s.classList.remove('mu-right-open'); }
+    } else {
+      s.classList.toggle('mu-right-open');
+    }
+  }
   else { s.classList.toggle('mu-right-hidden'); s.classList.remove('mu-right-open'); }
   muSyncBackdrop(); muSyncPill();
 }
@@ -6912,6 +6937,7 @@ function muRenderThread(){
   else { slot.appendChild(wrap); if(foot) foot.hidden=true; }
   c.messages.forEach(m=>muAddMsgEl(m.role, m.content));
   msgs.scrollTop=msgs.scrollHeight;
+  muSyncTitle();
 }
 function muNewChat(){
   /* The new blank chat joins MU.chats immediately, so a Side chats entry
@@ -6990,6 +7016,18 @@ function muRenderSidebar(){
   list.querySelectorAll('[data-mu-del]').forEach(el=>{ el.onclick=e=>muDeleteChat(el.dataset.muDel, e); });
   w.querySelectorAll('.mu-mainchat').forEach(b=>b.classList.toggle('on', MU.view==='chat'));
 }
+/* Phase 5: on the phone chat (narrow shell) the header shows the current
+   conversation title (like the phone reference), not just "Chat". Desktop
+   keeps the view name. The title is our own chat title (first question). */
+function muSyncTitle(){
+  const w=muWin(); if(!w) return;
+  const tt=w.querySelector('.mu-top-title'); if(!tt) return;
+  const titles={chat:'Chat', feed:'Feed', ideas:'Ideas', goals:'Goals', library:'Library'};
+  const name=MU.view||'chat';
+  const s=muShell();
+  if(name==='chat' && MU.current && (MU.current.messages||[]).length>0 && MU.current.title && s && (s.clientWidth||0)<=699) tt.textContent=MU.current.title;
+  else tt.textContent=titles[name]||'Chat';
+}
 function muShowView(name){
   const w=muWin(); if(!w) return;
   MU.view=name;
@@ -6998,8 +7036,7 @@ function muShowView(name){
   w.querySelectorAll('[data-mu-rail]').forEach(b=>b.classList.toggle('on', b.dataset.muRail===name));
   const s=muShell(); if(s) s.classList.remove('mu-side-open');
   muSyncBackdrop();
-  const titles={chat:'Chat', feed:'Feed', ideas:'Ideas', goals:'Goals', library:'Library'};
-  const tt=w.querySelector('.mu-top-title'); if(tt) tt.textContent=titles[name]||'Chat';
+  muSyncTitle();
   if(name==='chat'){ const inp=w.querySelector('#mu-input'); if(inp) inp.focus(); }
   if(name==='feed') muRenderFeed();
   if(name==='ideas') muRenderIdeas();

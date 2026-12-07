@@ -6011,3 +6011,45 @@ describe('Fix batch 3 — activity popup 3-part separation + hidden Settings scr
     assert.ok(css.includes('.mu-modal-card.mu-settings-card{width:min(760px,94%);height:min(560px,86%);'), 'the Settings popup keeps its fixed 760x560 size');
   });
 });
+
+describe('Phase 5 — chat phone/tablet layouts, tablet terminal, phone launcher (user, 2026-12-07)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+
+  test('1. phone chat (phone/cover viewport): single column, rail re-laid as a bottom nav bar, composer above it', () => {
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell,body[data-vp="cover"] .mu-shell{flex-direction:column}'), 'the shell stacks vertically on phone/cover — scoped by body[data-vp], because a container query cannot restyle its own container');
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-main,body[data-vp="cover"] .mu-shell .mu-main{order:1;flex:1;min-height:0}'), 'the main pane sits on top and takes the space');
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-rail,body[data-vp="cover"] .mu-shell .mu-rail{order:10;width:100%;min-width:0;height:calc(56px + env(safe-area-inset-bottom,0px));flex:none;flex-direction:row;align-items:center;justify-content:space-evenly;padding:0 6px env(safe-area-inset-bottom,0px);border-right:0;border-top:1px solid rgba(255,255,255,.08)}'), 'the rail becomes a horizontal bottom bar with a top border, safe-area aware');
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-rail-sp,body[data-vp="cover"] .mu-shell .mu-rail-sp{display:none}'), 'the rail spacer is gone on phone — all 8 buttons share the bar');
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-rail button,body[data-vp="cover"] .mu-shell .mu-rail button{width:40px;height:40px}'), 'the bottom-nav buttons are 40px touch targets');
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-side,body[data-vp="cover"] .mu-shell .mu-side{left:0}'), 'the sidebar overlay starts at the left edge on phone (no left rail to clear)');
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-composer-wrap,body[data-vp="cover"] .mu-shell .mu-composer-wrap{padding:0 12px 12px}'), 'the composer sits full-width just above the bottom nav');
+  });
+
+  test('2. tablet chat (tablet/fold viewport, shell >=760px): rail + sidebar + main + right panel', () => {
+    assert.ok(css.includes('@container (min-width:760px){'), 'a tablet-chat container query exists at shell >=760px');
+    assert.ok(css.includes('body[data-vp="tablet"] .mu-shell .mu-side,'), 'the tablet sidebar rule is scoped to tablet/fold viewports');
+    assert.ok(css.includes('{position:static;left:auto;transform:none;transition:none;width:240px;z-index:4}'), 'the sidebar is in-flow on tablet, not an overlay');
+    assert.ok(css.includes('body[data-vp="tablet"] .mu-shell .mu-right,'), 'the tablet right-panel rule is scoped to tablet/fold viewports');
+    assert.ok(css.includes('{display:flex;position:static;width:260px;z-index:4}'), 'the right panel is in-flow on tablet, not hidden');
+    assert.ok(css.includes('body[data-vp="tablet"] .mu-shell.mu-right-hidden .mu-right,'), 'hiding the panel on tablet still works (the hidden rule beats the visible rule)');
+    assert.ok(js.includes('function muTabletPane(){'), 'muTabletPane() exists');
+    assert.ok(js.includes("(vp==='tablet'||vp==='fold') && (s.clientWidth||0)>=760"), 'the tablet pane rule is tablet/fold viewport + shell >=760px');
+    assert.ok(js.includes('if(muTabletPane()) return true;'), 'muRightVisible() shows the panel by default on tablet');
+    assert.ok(js.includes('if(muTabletPane()){'), 'muToggleRight() has a tablet branch');
+    assert.ok(js.includes("if(isNew && ['tablet','fold'].includes(viewportProfile())) w.classList.add('max');"), 'openChat() opens full-screen on tablet/fold (first open only)');
+  });
+
+  test('3. the phone header shows the current conversation title, desktop keeps the view name', () => {
+    assert.ok(js.includes('function muSyncTitle(){'), 'muSyncTitle() exists');
+    assert.ok(js.includes("if(name==='chat' && MU.current && (MU.current.messages||[]).length>0 && MU.current.title && s && (s.clientWidth||0)<=699) tt.textContent=MU.current.title;"), 'a narrow shell shows our own chat title; a wide shell keeps "Chat"');
+    assert.ok(js.includes('muSyncTitle();'), 'the title syncs on view switches and thread renders');
+  });
+
+  test('4. the terminal opens full-screen on tablet/fold, and the launcher stacks on phone', () => {
+    assert.ok(js.includes("if(!existed && ['tablet','fold'].includes(viewportProfile())) win.classList.add('max');"), 'openTerminal() opens full-screen on tablet/fold (first open only)');
+    assert.ok(css.includes('body[data-vp="phone"] .ag-launch,body[data-vp="cover"] .ag-launch{flex-direction:column;gap:8px}'), 'the launcher stacks on phone/cover — A-Z on top, Pinned/Recent below');
+    assert.ok(css.includes('body[data-vp="phone"] .ag-az,body[data-vp="cover"] .ag-az{width:100%}'), 'the A-Z list takes the full launcher width on phone');
+    assert.ok(css.includes('#app-grid #ag-pinned{grid-template-columns:repeat(4,minmax(0,1fr))}'), 'the pinned tiles use equal columns that can shrink below content size');
+  });
+});
