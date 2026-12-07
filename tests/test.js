@@ -39,6 +39,7 @@ function loadSchedCalc() {
 }
 
 const DATA_JSONS = [
+  'data/ciago-os.json',
   'data/company.json',
   'data/education.json',
   'data/experience.json',
@@ -5611,7 +5612,8 @@ describe('Build 3 — NVIDIA Chat (POST /api/os/chat)', () => {
     assert.ok(wk.includes('chat is not configured yet'), 'a missing secret is an honest 503, not a silent fallback');
   });
   test('the system context is built from data/*.json in KV', () => {
-    assert.ok(wk.includes('CHAT_FILES = ["profile", "company", "projects", "experience", "education", "skills", "opensource", "socials", "system"]'), 'all nine data files are context');
+    assert.ok(wk.includes('CHAT_FILES = ["profile", "company", "projects", "experience", "education", "skills", "opensource", "socials", "system", "ciago-os"]'), 'all ten data files are context');
+    assert.ok(wk.includes('CIAGO-OS section describes Ciago OS itself'), 'the system prompt tells the model the guide covers the OS');
     assert.ok(wk.includes('kvGet(env, "data/" + f + ".json")'), 'context is read from KV, so editing data/*.json + redeploy updates it');
     assert.ok(wk.includes('never invent facts'), 'the system prompt forbids inventing');
   });
@@ -5661,8 +5663,8 @@ describe('muse.ai UI replication — orange logo, rail pages, right panel, live 
 
   test('the right panel has Activity, Approvals and Identity tabs with the real data', () => {
     assert.ok(shellHtml.includes('data-mu-tab="activity"') && shellHtml.includes('data-mu-tab="approvals"') && shellHtml.includes('data-mu-tab="identity"'), 'the three tabs exist with list / shield / fingerprint icons');
-    assert.ok(chatJs.includes('CHAT_SCHED') && chatJs.includes('scheduled tasks'), 'the Activity tab lists the real scheduled tasks');
-    assert.ok(chatJs.includes('CHAT_APPROVALS_SEED') && chatJs.includes("icon:'globe'") && chatJs.includes("a.icon==='globe'"), 'the Approvals tab seeds the real approvals with the globe icon');
+    assert.ok(!chatJs.includes('CHAT_SCHED') && !chatJs.includes('mu-sched-h') && !chatJs.includes('See all scheduled tasks'), 'no scheduled tasks are shown anywhere in the chat UI');
+    assert.ok(!chatJs.includes('CHAT_APPROVALS_SEED') && chatJs.includes('No approval history.'), 'the Approvals tab shows an honest empty state, not the old history');
     assert.ok(chatJs.includes('11.15.26') && chatJs.includes('12.07.26'), 'the Identity SOUL/MEMORY cards carry the real dates');
     assert.ok(chatJs.includes('mu-id-card soul') && chatJs.includes('mu-id-card memory'), 'the Identity tab has the SOUL and MEMORY cards');
     assert.ok(shellHtml.includes('id="mu-pill"') && shellHtml.includes('id="mu-pill-txt">Connected</span>'), 'the avatar pill carries Anuj + Connected for when the panel is closed');
@@ -5707,11 +5709,11 @@ describe('muse.ai UI replication — orange logo, rail pages, right panel, live 
   });
 
   test('every page shows the user\'s real data — no invented posts, ideas, goals or connections', () => {
-    assert.ok(chatJs.includes('CHAT_IDEAS') && chatJs.includes('CHAT_GOALS') && chatJs.includes('CHAT_SCHED') && chatJs.includes('CHAT_APPROVALS_SEED'), 'ideas, goals, scheduled tasks and approvals all come from real seeds');
+    assert.ok(chatJs.includes('CHAT_IDEAS') && chatJs.includes('CHAT_GOALS'), 'ideas and goals come from real seeds');
     assert.ok(chatJs.includes("fetch('/api/os/feed'"), 'the Feed page fetches the real GitHub feed');
     assert.ok(chatJs.includes('No spaces yet'), 'an empty Library is an honest empty state, not invented spaces');
     assert.ok(chatJs.includes('No devices found.'), 'an empty Devices list is an honest empty state');
-    assert.ok(chatJs.includes('No activity yet') && chatJs.includes('No approvals yet.'), 'empty Activity/Approvals are honest empty states');
+    assert.ok(chatJs.includes('No activity yet') && chatJs.includes('No approval history.'), 'empty Activity/Approvals are honest empty states');
   });
 
   test('the chat UI writes nothing to KV: chats persist to localStorage only, exactly two fetches', () => {
@@ -5868,7 +5870,7 @@ describe('muse.ai replication repair — Settings, side chats, activity, feed im
   test('17. Settings is one fixed size on every tab, with the content scrolling inside', () => {
     assert.ok(chatJs.includes("muModalMode('set')"), 'Settings opens in set mode');
     assert.ok(chatJs.includes("c.classList.toggle('mu-settings-card', mode==='set')"), 'the mode switch toggles the fixed-size settings card');
-    assert.ok(chatCss.includes('.mu-modal-card.mu-settings-card{width:min(680px,94%);height:min(560px,86%);max-height:86%;overflow:hidden;display:flex;flex-direction:column}'), 'the Settings popup has one fixed width and height');
+    assert.ok(chatCss.includes('.mu-modal-card.mu-settings-card{width:min(760px,94%);height:min(560px,86%);max-height:86%;overflow:hidden;display:flex;flex-direction:column}'), 'the Settings popup has one fixed width and height');
     assert.ok(chatCss.includes('.mu-modal-card.mu-settings-card .mu-set-content{overflow-y:auto;min-height:0}'), 'the settings content scrolls inside the fixed popup');
     assert.ok(chatCss.includes('.mu-modal-card.mu-settings-card .mu-set-nav{overflow-y:auto;min-height:0;align-self:stretch}'), 'the settings nav scrolls inside the fixed popup');
     assert.ok(!chatJs.includes("['messaging'") && !chatJs.includes('Messaging channels'), 'still no Messaging channels');
@@ -5895,5 +5897,80 @@ describe('muse.ai replication repair — Settings, side chats, activity, feed im
     assert.ok(chatJs.includes("m.classList.toggle('mu-act-mode', mode==='act')"), 'activity mode hides the generic modal head');
     assert.ok(chatJs.includes("c.classList.toggle('mu-act-card', mode==='act')"), 'activity mode narrows the card');
     assert.ok(chatJs.includes("c.classList.toggle('mu-search-card', mode==='top')"), 'search mode narrows the card');
+  });
+});
+
+describe('Fix batch 2 — Settings width, dock full-screen gate, no scheduled tasks / approval history, crisp replies, Ciago OS guide, new resume + Bitbucket (user, 2026-12-07)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const wk = read('scripts/kv-worker.js');
+
+  test('1. the Settings popup is wider (760px), still one fixed size; the chat window is untouched', () => {
+    assert.ok(css.includes('.mu-modal-card.mu-settings-card{width:min(760px,94%);height:min(560px,86%);max-height:86%;overflow:hidden;display:flex;flex-direction:column}'), 'the Settings popup is 760px wide and still one fixed size');
+    assert.ok(!css.includes('.mu-modal-card.mu-settings-card{width:min(680px,94%)'), 'the old 680px width is gone');
+  });
+
+  test('2. the side dock never opens while a window is maximised', () => {
+    assert.ok(js.includes('function anyWinMax(){'), 'anyWinMax checks every window for the max class');
+    assert.ok(js.includes("if(open && anyWinMax()) return;"), 'dockSetOpen refuses to open while a window is full screen');
+    assert.ok(js.includes("if(hit && typeof anyWinMax==='function' && anyWinMax() && sd.classList.contains('open')) dockSetOpen(false);"), 'a window going full screen closes the dock');
+    assert.ok(js.includes("w.classList.contains('max')"), 'the check is the maximised class');
+  });
+
+  test('4. the centred avatar pill stands out from the thread', () => {
+    assert.ok(css.includes('.mu-pill{position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:8px;background:#2b2b2e;border:1px solid rgba(255,255,255,.38);'), 'the pill has a solid background and a strong border');
+    assert.ok(css.includes('box-shadow:0 8px 24px rgba(0,0,0,.65)'), 'the pill has a shadow');
+    assert.ok(css.includes('.mu-shell .mu-pill{top:56px;'), 'the pill is still top centre below the Dynamic Island on small widths');
+  });
+
+  test('6. AI reply text is crisp: sans-serif like the rest of the UI', () => {
+    assert.ok(css.includes('.mu-bot{display:flex;gap:12px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:16px;line-height:1.65;max-width:100%}'), 'the reply uses the system sans stack at the same size');
+    assert.ok(!css.includes(".mu-bot{display:flex;gap:12px;font-family:Georgia"), 'the serif reply face is gone');
+  });
+
+  test('7. the Ciago OS guide is in the chat context and in the deploy set', () => {
+    const os = readJson('data/ciago-os.json');
+    assert.strictEqual(os.apps.length, 20, 'the guide covers all 20 apps');
+    const hub = os.apps.find(a => a.id === 'projecthub');
+    assert.ok(hub && hub.what.includes('Developer Interaction Center'), 'Project Hub is described from the real code');
+    assert.ok(JSON.stringify(os).length < 12000, 'the guide fits in the 12000-char context slice (got ' + JSON.stringify(os).length + ')');
+    assert.ok(wk.includes('CIAGO-OS section describes Ciago OS itself'), 'the system prompt tells the model the guide covers the OS');
+    const { execSync } = require('child_process');
+    const out = execSync(
+      'python3 -c "import sys; sys.path.insert(0, \'scripts\'); ' +
+      'from make_kv_bulk import collect; ' +
+      'print(\'OK\' if \'data/ciago-os.json\' in collect() else \'MISSING\')"',
+      { cwd: ROOT }).toString().trim();
+    assert.ok(out === 'OK', 'data/ciago-os.json must be collected for deploy, got: ' + out);
+  });
+
+  test('8. the new Linux/SRE resume is in place and the data matches it', () => {
+    const pdf = fs.readFileSync(path.join(ROOT, 'public', 'Anuj_Resume.pdf'));
+    assert.strictEqual(pdf.length, 136118, 'public/Anuj_Resume.pdf is the new Linux resume (got ' + pdf.length + ' bytes)');
+    assert.strictEqual(pdf.slice(0, 4).toString(), '%PDF', 'it is a real PDF');
+    const prof = readJson('data/profile.json');
+    assert.strictEqual(prof.title, 'Software Engineer — Linux, SQL, Bash, SRE and Backend Systems', 'the title matches the new resume');
+    assert.ok(prof.summary.includes('Linux, SQL and Bash for SRE'), 'the summary matches the new resume');
+    const exp = readJson('data/experience.json');
+    assert.strictEqual(exp[0].role, 'Founder', 'the Founder entry is kept first');
+    assert.ok(exp.find(e => e.role.includes('Graduate Apprentice')) && exp.find(e => e.role.includes('Graduate Apprentice')).company === 'Reliance Jio', 'the Jio role matches the new resume');
+    assert.strictEqual(exp.find(e => e.company.includes('Synapsesphere')).points.length, 7, 'Synapsesphere has all 7 new-resume bullets');
+    const sk = readJson('data/skills.json');
+    assert.ok(sk['Linux'] && sk['Linux'].includes('system profiling'), 'skills use the new resume Linux category');
+    assert.ok(sk['SQL and Databases'] && sk['SQL and Databases'].includes('PostgreSQL'), 'skills use the new resume SQL category');
+    assert.ok(!sk['DevOps and Cloud'] && !sk['Leadership and Growth'], 'the old skill categories are gone');
+    const projs = readJson('data/projects.json');
+    assert.strictEqual(projs.length, 10, 'the portfolio still has 10 projects');
+  });
+
+  test('8b. the chat knows all three accounts: GitHub, GitLab and Bitbucket', () => {
+    const soc = readJson('data/socials.json');
+    const gh = soc.find(x => x.label === 'GitHub');
+    const gl = soc.find(x => x.label === 'GitLab');
+    const bb = soc.find(x => x.label === 'Bitbucket');
+    assert.ok(gh && gh.url === 'https://github.com/AnujTiwari-Student', 'GitHub is in the accounts data');
+    assert.ok(gl && gl.url === 'https://gitlab.com/AnujTiwari-Student', 'GitLab is in the accounts data');
+    assert.ok(bb && bb.url === 'https://bitbucket.org/anujtiwari-sre' && bb.handle === 'anujtiwari-sre', 'Bitbucket is in the accounts data with the workspace URL');
+    assert.ok(bb.repos && bb.repos.includes('wexra') && bb.repos.includes('campus-meet'), 'the Bitbucket workspace repos are listed');
   });
 });

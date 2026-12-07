@@ -118,7 +118,7 @@ const go = dbQuery("SELECT slug, stack FROM projects WHERE stack LIKE '%Go%'");
 ok(go.ok === true, 'the real query parses: SELECT slug, stack FROM projects WHERE stack LIKE \'%Go%\'');
 ok(go.rows.map(x => x.slug).join(',') === 'local-ci,covestack-cloud,wexra', 'the Go query returns exactly the Go-stack projects: ' + go.rows.map(x => x.slug).join(','));
 const sk = dbQuery('SELECT * FROM skills');
-ok(sk.ok === true && sk.rows.length === 48, 'the skills table has 48 real rows (4 pages at 15/page)');
+ok(sk.ok === true && sk.rows.length === 57, 'the skills table has 57 real rows (4 pages at 15/page) — 57 since the new Linux/SRE resume (2026-12-07)');
 ok(dbQuery('SELECT * FROM orders').ok === false, 'there is no orders table to query');
 const hi = dbHighlightSQL("SELECT slug FROM projects WHERE stack LIKE '%Go%'");
 ok(hi.indexOf('<span class="syn-kw">SELECT</span>') !== -1, 'SELECT is highlighted as a keyword (.syn-kw)');

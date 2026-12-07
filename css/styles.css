@@ -1682,7 +1682,7 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .mu-thread{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
 .mu-msg{max-width:88%;white-space:pre-wrap;word-break:break-word;line-height:1.6}
 .mu-user{align-self:flex-end;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);padding:10px 16px;border-radius:16px;font-size:14.5px}
-.mu-bot{display:flex;gap:12px;font-family:Georgia,'Iowan Old Style','Palatino Linotype',serif;font-size:16px;line-height:1.65;max-width:100%}
+.mu-bot{display:flex;gap:12px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:16px;line-height:1.65;max-width:100%}
 .mu-bot-logo{flex:none;margin-top:4px;width:26px;height:26px}
 .mu-bot-logo img{width:26px;height:26px;border-radius:7px;display:block}
 .mu-composer-wrap{width:100%;max-width:760px;margin:0 auto;padding:0 20px 18px;position:relative}
@@ -1906,7 +1906,7 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .mu-work-out{background:#111;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow-y:auto;margin:6px 0}
 .mu-act-sum{font-size:13.5px;line-height:1.6;color:#e6e6e3;white-space:pre-wrap;word-break:break-word}
 /* Avatar pill — top centre of the chat window, below the Dynamic Island */
-.mu-pill{position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:8px;background:rgba(20,20,20,.92);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:5px 14px 5px 5px;font-size:13px;color:#ececea;cursor:pointer}
+.mu-pill{position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:8px;background:#2b2b2e;border:1px solid rgba(255,255,255,.38);border-radius:999px;padding:5px 14px 5px 5px;font-size:13px;color:#ececea;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.65),0 0 0 1px rgba(0,0,0,.35)}
 .mu-pill:hover{border-color:rgba(255,255,255,.35)}
 .mu-pill[hidden]{display:none}
 .mu-pill-av{width:28px;height:28px;border-radius:50%;overflow:hidden;flex:none}
@@ -1951,7 +1951,7 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .mu-modal.mu-top{place-items:start center;padding-top:7vh}
 .mu-modal-card.mu-act-card{width:min(780px,94%)}
 /* Settings: ONE fixed size on every tab (the content scrolls inside). */
-.mu-modal-card.mu-settings-card{width:min(680px,94%);height:min(560px,86%);max-height:86%;overflow:hidden;display:flex;flex-direction:column}
+.mu-modal-card.mu-settings-card{width:min(760px,94%);height:min(560px,86%);max-height:86%;overflow:hidden;display:flex;flex-direction:column}
 .mu-modal-card.mu-settings-card .mu-modal-body{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 .mu-modal-card.mu-settings-card .mu-set-layout{flex:1;min-height:0}
 .mu-modal-card.mu-settings-card .mu-set-content{overflow-y:auto;min-height:0}

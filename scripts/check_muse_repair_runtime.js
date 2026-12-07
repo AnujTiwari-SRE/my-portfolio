@@ -288,5 +288,39 @@ const pillTxt = () => els['#mu-pill-txt'].textContent;
   sandbox.muRenderLibrary();
   ok(libPane.innerHTML.includes('No spaces yet.'), 'with no spaces the pane shows the honest empty state');
 
+  /* ============ (11) Fix batch 2: no scheduled tasks, no approval history ============ */
+  MU.rightTab = 'activity';
+  MU.activity = [{ id: 'mu-1', title: 'Asked: hi', desc: 'Chat', status: 'done', t: Date.now(), steps: [{ label: 'Started', state: 'done' }, { label: 'Completed', state: 'done' }] }];
+  sandbox.muRenderTabPane();
+  const actHtml = els['#mu-tabpane'].innerHTML;
+  ok(actHtml.includes('Asked: hi'), 'the Activity tab still lists the real Today entries');
+  ok(!actHtml.includes('scheduled tasks') && !actHtml.includes('mu-sched') && !actHtml.includes('See all scheduled tasks'), 'the Activity tab shows no scheduled tasks');
+  MU.rightTab = 'approvals';
+  sandbox.muRenderTabPane();
+  const apprHtml = els['#mu-tabpane'].innerHTML;
+  ok(apprHtml.includes('No approval history.'), 'the Approvals tab shows the honest empty state');
+  ok(!apprHtml.includes('mu-appr') && !apprHtml.includes('MCP tool name'), 'no approval history entries are rendered');
+  ok(Array.isArray(MU.approvals) && MU.approvals.length === 0, 'MU.approvals starts empty — no history is seeded');
+  ok(!js.includes('CHAT_SCHED') && !js.includes('CHAT_APPROVALS_SEED'), 'both seeds are gone from page JS');
+
+  /* ============ (12) Fix batch 2: the chat context covers Ciago OS + all three accounts ============ */
+  const wkChat = fs.readFileSync(path.join(ROOT, 'scripts', 'kv-worker.js'), 'utf8');
+  const chatSlice = wkChat.slice(wkChat.indexOf('const CHAT_FILES'), wkChat.indexOf('async function handleChat'));
+  assert.ok(chatSlice.includes('async function buildChatContext'), 'chat context slice found');
+  const chatSandbox = {
+    console, Date,
+    kvGet: async (env, key) => { try { return fs.readFileSync(path.join(ROOT, key), 'utf8'); } catch (e) { return null; } },
+  };
+  vm.createContext(chatSandbox);
+  vm.runInContext(chatSlice, chatSandbox);
+  const ctx = await chatSandbox.buildChatContext({});
+  ok(ctx.includes('CIAGO-OS:'), 'the context includes the Ciago OS guide section');
+  ok(ctx.includes('Project Hub') && ctx.includes('Developer Interaction Center'), 'the guide describes Project Hub from the real code');
+  ok(ctx.includes('Linux, SQL, Bash, SRE'), 'the context carries the new resume title');
+  ok(ctx.includes('Bitbucket') && ctx.includes('https://bitbucket.org/anujtiwari-sre'), 'the context mentions the Bitbucket workspace');
+  ok(ctx.includes('GitLab') && ctx.includes('https://gitlab.com/AnujTiwari-Student'), 'the context mentions the GitLab account');
+  ok(ctx.includes('GitHub') && ctx.includes('https://github.com/AnujTiwari-Student'), 'the context mentions the GitHub account');
+  ok(ctx.includes('CIAGO-OS section describes Ciago OS itself'), 'the system prompt tells the model the guide covers the OS');
+
   console.log('\nAll ' + pass + ' muse.ai repair runtime checks passed.');
 })();

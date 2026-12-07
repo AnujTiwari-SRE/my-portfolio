@@ -741,6 +741,10 @@ function renderSideDock(){
     const edgeEl=document.getElementById('sd-edge'),
           edgeHit=document.getElementById('sd-edge-hit');
     let edgeDockOpen=false, edgeOverlap=false;
+    /* Fix batch 2: a maximised / full-screen window must never let the side
+       dock open — the dock's hover strip (::after) sits on the left edge even
+       when the bump is hidden, so hiding the bump is not enough. */
+    function anyWinMax(){ for(const id in windows){ const w=windows[id]; if(w && w.style.display!=='none' && !w.classList.contains('closing') && w.classList.contains('max')) return true; } return false; }
     function edgeHide(v){ if(edgeEl) edgeEl.style.opacity=v?'0':'1'; if(edgeHit){ edgeHit.style.pointerEvents=v?'none':''; edgeHit.setAttribute('aria-expanded', v?'true':'false'); } }
     /* Repair 52: draw the static curved bump. Same cubic-bezier geometry as
        Repair 34 (edgeDraw at rest depth): the bump spans the viewport centre ±H where
@@ -771,11 +775,15 @@ function renderSideDock(){
         if(r.left<bx1 && r.right>0 && r.top<by1 && r.bottom>by0){ hit=true; break; }
       }
       if(hit!==edgeOverlap){ edgeOverlap=hit; edgeSync(); }
+    /* Fix batch 2: a window going full screen closes the dock. The typeof guard
+       is for the R47/R48 harnesses, which eval this function standalone. */
+    if(hit && typeof anyWinMax==='function' && anyWinMax() && sd.classList.contains('open')) dockSetOpen(false);
     }
     function edgeSync(){ edgeHide(edgeDockOpen || edgeOverlap); }
     window._edgeOverlapSync=edgeOverlapSync;
     const dockBusy=()=>dockPinned || document.activeElement===document.getElementById('sd-search') || (iconMenuEl() && iconMenuEl().classList.contains('open')) || !!document.querySelector('.dicon-rename');
     const dockSetOpen=open=>{
+      if(open && anyWinMax()) return; /* Fix batch 2: the dock never opens while a window is full screen */
       const was=sd.classList.contains('open');
       sd.classList.toggle('open', open);
       edgeDockOpen=open; edgeSync(); /* Repair 34+41+52: the bump hides when the dock is open OR an app overlaps it */
@@ -6623,20 +6631,10 @@ const CHAT_IDEAS=[
   {g:'Financial management', t:'Show me your internet bill. I\u2019ll find a better plan and help you get your provider to lower it.', s:'I\u2019ll check every plan and promo at your address. You see the best offer before anything changes.'},
   {g:'Financial management', t:'Set a savings goal. I\u2019ll flag up what to cut when you go off track.', s:'Name a goal and I\u2019ll track your spending against it, then tell you exactly what to cut to catch up.'},
   {g:'Financial management', t:'Tell me your postcode. I\u2019ll check if you can switch electricity plans and find you the best deal.', s:'I\u2019ll compare real plans on your usage, fine print included. Can\u2019t switch? I\u2019ll find other ways to save.'}];
-/* The user's real scheduled tasks, as shown in their Muse right panel
-   (2026-12-07) — all Paused. Only the three named there are listed. */
-const CHAT_SCHED=[
-  {t:'Verify final LinkedIn post live at 10:15 IST', s:'Paused'},
-  {t:'LinkedIn image reminder - 1:30 PM', s:'Paused'},
-  {t:'LinkedIn image reminder - 8:45 PM', s:'Paused'}];
-/* The user's real approval history from the deploy work on 2026-12-07
-   morning (times are IST, as shown in their Approvals history screenshot).
-   Rendered with relative times, so they stay correct. */
-const CHAT_APPROVALS_SEED=[
-  {t:Date.UTC(2026,11,7,3,59), icon:'globe', title:'Run Cloudflare API code in Cloudflare', desc:'Bala wants to list keys in a Cloudflare KV namespace that start with "plog:". This is for the scheduled task "Chat UI Deploy After Kv Reset".', status:'Denied', tool:'execute', code:'cloudflare.request({method:"GET", path:"/accounts/" + accountId + "/storage/kv/namespaces/" + ns + "/keys?prefix=plog:"})'},
-  {t:Date.UTC(2026,11,7,3,57), icon:'globe', title:'Run Cloudflare API code in Cloudflare', desc:'Bala wants to check today\u2019s Cloudflare KV usage to confirm the limit is being managed.', status:'Allowed', tool:'execute', code:'cloudflare.request({method:"POST", path:"/graphql", body:{query:"kvOperationsAdaptiveGroups"}})'},
-  {t:Date.UTC(2026,11,7,3,50), icon:'globe', title:'Run Cloudflare API code in Cloudflare', desc:'Bala wants to reorganise the search, products, and artifacts scrollbars into the sidebar so clicking an item opens its content in a new chat page, and update the KV cache handling to prevent it from being exhausted.', status:'Allowed', tool:'execute', code:'Push the sidebar-pages build to GitHub; the GitHub Actions workflow uploads to KV and deploys the worker.'},
-  {t:Date.UTC(2026,11,7,3,46), icon:'globe', title:'Run Cloudflare API code in Cloudflare', desc:'Bala wants to list keys in Cloudflare KV storage that start with "plog:". This is for the scheduled task "Chat Ui Deploy After Kv Reset".', status:'Allowed', tool:'execute', code:'cloudflare.request({method:"GET", path:"/accounts/" + accountId + "/storage/kv/namespaces/" + ns + "/keys?prefix=plog:"})'}];
+/* Fix batch 2: scheduled tasks and approval history are NOT shown in the
+   chat UI (the user asked for neither, in the right panel or anywhere).
+   The scheduled tasks themselves are untouched — only their display here
+   was removed. */
 const CHAT_CHIPS=['What projects use Rust?','Show Anuj\u2019s experience','What skills does Anuj have?','How do I hire Anuj?'];
 let MU={ chats:[], current:null, view:'chat', rightTab:'activity', status:'ready', sendTimes:[], activity:[], approvals:[], feed:null, feedLoaded:false, feedLikes:[], goalsDone:[], goalsNew:[], spaces:[], attach:null, activityDetailId:null, name:'Anuj' };
 function muLoadChats(){ try{ const a=JSON.parse(localStorage.getItem('ciago_chats')||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
@@ -6651,7 +6649,6 @@ function muLoadActivity(){ try{ const a=JSON.parse(localStorage.getItem('ciago_c
   return {id:x.id||('act-legacy-'+(x.t||Date.now())+'-'+i), t:x.t||Date.now(), title:String(title).slice(0,120), desc:x.desc||'', status:x.status||'done', steps:Array.isArray(x.steps)&&x.steps.length?x.steps:[{label:'Started', state:'done'},{label:'Completed', state:'done'}], subagent:x.subagent||null, work:x.work||null, summary:x.summary||title};
 }).filter(Boolean); }catch(e){ return []; } }
 function muSaveActivity(){ try{ localStorage.setItem('ciago_chat_activity', JSON.stringify((MU.activity||[]).slice(0,20))); }catch(e){} }
-function muLoadApprovals(){ try{ const a=JSON.parse(localStorage.getItem('ciago_chat_approvals')||'null'); return Array.isArray(a)?a:null; }catch(e){ return null; } }
 function muSaveApprovals(){ try{ localStorage.setItem('ciago_chat_approvals', JSON.stringify((MU.approvals||[]).slice(0,30))); }catch(e){} }
 function muLoadStr(key, def){ try{ const v=localStorage.getItem(key); return v==null?def:v; }catch(e){ return def; } }
 function muLoadJson(key, def){ try{ const a=JSON.parse(localStorage.getItem(key)||'null'); return Array.isArray(a)?a:def; }catch(e){ return def; } }
@@ -6818,7 +6815,7 @@ function muDocKeys(e){
 }
 function muWire(w){
   MU.chats=muLoadChats(); MU.activity=muLoadActivity();
-  MU.approvals=muLoadApprovals()||CHAT_APPROVALS_SEED.slice(); muSaveApprovals();
+  MU.approvals=[]; muSaveApprovals(); /* Fix batch 2: no approval history is kept or shown */
   MU.feedLikes=muLoadJson('ciago_feed_likes', []);
   MU.goalsDone=muLoadJson('ciago_goals_done', []);
   MU.goalsNew=muLoadJson('ciago_goals_new', []);
@@ -7203,9 +7200,7 @@ function muRenderTabPane(){
   const pane=w.querySelector('#mu-tabpane'); if(!pane) return;
   if(MU.rightTab==='activity'){
     const items=(MU.activity||[]);
-    let html='<div class="mu-sched-h">'+CHAT_SCHED.length+' scheduled tasks</div>'
-      +CHAT_SCHED.map(t=>'<div class="mu-sched"><span class="mu-sched-ico">\u23f0</span><div><b>'+esc(t.t)+'</b><small>'+esc(t.s)+'</small></div></div>').join('')
-      +'<button class="mu-link" id="mu-sched-all">See all scheduled tasks</button>';
+    let html='';
     html+='<div class="mu-today-h">Today</div>';
     const shown=items.filter(a=>a&&a.title);
     html+=shown.length?shown.map(a=>{
@@ -7213,19 +7208,11 @@ function muRenderTabPane(){
       return '<button class="mu-act" data-mu-act="'+esc(a.id)+'">'+ico+'<span class="mu-act-txt"><b>'+esc(a.title)+'</b><small>'+esc(a.desc||'')+(a.desc?' \u00b7 ':'')+esc(muRelTime(a.t))+'</small></span></button>';
     }).join(''):'<p class="mu-empty">No activity yet \u2014 send a message and it will show up here.</p>';
     pane.innerHTML=html;
-    const sa=pane.querySelector('#mu-sched-all'); if(sa) sa.onclick=()=>toast('Scheduled tasks live in the Muse app \u2014 the three paused ones are listed above.');
     pane.querySelectorAll('[data-mu-act]').forEach(b=>b.onclick=()=>muActivityDetail(b.dataset.muAct));
     return;
   }
   if(MU.rightTab==='approvals'){
-    const list=MU.approvals||[];
-    pane.innerHTML='<div class="mu-today-h">Approvals history</div>'+(list.length?list.map((a,i)=>{
-      return '<div class="mu-appr" data-mu-appr="'+i+'"><span class="mu-appr-ico">'+muRailIcon(a.icon==='globe'?'globe':'cloud')+'</span><div class="mu-appr-body"><b>'+esc(a.title)+'</b><small>'+esc(a.desc)+'</small><small class="mu-appr-st">'+esc(a.status)+' \u00b7 '+esc(muRelTime(a.t))+'</small><div class="mu-appr-det" hidden><p><span>MCP tool name</span><b>'+esc(a.tool||'execute')+'</b></p><p class="mu-appr-code">'+esc(a.code||'')+'</p></div></div><span class="mu-appr-chev">\u203a</span></div>';
-    }).join(''):'<p class="mu-empty">No approvals yet.</p>');
-    pane.querySelectorAll('[data-mu-appr]').forEach(el=>el.onclick=()=>{
-      const d=el.querySelector('.mu-appr-det'); if(d) d.hidden=!d.hidden;
-      el.classList.toggle('open');
-    });
+    pane.innerHTML='<div class="mu-today-h">Approvals</div><p class="mu-empty">No approval history.</p>';
     return;
   }
   /* Identity */
@@ -7565,7 +7552,7 @@ function muSettingsWire(s, body){
       toast('Chat data exported.');
     };
     const cl=body.querySelector('#mu-set-clear');
-    if(cl) cl.onclick=()=>{ if(cl.dataset.arm){ MU.chats=[]; MU.activity=[]; MU.approvals=CHAT_APPROVALS_SEED.slice(); muSaveChats(); muSaveApprovals(); try{ localStorage.removeItem('ciago_chat_activity'); }catch(e){} MU.current={id:'mu-'+Date.now(), title:'New chat', messages:[], created:Date.now(), updated:Date.now()}; muRenderSidebar(''); muRenderThread(); muRenderTabPane(); muOpenSettings('data'); toast('Chat history cleared.'); } else { cl.dataset.arm='1'; cl.textContent='Click again to confirm'; } };
+    if(cl) cl.onclick=()=>{ if(cl.dataset.arm){ MU.chats=[]; MU.activity=[]; MU.approvals=[]; muSaveChats(); muSaveApprovals(); try{ localStorage.removeItem('ciago_chat_activity'); }catch(e){} MU.current={id:'mu-'+Date.now(), title:'New chat', messages:[], created:Date.now(), updated:Date.now()}; muRenderSidebar(''); muRenderThread(); muRenderTabPane(); muOpenSettings('data'); toast('Chat history cleared.'); } else { cl.dataset.arm='1'; cl.textContent='Click again to confirm'; } };
   }
   if(s==='voice'){
     const lv=body.querySelector('#mu-live-av'); if(lv) lv.onclick=()=>{
