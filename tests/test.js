@@ -430,7 +430,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes('data-a="close"') && js.indexOf('data-a="close"') < js.indexOf('data-a="min"'), 'traffic-light order is close, min, max (left to right)');
     assert.ok(!js.includes("icon('winMin')") && !js.includes("icon('winMax')") && !js.includes("icon('winClose')"), 'traffic lights are plain coloured circles, not Adwaita SVG icons');
     assert.ok(js.includes("if(e.target.closest('button'))return;"), 'drag-to-move must ignore clicks on window buttons');
-    assert.ok(css.includes('@media (max-width:768px){.window{left:0!important;top:0!important;width:100%!important;height:100%!important'), 'screens under 768px maximise windows');
+    assert.ok(css.includes('@media (max-width:768px){.window{left:0!important;top:132px!important;width:100%!important;height:calc(100dvh - 132px - 60px)!important'), 'screens under 768px maximise windows below the island + one toast slot (Responsiveness fix 1, 2026-12-07)');
   });
 
   test('Control Center volume slider drives Music Player gain + tray icon', () => {
@@ -1233,8 +1233,10 @@ describe('v23: wallpapers, vertical centring, Copilot alignment, Conky polish, T
   test('windows are centred on the full viewport vertically', () => {
     const js = read('js/app.js');
     // Aero: no top bar. #windows spans the viewport minus the 60px taskbar,
-    // so el.style.top centres the window in [0, innerHeight-60].
-    assert.ok(js.includes("el.style.top=Math.round(Math.max(0,(availH-H)/2))+'px';"), 'window top centres in the band above the taskbar');
+    // so el.style.top centres the window in [0, innerHeight-60] — but never
+    // above the island + one toast slot (136px, Responsiveness fix 1,
+    // 2026-12-07: a tall centred window used to start under the toasts).
+    assert.ok(js.includes("el.style.top=Math.max(136,Math.round(Math.max(0,(availH-H)/2)))+'px';"), 'window top centres in the band above the taskbar, clamped to >=136px below the island + toast slot');
     assert.ok(!js.includes('(innerHeight-36-91-H)/2'), 'the old top-bar + dock-zone formula is gone');
     assert.ok(!js.includes('(36+(innerHeight-90)-H)/2'), 'the v24 viewport-relative formula is gone: it rendered 36px too low');
     assert.ok(!js.includes("Math.max(0,(innerHeight-H)/2))+'px'"), 'full-viewport centring is gone: it left the window sitting on the dock');
@@ -1375,10 +1377,10 @@ describe('Step 1: viewport profiles — responsive layout engine (2026-11-29)', 
   test('windows open as sheets on small profiles and never overflow horizontally', () => {
     const css = read('css/styles.css');
     assert.ok(css.includes('html,body{height:100vh;height:100dvh}'), '100dvh respected');
-    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:0!important;'), 'cover sheet: top 0 (no top bar)');
-    assert.ok(css.includes('height:calc(100dvh - 60px)!important'), 'cover sheet: bottom 60px (taskbar only)');
-    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:0!important;'), 'phone sheet: top 0 (no top bar)');
-    assert.ok(css.includes('height:calc(100dvh - 66px)!important'), 'phone sheet: bottom 66px');
+    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:148px!important;'), 'cover sheet: top 148px (island + one toast slot; the longest toast wraps to 3 lines, ~79px, at <=359px — Responsiveness fix 1, cover correction 2026-12-07)');
+    assert.ok(css.includes('height:calc(100dvh - 148px - 60px)!important'), 'cover sheet: bottom 60px (taskbar only), top 148px reserved');
+    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:132px!important;'), 'phone sheet: top 132px (below the island + one toast slot)');
+    assert.ok(css.includes('height:calc(100dvh - 132px - 66px)!important'), 'phone sheet: bottom 66px, top 132px reserved');
     assert.ok(css.includes('env(safe-area-inset-left)') && css.includes('env(safe-area-inset-bottom, 0px)'), 'safe-area insets respected (the bottom inset is folded into the taskbar height, Repair 11b)');
     assert.ok(css.includes('#taskbar-apps{scrollbar-width:none}'), 'taskbar app row scrollbar hidden on touch scroll');
   });
@@ -1757,8 +1759,9 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
     const js = read('js/app.js');
     assert.ok(js.includes("document.body.classList.toggle('kb-open', !!vv && vv.height < window.innerHeight - 100)"), 'applyViewportProfile detects the keyboard via visualViewport');
     assert.ok(css.includes('body.kb-open #taskbar{display:none}'), 'the taskbar hides while the keyboard is open');
-    assert.ok(css.includes('body.kb-open[data-vp="phone"] .window{height:calc(100dvh - 12px)!important}'), 'phone sheets extend to 12px above the keyboard');
-    assert.ok(css.includes('body.kb-open[data-vp="fold"] .window,body.kb-open[data-vp="tablet"] .window{top:0!important;left:0!important;width:100%!important;height:calc(100dvh - 12px)!important;max-width:100vw}'), 'iPad windows become a sheet above the keyboard');
+    assert.ok(css.includes('body.kb-open[data-vp="phone"] .window{height:calc(100dvh - 132px - 12px)!important}'), 'phone sheets extend to 12px above the keyboard, keeping the 132px top reservation (Responsiveness fix 1)');
+    assert.ok(css.includes('body.kb-open[data-vp="cover"] .window{height:calc(100dvh - 148px - 12px)!important}'), 'cover sheets extend to 12px above the keyboard, keeping the 148px top reservation (Responsiveness fix 1, cover correction)');
+    assert.ok(css.includes('body.kb-open[data-vp="fold"] .window,body.kb-open[data-vp="tablet"] .window{top:132px!important;left:0!important;width:100%!important;height:calc(100dvh - 132px - 12px)!important;max-width:100vw}'), 'iPad windows become a sheet above the keyboard, starting below the island + toast slot');
     assert.ok(js.includes("inp.addEventListener('focus',()=>{ const o=win.querySelector('#term-out'); if(o) o.scrollTop=o.scrollHeight; })"), 'the terminal scrolls its output to the bottom on input focus');
   });
   test('5. the CIAGO EDGE / Conky bar is gone on mobile', () => {
@@ -1774,16 +1777,18 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
     assert.ok(html.includes('id="task-start"'), 'Start is the leftmost taskbar item');
     // Repair 17 added the island's tablet sizing at 1199px; the OLD 1199px rule this
     // test guards was the taskbar LABEL breakpoint. It is gone: the 1199px
-    // breakpoints left are the island's, Repair 46 revised's (Project Hub /
+    // breakpoints left are the taskbar grid fix (Responsiveness fix 2,
+    // 2026-12-07), the island's, Repair 46 revised's (Project Hub /
     // DB Studio responsive layout), Repair 47's (the browser icon rail) and
     // the chat's tablet container query (muse.ai replication, 2026-12-07),
-    // and no 1199px rule touches the taskbar.
+    // and no 1199px rule touches the taskbar labels.
     const m1199 = css.split('max-width:1199px');
-    assert.equal(m1199.length - 1, 4, 'exactly four 1199px breakpoints remain (island + Repair 46 revised + Repair 47 browser rail + chat tablet)');
-    assert.ok(m1199[1].includes('#dyn-island'), 'the first 1199px breakpoint is the island tablet sizing, not a taskbar label rule');
-    assert.ok(m1199[2].includes('.db-side{display:none}'), 'the second 1199px breakpoint is the Repair 46 revised responsive layout');
-    assert.ok(m1199[3].includes('.br-side{width:56px;'), 'the third 1199px breakpoint is the Repair 47 browser icon rail');
-    assert.ok(m1199[4].includes('.mu-side{width:240px}'), 'the fourth 1199px breakpoint is the chat tablet container query');
+    assert.equal(m1199.length - 1, 5, 'exactly five 1199px breakpoints remain (taskbar grid + island + Repair 46 revised + Repair 47 browser rail + chat tablet)');
+    assert.ok(m1199[1].includes('#taskbar{grid-template-columns:minmax(0,auto) minmax(0,1fr) minmax(0,auto)}'), 'the first 1199px breakpoint is the taskbar grid fix (Responsiveness fix 2), not a taskbar label rule');
+    assert.ok(m1199[2].includes('#dyn-island'), 'the second 1199px breakpoint is the island tablet sizing, not a taskbar label rule');
+    assert.ok(m1199[3].includes('.db-side{display:none}'), 'the third 1199px breakpoint is the Repair 46 revised responsive layout');
+    assert.ok(m1199[4].includes('.br-side{width:56px;'), 'the fourth 1199px breakpoint is the Repair 47 browser icon rail');
+    assert.ok(m1199[5].includes('.mu-side{width:240px}'), 'the fifth 1199px breakpoint is the chat tablet container query');
   });
 });
 
@@ -1812,11 +1817,11 @@ describe('Aero Phase 2: toasts are transient, notify dedupes, toasts sit top-cen
     assert.ok(!css.includes('#toasts{position:fixed;bottom:68px;'), 'the old bottom-right toast stack is gone');
     assert.ok(!css.includes('#toasts{position:fixed;top:44px;left:50%;transform:translateX(-50%)'), 'the old top-centre toast stack (44px, would overlap the island) is gone');
   });
-  test('small-profile sheets no longer reserve space for the old top bar', () => {
+  test('small-profile sheets reserve 132px for the island + toast slot, not the old top bar (Responsiveness fix 1, 2026-12-07; cover 148px, 2026-12-07)', () => {
     const css = read('css/styles.css');
-    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:0!important;'), 'cover sheets start at the top');
-    assert.ok(css.includes('height:calc(100dvh - 60px)!important'), 'cover sheets end above the taskbar');
-    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:0!important;'), 'phone sheets start at the top');
+    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:148px!important;'), 'cover sheets start below the island + one toast slot (148px: the longest toast wraps to 3 lines at <=359px)');
+    assert.ok(css.includes('height:calc(100dvh - 148px - 60px)!important'), 'cover sheets end above the taskbar');
+    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:132px!important;'), 'phone sheets start below the island + one toast slot');
     assert.ok(!css.includes('top:30px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 30px - 60px)'), 'the old 30px top-bar offset on cover is gone');
     assert.ok(!css.includes('top:32px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 32px - 66px)'), 'the old 32px top-bar offset on phone is gone');
   });
@@ -6051,5 +6056,52 @@ describe('Phase 5 — chat phone/tablet layouts, tablet terminal, phone launcher
     assert.ok(css.includes('body[data-vp="phone"] .ag-launch,body[data-vp="cover"] .ag-launch{flex-direction:column;gap:8px}'), 'the launcher stacks on phone/cover — A-Z on top, Pinned/Recent below');
     assert.ok(css.includes('body[data-vp="phone"] .ag-az,body[data-vp="cover"] .ag-az{width:100%}'), 'the A-Z list takes the full launcher width on phone');
     assert.ok(css.includes('#app-grid #ag-pinned{grid-template-columns:repeat(4,minmax(0,1fr))}'), 'the pinned tiles use equal columns that can shrink below content size');
+  });
+});
+
+describe('Responsiveness fix — notification pills clear of windows, phone taskbar fits, avatar pill clears the composer (user, 2026-12-07)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+
+  test('1. full-sheet windows start 132px down, below the island + one toast slot', () => {
+    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:132px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 132px - 66px)!important;max-height:none;min-width:0;border-radius:16px 16px 0 0}'), 'phone windows start at top:132px (island ~48 + 12 gap + toast ~58 + margin), so a toast never covers the title bar or text');
+    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:148px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 148px - 60px)!important;max-height:none;min-width:0;border-radius:16px 16px 0 0}'), 'cover windows start at top:148px (the longest toast wraps to 3 lines, ~79px, at <=359px)');
+    assert.ok(css.includes('@media (max-width:768px){.window{left:0!important;top:132px!important;width:100%!important;height:calc(100dvh - 132px - 60px)!important;min-width:0;border-radius:0}}'), 'the <=768px full-sheet rule (iPad Mini width) also starts at top:132px');
+    assert.ok(css.includes('.window{left:0!important;top:132px!important;width:100%!important;height:calc(100dvh - 132px - 54px)!important;min-width:0}'), 'the <=700px full-sheet rule also starts at top:132px');
+    assert.ok(css.includes('body.kb-open[data-vp="phone"] .window{height:calc(100dvh - 132px - 12px)!important}'), 'the keyboard-open phone window keeps the 132px reservation in its height');
+    assert.ok(css.includes('body.kb-open[data-vp="fold"] .window,body.kb-open[data-vp="tablet"] .window{top:132px!important;left:0!important;width:100%!important;height:calc(100dvh - 132px - 12px)!important;max-width:100vw}'), 'the keyboard-open fold/tablet window also starts at top:132px');
+    assert.ok(!css.includes('.window{left:0!important;top:0!important;width:100%!important;height:100%!important;min-width:0}'), 'no full-sheet window rule still starts at top:0');
+  });
+
+  test('2. openWindow() clamps the centred placement to >=136px on fold/tablet/laptop/desktop', () => {
+    assert.ok(js.includes("el.style.top=Math.max(136,Math.round(Math.max(0,(availH-H)/2)))+'px';"), 'a tall centred window can no longer start under the island/toast zone');
+  });
+
+  test('3. below 1200px the taskbar grid cannot collapse its side columns onto the centre strip', () => {
+    assert.ok(css.includes('@media (max-width:1199px){#taskbar{grid-template-columns:minmax(0,auto) minmax(0,1fr) minmax(0,auto)}#taskbar-apps{justify-content:flex-start}#taskbar-left{gap:8px}#taskbar-right{gap:8px}}'), 'sides size to content, centre takes the rest and scrolls inside it; the strip starts at the left edge so the first icon is whole');
+    assert.ok(css.includes('#taskbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);'), 'the desktop grid is unchanged — truly centred icons');
+  });
+
+  test('4. the phone taskbar shrinks so logo, search, overview, tray and clock all fit', () => {
+    assert.ok(css.includes('#taskbar .dock-item{width:40px}'), 'centre icons shrink to 40px on phone');
+    assert.ok(css.includes('#taskbar .dock-item .ico svg,#taskbar .dock-item .ico img{width:30px;height:30px}'), 'centre icon glyphs shrink to 30px on phone');
+    assert.ok(css.includes('#task-start img{width:30px;height:30px}'), 'the Start logo shrinks on phone');
+    assert.ok(css.includes('#task-search{padding:6px 10px}'), 'the search pill narrows on phone');
+    assert.ok(css.includes('#tray{gap:4px;padding:3px 6px}'), 'the tray tightens on phone');
+    assert.ok(css.includes('#clock{padding:3px 6px}'), 'the clock narrows on phone');
+    assert.ok(!css.includes('#taskbar-left{display:none') && !css.includes('#tray{display:none') && !css.includes('#clock{display:none'), 'no taskbar item is removed on phone — only shrunk');
+    assert.ok(css.includes('@media (max-width:359px){#task-search{display:none}#tray-batt{font-size:0}}'), 'cover only (<=359px): the search pill hides and the battery % text hides (icon + tooltip stay) — at 320px left 123 + right 186 already exceed the width, so the right item hangs out of its grid track; hiding these frees ~78px and the centre strip gets ~53px (one whole icon, rest scrollable). Search stays visible on phone 360-700px, so this is a cover-only exception to "only shrunk"');
+    assert.strictEqual(css.split('#task-search{display:none').length - 1, 1, 'the search pill is hidden exactly once, only in the cover rule');
+  });
+
+  test('5. on phone/cover the thread AND the home view start below the avatar pill while it is visible', () => {
+    const needle = '.mu-shell:not(.mu-right-open) .mu-messages{padding-top:56px}';
+    assert.ok(css.includes(needle), 'the thread gets 56px top padding while the pill is shown (pill bottom is 56+40=96px from the main top; the header is ~48px, so 48+56 clears it)');
+    assert.strictEqual(css.split(needle).length - 1, 2, 'the thread rule exists in both the phone and the cover container queries');
+    assert.ok(css.includes('.mu-shell:not(.mu-right-open) #mu-hello{padding-top:56px;justify-content:safe center}'), 'the home view gets 56px top padding + safe centering on phone — .mu-hello is a sibling of .mu-messages, not inside it, so padding the thread alone left the home composer/greeting covered (found by local extension measurement, 2026-12-07). Safe center keeps overflowing content from sliding up under the pill. The ID selector is required: the phone rule body[data-vp="phone"] .mu-shell .mu-hello{padding:0 12px 4vh} (0,3,1) beats the class selector (0,3,0)');
+    assert.strictEqual(css.split('.mu-shell:not(.mu-right-open) #mu-hello{padding-top:56px;justify-content:safe center}').length - 1, 1, 'the 56px home-view rule exists in the phone container query');
+    assert.ok(css.includes('.mu-shell:not(.mu-right-open) #mu-hello{padding-top:46px;justify-content:safe center}'), 'cover uses 46px, not 56px: at 320x568 the main pane is only ~254px tall and 56px left the 93px composer 5px below the main bottom (clipped); 46px keeps the greeting ~7px below the pill and lets the composer fit');
+    assert.ok(css.includes('body.kb-open .mu-shell .mu-pill{display:none}'), 'while the keyboard is open the pill is hidden on phone/cover — the short main pane cannot fit greeting + composer + pill clearance at once');
+    assert.ok(css.includes('.mu-shell .mu-pill{top:56px;padding:4px 10px 4px 4px;font-size:12px}'), 'the pill itself is unchanged (top:56px, same look)');
   });
 });

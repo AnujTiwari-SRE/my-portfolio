@@ -1531,7 +1531,14 @@ function openWindow(id,title,html,w,h){
   let W=w?Math.max(320,Math.min(w,innerWidth-16-widgetsRail)):Math.round(frameW*0.8), H=h?Math.max(200,Math.min(h,availH-16)):Math.round(availH*0.8);
   if(dual && !smallWin) W=Math.min(W, Math.round(innerWidth/2)-24);
   el.style.width=W+'px'; el.style.height=H+'px';
-  el.style.left=Math.max(0,Math.round((((dual&&!smallWin)?innerWidth/2:(innerWidth-widgetsRail))-W)/2))+'px'; el.style.top=Math.round(Math.max(0,(availH-H)/2))+'px'; winCount++;
+  el.style.left=Math.max(0,Math.round((((dual&&!smallWin)?innerWidth/2:(innerWidth-widgetsRail))-W)/2))+'px';
+  /* Responsiveness fix 1 (user, 2026-12-07): a centred window must start
+     below the Dynamic Island + one toast slot (>=136px), so a top-centre
+     toast never covers its title bar or text. The phone/cover full-sheet
+     rules in CSS reserve the same space (132px); this clamps the centred
+     placement on fold/tablet/laptop/desktop. Small windows (calc/keyboard)
+     centre far below it, so the clamp is a no-op for them. */
+  el.style.top=Math.max(136,Math.round(Math.max(0,(availH-H)/2)))+'px'; winCount++;
   el.innerHTML='<div class="win-title"><span class="win-btns"><button data-a="close" title="Close" class="close" aria-label="Close"></button><button data-a="min" title="Minimize" class="min" aria-label="Minimize"></button><button data-a="max" title="Maximize" class="max" aria-label="Maximize"></button></span><span class="win-title-text">'+esc(title)+'</span></div><div class="win-body">'+html+'</div><div class="win-resize" title="Drag to resize"></div>';
   $('#windows').appendChild(el); windows[id]=el; focusWin(id); animWinIn(el);
   el.querySelector('[data-a="close"]').onclick=()=>closeWin(id);
