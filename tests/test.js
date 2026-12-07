@@ -5803,7 +5803,9 @@ describe('muse.ai replication repair — Settings, side chats, activity, feed im
   test('9. the avatar pill is a compact two-line pill centred in the main pane', () => {
     assert.ok(chatJs.includes('mu-pill-txts'), 'the pill stacks the name over the status text');
     assert.ok(chatJs.includes('id="mu-pill-name"'), 'the pill name has an id so Identity edits update it');
+    assert.ok(chatJs.includes('<span class="mu-pill-spark">'), 'the pill ends with a small sparkles icon at its right end');
     assert.ok(chatCss.includes('.mu-pill-txts{display:flex;flex-direction:column;'), 'the pill text is a two-line column');
+    assert.ok(chatCss.includes('.mu-pill-spark{width:16px;height:16px;flex:none;color:#c9c9c4;'), 'the sparkles icon is small and light grey');
     assert.ok(chatCss.includes('.mu-shell .mu-pill{position:absolute;top:64px;left:50%;transform:translateX(-50%);'), 'the pill stays top centre');
   });
 

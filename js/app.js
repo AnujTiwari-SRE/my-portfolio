@@ -6779,7 +6779,7 @@ function muShellHTML(){
   +'<section class="mu-view" id="mu-view-goals" hidden><div class="mu-page"><h2>Goals</h2><div class="mu-goals-track"><span class="mu-track-dot"></span><b>Tracking</b></div><div id="mu-goals-list"></div><h3 class="mu-sub-h">Create a goal</h3><div id="mu-goals-new"></div></div></section>'
   +'<section class="mu-view" id="mu-view-library" hidden><div class="mu-page"><h2>Library</h2><div id="mu-lib-list"></div></div></section>'
   +'</div>'
-  +'<button class="mu-pill" id="mu-pill" hidden><span class="mu-pill-av"><img src="assets/MyPic.jpeg" alt=""></span><span class="mu-pill-txts"><span class="mu-pill-name" id="mu-pill-name">Anuj</span><span class="mu-pill-txt" id="mu-pill-txt">Connected</span></span></button>'
+  +'<button class="mu-pill" id="mu-pill" hidden><span class="mu-pill-av"><img src="assets/MyPic.jpeg" alt=""></span><span class="mu-pill-txts"><span class="mu-pill-name" id="mu-pill-name">Anuj</span><span class="mu-pill-txt" id="mu-pill-txt">Connected</span></span><span class="mu-pill-spark">'+muRailIcon('working')+'</span></button>'
   +'</main>'
   +'<aside class="mu-right" id="mu-right">'
   +'<div class="mu-who"><span class="mu-avatar" id="mu-avatar"><img src="assets/MyPic.jpeg" alt="Anuj Tiwari"></span><b id="mu-who-name">Anuj</b><span class="mu-status" id="mu-status"><span class="mu-status-ico" id="mu-status-ico">'+muRailIcon('check')+'</span><span id="mu-status-txt">Connected</span></span></div>'

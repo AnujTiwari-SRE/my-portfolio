@@ -1919,6 +1919,9 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .mu-pill-name{font-weight:600}
 .mu-pill-txt{color:#9a9a95;font-size:12px}
 .mu-pill.working .mu-pill-txt{color:#22d3ee}
+.mu-pill-spark{width:16px;height:16px;flex:none;color:#c9c9c4;display:flex;align-items:center;justify-content:center}
+.mu-pill-spark svg{width:16px;height:16px;display:block}
+.mu-pill.working .mu-pill-spark{color:#22d3ee}
 
 /* ---- Popovers and modal ---- */
 .mu-pop{position:absolute;z-index:9;background:#1a1a1a;border:1px solid rgba(255,255,255,.14);border-radius:12px;min-width:250px;padding:6px}
