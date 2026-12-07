@@ -66,6 +66,60 @@
   <div id="main">
     <div id="bg-emblem" aria-hidden="true">&gt;_</div>
     <div id="desktop-icons" aria-label="Desktop icons"></div>
+    <!-- Android-style phone home screen (user, 2026-12-07): status bar,
+         glass widgets (real data only), 4-column app grid, neofetch card
+         and bottom dock. Phone/cover only — CSS hides it elsewhere, and
+         the Windows taskbar is hidden on phone. -->
+    <div id="phone-home" aria-label="Phone home screen">
+      <div id="ph-status" role="button" tabindex="0" aria-label="Status bar — tap for quick settings">
+        <span class="ph-status-l"><img src="icons/ciago-os-logo.png" alt="Ciago OS"><b>Ciago OS</b></span>
+        <span class="ph-status-r"><span id="ph-time">--:--</span><span id="ph-wifi"></span><span id="ph-batt"></span></span>
+      </div>
+      <div id="ph-scroll">
+        <section class="ph-widget" id="ph-sys" aria-label="System">
+          <div class="ph-w-head"><span>System</span><span class="ph-w-note" id="ph-sys-note">Real device numbers</span></div>
+          <div class="ph-row"><span>Main thread</span><b id="ph-sys-main">—</b></div>
+          <div class="ph-bar"><i id="ph-sys-main-b"></i></div>
+          <div class="ph-row"><span>JS heap</span><b id="ph-sys-mem">—</b></div>
+          <div class="ph-bar"><i id="ph-sys-mem-b"></i></div>
+          <div class="ph-row"><span>Battery</span><b id="ph-sys-bat">—</b></div>
+          <div class="ph-bar"><i id="ph-sys-bat-b"></i></div>
+          <div class="ph-sub" id="ph-sys-sub">—</div>
+          <svg class="ph-spark" id="ph-spark" viewBox="0 0 300 36" preserveAspectRatio="none" aria-hidden="true"><polyline id="ph-spark-line" points="" fill="none"/></svg>
+        </section>
+        <section class="ph-widget" id="ph-cal" aria-label="Calendar">
+          <div class="ph-w-head"><span>Today</span><b id="ph-cal-date">—</b></div>
+          <ul class="ph-tasks" id="ph-tasks"></ul>
+          <p class="ph-sub" id="ph-cal-note">No events today</p>
+        </section>
+        <section class="ph-widget" id="ph-music" aria-label="Now playing">
+          <div class="ph-mu" id="ph-mu">
+            <img class="ph-mu-art" id="ph-mu-art" src="" alt="" hidden>
+            <div class="ph-mu-mt"><b id="ph-mu-track">—</b><span id="ph-mu-sub">—</span></div>
+            <span class="ph-mu-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+          </div>
+          <div class="ph-mu-bar"><i id="ph-mu-prog"></i></div>
+          <div class="ph-mu-ctl">
+            <button data-ph-mu="prev" aria-label="Previous track">⏮</button>
+            <button data-ph-mu="pp" class="ph-mu-pp" id="ph-mu-pp" aria-label="Play or pause">▶</button>
+            <button data-ph-mu="next" aria-label="Next track">⏭</button>
+            <button data-ph-mu="open" class="ph-mu-open" aria-label="Open Music app">Music app</button>
+          </div>
+        </section>
+        <div id="ph-grid" aria-label="Applications"></div>
+        <section class="ph-widget ph-term" id="ph-term" role="button" tabindex="0" aria-label="Terminal — tap to open">
+          <div class="ph-term-h"><img src="icons/ciago-os-logo.png" alt="Ciago OS"><b>anuj@ciago-os</b></div>
+          <div class="ph-term-lines" id="ph-term-lines"></div>
+          <div class="ph-term-prompt"><span class="ph-prompt" id="ph-term-prompt">anuj@ciago-os ~ $ </span><span>neofetch</span></div>
+        </section>
+      </div>
+      <div id="ph-dock">
+        <button id="ph-drawer" aria-label="All apps"></button>
+        <button id="ph-search" aria-label="Search apps, files, commands"><span class="ph-search-ico" id="ph-search-ico"></span><span id="ph-search-txt">Search apps, files, commands…</span></button>
+        <span id="ph-dock-apps" aria-label="Pinned applications"></span>
+        <span id="ph-dock-status"><span id="ph-dock-wifi"></span><span id="ph-dock-batt"></span><button id="ph-dock-vol" aria-label="Sound on/off"></button></span>
+      </div>
+    </div>
     <div id="side-dock" aria-label="Desktop dock"><div id="side-dock-panel"><div class="sd-head"><img class="sd-logo" src="icons/ciago-os-logo.png" alt=""><div class="sd-head-t"><b>Desktop</b><span id="sd-count"></span></div><button id="sd-pin" class="sd-pin" aria-label="Keep sidebar open" aria-pressed="false" title="Keep sidebar open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z" fill="currentColor"/></svg></button></div><div class="sd-search-wrap"><span class="sd-search-ico"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6.5 0C2.921875 0 0 2.921875 0 6.5s2.921875 6.496094 6.5 6.496094c1.429688 0 2.753906-.464844 3.828125-1.253906l2.945313 2.945312c.957031.9375 2.363281-.5 1.40625-1.4375L11.75 10.320312C12.535156 9.246094 13 7.925781 13 6.5 13 2.921875 10.078125 0 6.5 0m0 2C8.996094 2 11 4.003906 11 6.5s-2.003906 4.496094-4.5 4.496094S2 8.996094 2 6.5 4.003906 2 6.5 2m0 0"/></svg></span><input id="sd-search" type="search" placeholder="Search desktop…" aria-label="Search desktop items"><kbd>/</kbd></div><div id="side-dock-items" role="list"></div><div class="sd-foot"><span>Click to open</span><span>Right-click for options</span></div></div></div>
     <svg id="sd-edge" aria-hidden="true"><path id="sd-edge-fill" fill="rgba(35,38,51,.78)"/><path id="sd-edge-cv" class="sd-edge-chev" fill="none" stroke="#22d3ee" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M-3.5 -8L4.5 0L-3.5 8"/></svg>
     <div id="sd-edge-hit" role="button" tabindex="0" aria-label="Open dock"></div>

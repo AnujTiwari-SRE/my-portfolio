@@ -1001,6 +1001,175 @@ function wg2Wire(){
 }
 wg2Wire(); wg2Render();
 
+/* ---------- Android-style phone home screen (user, 2026-12-07) ----------
+   Phone/cover only (viewport <=479px): the default home is an Android
+   launcher — status bar, glass widgets with REAL data only, a 4-column
+   grid of the 20 real apps, a neofetch-style terminal card and a bottom
+   dock. The Windows taskbar is hidden on phone (CSS). Tablet/desktop are
+   untouched. Data rule: every number comes from the same browser/edge
+   APIs the System Monitor already uses (mainThreadLoad, jsHeapInfo,
+   getBatteryInfo, getStorageInfo, measureLatency, SYSINFO, wg2Tasks,
+   ytTrack/ytPlaying/ytTime); a missing API shows "—", never a fake
+   number. The calendar widget shows the real date + the user's real
+   wg2Tasks checklist (the Calendar app stores no events).
+   Dynamic Island vs status bar (option b, measured cleanest): the island
+   hides on the phone HOME screen only and shows when a window is open;
+   the status bar shows on home only. Moving the island below a 32px
+   status bar (option a) would push toasts to ~90px and overlap the
+   window top at 132px, forcing the approved 132px/148px offsets to
+   change. Option (b) keeps all measured window/toast geometry intact. */
+let phPaintTimer=null, phLoadHist=[], phLastTrack=null;
+function phoneIsSmall(){ const p=viewportProfile(); return p==='phone'||p==='cover'; }
+function phoneHasOpenWindow(){ return !!Array.from(document.querySelectorAll('.window')).find(w=>!w.classList.contains('min')); }
+function syncPhoneHome(){
+  if(!phoneIsSmall()){ document.body.classList.remove('ph-home'); return; }
+  const home=!phoneHasOpenWindow();
+  const was=document.body.classList.contains('ph-home');
+  document.body.classList.toggle('ph-home',home);
+  if(home!==was){ if(home){ islClose(); } positionToasts(); }
+  if(home) phPaint();
+}
+function renderPhoneHome(){
+  const root=document.getElementById('phone-home'); if(!root) return;
+  const drawer=document.getElementById('ph-drawer'); if(drawer) drawer.innerHTML=icon('grid');
+  const sico=document.getElementById('ph-search-ico'); if(sico) sico.innerHTML=icon('search');
+  const grid=document.getElementById('ph-grid');
+  if(grid) grid.innerHTML=AG_APPS.map(([name,id,iconKey])=>{
+    return '<button class="ph-app" data-open="'+id+'" aria-label="'+esc(name)+'">'
+      +'<span class="aero-ico">'+aeroIcon(iconKey,id)+'</span><span>'+esc(name)+'</span></button>';
+  }).join('');
+  if(grid && !grid._wired){ grid._wired=true;
+    grid.addEventListener('click',e=>{ const b=e.target.closest('.ph-app[data-open]'); if(b) route(b.dataset.open); });
+  }
+  const term=document.getElementById('ph-term');
+  if(term && !term._wired){ term._wired=true;
+    const go=()=>route('terminal');
+    term.addEventListener('click',go);
+    term.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } });
+  }
+  const st=document.getElementById('ph-status');
+  if(st && !st._wired){ st._wired=true;
+    st.addEventListener('click',()=>toggleCcPanel());
+    st.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggleCcPanel(); } });
+  }
+  const dr=document.getElementById('ph-drawer');
+  if(dr && !dr._wired){ dr._wired=true; dr.addEventListener('click',()=>toggleAppGrid()); }
+  const sr=document.getElementById('ph-search');
+  if(sr && !sr._wired){ sr._wired=true; sr.addEventListener('click',()=>openSpotlight()); }
+  const vol=document.getElementById('ph-dock-vol');
+  if(vol && !vol._wired){ vol._wired=true; vol.addEventListener('click',()=>{ setSound(!soundOn()); phPaint(); }); }
+  const mu=document.getElementById('ph-music');
+  if(mu && !mu._wired){ mu._wired=true;
+    mu.addEventListener('click',e=>{
+      const b=e.target.closest('[data-ph-mu]');
+      if(b){ const k=b.dataset.phMu;
+        if(k==='prev') ytPrev(); else if(k==='next') ytNext(); else if(k==='pp') ytToggle(); else if(k==='open') route('music');
+      } else route('music');
+      setTimeout(phPaint,60);
+    });
+  }
+  const tasks=document.getElementById('ph-tasks');
+  if(tasks && !tasks._wired){ tasks._wired=true;
+    tasks.addEventListener('click',e=>{
+      const li=e.target.closest('li[data-i]'); if(!li) return;
+      const i=+li.dataset.i; if(wg2Tasks[i]){ wg2Tasks[i].done=!wg2Tasks[i].done; wg2SaveTasks(); renderPhoneCal(); }
+    });
+  }
+  const dock=document.getElementById('ph-dock-apps');
+  if(dock && !dock._wired){ dock._wired=true;
+    dock.addEventListener('click',e=>{ const b=e.target.closest('.dock-item[data-open]'); if(b) route(b.dataset.open); });
+  }
+  renderPhoneDock(); renderPhoneCal(); renderPhoneTerm(); phPaint();
+}
+function renderPhoneCal(){
+  const d=document.getElementById('ph-cal-date');
+  if(d) d.textContent=new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',timeZone:'Asia/Kolkata'});
+  const ul=document.getElementById('ph-tasks'); if(!ul) return;
+  ul.innerHTML=wg2Tasks.slice(0,4).map((t,i)=>'<li class="'+(t.done?'done':'')+'" data-i="'+i+'"><i></i><span>'+esc(t.t)+'</span></li>').join('');
+  const note=document.getElementById('ph-cal-note');
+  if(note) note.textContent='No events today'+(wg2Tasks.length>4?' · +'+(wg2Tasks.length-4)+' more tasks':'');
+}
+function renderPhoneTerm(){
+  const el=document.getElementById('ph-term-lines'); if(!el) return;
+  const cores=(typeof navigator!=='undefined' && navigator.hardwareConcurrency)||null;
+  const edge=(SYSINFO&&SYSINFO.colo)?SYSINFO.colo+(SYSINFO.country?' ('+SYSINFO.country+')':''):'—';
+  const rows=[['OS:','Ciago OS 1.0'],['Kernel:','6.11.0-ciago'],['Shell:','zsh 5.9'],['Uptime:','visit #'+visits],['Cores:',cores?String(cores):'—'],['Edge:',edge]];
+  const html=rows.map(([k,v])=>'<b>'+esc(k)+'</b> '+esc(v)).join('\n');
+  if(el._last!==html){ el._last=html; el.innerHTML=html; }
+  const pr=document.getElementById('ph-term-prompt'); if(pr){ const p=phTermPrompt(); if(pr.textContent!==p) pr.textContent=p; }
+}
+function renderPhoneDock(){
+  const holder=document.getElementById('ph-dock-apps'); if(!holder) return;
+  const ids=getTaskbarPins().filter(id=>id!=='home'&&id!=='widgets');
+  const fixedIds=['copilot','widgets'].filter(id=>!ids.includes(id));
+  const all=[...ids,...fixedIds];
+  const cur=Array.from(holder.querySelectorAll('.dock-item')).map(b=>b.dataset.open).join(',');
+  if(cur===all.join(',')) return;
+  holder.innerHTML=all.map(id=>'<button class="dock-item" data-open="'+id+'" aria-label="'+esc(taskbarLabelFor(id))+'">'
+    +'<span class="ico">'+taskbarIconFor(id)+'</span></button>').join('');
+  syncDockDots();
+}
+function phSetBar(id,txt,frac){
+  const t=document.getElementById(id), b=document.getElementById(id+'-b');
+  if(t && t.textContent!==txt) t.textContent=txt;
+  if(b) b.style.width=Math.max(0,Math.min(100,frac*100))+'%';
+}
+function phPaint(){
+  if(!phoneIsSmall()) return;
+  const root=document.getElementById('phone-home'); if(!root) return;
+  const time=document.getElementById('ph-time');
+  if(time){ const t=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Kolkata'}); if(time.textContent!==t) time.textContent=t; }
+  const onLine=cc.wifi && !cc.airplane && navigator.onLine;
+  const wifiIco=onLine?icon('wifi'):icon('wifiOff');
+  const w1=document.getElementById('ph-wifi'), w2=document.getElementById('ph-dock-wifi');
+  if(w1) w1.innerHTML=wifiIco; if(w2) w2.innerHTML=wifiIco;
+  const load=mainThreadLoad();
+  phLoadHist.push(load); if(phLoadHist.length>30) phLoadHist.shift();
+  phSetBar('ph-sys-main',load+'%',load/100);
+  const heap=jsHeapInfo();
+  if(heap && heap.usedMB>0){
+    phSetBar('ph-sys-mem',heap.usedMB.toFixed(0)+' MB',heap.usedMB/heap.limitMB);
+  } else phSetBar('ph-sys-mem','—',0);
+  getBatteryInfo().then(b=>{
+    if(!b) return;
+    phSetBar('ph-sys-bat',Math.round(b.level*100)+'%',b.level);
+    const bt=document.getElementById('ph-batt'), bt2=document.getElementById('ph-dock-batt');
+    const ico=b.level>=0.9?'battFull':b.level>=0.5?'battGood':b.level>=0.2?'battLow':'battEmpty';
+    const h=icon(ico)+(b.charging?icon('plug'):'')+' '+Math.round(b.level*100)+'%';
+    if(bt) bt.innerHTML=h; if(bt2) bt2.innerHTML=h;
+  });
+  const cores=(typeof navigator!=='undefined' && navigator.hardwareConcurrency)||null;
+  Promise.all([getStorageInfo(), measureLatency()]).then(([s, ms])=>{
+    const sub=document.getElementById('ph-sys-sub'); if(!sub) return;
+    const parts=[];
+    if(cores) parts.push(cores+' cores');
+    parts.push(ms!=null?ms+' ms latency':'latency —');
+    if(s) parts.push((s.used>=1073741824?(s.used/1073741824).toFixed(1)+' GB':(s.used/1048576).toFixed(0)+' MB')+' storage used');
+    const txt=parts.join(' · ');
+    if(sub.textContent!==txt) sub.textContent=txt;
+  });
+  const line=document.getElementById('ph-spark-line');
+  if(line) line.setAttribute('points',phLoadHist.map((v,i)=>(i*(300/Math.max(1,29))).toFixed(1)+','+(34-v*0.3).toFixed(1)).join(' '));
+  const vol=document.getElementById('ph-dock-vol');
+  if(vol) vol.innerHTML=icon(soundOn()?'volume':'volumeOff');
+  const t=ytTrack||{};
+  const playing=ytPlaying();
+  const wgt=document.getElementById('ph-music');
+  if(wgt) wgt.classList.toggle('playing',playing);
+  const tk=document.getElementById('ph-mu-track'), ts=document.getElementById('ph-mu-sub');
+  if(tk && tk.textContent!==(t.trackName||t.title||'—')) tk.textContent=t.trackName||t.title||'—';
+  if(ts && ts.textContent!==((t.artistName||t.channel||'—')+(ytTrack?' · YouTube':'—'))) ts.textContent=(t.artistName||t.channel||'—')+(ytTrack?' · YouTube':'—');
+  const art=document.getElementById('ph-mu-art');
+  if(art){ if(t.artworkUrl100){ if(art.getAttribute('src')!==t.artworkUrl100) art.setAttribute('src',t.artworkUrl100); art.hidden=false; } else art.hidden=true; }
+  const tm=ytTime();
+  const prog=document.getElementById('ph-mu-prog');
+  if(prog) prog.style.width=(tm.dur>0?Math.min(100,tm.cur/tm.dur*100):0)+'%';
+  const pp=document.getElementById('ph-mu-pp');
+  if(pp){ const glyph=playing?'⏸':'▶'; if(pp.textContent!==glyph) pp.textContent=glyph; }
+  if(phLastTrack!==t.videoId){ phLastTrack=t.videoId; renderPhoneCal(); renderPhoneTerm(); }
+}
+function phStartTick(){ if(phPaintTimer) return; phPaintTimer=setInterval(phPaint,2000); }
+
 /* ---------- Desktop right-click context menu (Libadwaita popover) ---------- */
 function ctxMenuEl(){ return document.getElementById('ctx-menu'); }
 function openCtxMenu(x,y){
@@ -1596,6 +1765,21 @@ function syncDockDots(){
     b.classList.toggle('running', vis && focusedWin!==wid);
     b.classList.toggle('minimized', min);
   });
+  /* Phone dock mirrors the taskbar dots (same model) so a running app
+     shows its state and a tap focuses it, with no taskbar on phone. */
+  document.querySelectorAll('#ph-dock-apps .dock-item[data-open]').forEach(b=>{
+    const wid=DW[b.dataset.open]||b.dataset.open;
+    const w=windows[wid];
+    const vis=!!w && w.style.display!=='none';
+    const min=!!w && !vis;
+    b.classList.toggle('active', vis && focusedWin===wid);
+    b.classList.toggle('running', vis && focusedWin!==wid);
+    b.classList.toggle('minimized', min);
+  });
+  /* syncDockDots runs on every updateTaskbar (open/close/min/restore/focus)
+     with no early return, so it is the funnel for the phone home/island
+     state too — the home hides the moment a window is open. */
+  syncPhoneHome();
 }
 function updateTaskbar(){ renderTaskbarApps(); syncDockDots(); if(window._edgeOverlapSync) window._edgeOverlapSync(); }
 function showPowerSplash(){ const s=document.getElementById('power-splash'); if(!s) return; hideAppGrid(); hideCcPanel(); hideNotifBar();
@@ -1647,7 +1831,7 @@ function renderTaskbarApps(){
   const cur=[...dock.querySelectorAll('.dock-item')].map(b=>b.dataset.open);
   if(cur.length===ids.length && cur.every((v,i)=>v===ids[i])) return;
   dock.innerHTML=ids.map(id=>'<button class="dock-item" data-open="'+id+'" aria-label="'+esc(taskbarLabelFor(id))+'"><span class="ico">'+taskbarIconFor(id)+'</span></button>').join('');
-  syncDockDots();
+  syncDockDots(); renderPhoneDock();
 }
 function pinTaskbarApp(id){ const pins=getTaskbarPins(); if(!pins.includes(id)){ pins.push(id); setTaskbarPins(pins); } renderTaskbarApps(); }
 function unpinTaskbarApp(id){ const pins=getTaskbarPins(); const i=pins.indexOf(id); if(i>=0){ pins.splice(i,1); setTaskbarPins(pins); } renderTaskbarApps(); }
@@ -8111,9 +8295,11 @@ function applyViewportProfile(){
   // windows extend to just above the keys — the terminal input stays visible.
   const vv = window.visualViewport;
   document.body.classList.toggle('kb-open', !!vv && vv.height < window.innerHeight - 100);
+  syncPhoneHome();
   clampWindows();
 }
 applyViewportProfile();
 window.addEventListener('resize', applyViewportProfile);
 window.addEventListener('orientationchange', applyViewportProfile);
 if(window.visualViewport) window.visualViewport.addEventListener('resize', applyViewportProfile);
+renderPhoneHome(); syncPhoneHome(); phStartTick();

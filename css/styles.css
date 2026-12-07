@@ -610,6 +610,104 @@ body[data-vp="cover"] #term-theme,body[data-vp="phone"] #term-theme,body[data-vp
 body[data-vp="cover"] #desktop-icons,body[data-vp="phone"] #desktop-icons{display:none}
 /* phone notification panel: metadata only (app + time + title), no body text — the full cards cover the screen */
 body[data-vp="cover"] .notif-body,body[data-vp="phone"] .notif-body{display:none}
+
+/* ---- Android-style phone home screen (user, 2026-12-07) ----
+   Phone/cover only (viewport <=479px): the default home is an Android
+   launcher — status bar, glass widgets with real data, a 4-column grid of
+   the 20 real apps, a neofetch card and a bottom dock. No Windows taskbar
+   on phone. Tablet/desktop are untouched. The glass reuses the widgets
+   panel's .w2 look (gradient + inset shadow, NO backdrop-filter) so the
+   lag-free rule holds. The home scrolls; the dock stays fixed at the
+   bottom, in the 66px strip the full-sheet windows already reserve. */
+#phone-home{display:none}
+body[data-vp="phone"] #phone-home,body[data-vp="cover"] #phone-home{display:flex;position:absolute;inset:0;z-index:1;flex-direction:column;pointer-events:auto}
+body[data-vp="phone"] #taskbar,body[data-vp="cover"] #taskbar{display:none}
+body.kb-open #ph-dock{display:none}
+/* Dynamic Island vs status bar (option b, measured cleanest): the island
+   hides on the phone HOME screen only and shows when a window is open; the
+   status bar shows on home only. They never overlap: island top:10px +
+   40px tall would sit on the 32px status bar. Toasts stay correct in both
+   states — positionToasts() reads the island's offsetTop (0 while hidden)
+   + 40px + 12px = 52px on home, 62px with a window open. */
+body[data-vp="phone"].ph-home #dyn-island,body[data-vp="cover"].ph-home #dyn-island{display:none}
+body[data-vp="phone"]:not(.ph-home) #ph-status,body[data-vp="cover"]:not(.ph-home) #ph-status{visibility:hidden}
+body[data-vp="phone"]:not(.ph-home) #ph-scroll,body[data-vp="cover"]:not(.ph-home) #ph-scroll{display:none}
+body[data-vp="phone"]:not(.ph-home) #phone-home,body[data-vp="cover"]:not(.ph-home) #phone-home{pointer-events:none}
+body[data-vp="phone"]:not(.ph-home) #ph-dock,body[data-vp="cover"]:not(.ph-home) #ph-dock{pointer-events:auto}
+#ph-status{flex:none;height:32px;display:flex;align-items:center;justify-content:space-between;padding:2px 14px 0;color:#fff;font-size:13px;cursor:pointer}
+#ph-status .ph-status-l{display:flex;align-items:center;gap:6px;font-weight:700}
+#ph-status .ph-status-l img{width:18px;height:18px;border-radius:5px}
+#ph-status .ph-status-r{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+#ph-status .ic{width:16px;height:16px}
+#ph-batt{font-size:12px}
+#ph-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 14px 12px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
+#ph-scroll::-webkit-scrollbar{display:none}
+.ph-widget{border-radius:24px;padding:14px 16px;background:linear-gradient(160deg,rgba(255,255,255,.15),rgba(255,255,255,.06));box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.22),0 14px 30px -16px rgba(0,0,0,.8);color:#fff;flex:none}
+.ph-w-head{display:flex;align-items:baseline;gap:8px;font-size:13px;color:rgba(255,255,255,.75);margin-bottom:4px}
+.ph-w-head b{margin-left:auto;color:#fff;font-size:15px}
+.ph-w-note{font-size:11px;color:rgba(255,255,255,.55)}
+.ph-row{display:flex;justify-content:space-between;font-size:13px;margin-top:6px}
+.ph-row b{font-variant-numeric:tabular-nums}
+.ph-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.16);margin-top:4px;overflow:hidden}
+.ph-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22d3ee,#8b5cf6);border-radius:99px;transition:width .8s cubic-bezier(.22,1,.36,1)}
+.ph-sub{font-size:12px;color:rgba(255,255,255,.65);margin:8px 0 0}
+.ph-spark{width:100%;height:36px;margin-top:8px;display:block}
+.ph-spark polyline{stroke:#22d3ee;stroke-width:2;fill:none}
+.ph-tasks{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:9px}
+.ph-tasks li{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;min-width:0}
+.ph-tasks li i{flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid rgba(255,255,255,.5)}
+.ph-tasks li.done i{background:#22d3ee;border-color:#22d3ee}
+.ph-tasks li.done span{opacity:.55;text-decoration:line-through}
+.ph-tasks li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph-mu{display:flex;align-items:center;gap:12px}
+.ph-mu-art{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:none;background:rgba(255,255,255,.12)}
+.ph-mu-mt{flex:1;min-width:0}
+.ph-mu-mt b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph-mu-mt span{font-size:12px;color:rgba(255,255,255,.65);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.ph-mu-eq{display:none;align-items:flex-end;gap:2px;height:16px;flex:none}
+.ph-mu-eq i{width:3px;background:#22d3ee;border-radius:2px;animation:di-eq .9s ease-in-out infinite}
+.ph-mu-eq i:nth-child(1){height:8px}
+.ph-mu-eq i:nth-child(2){height:14px;animation-delay:.15s}
+.ph-mu-eq i:nth-child(3){height:10px;animation-delay:.3s}
+.ph-widget.playing .ph-mu-eq{display:flex}
+.ph-mu-bar{height:4px;border-radius:99px;background:rgba(255,255,255,.16);margin-top:10px;overflow:hidden}
+.ph-mu-bar i{display:block;height:100%;width:0;background:#22d3ee}
+.ph-mu-ctl{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:8px}
+.ph-mu-ctl button{background:none;border:0;color:#fff;font-size:18px;cursor:pointer;padding:6px;line-height:1}
+.ph-mu-ctl .ph-mu-pp{font-size:22px}
+.ph-mu-ctl .ph-mu-open{font-size:13px;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:6px 12px}
+#ph-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 10px;padding:4px 2px;flex:none}
+.ph-app{background:none;border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;color:#fff;min-width:0}
+.ph-app .aero-ico{width:56px;height:56px;border-radius:16px}
+.ph-app .aero-ico img{width:56px;height:56px;border-radius:16px;object-fit:cover}
+.ph-app span{font-size:11px;line-height:1.2;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+body[data-vp="cover"] .ph-app .aero-ico,body[data-vp="cover"] .ph-app .aero-ico img{width:48px;height:48px;border-radius:14px}
+.ph-term{cursor:pointer;font-family:'Adwaita Mono',ui-monospace,monospace}
+.ph-term-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ph-term-h img{width:22px;height:22px;border-radius:6px}
+.ph-term-h b{font-size:14px}
+.ph-term-lines{font-size:12.5px;line-height:1.65;color:rgba(255,255,255,.85);white-space:pre-wrap;word-break:break-word}
+.ph-term-lines b{color:#22d3ee}
+.ph-term-prompt{margin-top:8px;font-size:12.5px}
+.ph-term-prompt .ph-prompt{color:#4ade80}
+#ph-dock{flex:none;display:flex;align-items:center;gap:8px;margin:0 12px calc(6px + env(safe-area-inset-bottom,0px));padding:5px 10px;border-radius:999px;background:rgba(35,38,51,.78);border:1px solid rgba(255,255,255,.14);box-shadow:0 14px 30px -12px rgba(0,0,0,.8);min-height:54px;box-sizing:border-box}
+#ph-drawer{flex:none;width:44px;height:44px;border:0;border-radius:12px;background:rgba(255,255,255,.08);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#ph-drawer .ic{width:20px;height:20px}
+#ph-search{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);border-radius:999px;color:rgba(255,255,255,.6);padding:10px 14px;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden}
+#ph-search .ic{width:15px;height:15px;flex:none}
+#ph-search-txt{overflow:hidden;text-overflow:ellipsis}
+#ph-dock-apps{flex:none;display:flex;gap:2px;align-items:center;max-width:34%;overflow-x:auto;scrollbar-width:none}
+#ph-dock-apps::-webkit-scrollbar{display:none}
+#ph-dock-apps .dock-item{width:44px;padding:2px 0}
+#ph-dock-apps .dock-item .ico svg,#ph-dock-apps .dock-item .ico img{width:34px;height:34px}
+#ph-dock-apps .dock-item .ico .aero-ico,#ph-dock-apps .dock-avatar{width:34px;height:34px;border-radius:9px}
+#ph-dock-status{flex:none;display:flex;align-items:center;gap:8px;color:#fff}
+#ph-dock-status .ic{width:16px;height:16px}
+#ph-dock-status span{font-size:12px}
+#ph-dock-vol{background:none;border:0;color:#fff;padding:4px;cursor:pointer;display:flex}
+#ph-dock-vol .ic{width:16px;height:16px}
+body[data-vp="cover"] #ph-search-txt{display:none}
+body[data-vp="cover"] #ph-search{flex:0 0 auto;padding:10px}
 body[data-vp="cover"] .notif-card,body[data-vp="phone"] .notif-card{padding:8px 10px}
 body[data-vp="cover"] .notif-title,body[data-vp="phone"] .notif-title{margin-top:2px}
 /* 4+6. software keyboard open: hide the dock so the terminal input is visible */

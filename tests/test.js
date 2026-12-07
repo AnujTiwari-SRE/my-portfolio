@@ -6105,3 +6105,61 @@ describe('Responsiveness fix — notification pills clear of windows, phone task
     assert.ok(css.includes('.mu-shell .mu-pill{top:56px;padding:4px 10px 4px 4px;font-size:12px}'), 'the pill itself is unchanged (top:56px, same look)');
   });
 });
+
+describe('Android phone home screen — user, 2026-12-07', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const html = read('index.html');
+  test('phone home markup exists: status bar, widgets, grid, terminal card, dock', () => {
+    assert.ok(html.includes('id="phone-home"'), '#phone-home exists');
+    assert.ok(html.includes('id="ph-status"'), 'status bar exists');
+    assert.ok(html.includes('id="ph-sys"') && html.includes('id="ph-cal"') && html.includes('id="ph-music"'), 'system/calendar/music widgets exist');
+    assert.ok(html.includes('id="ph-grid"'), 'app grid exists');
+    assert.ok(html.includes('id="ph-term"'), 'neofetch terminal card exists');
+    assert.ok(html.includes('id="ph-dock"'), 'bottom dock exists');
+    assert.ok(html.includes('id="ph-drawer"') && html.includes('id="ph-search"') && html.includes('id="ph-dock-apps"'), 'dock has drawer + search + pinned apps');
+  });
+  test('phone only: taskbar hidden, home shown at <=479px; tablet/desktop untouched', () => {
+    assert.ok(css.includes('body[data-vp="phone"] #taskbar,body[data-vp="cover"] #taskbar{display:none}'), 'Windows taskbar hidden on phone/cover');
+    assert.ok(css.includes('body[data-vp="phone"] #phone-home,body[data-vp="cover"] #phone-home{display:flex'), 'home shown on phone/cover');
+    assert.ok(!css.includes('body[data-vp="tablet"] #taskbar{display:none'), 'tablet keeps its taskbar');
+    assert.ok(!css.includes('body[data-vp="tablet"] #phone-home'), 'tablet has no phone home');
+  });
+  test('island vs status bar (option b): island hides on the phone home only, status bar shows on home only', () => {
+    assert.ok(css.includes('body[data-vp="phone"].ph-home #dyn-island,body[data-vp="cover"].ph-home #dyn-island{display:none}'), 'island hides on phone home');
+    assert.ok(css.includes('body[data-vp="phone"]:not(.ph-home) #ph-status,body[data-vp="cover"]:not(.ph-home) #ph-status{visibility:hidden}'), 'status bar hides once a window is open');
+    assert.ok(js.includes("function syncPhoneHome(){"), 'syncPhoneHome exists');
+    assert.ok(js.includes("if(home){ islClose(); } positionToasts();"), 'entering home closes the island and re-positions toasts');
+    assert.ok(js.includes("document.querySelectorAll('.window')"), 'phoneHasOpenWindow checks the real outer window class (.window), not .win — otherwise it never sees an open window and the home stays on top of it');
+    assert.ok(css.includes('body[data-vp="phone"]:not(.ph-home) #ph-scroll,body[data-vp="cover"]:not(.ph-home) #ph-scroll{display:none}'), 'home content hides once a window is open (dock stays visible)');
+    assert.ok(css.includes('body[data-vp="phone"]:not(.ph-home) #phone-home,body[data-vp="cover"]:not(.ph-home) #phone-home{pointer-events:none}'), 'the full-viewport home overlay cannot eat taps on the window once one is open');
+    assert.ok(css.includes('body[data-vp="phone"]:not(.ph-home) #ph-dock,body[data-vp="cover"]:not(.ph-home) #ph-dock{pointer-events:auto}'), 'the dock stays tappable as the window switcher while a window is open');
+  });
+  test('grid renders all 20 real apps; dock renders the same pins as the taskbar', () => {
+    assert.ok(js.includes("grid.innerHTML=AG_APPS.map(([name,id,iconKey])=>{"), 'grid renders from AG_APPS (the 20 real apps)');
+    assert.ok(js.includes("grid.addEventListener('click',e=>{ const b=e.target.closest('.ph-app[data-open]'); if(b) route(b.dataset.open); })"), 'tapping a grid icon actually opens its app (delegated click on #ph-grid — without it the 20-app grid is dead)');
+    assert.ok(js.includes("const ids=getTaskbarPins().filter(id=>id!=='home'&&id!=='widgets')"), 'dock pins come from the taskbar pins, same source of truth');
+    assert.ok(js.includes("function renderPhoneDock(){"), 'renderPhoneDock exists');
+    assert.ok(js.includes("syncDockDots(); renderPhoneDock();"), 'dock re-renders when the taskbar set changes');
+  });
+  test('real data only: widgets read the monitor APIs; no fake numbers anywhere', () => {
+    assert.ok(js.includes('mainThreadLoad()') && js.includes('jsHeapInfo()') && js.includes('getBatteryInfo()') && js.includes('getStorageInfo()') && js.includes('measureLatency()'), 'system widget reads the real monitor APIs');
+    assert.ok(js.includes("phSetBar('ph-sys-mem','—',0)"), 'missing JS heap shows "—", never a fake number');
+    assert.ok(js.includes("wg2Tasks.slice(0,4)"), 'calendar widget shows the user\'s real task list');
+    assert.ok(js.includes("note.textContent='No events today'"), 'calendar is honest: the Calendar app stores no events');
+    assert.ok(js.includes("['Kernel:','6.11.0-ciago']"), 'terminal card uses the product\'s real kernel version, not the reference image\'s fictional one');
+    assert.ok(!js.includes('6.12.0-mobile-zen') && !js.includes('AeroOS') && !js.includes('Aurora Phone Pro'), 'no fictional content from the reference image');
+    assert.ok(js.includes("t.trackName||t.title||'—'"), 'music widget reads the real track field names (trackName/artistName, like the island), not title/channel');
+    assert.ok(js.includes("Promise.all([getStorageInfo(), measureLatency()])"), 'latency is awaited (measureLatency is async) — never stringified as [object Promise]');
+  });
+  test('home scrolls with a fixed dock; lag-free (no backdrop-filter on the home)', () => {
+    assert.ok(css.includes('#ph-scroll{flex:1;min-height:0;overflow-y:auto'), 'home content scrolls');
+    assert.ok(css.includes('#ph-dock{flex:none;display:flex'), 'dock stays fixed at the bottom');
+    assert.ok(!css.includes('#phone-home{backdrop-filter') && !css.includes('.ph-widget{backdrop-filter') && !css.includes('#ph-dock{backdrop-filter'), 'no backdrop-filter blur on the phone home (lag-free rule)');
+  });
+  test('syncPhoneHome runs on viewport changes and on every window-visibility change', () => {
+    assert.ok(js.includes("syncPhoneHome();\n  clampWindows();"), 'viewport profile changes re-sync the home state');
+    assert.ok(js.includes("syncPhoneHome();\n}"), 'syncDockDots (the updateTaskbar funnel) re-syncs the home state');
+    assert.ok(js.includes('renderPhoneHome(); syncPhoneHome(); phStartTick();'), 'home renders at boot and paints every 2s');
+  });
+});
