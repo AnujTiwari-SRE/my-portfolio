@@ -524,7 +524,7 @@ body[data-vp="cover"] .dicon span{font-size:11px}
 body[data-vp="cover"] .window{left:0!important;top:148px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 148px - 60px)!important;max-height:none;min-width:0;border-radius:16px 16px 0 0}
 body[data-vp="phone"] .window{left:0!important;top:132px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 132px - 66px)!important;max-height:none;min-width:0;border-radius:16px 16px 0 0}
 body[data-vp="cover"] .win-title,body[data-vp="phone"] .win-title{height:48px}
-body[data-vp="cover"] .win-btns button,body[data-vp="phone"] .win-btns button,body[data-vp="fold"] .win-btns button,body[data-vp="tablet"] .win-btns button{width:32px;height:32px}
+body[data-vp="cover"] .win-btns button,body[data-vp="phone"] .win-btns button,body[data-vp="fold"] .win-btns button,body[data-vp="tablet"] .win-btns button{width:20px;height:20px}
 body[data-vp="cover"] .win-resize,body[data-vp="phone"] .win-resize,body[data-vp="fold"] .win-resize{display:none}
 /* small-profile dock: 34px icons, hidden-scrollbar horizontal touch scroll */
 body[data-vp="cover"] .dock-item{width:44px}
@@ -596,13 +596,13 @@ body[data-videobg="1"] #taskbar{backdrop-filter:blur(8px);-webkit-backdrop-filte
 /* ---- Mobile + iPad fixes (user, 2026-11-30) ---- */
 /* 2. window title is left-aligned on small profiles (it was centred, so on a
    narrow phone it clipped on BOTH sides: "out - Anuj Kumar Tiw"). It starts
-   at left:134px — clear of the 32px traffic-light buttons (the row is 12px +
-   112px = 124px wide) — and truncates on the right with ellipsis. The old
+   at left:98px — clear of the 20px traffic-light buttons (the row is 12px +
+   76px = 88px wide) — and truncates on the right with ellipsis. The old
    left:12px put the text span over the buttons, so taps on close/min/max
    never reached them (user, 2026-12-07). right:12px matches desktop: nothing
    sits on the right of the title bar, and at 320px cover the old right:122px
    would have left only 64px for the title. */
-body[data-vp="cover"] .win-title-text,body[data-vp="phone"] .win-title-text,body[data-vp="fold"] .win-title-text,body[data-vp="tablet"] .win-title-text{left:134px;right:12px;justify-content:flex-start}
+body[data-vp="cover"] .win-title-text,body[data-vp="phone"] .win-title-text,body[data-vp="fold"] .win-title-text,body[data-vp="tablet"] .win-title-text{left:98px;right:12px;justify-content:flex-start}
 body[data-vp="cover"] .term-window .win-title-text,body[data-vp="phone"] .term-window .win-title-text,body[data-vp="fold"] .term-window .win-title-text,body[data-vp="tablet"] .term-window .win-title-text{left:164px}
 body[data-vp="cover"] .term-hdr-left,body[data-vp="phone"] .term-hdr-left,body[data-vp="fold"] .term-hdr-left,body[data-vp="tablet"] .term-hdr-left{left:132px}
 body[data-vp="cover"] #term-theme,body[data-vp="phone"] #term-theme,body[data-vp="fold"] #term-theme,body[data-vp="tablet"] #term-theme{display:none}

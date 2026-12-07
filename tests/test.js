@@ -1733,12 +1733,12 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
     assert.ok(m[0].includes('padding:0'), 'no padding inside the 26px circle');
     assert.ok(m[0].includes('display:flex') && m[0].includes('align-items:center') && m[0].includes('justify-content:center'), 'the number is flex-centred in the circle');
   });
-  test('2. mobile + tablet window buttons are 32px and the title is left-aligned', () => {
+  test('2. mobile + tablet window buttons are 20px and the title is left-aligned', () => {
     const css = read('css/styles.css');
-    assert.ok(css.includes('body[data-vp="cover"] .win-btns button,body[data-vp="phone"] .win-btns button,body[data-vp="fold"] .win-btns button,body[data-vp="tablet"] .win-btns button{width:32px;height:32px}'), 'the (- [] X) buttons are 32px on cover/phone/fold/tablet, down from 44px');
+    assert.ok(css.includes('body[data-vp="cover"] .win-btns button,body[data-vp="phone"] .win-btns button,body[data-vp="fold"] .win-btns button,body[data-vp="tablet"] .win-btns button{width:20px;height:20px}'), 'the (- [] X) buttons are 20px on cover/phone/fold/tablet, down from 32px (user, 2026-12-07)');
     assert.ok(!css.includes('body[data-vp="cover"] .win-btns button,body[data-vp="phone"] .win-btns button{width:44px;height:44px}'), 'the old 44px window-button rule is gone (the 44px dock icons are unrelated and stay)');
-    assert.ok(css.includes('body[data-vp="cover"] .win-title-text,body[data-vp="phone"] .win-title-text,body[data-vp="fold"] .win-title-text,body[data-vp="tablet"] .win-title-text{left:134px;right:12px;justify-content:flex-start}'), 'the title starts clear of the 112px button row (left:134px) and truncates on the right instead of clipping on both sides — the old left:12px put the text span over the buttons, so close/min/max taps never reached them (user, 2026-12-07)');
-    assert.ok(css.includes('body[data-vp="cover"] .term-window .win-title-text,body[data-vp="phone"] .term-window .win-title-text,body[data-vp="fold"] .term-window .win-title-text,body[data-vp="tablet"] .term-window .win-title-text{left:164px}'), 'the terminal title still clears its tab strip (32px lights + new-tab button)');
+    assert.ok(css.includes('body[data-vp="cover"] .win-title-text,body[data-vp="phone"] .win-title-text,body[data-vp="fold"] .win-title-text,body[data-vp="tablet"] .win-title-text{left:98px;right:12px;justify-content:flex-start}'), 'the title starts clear of the 76px button row (left:98px) and truncates on the right instead of clipping on both sides — the old left:12px put the text span over the buttons, so close/min/max taps never reached them (user, 2026-12-07)');
+    assert.ok(css.includes('body[data-vp="cover"] .term-window .win-title-text,body[data-vp="phone"] .term-window .win-title-text,body[data-vp="fold"] .term-window .win-title-text,body[data-vp="tablet"] .term-window .win-title-text{left:164px}'), 'the terminal title still clears its tab strip (20px lights + new-tab button)');
   });
   test('2c. phone notification panel shows metadata only — no body text', () => {
     const css = read('css/styles.css');

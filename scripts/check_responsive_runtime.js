@@ -55,19 +55,19 @@ ok(css.includes('body.kb-open .mu-shell .mu-pill{display:none}'), 'pill is hidde
 ok(css.includes('.mu-shell .mu-pill{top:56px;padding:4px 10px 4px 4px;font-size:12px}'), 'pill position and look are unchanged');
 
 /* ---- Close button fix: title text clears the traffic lights (user, 2026-12-07) ---- */
-// The 32px buttons (css:527) form a 112px row starting at left:12px, so the
-// row ends at 124px. The old left:12px put the text span over the buttons
+// The 20px buttons (css:527) form a 76px row starting at left:12px, so the
+// row ends at 88px. The old left:12px put the text span over the buttons
 // and every tap on close/min/max landed on SPAN.win-title-text instead.
-const smallTitle = 'body[data-vp="cover"] .win-title-text,body[data-vp="phone"] .win-title-text,body[data-vp="fold"] .win-title-text,body[data-vp="tablet"] .win-title-text{left:134px;right:12px;justify-content:flex-start}';
-ok(css.includes(smallTitle), 'small-profile title text starts at left:134px, clear of the 112px button row');
+const smallTitle = 'body[data-vp="cover"] .win-title-text,body[data-vp="phone"] .win-title-text,body[data-vp="fold"] .win-title-text,body[data-vp="tablet"] .win-title-text{left:98px;right:12px;justify-content:flex-start}';
+ok(css.includes(smallTitle), 'small-profile title text starts at left:98px, clear of the 76px button row');
 ok(!css.includes('.win-title-text{left:12px;right:122px;'), 'the old left:12px title rule (text over the buttons) is gone');
-const btnRowEnd = 12 + 32 + 8 + 32 + 8 + 32; // left + 3x32px buttons + 2x8px gaps
+const btnRowEnd = 12 + 20 + 8 + 20 + 8 + 20; // left + 3x20px buttons + 2x8px gaps
 const titleLeft = Number(smallTitle.match(/left:(\d+)px/)[1]);
 ok(titleLeft >= btnRowEnd + 10, `title left (${titleLeft}px) clears the button row (ends ${btnRowEnd}px) with a 10px gap`);
 ok(css.includes('.win-title-text{position:absolute;left:76px;right:12px;'), 'desktop title text still starts at left:76px (untouched)');
-ok(css.includes('body[data-vp="cover"] .term-window .win-title-text,body[data-vp="phone"] .term-window .win-title-text,body[data-vp="fold"] .term-window .win-title-text,body[data-vp="tablet"] .term-window .win-title-text{left:164px}'), 'terminal title text is already clear (164px > 124px button row, and past the 132px term-hdr-left)');
+ok(css.includes('body[data-vp="cover"] .term-window .win-title-text,body[data-vp="phone"] .term-window .win-title-text,body[data-vp="fold"] .term-window .win-title-text,body[data-vp="tablet"] .term-window .win-title-text{left:164px}'), 'terminal title text is already clear (164px > 88px button row, and past the 132px term-hdr-left)');
 // Title must still be readable at the narrowest width: 320px cover leaves
-// 320 - 134 - 12 = 174px for the text (the old right:122px left only 64px).
+// 320 - 98 - 12 = 210px for the text (the old right:122px left only 64px).
 ok(320 - titleLeft - 12 >= 150, `cover title width at 320px is ${320 - titleLeft - 12}px (>=150px, readable)`);
 
 console.log(`\n${pass} checks passed.`);
