@@ -6799,6 +6799,21 @@ function openChat(){
   muRefresh();
   const inp=w.querySelector('#mu-input'); if(inp && !muShell().classList.contains('mu-side-open')) inp.focus();
 }
+/* Chat shortcuts: Ctrl+, opens Settings, Ctrl+/ opens Shortcuts. A
+   document-level CAPTURE listener, registered once, so the shortcuts work
+   from any focus while the Chat window is open — the composer input calls
+   stopPropagation() on every keydown (so a window-level listener never saw
+   Ctrl+, when the composer was focused) and focus outside the window never
+   reached the window at all. Capture runs before the target, so nothing
+   below can swallow the shortcut. */
+function muDocKeys(e){
+  if(!(e.ctrlKey||e.metaKey)) return;
+  if(e.key!==','&&e.key!=='/') return;
+  const w=muWin(); if(!w) return;
+  if(w.style&&w.style.display==='none') return;
+  e.preventDefault(); if(e.stopPropagation) e.stopPropagation();
+  if(e.key===',') muOpenSettings('general'); else muOpenShortcuts();
+}
 function muWire(w){
   MU.chats=muLoadChats(); MU.activity=muLoadActivity();
   MU.approvals=muLoadApprovals()||CHAT_APPROVALS_SEED.slice(); muSaveApprovals();
@@ -6825,7 +6840,7 @@ function muWire(w){
   /* Composer */
   const inp=w.querySelector('#mu-input'), send=w.querySelector('#mu-send');
   inp.addEventListener('input',()=>{ inp.style.height='auto'; inp.style.height=Math.min(inp.scrollHeight,200)+'px'; send.disabled=!inp.value.trim(); });
-  inp.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); muSend(); } e.stopPropagation(); });
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); muSend(); } if(!((e.ctrlKey||e.metaKey)&&(e.key===','||e.key==='/'))) e.stopPropagation(); });
   send.onclick=()=>muSend();
   w.querySelector('#mu-attach-btn').onclick=()=>muFilePicker();
   w.querySelectorAll('.mu-chip').forEach(c=>c.onclick=()=>muSend(c.dataset.q));
@@ -6833,10 +6848,12 @@ function muWire(w){
   w.querySelectorAll('[data-mu-tab]').forEach(b=>b.onclick=()=>{ MU.rightTab=b.dataset.muTab; w.querySelectorAll('[data-mu-tab]').forEach(x=>x.classList.toggle('on',x===b)); muRenderTabPane(); });
   /* Modal close button (shared by Settings, Shortcuts, activity detail, file picker) */
   w.querySelector('#mu-modal-x').onclick=()=>{ w.querySelector('#mu-modal').hidden=true; MU.activityDetailId=null; };
-  /* Chat shortcuts: Ctrl+, opens Settings, Ctrl+/ opens Shortcuts (inside the chat window only) */
+  /* Chat shortcuts on the document capture listener (muDocKeys) — once only,
+     so Ctrl+, / Ctrl+/ work from any focus while Chat is open. */
+  if(!document._muKeys){ document._muKeys=true; document.addEventListener('keydown', muDocKeys, true); }
+  /* Escape closes the popovers/modal (the chat shortcuts live on the document
+     capture listener in muDocKeys, so they work from any focus). */
   w.addEventListener('keydown',e=>{
-    if((e.ctrlKey||e.metaKey)&&e.key===','){ e.preventDefault(); muOpenSettings('general'); }
-    if((e.ctrlKey||e.metaKey)&&e.key==='/'){ e.preventDefault(); muOpenShortcuts(); }
     if(e.key==='Escape'){ muClosePop(); const m=w.querySelector('#mu-modal'); if(m) m.hidden=true; MU.activityDetailId=null; const ap=w.querySelector('#mu-attach-pop'); if(ap) ap.hidden=true; }
   });
   /* Clicking anywhere else in the window closes the small popovers */

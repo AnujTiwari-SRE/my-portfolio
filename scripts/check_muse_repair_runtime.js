@@ -145,5 +145,79 @@ const pillTxt = () => els['#mu-pill-txt'].textContent;
   const s3 = sandbox.muLogActivity({ summary: 'Only a summary' });
   ok(s3.title === 'Only a summary', 'an object activity without title/desc takes it from summary');
 
+  /* ============ (5) an empty feed refresh keeps the last good feed ============ */
+  const wk = fs.readFileSync(path.join(ROOT, 'scripts', 'kv-worker.js'), 'utf8');
+  const wkKv = wk.slice(wk.indexOf('async function kvGet'), wk.indexOf('/* ---------- rate limiting'));
+  const wkRepos = wk.slice(wk.indexOf('const FEED_REPOS'), wk.indexOf('async function refreshFeed'));
+  const wkRefresh = wk.slice(wk.indexOf('async function refreshFeed(env)'), wk.indexOf('async function handleFeed'));
+  assert.ok(wkKv.includes('function kvJson') && wkRefresh.includes('async function refreshFeed'), 'worker slices found');
+  const feedSandbox = {
+    console, Date, AbortSignal,
+    MEM: { kv: {} },
+    /* checkHealth is stubbed: the refresh only needs its services list. */
+    checkHealth: async () => ({ services: [] }),
+    fetch: async () => ({ ok: false, status: 403 }),
+  };
+  vm.createContext(feedSandbox);
+  vm.runInContext(wkKv + '\n' + wkRepos + '\n' + wkRefresh, feedSandbox);
+  const goodCommit = { repo: 'Ciago-Technologies/local-ci', msg: 'Add macOS verify workflow', date: '2026-11-28T00:00:00Z', url: 'https://github.com/Ciago-Technologies/local-ci/commit/abc', avatar: null };
+  const seedFeed = (commits) => { feedSandbox.MEM.kv['os:feed:v1'] = JSON.stringify({ t: Date.now() - 3600000, commits, health: [] }); };
+  const readFeed = () => JSON.parse(feedSandbox.MEM.kv['os:feed:v1']);
+  /* GitHub fails (rate-limited egress IP) with a good feed cached. */
+  seedFeed([goodCommit]);
+  let fed = await feedSandbox.refreshFeed({});
+  ok(fed.commits.length === 1 && fed.commits[0].msg === 'Add macOS verify workflow', 'empty refresh returns the last good commits, not [] (got ' + fed.commits.length + ')');
+  ok(readFeed().commits.length === 1, 'the KV cache still holds the good commits after the failed refresh');
+  /* GitHub fails with no previous feed: the honest empty result is cached. */
+  delete feedSandbox.MEM.kv['os:feed:v1'];
+  fed = await feedSandbox.refreshFeed({});
+  ok(fed.commits.length === 0, 'with no previous feed a failed refresh honestly returns []');
+  ok(readFeed().commits.length === 0, 'the empty result is cached only when there never was a good feed');
+  /* GitHub succeeds: the fresh commits replace the cache. */
+  feedSandbox.fetch = async () => ({ ok: true, json: async () => [{ commit: { message: 'Fix the feed\nmore detail', author: { date: '2026-12-07T00:00:00Z' } }, html_url: 'https://github.com/x', author: { avatar_url: 'https://a.png' }, committer: null }] });
+  seedFeed([goodCommit]);
+  fed = await feedSandbox.refreshFeed({});
+  ok(fed.commits.length === 4 && fed.commits[0].msg === 'Fix the feed', 'a successful refresh returns the fresh commits (got ' + fed.commits.length + ')');
+  ok(readFeed().commits[0].msg === 'Fix the feed', 'a successful refresh overwrites the cache with the fresh commits');
+
+  /* ============ (6) Ctrl+, / Ctrl+/ open Settings/Shortcuts from any focus ============ */
+  let settingsOpened = 0, shortcutsOpened = 0;
+  const realSettings = sandbox.muOpenSettings, realShortcuts = sandbox.muOpenShortcuts;
+  sandbox.muOpenSettings = () => { settingsOpened++; };
+  sandbox.muOpenShortcuts = () => { shortcutsOpened++; };
+  const keyEv = (key, ctrl, target) => ({ ctrlKey: ctrl, metaKey: false, key, target, preventDefault() {}, stopPropagation() {} });
+  const resetCounts = () => { settingsOpened = 0; shortcutsOpened = 0; };
+  ok(typeof sandbox.muDocKeys === 'function', 'muDocKeys is in the chat slice');
+  /* The composer is focused: the event target is the composer input. */
+  sandbox.muDocKeys(keyEv(',', true, els['#mu-input']));
+  ok(settingsOpened === 1, 'Ctrl+, with the composer focused opens Settings');
+  resetCounts();
+  /* Focus is outside the chat window entirely. */
+  sandbox.muDocKeys(keyEv(',', true, { tagName: 'BODY' }));
+  ok(settingsOpened === 1, 'Ctrl+, with focus outside the chat window opens Settings');
+  sandbox.muDocKeys(keyEv('/', true, { tagName: 'BODY' }));
+  ok(shortcutsOpened === 1, 'Ctrl+/ with focus outside the chat window opens Shortcuts');
+  resetCounts();
+  /* Plain keys, no modifier: nothing opens. */
+  sandbox.muDocKeys(keyEv(',', false, els['#mu-input']));
+  sandbox.muDocKeys(keyEv('/', false, { tagName: 'BODY' }));
+  ok(settingsOpened === 0 && shortcutsOpened === 0, 'a plain , or / without Ctrl opens nothing');
+  /* Meta (Cmd) works too, for macOS. */
+  sandbox.muDocKeys({ ctrlKey: false, metaKey: true, key: ',', target: els['#mu-input'], preventDefault() {}, stopPropagation() {} });
+  ok(settingsOpened === 1, 'Cmd+, opens Settings');
+  resetCounts();
+  /* Chat closed: nothing opens. */
+  sandbox.windows.copilot = null;
+  sandbox.muDocKeys(keyEv(',', true, { tagName: 'BODY' }));
+  ok(settingsOpened === 0, 'Ctrl+, with Chat closed opens nothing');
+  sandbox.windows.copilot = mockWin;
+  /* Chat minimised: nothing opens. */
+  mockWin.style = { display: 'none' };
+  sandbox.muDocKeys(keyEv(',', true, { tagName: 'BODY' }));
+  ok(settingsOpened === 0, 'Ctrl+, with Chat minimised opens nothing');
+  delete mockWin.style;
+  sandbox.muOpenSettings = realSettings;
+  sandbox.muOpenShortcuts = realShortcuts;
+
   console.log('\nAll ' + pass + ' muse.ai repair runtime checks passed.');
 })();

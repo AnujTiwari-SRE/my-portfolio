@@ -5827,4 +5827,24 @@ describe('muse.ai replication repair — Settings, side chats, activity, feed im
     assert.ok(chatCss.includes('.mu-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px;width:100%;max-width:760px}'), 'the chips row is as wide as the pane (width:100%) so the chips wrap instead of overflowing');
     assert.ok(chatCss.includes('.mu-chip{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:7px 14px;font-size:13px;cursor:pointer;max-width:100%}'), 'a single chip never exceeds the row, so its text wraps inside the pill');
   });
+
+  test('14. Ctrl+, and Ctrl+/ work from any focus: document capture listener, composer lets the shortcut through', () => {
+    assert.ok(chatJs.includes('function muDocKeys(e){'), 'muDocKeys handles the chat shortcuts');
+    assert.ok(chatJs.includes("if(!document._muKeys){ document._muKeys=true; document.addEventListener('keydown', muDocKeys, true); }"), 'the shortcuts listener is registered once on the document, in the capture phase');
+    assert.ok(chatJs.includes("if(e.key===',') muOpenSettings('general'); else muOpenShortcuts();"), 'Ctrl+, opens Settings and Ctrl+/ opens Shortcuts');
+    assert.ok(chatJs.includes("const w=muWin(); if(!w) return;"), 'the shortcut does nothing when Chat is closed');
+    assert.ok(chatJs.includes("if(w.style&&w.style.display==='none') return;"), 'the shortcut does nothing when Chat is minimised');
+    assert.ok(chatJs.includes("if(!((e.ctrlKey||e.metaKey)&&(e.key===','||e.key==='/'))) e.stopPropagation();"), 'the composer lets Ctrl+, / Ctrl+/ through instead of swallowing them');
+    assert.ok(!chatJs.includes("if((e.ctrlKey||e.metaKey)&&e.key===','){ e.preventDefault(); muOpenSettings('general'); }"), 'the window-level handler no longer owns the shortcut (no double-open)');
+  });
+
+  test('15. an empty feed refresh never overwrites a good cached feed', () => {
+    const wk = read('scripts/kv-worker.js');
+    const rf = wk.slice(wk.indexOf('async function refreshFeed(env)'), wk.indexOf('async function handleFeed'));
+    assert.ok(rf.includes('let list = commits.slice(0, 8);'), 'the refresh keeps a working list');
+    assert.ok(rf.includes('if (list.length === 0) {'), 'an empty refresh takes the fallback path');
+    assert.ok(rf.includes('const prev = await kvJson(env, "os:feed:v1", null);'), 'the fallback reads the previous cached feed');
+    assert.ok(rf.includes("if (prev && Array.isArray(prev.commits) && prev.commits.length) list = prev.commits;"), 'a non-empty cached feed is kept when the refresh yields nothing');
+    assert.ok(rf.includes('const feed = { t: Date.now(), commits: list, health: health.services };'), 'the feed is built from the kept list');
+  });
 });

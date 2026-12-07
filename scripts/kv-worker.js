@@ -646,7 +646,17 @@ async function refreshFeed(env) {
   }
   commits.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   const health = await checkHealth(env);
-  const feed = { t: Date.now(), commits: commits.slice(0, 8), health: health.services };
+  let list = commits.slice(0, 8);
+  if (list.length === 0) {
+    /* A transient GitHub failure (the worker's shared egress IP hitting the
+       unauthenticated 60/hr rate limit) must never blank the Feed: keep the
+       last good commits. Only cache an empty list when there never was one. */
+    try {
+      const prev = await kvJson(env, "os:feed:v1", null);
+      if (prev && Array.isArray(prev.commits) && prev.commits.length) list = prev.commits;
+    } catch (e) {}
+  }
+  const feed = { t: Date.now(), commits: list, health: health.services };
   await kvPut(env, "os:feed:v1", JSON.stringify(feed));
   return feed;
 }
