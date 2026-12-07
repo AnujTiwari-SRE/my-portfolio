@@ -5822,4 +5822,9 @@ describe('muse.ai replication repair — Settings, side chats, activity, feed im
     assert.ok(!chatCss.includes('.mu-modal-box'), 'no stale mu-modal-box rules remain');
     assert.ok(chatCss.includes('.mu-modal.mu-top{place-items:start center;'), 'the search overlay is top-aligned so it never covers the composer');
   });
+
+  test('13. the suggestion chips wrap inside the pane: no chip text clipped mid-word', () => {
+    assert.ok(chatCss.includes('.mu-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px;width:100%;max-width:760px}'), 'the chips row is as wide as the pane (width:100%) so the chips wrap instead of overflowing');
+    assert.ok(chatCss.includes('.mu-chip{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:7px 14px;font-size:13px;cursor:pointer;max-width:100%}'), 'a single chip never exceeds the row, so its text wraps inside the pill');
+  });
 });
