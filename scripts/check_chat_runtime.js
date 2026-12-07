@@ -51,9 +51,10 @@ vm.runInContext(src + '\n;globalThis.__handleChat = handleChat; globalThis.__bui
 const handleChat = sandbox.__handleChat;
 const buildChatContext = sandbox.__buildChatContext;
 
+let kvPuts = [];
 function makeEnv(withKey) {
   return {
-    ASSETS: { get: async (k) => (k in dataFiles ? dataFiles[k] : null), put: async () => {} },
+    ASSETS: { get: async (k) => (k in dataFiles ? dataFiles[k] : null), put: async (k) => { kvPuts.push(k); } },
     ...(withKey ? { NVIDIA_API_KEY: 'test-key-not-real' } : {}),
   };
 }
@@ -170,6 +171,11 @@ function makeReq(ip, body) {
   ok(css.includes('@container (max-width:760px)'), 'the shell has a phone container query');
   ok(css.includes('@container (max-width:1100px)'), 'the shell has a tablet container query');
   ok(css.includes('@media (prefers-reduced-motion:reduce)'), 'reduced motion is respected');
+
+  /* ================= (11) the chat endpoint writes nothing to KV ================= */
+  ok(kvPuts.length === 0, 'handleChat never wrote to KV across all calls above (' + kvPuts.length + ' puts)');
+  ok(!wk.slice(wk.indexOf('async function handleChat'), wk.indexOf('async function handleSec')).includes('.put('), 'handleChat source contains no KV put call');
+  ok(!wk.slice(wk.indexOf('async function handleChat'), wk.indexOf('async function handleSec')).includes('ASSETS'), 'handleChat does not even reference the KV binding');
 
   console.log('\nAll ' + pass + ' chat checks passed.');
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

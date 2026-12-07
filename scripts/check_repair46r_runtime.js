@@ -87,7 +87,7 @@ ok(hub.indexOf('Git &amp; Repos') !== -1, 'the Git & Repos tab exists');
 ok(hub.indexOf('— no public repo link') === -1 && hub.indexOf('Repo:') === -1, 'the Git tab shows a plain — for osier / campus-meet (Repair 47 — the note is gone)');
 hub = projectHubHTML('cicd', 'local-ci', '');
 ok(hub.indexOf('Deploy Ciago OS to Cloudflare Workers') !== -1, 'CI/CD names the real deploy workflow');
-ok(hub.indexOf('47698769230') !== -1, 'CI/CD names the real last deploy run (Browser fix 14)');
+ok(hub.indexOf('47720837476') !== -1, 'CI/CD names the real last deploy run (Chat UI rebuild)');
 ok(hub.indexOf('AnujTiwari-SRE/my-portfolio') !== -1, 'CI/CD names the real repo');
 
 /* ================= Environments: droplets at the real demo rates + KIRI ================= */

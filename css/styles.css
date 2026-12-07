@@ -1656,6 +1656,7 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .mu-top-sp{flex:1}
 .mu-stage{flex:1;display:flex;flex-direction:column;overflow:hidden;min-height:0}
 .mu-view{flex:1;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.mu-view[hidden]{display:none}
 .mu-hello{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0 20px 8vh;min-height:0}
 .mu-hello h2{font:400 clamp(26px,3.4vw,38px)/1.15 Georgia,'Iowan Old Style','Palatino Linotype',serif;display:flex;align-items:center;gap:14px;margin-bottom:26px;text-align:center}
 .mu-spark{color:#22d3ee;flex:none;display:inline-flex}

@@ -4760,10 +4760,10 @@ describe('Browser fix 8 — Proxy ON routes every external site through the prox
     assert.ok(js.includes('Proxy ON routes sites through the Ciago proxy, Direct never proxies.'), 'the browser note says Proxy ON routes sites');
     assert.ok(!js.includes('auto-proxies blocked sites') && !js.includes('blocked sites auto-proxy') && !js.includes('are auto-proxied'), 'no stale "blocked sites auto-proxy" wording remains');
   });
-  test('the deploy labels name Browser fix 14', () => {
-    assert.ok(js.includes('47698769230'), 'Feeds + CI/CD name the Browser fix 14 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 14 is live'), 'the Feeds card names Browser fix 14');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 14</b>'), 'the Project Hub CI/CD tab names Browser fix 14');
+  test('the deploy labels name Chat UI rebuild', () => {
+    assert.ok(js.includes('47720837476'), 'Feeds + CI/CD name the Chat UI rebuild deploy run');
+    assert.ok(js.includes('Latest deploy — Chat UI rebuild is live'), 'the Feeds card names Chat UI rebuild');
+    assert.ok(js.includes('Last known deploy: <b>Chat UI rebuild</b>'), 'the Project Hub CI/CD tab names Chat UI rebuild');
     assert.ok(!js.includes('47668482822'), 'the old run number is gone from js/app.js');
   });
 });
@@ -4910,9 +4910,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47698769230'), 'CI/CD names the real last deploy run (Browser fix 14)');
+    assert.ok(js.includes('47720837476'), 'CI/CD names the real last deploy run (Chat UI rebuild)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47698769230'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47720837476'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5511,10 +5511,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Browser fix 14', () => {
-    assert.ok(js.includes('47698769230'), 'Feeds + CI/CD name the Browser fix 14 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 14 is live'), 'the Feeds card names Browser fix 14');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 14</b>'), 'the Project Hub CI/CD tab names Browser fix 14');
+  test('4. the deploy labels name Chat UI rebuild', () => {
+    assert.ok(js.includes('47720837476'), 'Feeds + CI/CD name the Chat UI rebuild deploy run');
+    assert.ok(js.includes('Latest deploy — Chat UI rebuild is live'), 'the Feeds card names Chat UI rebuild');
+    assert.ok(js.includes('Last known deploy: <b>Chat UI rebuild</b>'), 'the Project Hub CI/CD tab names Chat UI rebuild');
   });
 });
 
@@ -5584,10 +5584,10 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Browser fix 14', () => {
-    assert.ok(js.includes('47698769230'), 'Feeds + CI/CD name the Browser fix 14 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 14 is live'), 'the Feeds card names Browser fix 14');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 14</b>'), 'the Project Hub CI/CD tab names Browser fix 14');
+  test('7. the deploy labels name Chat UI rebuild', () => {
+    assert.ok(js.includes('47720837476'), 'Feeds + CI/CD name the Chat UI rebuild deploy run');
+    assert.ok(js.includes('Latest deploy — Chat UI rebuild is live'), 'the Feeds card names Chat UI rebuild');
+    assert.ok(js.includes('Last known deploy: <b>Chat UI rebuild</b>'), 'the Project Hub CI/CD tab names Chat UI rebuild');
   });
 });
 
@@ -5622,9 +5622,74 @@ describe('Build 3 — NVIDIA Chat (POST /api/os/chat)', () => {
     assert.ok(js.includes('Answered locally; NVIDIA chat is unavailable right now.'), 'a failed remote call falls back to the local answerer, labelled honestly');
     assert.ok(js.includes('function copilotAnswer(q, mode)'), 'the local answerer is kept for explain mode and the fallback');
   });
-  test('the deploy labels name Browser fix 14', () => {
-    assert.ok(js.includes('47698769230'), 'Feeds + CI/CD name the Browser fix 14 deploy run');
-    assert.ok(js.includes('Latest deploy — Browser fix 14 is live'), 'the Feeds card names Browser fix 14');
-    assert.ok(js.includes('Last known deploy: <b>Browser fix 14</b>'), 'the Project Hub CI/CD tab names Browser fix 14');
+  test('the deploy labels name Chat UI rebuild', () => {
+    assert.ok(js.includes('47720837476'), 'Feeds + CI/CD name the Chat UI rebuild deploy run');
+    assert.ok(js.includes('Latest deploy — Chat UI rebuild is live'), 'the Feeds card names Chat UI rebuild');
+    assert.ok(js.includes('Last known deploy: <b>Chat UI rebuild</b>'), 'the Project Hub CI/CD tab names Chat UI rebuild');
+  });
+});
+
+describe('Chat sidebar pages — Search/Projects/Artifacts as sidebar pages, one scrollbar per page (user, 2026-12-07)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const chatJs = js.slice(js.indexOf('async function copilotAsk(q, mode){'), js.indexOf('async function pkgFetch(q){'));
+  const shellHtml = js.slice(js.indexOf('function muShellHTML(){'), js.indexOf('function muWire('));
+
+  test('hidden chat views do not render: the .mu-view flex rule no longer overrides [hidden]', () => {
+    assert.ok(css.includes('.mu-view[hidden]{display:none}'), 'hidden .mu-view sections are display:none, so only the active view renders');
+    const views = shellHtml.match(/<section class="mu-view[^>]*>/g) || [];
+    assert.equal(views.length, 4, 'the stage has exactly four views: chat, search, projects, artifacts');
+    assert.ok(shellHtml.includes('<section class="mu-view mu-view-chat" id="mu-view-chat">'), 'the chat view is the visible one (no hidden attribute)');
+    assert.ok(shellHtml.includes('<section class="mu-view" id="mu-view-search" hidden>'), 'the Search view is hidden until opened');
+    assert.ok(shellHtml.includes('<section class="mu-view" id="mu-view-projects" hidden>'), 'the Projects view is hidden until opened');
+    assert.ok(shellHtml.includes('<section class="mu-view" id="mu-view-artifacts" hidden>'), 'the Artifacts view is hidden until opened');
+    assert.ok(js.includes("['chat','search','projects','artifacts'].forEach(v=>{ const el=w.querySelector('#mu-view-'+v); if(el) el.hidden=v!==name; })"), 'muShowView hides every view except the one opened');
+  });
+
+  test('Search, Projects and Artifacts are sidebar items under Workspace', () => {
+    const ws = shellHtml.slice(shellHtml.indexOf('Workspace'), shellHtml.indexOf('mu-profile'));
+    assert.ok(ws.includes('data-mu-view="search"'), 'Search is a sidebar item under Workspace');
+    assert.ok(ws.includes('data-mu-view="projects"'), 'Projects is a sidebar item under Workspace');
+    assert.ok(ws.includes('data-mu-view="artifacts"'), 'Artifacts is a sidebar item under Workspace');
+    assert.ok(ws.indexOf('data-mu-view="search"') < ws.indexOf('data-mu-view="projects"'), 'Search sits above Projects in the Workspace list');
+  });
+
+  test('the Search chats box opens the Search page', () => {
+    assert.ok(js.includes("qbox.addEventListener('focus',()=>{ const q=qbox.value||'';"), 'focusing the Search chats box opens the Search page');
+    const focusH = js.slice(js.indexOf("qbox.addEventListener('focus'"), js.indexOf('});', js.indexOf("qbox.addEventListener('focus'")) + 3);
+    assert.ok(focusH.includes("muShowView('search')"), 'the box opens the Search view');
+    assert.ok(focusH.includes('muRenderSearch(q)'), 'the typed query carries into the Search page');
+  });
+
+  test('the main thread is just the chat: no Search/Projects/Artifacts sections inside it', () => {
+    const chatView = shellHtml.slice(shellHtml.indexOf('id="mu-view-chat"'), shellHtml.indexOf('id="mu-view-search"'));
+    assert.ok(!chatView.includes('<h2>Search</h2>'), 'no Search section inside the chat view');
+    assert.ok(!chatView.includes('<h2>Projects</h2>'), 'no Projects section inside the chat view');
+    assert.ok(!chatView.includes('<h2>Artifacts</h2>'), 'no Artifacts section inside the chat view');
+    assert.ok(chatView.includes('mu-hello') && chatView.includes('mu-messages') && chatView.includes('mu-composer'), 'the chat view is greeting + messages + composer only');
+  });
+
+  test('exactly one scrollbar per page: the stage never scrolls, each page scrolls once', () => {
+    assert.ok(css.includes('.mu-stage{flex:1;display:flex;flex-direction:column;overflow:hidden;min-height:0}'), 'the stage clips — it never scrolls');
+    assert.ok(css.includes('.mu-page{flex:1;overflow-y:auto;'), 'each sidebar page scrolls vertically exactly once');
+    assert.ok(css.includes('.mu-messages{flex:1;overflow-y:auto;'), 'the chat thread scrolls exactly once when chatting');
+    const viewRule = css.slice(css.indexOf('.mu-view{'), css.indexOf('}', css.indexOf('.mu-view{')) + 1);
+    assert.ok(viewRule.includes('overflow:hidden'), 'a view clips its content instead of scrolling itself');
+    assert.ok(!viewRule.includes('overflow-y:auto'), 'a view never adds its own vertical scrollbar');
+  });
+
+  test('the chat UI writes nothing to KV: chats persist to localStorage only, one fetch only', () => {
+    assert.ok(chatJs.includes("localStorage.setItem('ciago_chats'"), 'saved chats persist to localStorage');
+    assert.ok(chatJs.includes("localStorage.setItem('ciago_chat_activity'"), 'activity persists to localStorage');
+    assert.ok(chatJs.includes("localStorage.setItem('ciago_chat_artifacts'"), 'artifacts persist to localStorage');
+    const fetches = chatJs.match(/fetch\(/g) || [];
+    assert.equal(fetches.length, 1, 'the chat UI makes exactly one fetch call');
+    assert.ok(chatJs.includes("fetch('/api/os/chat'"), 'that one fetch is the POST to /api/os/chat');
+    assert.ok(!chatJs.includes('ASSETS'), 'the chat UI never touches the KV binding');
+    assert.ok(!chatJs.includes('kvPut'), 'the chat UI never calls the KV put helper');
+    const wk = read('scripts/kv-worker.js');
+    const hc = wk.slice(wk.indexOf('async function handleChat'), wk.indexOf('async function handleSec'));
+    assert.ok(!hc.includes('.put('), 'handleChat writes nothing to KV');
+    assert.ok(!hc.includes('ASSETS'), 'handleChat does not even reference the KV binding');
   });
 });

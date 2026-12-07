@@ -3061,7 +3061,7 @@ function browserHomeHTML(){
     +'<div class="br-search"><input id="br-home-q" placeholder="Search the web or type a URL..." aria-label="Search the web or type a URL"></div></div>'
     +'<div class="br-tiles">'+tiles+'</div>'
     +'<div class="br-feeds"><h3>Feeds &amp; Highlights</h3>'
-    +'<div class="br-feed"><b>Latest deploy — Browser fix 14 is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47698769230 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47698769230">Open run</button></div>'
+    +'<div class="br-feed"><b>Latest deploy — Chat UI rebuild is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47720837476 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47720837476">Open run</button></div>'
     +newest.map(p=>'<div class="br-feed"><b>Newest project: '+esc(p.name)+'</b><span>'+esc(p.tagline||'')+'</span>'+(p.githubUrl?'<button class="btn small ghost" data-bm="'+esc(p.githubUrl)+'">Open repo</button>':'<span class="muted">Private repo — no public link</span>')+'</div>').join('')
     +'<div class="br-feed"><b>Open source</b><span>'+(os.opened||0)+' PRs opened · '+(os.merged||0)+' merged · goal '+(os.goalMerged||100)+' merged</span><button class="btn small ghost" data-br-app="opensource">Open PR board</button></div>'
     +'</div><p class="muted">Local demo browser — pages open in a sandboxed frame. Proxy ON routes sites through the Ciago proxy; Direct never proxies.</p>'
@@ -3804,8 +3804,8 @@ function phGitHTML(){
 function phCicdHTML(){
   return '<h2 class="ph-title">CI/CD Actions</h2><p class="muted">The real deploy pipeline that ships this site — nothing here is simulated.</p>'
     +'<div class="ph-card"><b>Deploy Ciago OS to Cloudflare Workers</b><p>GitHub Actions · AnujTiwari-SRE/my-portfolio</p>'
-    +'<p>Last known deploy: <b>Browser fix 14</b> · run <b>47698769230</b> · <b>success</b></p>'
-    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47698769230">Open run 47698769230 in the Browser</button></p></div>';
+    +'<p>Last known deploy: <b>Chat UI rebuild</b> · run <b>47720837476</b> · <b>success</b></p>'
+    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47720837476">Open run 47720837476 in the Browser</button></p></div>';
 }
 /* Pure render of the whole hub body for a given state — openProjectHub wires
    events around it, and the Node runtime check calls it directly. */
@@ -6663,6 +6663,7 @@ function muShellHTML(){
   +'<div class="mu-sec-h">Side chats</div>'
   +'<div class="mu-chats" id="mu-chats"></div>'
   +'<div class="mu-sec-h">Workspace</div>'
+  +'<button class="mu-nav" data-mu-view="search">Search</button>'
   +'<button class="mu-nav" data-mu-view="projects">Projects</button>'
   +'<button class="mu-nav" data-mu-view="artifacts">Artifacts</button>'
   +'<div class="mu-profile" id="mu-profile" role="button" tabindex="0" aria-label="Account menu"><span class="mu-avatar-sm"><img src="assets/MyPic.jpeg" alt=""></span><span class="mu-profile-name">Anuj Tiwari <small>· Free</small></span><span class="mu-profile-caret">▾</span></div>'
@@ -6705,7 +6706,9 @@ function muWire(w){
   /* Rail */
   w.querySelectorAll('[data-mu-rail]').forEach(b=>b.onclick=()=>muRail(b.dataset.muRail));
   /* Sidebar */
-  w.querySelector('#mu-q').addEventListener('input',e=>muRenderSidebar(e.target.value));
+  const qbox=w.querySelector('#mu-q');
+  qbox.addEventListener('input',e=>muRenderSidebar(e.target.value));
+  qbox.addEventListener('focus',()=>{ const q=qbox.value||''; const si=w.querySelector('#mu-search-input'); if(si) si.value=q; muShowView('search'); muRenderSearch(q); });
   w.querySelectorAll('[data-mu-view]').forEach(b=>b.onclick=()=>muShowView(b.dataset.muView));
   const prof=w.querySelector('#mu-profile'); prof.onclick=()=>muProfileMenu(); prof.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); muProfileMenu(); } });
   /* Topbar */
