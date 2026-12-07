@@ -866,22 +866,60 @@ async function resolvePublicCached(host){
   DOH_CACHE.inflight.set(key,p);
   return p;
 }
-/* Proxy log (plog:): the old single-key read-modify-write
-   (os:proxy-errors:v1, capped at 20) lost entries when 20+ beacons
-   landed in the same second — every concurrent writer read the same
-   array and overwrote the others. Each write is now its own KV key,
-   plog:<ms>:<uuid8>, 1h TTL, so writes never clobber each other. The
-   seq field (per-isolate monotonic counter) orders entries written in
-   the same millisecond. plogWrite is best-effort (returns false when
-   there is no KV binding) so logging can never break the proxy. */
+/* Proxy log (plog:): one KV key per POST batch, not one key per entry.
+   Iteration 12 wrote one plog:<ms>:<uuid8> key per entry, and the shim
+   batches ~50 beacons per page load — one browser check wrote 375 keys
+   in 3.5 minutes and ate the 1,000/day KV write budget. Now a whole
+   batch (or a lone server-side entry) is ONE key whose value is the
+   JSON array of entries, 1h TTL. Concurrent writers still cannot
+   clobber each other (each batch gets its own timestamp:uuid key —
+   no read-modify-write). The seq field (per-isolate monotonic counter)
+   orders entries written in the same millisecond. plogWrite is
+   best-effort (returns false when there is no KV binding) so logging
+   can never break the proxy.
+   Dedupe: identical messages within 60s are the same failure
+   repeating (a chunk 404ing on every load, a console.error in a loop).
+   PLOG_SEEN (per-isolate) records the last-seen ms per message; a
+   repeat inside the window is dropped, and a repeat after the window
+   is kept (one sample per minute per message, so a persistent failure
+   is still visible). The map is pruned on every use. */
 const PLOG_SEQ = globalThis.__ciago_plog_seq || (globalThis.__ciago_plog_seq = { n: 0 });
+const PLOG_DEDUPE_MS = 60000;
+const PLOG_SEEN = globalThis.__ciago_plog_seen || (globalThis.__ciago_plog_seen = new Map());
+function plogDedupe(entries, now){
+  const t=(typeof now==='number')?now:Date.now();
+  const kept=[];
+  for(const e of (Array.isArray(entries)?entries:[])){
+    const m=(e&&typeof e.m==='string')?e.m:'';
+    if(!m) continue;
+    const last=PLOG_SEEN.get(m);
+    if(last!==undefined&&t-last<PLOG_DEDUPE_MS) continue;
+    PLOG_SEEN.set(m,t);
+    kept.push(e);
+  }
+  for(const [m,last] of PLOG_SEEN){ if(t-last>=PLOG_DEDUPE_MS) PLOG_SEEN.delete(m); }
+  return kept;
+}
+async function plogWriteBatch(env, entries){
+  const list=(Array.isArray(entries)?entries:[]).filter(e=>e&&typeof e==='object');
+  if(!list.length) return false;
+  if(!env||!env.ASSETS) return false;
+  for(const e of list){
+    if(!e.t) e.t=new Date().toISOString();
+    if(typeof e.seq!=='number') e.seq=++PLOG_SEQ.n;
+  }
+  const key='plog:'+Date.now()+':'+(crypto.randomUUID?crypto.randomUUID().slice(0,8):Math.floor(Math.random()*1e9).toString(36));
+  try{ await env.ASSETS.put(key, JSON.stringify(list), {expirationTtl:3600}); return true; }catch(err){ return false; }
+}
 async function plogWrite(env, entry){
   const e=(entry&&typeof entry==='object')?entry:{};
   if(!e.t) e.t=new Date().toISOString();
   if(typeof e.seq!=='number') e.seq=++PLOG_SEQ.n;
   if(!env||!env.ASSETS) return false;
-  const key='plog:'+Date.now()+':'+(crypto.randomUUID?crypto.randomUUID().slice(0,8):Math.floor(Math.random()*1e9).toString(36));
-  try{ await env.ASSETS.put(key, JSON.stringify(e), {expirationTtl:3600}); return true; }catch(err){ return false; }
+  if(!plogDedupe([e]).length) return false;
+  const ok=await plogWriteBatch(env, [e]);
+  if(!ok) PLOG_SEEN.delete(e.m);
+  return ok;
 }
 function plogLog(env, ctx, entry){
   let p=null;
@@ -966,9 +1004,9 @@ function isProxyScriptTarget(req, pageUrl){
 async function handleApiProxy(req, env, url, ctx){
   const target=url.searchParams.get('url')||'';
   /* Iteration 12: every non-200 response is logged server-side (fire-and-
-     forget, one atomic plog: key per write) with a reason the log reader
-     can act on. perr() wraps an error response so the log entry and the
-     response are produced together. */
+     forget, one plog: key per write, deduped within 60s) with a reason
+     the log reader can act on. perr() wraps an error response so the log
+     entry and the response are produced together. */
   const perr=(status, reason, res)=>{ logProxyErr(env, ctx, status, reason, req, target); return res; };
   if(req.method!=='GET') return perr(405, 'bad-url', jres({error:'method not allowed'}, 405));
   if(!(await proxyGateOk(req, env, url))) return perr(403, 'referer-gate', jres({error:'proxy: bad referer — this endpoint only serves the Ciago OS site'}, 403));
@@ -1231,19 +1269,23 @@ async function handleProxySubresource(req, env, url, ctx){
 }
 
 /* ---------- /api/os/proxy-log — error-beacon diagnostics (browser button
-   fix, iteration 4; atomic plog: keys + batched beacons, iteration 12) ----------
+   fix, iteration 4; batched beacons, iteration 12; one key per batch +
+   dedupe + resource-failed drop, logging fix 2026-12-07) ----------
    The cloud browser cannot open DevTools, so proxied pages beacon their
    window errors here (via the listeners PROXY_SHIM installs) and the
    parent reads the log to find the real cause. POST is NOT Referer-gated
    (the beacon comes from an opaque-origin iframe whose Origin is null);
    GET uses the same Referer/Origin rule as /api/proxy so the log is not
-   publicly readable. Iteration 12: each write is its own KV key
-   (plog:<ms>:<uuid8>, 1h TTL) so concurrent beacons can never clobber each
-   other (the old single-key read-modify-write lost entries under a burst);
-   the shim batches beacons into one POST per page load; the server also
-   logs every non-200 /api/proxy response (tag proxy-err) into the same
-   prefix. GET returns the latest 50 entries, chronological.
-   GET ?clear=1 deletes the whole prefix (same Referer gate). */
+   publicly readable. One POST batch (up to 50 entries) is ONE KV key
+   (plog:<ms>:<uuid8>, 1h TTL) — the iteration-12 design wrote one key
+   per entry and a single browser check wrote 375 keys in 3.5 minutes,
+   eating the 1,000/day KV budget. Identical messages within 60s are
+   deduped (plogDedupe), and "resource failed:" entries are dropped
+   (the "resource status:" follow-up carries the real diagnostic).
+   The server also logs every non-200 /api/proxy response (tag proxy-err)
+   into the same prefix. GET returns the latest 50 entries,
+   chronological. GET ?clear=1 deletes the whole prefix (same Referer
+   gate). */
 const PROXY_LOG_PREFIX = 'plog:';
 const PROXY_LOG_MAX = 50;
 function proxyLogRes(obj, status) {
@@ -1258,16 +1300,27 @@ async function handleProxyLog(req, env, url) {
        load. A single {m} is still accepted (old clients / direct posts). */
     const entries = Array.isArray(body && body.entries) ? body.entries : (body && typeof body.m === 'string' ? [{ m: body.m }] : null);
     if (!entries || !entries.length) return proxyLogRes({ error: 'missing m' }, 400);
-    let stored = 0;
+    /* Normalise, then filter the noise before writing anything.
+       "resource failed:" is the raw error event for a preload that did
+       not load — the follow-up "resource status:" entry already carries
+       the URL + HTTP status, and the app works despite preload failures,
+       so the raw event teaches nothing and doubles the log. Identical
+       messages within 60s are the same failure repeating (plogDedupe
+       keeps the first). The whole surviving batch is ONE KV key. */
+    const norm = [];
     for (const en of entries) {
       const m = en && typeof en.m === 'string' ? en.m.slice(0, 500) : '';
       if (!m) continue;
       const entry = { t: (en && typeof en.t === 'string' ? en.t : new Date().toISOString()), m };
       if (en && typeof en.tag === 'string') entry.tag = en.tag;
-      if (await plogWrite(env, entry)) stored++;
+      norm.push(entry);
     }
-    if (!stored) return proxyLogRes({ error: 'missing m' }, 400);
-    return proxyLogRes({ ok: true, stored });
+    if (!norm.length) return proxyLogRes({ error: 'missing m' }, 400);
+    const kept = plogDedupe(norm.filter(e => !e.m.startsWith('resource failed: ')));
+    const dropped = norm.length - kept.length;
+    if (!kept.length) return proxyLogRes({ ok: true, stored: 0, dropped });
+    if (!(await plogWriteBatch(env, kept))) { for (const e of kept) PLOG_SEEN.delete(e.m); return proxyLogRes({ error: 'log write failed' }, 500); }
+    return proxyLogRes({ ok: true, stored: kept.length, dropped });
   }
   if (req.method === 'GET') {
     if (!proxyAllowedReferer(req, url)) return proxyLogRes({ error: 'proxy-log: bad referer — this endpoint only serves the Ciago OS site' }, 403);
@@ -1297,7 +1350,16 @@ async function handleProxyLog(req, env, url) {
     const windowKeys = keys.slice(-200);
     const arr = [];
     for (const k of windowKeys) {
-      try { const raw = await env.ASSETS.get(k.name); if (raw) { const v = JSON.parse(raw); if (v && typeof v === 'object') arr.push(v); } } catch (e) {}
+      try {
+        const raw = await env.ASSETS.get(k.name); if (!raw) continue;
+        const v = JSON.parse(raw);
+        /* Batch values are arrays (one key per POST batch); a lone
+           server-side entry is a one-element array too. Plain objects
+           are the pre-batching format (one key per entry) — still read,
+           so the log written before this deploy stays visible. */
+        if (Array.isArray(v)) { for (const e of v) { if (e && typeof e === 'object') arr.push(e); } }
+        else if (v && typeof v === 'object') arr.push(v);
+      } catch (e) {}
     }
     arr.sort((a, b) => String(a.t || '').localeCompare(String(b.t || '')) || (a.seq || 0) - (b.seq || 0));
     return proxyLogRes(arr.slice(-PROXY_LOG_MAX));

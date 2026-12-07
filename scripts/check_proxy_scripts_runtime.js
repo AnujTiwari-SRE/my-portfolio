@@ -641,8 +641,11 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   const kvStore12 = new Map();
   const logEnv12 = { ASSETS: { get: async (k) => (kvStore12.has(k) ? kvStore12.get(k) : null), put: async (k, v) => { kvStore12.set(k, v); }, list: async (opts) => { const prefix = (opts && opts.prefix) || ''; const keys = [...kvStore12.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })); return { keys, list_complete: true }; }, delete: async (k) => { kvStore12.delete(k); } } };
   const nowIso = () => new Date().toISOString();
+  const plogKeys = () => [...kvStore12.keys()].filter((k) => k.startsWith('plog:'));
   r = await handleProxyLog(mkLogReq('POST', JSON.stringify({ entries: [{ t: nowIso(), m: 'batch one' }, { t: nowIso(), m: 'batch two' }, { t: nowIso(), m: 'batch three' }] }), null), logEnv12, mkLogUrl());
   ok(r.status === 200 && (await r.json()).stored === 3, 'a batched POST {entries:[...]} stores all 3 entries and reports stored:3');
+  ok(plogKeys().length === 1, 'the 3-entry batch wrote exactly ONE plog: key (one key per batch, not one per entry)');
+  ok(Array.isArray(JSON.parse(kvStore12.get(plogKeys()[0]))) && JSON.parse(kvStore12.get(plogKeys()[0])).length === 3, 'the batch key value is the JSON array of the 3 entries');
   r = await handleProxyLog(mkLogReq('GET', null, OWN), logEnv12, mkLogUrl());
   let log12 = await r.json();
   ok(log12.length === 3 && log12[0].m === 'batch one' && log12[2].m === 'batch three', 'the batched entries are readable via GET, in order');
@@ -785,8 +788,55 @@ eval(js.slice(js.indexOf('const BR_EXTERNAL_PROFILES='), js.indexOf('function bi
   const errKeys = [...kvStore12.keys()].filter((k) => k.startsWith('plog:'));
   ok(errKeys.length === errBefore + 1, 'the 403 wrote exactly one plog: entry');
   let errEntry = null;
-  for (const k of errKeys) { const v = JSON.parse(kvStore12.get(k)); if (v && v.tag === 'proxy-err') errEntry = v; }
+  for (const k of errKeys) { const v = JSON.parse(kvStore12.get(k)); const arr = Array.isArray(v) ? v : [v]; for (const e of arr) { if (e && e.tag === 'proxy-err') errEntry = e; } }
   ok(errEntry && errEntry.reason === 'referer-gate' && errEntry.status === 403 && typeof errEntry.url === 'string', 'the logged entry has tag proxy-err, reason referer-gate, status 403 and the target URL');
+  /* (h2) logging fix 2026-12-07: a realistic burst — one page load with
+     many failing resources — costs ONE KV key, not one per entry.
+     The batch mixes 20 noisy "resource failed:" events (dropped), 20
+     "resource status:" follow-ups, 5 repeats of one console error
+     (deduped to 1), plus shim-loaded and page-loaded. Expected kept:
+     20 status + 1 console error + 2 lifecycle = 23 entries, 1 key. */
+  const burstEntries = [];
+  for (let i = 0; i < 20; i++) burstEntries.push({ t: nowIso(), m: 'resource failed: link https://example.com/assets/chunk-' + i + '.js' });
+  for (let i = 0; i < 20; i++) burstEntries.push({ t: nowIso(), m: 'resource status: https://example.com/assets/chunk-' + i + '.js -> 404 Not Found' });
+  for (let i = 0; i < 5; i++) burstEntries.push({ t: nowIso(), m: 'burst console error: ChunkLoadError' });
+  burstEntries.push({ t: nowIso(), m: 'shim-loaded: https://example.com/' });
+  burstEntries.push({ t: nowIso(), m: 'page-loaded' });
+  const burstBefore = plogKeys().length;
+  r = await handleProxyLog(mkLogReq('POST', JSON.stringify({ entries: burstEntries }), null), logEnv12, mkLogUrl());
+  const burstJson = await r.json();
+  ok(r.status === 200 && burstJson.stored === 23, 'the 47-entry burst stores exactly 23 (20 status + 1 deduped console error + shim-loaded + page-loaded)');
+  ok(burstJson.dropped === 24, 'the burst reports dropped:24 (20 resource-failed + 4 duplicate console errors)');
+  ok(plogKeys().length === burstBefore + 1, 'the 47-entry burst wrote exactly ONE new plog: key');
+  r = await handleProxyLog(mkLogReq('GET', null, OWN), logEnv12, mkLogUrl());
+  const burstLog = await r.json();
+  ok(!burstLog.some((e) => e.m.startsWith('resource failed: ')), 'no "resource failed:" entry survives in the log');
+  ok(burstLog.filter((e) => e.m === 'burst console error: ChunkLoadError').length === 1, 'the repeated console error appears exactly once in the log');
+  ok(burstLog.some((e) => e.m === 'shim-loaded: https://example.com/') && burstLog.some((e) => e.m === 'page-loaded'), 'shim-loaded and page-loaded survive the burst');
+  /* (h3) plogDedupe window: the same message is kept, then dropped
+     inside 60s, then kept again after the window passes. */
+  const dedupeNow = Date.now();
+  const dedupeKept1 = plogDedupe([{ t: nowIso(), m: 'dedupe probe A' }], dedupeNow);
+  ok(dedupeKept1.length === 1, 'plogDedupe keeps a message the first time');
+  const dedupeKept2 = plogDedupe([{ t: nowIso(), m: 'dedupe probe A' }], dedupeNow + 30000);
+  ok(dedupeKept2.length === 0, 'plogDedupe drops the same message 30s later (inside the 60s window)');
+  const dedupeKept3 = plogDedupe([{ t: nowIso(), m: 'dedupe probe A' }], dedupeNow + 61000);
+  ok(dedupeKept3.length === 1, 'plogDedupe keeps the same message again 61s later (window expired — one sample per minute)');
+  /* (h4) plogWriteBatch writes one key for N entries; plogWrite keeps
+     the single-entry wrapper (used by the server-side proxy-err log). */
+  const batchBefore = plogKeys().length;
+  const batchOk = await plogWriteBatch(logEnv12, [{ t: nowIso(), m: 'writeBatch one' }, { t: nowIso(), m: 'writeBatch two' }]);
+  ok(batchOk === true && plogKeys().length === batchBefore + 1, 'plogWriteBatch writes one key for two entries');
+  const singleOk = await plogWrite(logEnv12, { t: nowIso(), m: 'writeBatch lone entry' });
+  ok(singleOk === true && plogKeys().length === batchBefore + 2, 'plogWrite still writes a lone entry as its own key');
+  const singleDup = await plogWrite(logEnv12, { t: nowIso(), m: 'writeBatch lone entry' });
+  ok(singleDup === false && plogKeys().length === batchBefore + 2, 'plogWrite dedupes an identical lone entry repeated inside the window (no new key)');
+  /* (h5) backward compat: a pre-batching single-object value is still
+     read by GET (the 375 keys written before this deploy stay visible). */
+  await logEnv12.ASSETS.put('plog:1700000000000:oldstyle', JSON.stringify({ t: nowIso(), m: 'legacy single-object entry', seq: 1 }));
+  r = await handleProxyLog(mkLogReq('GET', null, OWN), logEnv12, mkLogUrl());
+  const compatLog = await r.json();
+  ok(compatLog.some((e) => e.m === 'legacy single-object entry'), 'a legacy single-object plog: value is still returned by GET');
   /* (i) generalized subresource: an /api/os/proxy Referer proxies too,
      and an /assets/* path resolves against the upstream origin. */
   const OS_REF = 'https://ciago-os.anuj-7af.workers.dev/api/os/proxy?url=' + encodeURIComponent('https://example.com/assets/index-B_uKpE9F.js');

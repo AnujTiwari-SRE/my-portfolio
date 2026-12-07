@@ -2004,7 +2004,7 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(js.includes('viewBox="2 3 20 17"'), 'the glossy folder viewBox is tight to the drawn shape, so it fills its box');
     assert.ok(css.includes('.dicon-sym .ic{width:52px;height:44px'), 'the desktop folder is 52 wide and 44 tall — a touch smaller than the 48px tiles, its natural folder ratio');
     assert.ok(css.includes('.dock-item .ico{display:flex;align-items:center;justify-content:center}'), 'taskbar icons are flex-centred, not on the text baseline');
-    assert.ok(css.includes('#taskbar .dock-item{width:48px;padding:3px 0}'), 'taskbar buttons have symmetric padding');
+    assert.ok(css.includes('#taskbar .dock-item{width:48px;padding:3px 0;line-height:0}'), 'taskbar buttons have symmetric padding and no font strut (line-height:0 centres the glyph, user 2026-12-07)');
     assert.ok(js.includes("aero-g24"), 'aeroIcon tags 24px glyphs');
     assert.ok(css.includes('.aero-ico.aero-g24 .ic{width:72%;height:72%}'), '24px stroke glyphs render larger so they match the 16px glyphs');
     assert.ok(css.includes('.dicon-sym{display:flex;justify-content:center}'), 'desktop folder is flex-centred, no baseline gap');
@@ -2640,6 +2640,11 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
     assert.ok(js.includes("if(id==='copilot'){ hideCcPanel(); return openChat(); }"), 'route(copilot) still opens the Chat window from the dock');
     assert.ok(!js.includes("copilot-popover"), 'the old popover click-outside closer is gone with the popover');
     assert.ok(!js.includes("$('#task-copilot')"), 'no wiring to the removed button remains');
+  });
+  test('taskbar centre icons are truly vertically centred: no font-strut offset (user, 2026-12-07)', () => {
+    const css = read('css/styles.css');
+    assert.ok(css.includes('#taskbar .dock-item{width:48px;padding:3px 0;line-height:0}'), 'line-height:0 kills the font strut that pushed the glyph 2.5px high on desktop / 2px on phone (measured in headless Chromium, both widths)');
+    assert.ok(css.includes('#taskbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);'), 'the taskbar is still a 3-column grid with a centred middle column');
   });
   test('dock refinement: gradient border, double chevron, breathing glow, 18px tab', () => {
     const html = read('index.html'); const css = read('css/styles.css');
@@ -5303,15 +5308,19 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
   test('9. iteration 4: /api/os/proxy-log error-beacon diagnostics (the cloud browser has no DevTools, so proxied pages beacon their errors here)', () => {
     assert.ok(wk.includes('function handleProxyLog(req, env, url)'), 'handleProxyLog exists');
     assert.ok(wk.includes('if (p === "/api/os/proxy-log") return handleProxyLog(req, env, url);'), 'the route is registered under /api/os/');
-    assert.ok(wk.includes("const PROXY_LOG_PREFIX = 'plog:'"), 'the log lives under the plog: prefix (one atomic key per write — the old single-key read-modify-write lost entries under a burst)');
+    assert.ok(wk.includes("const PROXY_LOG_PREFIX = 'plog:'"), 'the log lives under the plog: prefix (one key per POST batch — the iteration-12 one-key-per-entry design wrote 375 keys in one browser check)');
     assert.ok(wk.includes('const PROXY_LOG_MAX = 50'), 'the log returns the latest 50 entries');
     assert.ok(wk.includes('arr.slice(-PROXY_LOG_MAX)'), 'old entries are dropped once the cap is hit (newest last)');
     assert.ok(wk.includes("en.m.slice(0, 500)"), 'the posted message is capped at 500 chars');
-    assert.ok(wk.includes("const key='plog:'+Date.now()+':'"), 'each write gets a unique timestamp:uuid key (no read-modify-write race)');
+    assert.ok(wk.includes("const key='plog:'+Date.now()+':'"), 'each batch write gets a unique timestamp:uuid key (no read-modify-write race)');
     assert.ok(wk.includes('{expirationTtl:3600}'), 'each plog: key expires after 1h');
     assert.ok(wk.includes('Array.isArray(body && body.entries)'), 'a batched POST {entries:[...]} is accepted (one POST per page load)');
     assert.ok(wk.includes("url.searchParams.get('clear') === '1'"), 'GET ?clear=1 wipes the prefix');
-    assert.ok(wk.includes('function plogWrite(env, entry)'), 'plogWrite writes one atomic plog: key per entry');
+    assert.ok(wk.includes('function plogWrite(env, entry)'), 'plogWrite writes one plog: key for a lone entry');
+    assert.ok(wk.includes('function plogWriteBatch(env, entries)'), 'plogWriteBatch writes one plog: key for a whole batch');
+    assert.ok(wk.includes('function plogDedupe(entries, now)'), 'plogDedupe dedupes identical messages within a short window');
+    assert.ok(wk.includes("e.m.startsWith('resource failed: ')"), 'the raw "resource failed:" event is dropped server-side (the "resource status:" follow-up carries the real diagnostic)');
+    assert.ok(wk.includes("JSON.stringify(list)"), 'a batch key stores the JSON array of entries');
     assert.ok(wk.includes("function proxyLogRes(obj, status)"), 'proxyLogRes builds the log responses');
     assert.ok(wk.includes("'access-control-allow-origin': '*'"), 'the log responses carry Access-Control-Allow-Origin: *');
     const h = wk.slice(wk.indexOf('async function handleProxyLog'), wk.indexOf('async function handleApiOs'));
@@ -5362,9 +5371,10 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
     assert.ok(shim.includes("fetch(_lu,{method:'POST'"), 'the fetch fallback posts to the same derived absolute URL');
     assert.ok(!shim.includes('location.origin'), 'the shim never reads location.origin — it is the string "null" in the opaque-origin sandboxed iframe, so origin + path would rebuild a relative URL and the beacon would again be lost against <base>');
   });
-  test('14. iteration 12: the proxy log is one atomic KV key per write (plog:) and the shim batches its beacons', () => {
+  test('14. iteration 12: the proxy log is one KV key per POST batch (plog:) and the shim batches its beacons', () => {
     assert.ok(wk.includes("const PROXY_LOG_PREFIX = 'plog:'"), 'the log prefix is plog:');
-    assert.ok(wk.includes('function plogWrite(env, entry)'), 'plogWrite exists');
+    assert.ok(wk.includes('function plogWrite(env, entry)'), 'plogWrite exists (lone server-side entry)');
+    assert.ok(wk.includes('function plogWriteBatch(env, entries)'), 'plogWriteBatch exists (one key per POST batch)');
     assert.ok(wk.includes("const key='plog:'+Date.now()+':'"), 'each write gets a unique timestamp:uuid key (no read-modify-write race)');
     assert.ok(wk.includes('{expirationTtl:3600}'), 'each plog: key expires after 1h');
     assert.ok(wk.includes('const PROXY_LOG_MAX = 50'), 'GET returns the latest 50');
