@@ -5701,7 +5701,7 @@ describe('muse.ai UI replication — orange logo, rail pages, right panel, live 
       assert.ok(chatCss.includes('@container (max-width:' + q + ')'), 'container query for ' + q);
     }
     assert.ok(chatCss.includes('.mu-shell .mu-right{display:none}'), 'below laptop width the right panel is hidden by default');
-    assert.ok(chatCss.includes('.mu-pill{position:absolute;top:64px;'), 'the avatar pill sits top centre, below the Dynamic Island');
+    assert.ok(chatCss.includes('.mu-shell .mu-pill{position:absolute;top:64px;'), 'the avatar pill sits top centre, below the Dynamic Island');
     assert.ok(chatCss.includes('.mu-shell .mu-side{position:absolute;'), 'below fold width the sidebar becomes an overlay');
     assert.ok(chatCss.includes('.mu-shell .mu-set-layout{grid-template-columns:1fr}'), 'the Settings layout stacks to one column on small widths');
     assert.ok(!chatCss.includes('backdrop-filter:'), 'no backdrop-filter blur anywhere in the chat CSS (lag-free rule)');
@@ -5804,7 +5804,7 @@ describe('muse.ai replication repair — Settings, side chats, activity, feed im
     assert.ok(chatJs.includes('mu-pill-txts'), 'the pill stacks the name over the status text');
     assert.ok(chatJs.includes('id="mu-pill-name"'), 'the pill name has an id so Identity edits update it');
     assert.ok(chatCss.includes('.mu-pill-txts{display:flex;flex-direction:column;'), 'the pill text is a two-line column');
-    assert.ok(chatCss.includes('.mu-pill{position:absolute;top:64px;left:50%;transform:translateX(-50%);'), 'the pill stays top centre');
+    assert.ok(chatCss.includes('.mu-shell .mu-pill{position:absolute;top:64px;left:50%;transform:translateX(-50%);'), 'the pill stays top centre');
   });
 
   test('10. activity icons are the exact Muse marks: outlined circle, checkmark when done, sparkles when working', () => {
@@ -5918,8 +5918,16 @@ describe('Fix batch 2 — Settings width, dock full-screen gate, no scheduled ta
   });
 
   test('4. the centred avatar pill stands out from the thread', () => {
-    assert.ok(css.includes('.mu-pill{position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:8px;background:#2b2b2e;border:1px solid rgba(255,255,255,.38);'), 'the pill has a solid background and a strong border');
-    assert.ok(css.includes('box-shadow:0 8px 24px rgba(0,0,0,.65)'), 'the pill has a shadow');
+    assert.ok(css.includes('.mu-shell .mu-pill{position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:8px;background:#45454a;border:1px solid rgba(255,255,255,.45);'), 'the pill has a clearly lighter background and a strong border');
+    assert.ok(css.includes('.mu-shell button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}'), 'the shell button reset that used to strip the pill is still there');
+    // The pill rule (.mu-shell .mu-pill, two classes) outranks the reset (.mu-shell button, one class + one element), so the background and border actually reach the pill element.
+    const pillRule = css.match(/\.mu-shell \.mu-pill\{[^}]*\}/)[0];
+    const bg = pillRule.match(/background:#([0-9a-f]{6})/)[1];
+    const chan = [0, 2, 4].map(i => { const v = parseInt(bg.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    const luminance = 0.2126 * chan[0] + 0.7152 * chan[1] + 0.0722 * chan[2];
+    assert.ok(luminance > 0.05, 'the pill background is clearly lighter than the near-black #000 shell (luminance ' + luminance.toFixed(3) + ')');
+    assert.ok(pillRule.includes('box-shadow:0 10px 28px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.12)'), 'the pill has a real drop shadow plus a light ring that reads on black');
+    assert.ok(css.includes('.mu-shell .mu-pill:hover{border-color:rgba(255,255,255,.65)}'), 'hovering strengthens the border instead of dimming it');
     assert.ok(css.includes('.mu-shell .mu-pill{top:56px;'), 'the pill is still top centre below the Dynamic Island on small widths');
   });
 
