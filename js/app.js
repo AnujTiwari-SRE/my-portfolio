@@ -7253,9 +7253,9 @@ function muActivityDetail(id){
   const stepRow=(s,final)=>'<p class="mu-step '+s.state+(final?' mu-step-final':'')+'"><span class="mu-step-ico">'+(s.state==='done'?muRailIcon('check'):s.state==='working'?muRailIcon('working'):'<span class="mu-step-dot"></span>')+'</span><span>'+esc(s.label)+'</span></p>';
   const steps=a.steps||[];
   const cur=steps.find(s=>s.state==='working')||steps.filter(s=>s.state==='done').pop()||steps[steps.length-1];
-  let left='<div class="mu-act-steps">'+steps.map((s,i)=>stepRow(s, i===steps.length-1&&s.label==='Completed')).join('')+'</div>';
+  let left='<div class="mu-act-part mu-act-part-agent"><div class="mu-act-steps">'+steps.map((s,i)=>stepRow(s, i===steps.length-1&&s.label==='Completed')).join('')+'</div></div>';
   if(a.subagent){
-    left+='<h4>Subagent — '+esc(a.subagent.name)+'</h4><div class="mu-act-steps">'+(a.subagent.steps||[]).map(s=>stepRow(s,false)).join('')+'</div>';
+    left+='<div class="mu-act-part mu-act-part-sub"><h4>Subagent — '+esc(a.subagent.name)+'</h4><div class="mu-act-steps">'+(a.subagent.steps||[]).map(s=>stepRow(s,false)).join('')+'</div></div>';
   }
   let right='';
   if(a.status==='working'){
@@ -7267,7 +7267,7 @@ function muActivityDetail(id){
   } else {
     right+='<h4 class="mu-act-sec">Summary</h4><p class="mu-act-sum">'+esc(a.summary||a.title||'')+'</p>';
   }
-  body.innerHTML='<div class="mu-act-det"><div class="mu-act-head"><div><span class="mu-act-badge '+(a.status==='working'?'working':'done')+'">'+(a.status==='working'?'In progress':'Complete')+'</span><h3>'+esc(a.title||'Activity')+'</h3></div><button class="mu-ico-btn mu-act-x" id="mu-act-x" aria-label="Close">×</button></div><div class="mu-act-cols"><div class="mu-act-col">'+left+'</div><div class="mu-act-col">'+right+'</div></div></div>';
+  body.innerHTML='<div class="mu-act-det"><div class="mu-act-head"><div><span class="mu-act-badge '+(a.status==='working'?'working':'done')+'">'+(a.status==='working'?'In progress':'Complete')+'</span><h3>'+esc(a.title||'Activity')+'</h3></div><button class="mu-ico-btn mu-act-x" id="mu-act-x" aria-label="Close">×</button></div><div class="mu-act-cols"><div class="mu-act-col">'+left+'</div><div class="mu-act-col mu-act-detail-win">'+right+'</div></div></div>';
   const ax=body.querySelector('#mu-act-x'); if(ax) ax.onclick=()=>{ m.hidden=true; MU.activityDetailId=null; };
   m.hidden=false;
 }

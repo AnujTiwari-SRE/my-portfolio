@@ -1882,6 +1882,14 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
    the steps on a vertical timeline line, Summary (done) or the live step
    detail (working) on the right. */
 .mu-act-cols{display:grid;grid-template-columns:0.8fr 1.2fr;gap:24px}
+/* Fix batch 3 — the activity popup is 3 clearly separated parts: the agent
+   steps, the subagent steps, and the step details as its own separate
+   window. Each part is its own panel with its own background + border, so
+   nothing reads as merged. */
+.mu-act-part{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.mu-act-part .mu-act-steps{margin-bottom:0}
+.mu-act-det .mu-act-part h4{margin:0 0 8px}
+.mu-act-detail-win{background:#121212;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:14px 16px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 .mu-act-cur-t{font-size:15px;font-weight:600;margin:2px 0 12px}
 .mu-act-det h4.mu-act-sec{color:#ececea;font-size:14px;font-weight:600}
 .mu-act-badge{display:inline-block;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;margin-bottom:14px}
@@ -1963,6 +1971,12 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .mu-modal-card.mu-settings-card .mu-set-layout{flex:1;min-height:0}
 .mu-modal-card.mu-settings-card .mu-set-content{overflow-y:auto;min-height:0}
 .mu-modal-card.mu-settings-card .mu-set-nav{overflow-y:auto;min-height:0;align-self:stretch}
+/* Fix batch 3 — the Settings popup shows no visible scrollbar; the content
+   and the nav still scroll (wheel / touch / keyboard). */
+.mu-modal-card.mu-settings-card .mu-set-content{scrollbar-width:none}
+.mu-modal-card.mu-settings-card .mu-set-content::-webkit-scrollbar{display:none}
+.mu-modal-card.mu-settings-card .mu-set-nav{scrollbar-width:none}
+.mu-modal-card.mu-settings-card .mu-set-nav::-webkit-scrollbar{display:none}
 /* Search overlay: a narrower top panel, like the Muse search. */
 .mu-modal-card.mu-search-card{width:min(600px,94%)}
 @container (max-width:639px){

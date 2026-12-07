@@ -5984,3 +5984,30 @@ describe('Fix batch 2 — Settings width, dock full-screen gate, no scheduled ta
     assert.ok(bb.repos && bb.repos.includes('wexra') && bb.repos.includes('campus-meet'), 'the Bitbucket workspace repos are listed');
   });
 });
+
+describe('Fix batch 3 — activity popup 3-part separation + hidden Settings scrollbar (user, 2026-12-07)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+
+  test('1. the activity detail popup is 3 clearly separated parts, the details its own separate window', () => {
+    assert.ok(js.includes('mu-act-part mu-act-part-agent'), 'part 1: the agent steps sit in their own panel');
+    assert.ok(js.includes('mu-act-part mu-act-part-sub'), 'part 2: the subagent steps sit in their own panel');
+    assert.ok(js.includes('mu-act-col mu-act-detail-win'), 'part 3: the step details sit in their own separate window');
+    assert.ok(js.includes('mu-act-cols'), 'the popup is still two-column: parts 1+2 on the left, part 3 on the right');
+    assert.ok(js.includes('Subagent — '), 'the subagent section is still there — separation only, nothing removed');
+    assert.ok(css.includes('.mu-act-part{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.1);border-radius:12px;'), 'each steps part is its own panel with its own background and border');
+    assert.ok(css.includes('.mu-act-detail-win{background:#121212;border:1px solid rgba(255,255,255,.16);border-radius:12px;'), 'the details window has its own distinct background, border and rounding');
+    assert.ok(css.includes('.mu-act-detail-win{') && css.includes('box-shadow:0 8px 24px rgba(0,0,0,.45)'), 'the details window has a shadow so it reads as a separate window');
+    assert.ok(css.includes('.mu-act-cols{display:grid;grid-template-columns:0.8fr 1.2fr;'), 'the two columns are unchanged');
+  });
+
+  test('2. the Settings popup shows no visible scrollbar, while the content still scrolls', () => {
+    assert.ok(css.includes('.mu-modal-card.mu-settings-card .mu-set-content{overflow-y:auto;min-height:0}'), 'the settings content still scrolls inside the fixed popup');
+    assert.ok(css.includes('.mu-modal-card.mu-settings-card .mu-set-nav{overflow-y:auto;min-height:0;align-self:stretch}'), 'the settings nav still scrolls inside the fixed popup');
+    assert.ok(css.includes('.mu-modal-card.mu-settings-card .mu-set-content{scrollbar-width:none}'), 'the settings content hides its scrollbar');
+    assert.ok(css.includes('.mu-modal-card.mu-settings-card .mu-set-content::-webkit-scrollbar{display:none}'), 'the settings content hides its scrollbar in WebKit too');
+    assert.ok(css.includes('.mu-modal-card.mu-settings-card .mu-set-nav{scrollbar-width:none}'), 'the settings nav hides its scrollbar');
+    assert.ok(css.includes('.mu-modal-card.mu-settings-card .mu-set-nav::-webkit-scrollbar{display:none}'), 'the settings nav hides its scrollbar in WebKit too');
+    assert.ok(css.includes('.mu-modal-card.mu-settings-card{width:min(760px,94%);height:min(560px,86%);'), 'the Settings popup keeps its fixed 760x560 size');
+  });
+});

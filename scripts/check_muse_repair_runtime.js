@@ -235,6 +235,8 @@ const pillTxt = () => els['#mu-pill-txt'].textContent;
   ok(detHtml.includes('mu-act-head') && detHtml.includes('Complete') && detHtml.includes('Asked: hi'), 'done popup: head shows the Complete badge and the title');
   ok(detHtml.includes('id="mu-act-x"'), 'done popup: the head has its own close button');
   ok(detHtml.includes('mu-act-cols') && detHtml.includes('mu-act-steps'), 'done popup: two columns with the steps list');
+  ok(detHtml.includes('mu-act-part-agent') && detHtml.includes('mu-act-part-sub') && detHtml.includes('mu-act-detail-win'), 'done popup: 3 clearly separated parts — agent steps, subagent steps, details window');
+  ok(detHtml.indexOf('mu-act-part-agent') < detHtml.indexOf('mu-act-part-sub') && detHtml.indexOf('mu-act-part-sub') < detHtml.indexOf('mu-act-detail-win'), 'done popup: the parts are in order — agent, subagent, then the details window');
   ok(detHtml.includes('mu-step-final') && detHtml.includes('Completed'), 'done popup: the final Completed step is highlighted');
   ok(detHtml.includes('Subagent — Nemotron 3 Ultra'), 'done popup: the SUBAGENT section names the subagent');
   ok(detHtml.includes('Summary') && detHtml.includes('hi → Hello, Anuj.'), 'done popup: the right column is the Summary');
