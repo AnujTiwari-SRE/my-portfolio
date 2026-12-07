@@ -65,10 +65,10 @@ for (const src of Object.values(EXPECTED)) {
     rel + ' is a self-contained 1024-viewBox SVG (no <image> embeds)');
 }
 
-/* ================= 6. the deploy strings name Chat sidebar pages / run 47746366552 ================= */
-ok(js.indexOf('Latest deploy — Chat sidebar pages is live') !== -1, 'the Feeds card names Chat sidebar pages');
-ok(js.indexOf('Last known deploy: <b>Chat sidebar pages</b>') !== -1, 'the Project Hub CI/CD tab names Chat sidebar pages');
-ok(js.indexOf('run 47746366552') !== -1 && js.indexOf('actions/runs/47746366552') !== -1, 'both places name run 47746366552');
+/* ================= 6. the deploy strings name Muse.ai replication / run 47753685925 ================= */
+ok(js.indexOf('Latest deploy — Muse.ai replication is live') !== -1, 'the Feeds card names Muse.ai replication');
+ok(js.indexOf('Last known deploy: <b>Muse.ai replication</b>') !== -1, 'the Project Hub CI/CD tab names Muse.ai replication');
+ok(js.indexOf('run 47753685925') !== -1 && js.indexOf('actions/runs/47753685925') !== -1, 'both places name run 47753685925');
 ok(js.indexOf('Latest deploy — Repair 49 is live') === -1 && js.indexOf('Last known deploy: <b>Repair 49</b>') === -1, 'the old Repair 49 label strings are gone');
 ok(js.indexOf('47556781612') === -1, 'the old run number 47556781612 is gone from js/app.js');
 

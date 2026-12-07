@@ -4762,10 +4762,10 @@ describe('Browser fix 8 — Proxy ON routes every external site through the prox
     assert.ok(js.includes('Proxy ON routes sites through the Ciago proxy, Direct never proxies.'), 'the browser note says Proxy ON routes sites');
     assert.ok(!js.includes('auto-proxies blocked sites') && !js.includes('blocked sites auto-proxy') && !js.includes('are auto-proxied'), 'no stale "blocked sites auto-proxy" wording remains');
   });
-  test('the deploy labels name Chat sidebar pages', () => {
-    assert.ok(js.includes('47746366552'), 'Feeds + CI/CD name the Chat sidebar pages deploy run');
-    assert.ok(js.includes('Latest deploy — Chat sidebar pages is live'), 'the Feeds card names Chat sidebar pages');
-    assert.ok(js.includes('Last known deploy: <b>Chat sidebar pages</b>'), 'the Project Hub CI/CD tab names Chat sidebar pages');
+  test('the deploy labels name Muse.ai replication', () => {
+    assert.ok(js.includes('47753685925'), 'Feeds + CI/CD name the Muse.ai replication deploy run');
+    assert.ok(js.includes('Latest deploy — Muse.ai replication is live'), 'the Feeds card names Muse.ai replication');
+    assert.ok(js.includes('Last known deploy: <b>Muse.ai replication</b>'), 'the Project Hub CI/CD tab names Muse.ai replication');
     assert.ok(!js.includes('47720837476'), 'the old run number is gone from js/app.js');
   });
 });
@@ -4912,9 +4912,9 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.ok(js.includes('function phPackagesHTML()') && js.includes('function phGitHTML()') && js.includes('function phCicdHTML()'), 'the three tabs exist');
     assert.ok(js.includes("phProjects().map(p=>'<div class=\"ph-card\"><b>'+esc(p.name)"), 'packages lists every project with its real stack');
     assert.ok(js.includes('Deploy Ciago OS to Cloudflare Workers'), 'CI/CD names the real deploy workflow');
-    assert.ok(js.includes('47746366552'), 'CI/CD names the real last deploy run (Chat sidebar pages)');
+    assert.ok(js.includes('47753685925'), 'CI/CD names the real last deploy run (Muse.ai replication)');
     assert.ok(js.includes('AnujTiwari-SRE/my-portfolio'), 'CI/CD names the real repo');
-    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47746366552'), 'the run link is the real GitHub Actions run');
+    assert.ok(js.includes('https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47753685925'), 'the run link is the real GitHub Actions run');
   });
 
   test('toolbar actions are honest: New Project, Import, Sync All, Terminal Shell', () => {
@@ -5513,10 +5513,10 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(read('public/icons/music-app-icon.svg').includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBox icon');
     assert.ok(exists('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
   });
-  test('4. the deploy labels name Chat sidebar pages', () => {
-    assert.ok(js.includes('47746366552'), 'Feeds + CI/CD name the Chat sidebar pages deploy run');
-    assert.ok(js.includes('Latest deploy — Chat sidebar pages is live'), 'the Feeds card names Chat sidebar pages');
-    assert.ok(js.includes('Last known deploy: <b>Chat sidebar pages</b>'), 'the Project Hub CI/CD tab names Chat sidebar pages');
+  test('4. the deploy labels name Muse.ai replication', () => {
+    assert.ok(js.includes('47753685925'), 'Feeds + CI/CD name the Muse.ai replication deploy run');
+    assert.ok(js.includes('Latest deploy — Muse.ai replication is live'), 'the Feeds card names Muse.ai replication');
+    assert.ok(js.includes('Last known deploy: <b>Muse.ai replication</b>'), 'the Project Hub CI/CD tab names Muse.ai replication');
   });
 });
 
@@ -5586,10 +5586,10 @@ describe('Build 2 — Code editor (VS Code-like) + new default taskbar', () => {
   test('6. the new default taskbar pins (screenshot order, Code after Browser)', () => {
     assert.ok(js.includes("const TASKBAR_DEFAULT=['home','terminal','music','contact','projecthub','dbstudio','browser','code','widgets'];"), 'TASKBAR_DEFAULT is the new list with code after browser');
   });
-  test('7. the deploy labels name Chat sidebar pages', () => {
-    assert.ok(js.includes('47746366552'), 'Feeds + CI/CD name the Chat sidebar pages deploy run');
-    assert.ok(js.includes('Latest deploy — Chat sidebar pages is live'), 'the Feeds card names Chat sidebar pages');
-    assert.ok(js.includes('Last known deploy: <b>Chat sidebar pages</b>'), 'the Project Hub CI/CD tab names Chat sidebar pages');
+  test('7. the deploy labels name Muse.ai replication', () => {
+    assert.ok(js.includes('47753685925'), 'Feeds + CI/CD name the Muse.ai replication deploy run');
+    assert.ok(js.includes('Latest deploy — Muse.ai replication is live'), 'the Feeds card names Muse.ai replication');
+    assert.ok(js.includes('Last known deploy: <b>Muse.ai replication</b>'), 'the Project Hub CI/CD tab names Muse.ai replication');
   });
 });
 
@@ -5624,10 +5624,10 @@ describe('Build 3 — NVIDIA Chat (POST /api/os/chat)', () => {
     assert.ok(js.includes('Answered locally; NVIDIA chat is unavailable right now.'), 'a failed remote call falls back to the local answerer, labelled honestly');
     assert.ok(js.includes('function copilotAnswer(q, mode)'), 'the local answerer is kept for explain mode and the fallback');
   });
-  test('the deploy labels name Chat sidebar pages', () => {
-    assert.ok(js.includes('47746366552'), 'Feeds + CI/CD name the Chat sidebar pages deploy run');
-    assert.ok(js.includes('Latest deploy — Chat sidebar pages is live'), 'the Feeds card names Chat sidebar pages');
-    assert.ok(js.includes('Last known deploy: <b>Chat sidebar pages</b>'), 'the Project Hub CI/CD tab names Chat sidebar pages');
+  test('the deploy labels name Muse.ai replication', () => {
+    assert.ok(js.includes('47753685925'), 'Feeds + CI/CD name the Muse.ai replication deploy run');
+    assert.ok(js.includes('Latest deploy — Muse.ai replication is live'), 'the Feeds card names Muse.ai replication');
+    assert.ok(js.includes('Last known deploy: <b>Muse.ai replication</b>'), 'the Project Hub CI/CD tab names Muse.ai replication');
   });
 });
 
@@ -5728,5 +5728,98 @@ describe('muse.ai UI replication — orange logo, rail pages, right panel, live 
     const hc = wk.slice(wk.indexOf('async function handleChat'), wk.indexOf('async function handleSec'));
     assert.ok(!hc.includes('.put('), 'handleChat writes nothing to KV');
     assert.ok(!hc.includes('ASSETS'), 'handleChat does not even reference the KV binding');
+  });
+});
+
+describe('muse.ai replication repair — Settings, side chats, activity, feed images, composer +, phone rail, live status (user, 2026-12-07)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const chatJs = js.slice(js.indexOf('async function copilotAsk(q, mode){'), js.indexOf('async function pkgFetch(q){'));
+  const chatCss = css.slice(css.indexOf('/* ===== Chat UI rebuild — Muse shell (replicates the muse.ai web UI) ===== */'));
+
+  test('1. Settings opens: MU.sendTimes is initialised so muSettingsHTML and muSend never throw', () => {
+    assert.ok(chatJs.includes('sendTimes:[]'), 'the MU literal initialises sendTimes');
+    assert.ok(chatJs.includes("(MU.sendTimes||[])"), 'the Settings page guards the send-times list');
+    assert.ok(chatJs.includes('function muOpenSettings(sec)'), 'muOpenSettings exists');
+    assert.ok(chatJs.includes("w.querySelector('#mu-modal-title').textContent='Settings';"), 'Settings renders into the modal');
+  });
+
+  test('2. the + next to Side chats creates a new side chat entry immediately', () => {
+    assert.ok(chatJs.includes('MU.chats=[MU.current].concat(MU.chats||[]).slice(0,20); muSaveChats();'), 'muNewChat adds the blank chat to MU.chats at once');
+    assert.ok(chatJs.includes('some(x=>x.id===cur.id)'), 'repeated + clicks on an already-blank chat do not pile up entries');
+  });
+
+  test('3. activity rows always have a real title and open; old-schema entries are migrated', () => {
+    assert.ok(chatJs.includes('const shown=items.filter(a=>a&&a.title);'), 'untitled rows are never rendered');
+    assert.ok(chatJs.includes("const title=x.title||x.text||x.desc||x.summary||''"), 'muLoadActivity migrates the old {t, text} schema to a title');
+    assert.ok(chatJs.includes("if(!ent.title) ent.title=ent.desc||ent.summary||'Activity';"), 'muLogActivity always sets a title');
+  });
+
+  test('4. the activity popup is two columns: steps + subagent on the left, the current step detail on the right', () => {
+    assert.ok(chatJs.includes('mu-act-cols'), 'the popup uses a two-column layout');
+    assert.ok(chatJs.includes('Current step'), 'the right column shows the current step');
+    assert.ok(chatJs.includes('Path / arguments') && chatJs.includes('a.work.command'), 'the right column shows the tool path/arguments and the real command');
+    assert.ok(chatJs.includes('a.work.output'), 'the right column shows the real result/output');
+    assert.ok(chatCss.includes('.mu-act-cols{display:grid;grid-template-columns:1fr 1.15fr;'), 'the two columns are a grid');
+    assert.ok(chatCss.includes('.mu-modal-card.mu-act-card{width:min(780px,94%)}'), 'the activity card is narrower than the full modal');
+  });
+
+  test('5. Feed posts show the real post image, with the GitHub source icon as fallback', () => {
+    assert.ok(chatJs.includes('c.avatar'), 'the post image comes from the feed avatar');
+    assert.ok(chatJs.includes("https://github.com/'+owner+'.png"), 'a missing avatar falls back to the repo owner avatar');
+    assert.ok(chatJs.includes('icons/mac/github.png'), 'a failed image reveals the real GitHub source icon');
+    assert.ok(chatJs.includes("im.addEventListener('error',()=>im.remove())"), 'a failed post image is dropped, never a broken image');
+    const wk = read('scripts/kv-worker.js');
+    assert.ok(wk.includes('avatar: (c.author && c.author.avatar_url)'), 'the worker feed payload carries the committer avatar');
+  });
+
+  test('6. the composer upload button is a + glyph and opens the file picker', () => {
+    assert.ok(chatJs.includes('id="mu-attach-btn"') && chatJs.includes("muRailIcon('plus')"), 'the attach button uses the plus glyph');
+    assert.ok(chatJs.includes('function muFilePicker()'), 'the + opens a file picker');
+  });
+
+  test('7. the file picker is a Finder-style popover anchored above the composer', () => {
+    assert.ok(chatJs.includes('mu-attach-pop'), 'the picker renders into a popover, not the full-screen modal');
+    assert.ok(chatJs.includes('mu-fp-side') && chatJs.includes('mu-fp-grid') && chatJs.includes('mu-fp-open'), 'the picker has a locations sidebar, a file grid and an Open button');
+    assert.ok(chatJs.includes("'home','recent','starred','network','documents','music','pictures','videos','downloads'"), 'the sidebar lists the Finder locations');
+    assert.ok(chatJs.includes("'/home/anuj'"), 'the picker lists the real Ciago OS home files');
+    assert.ok(chatCss.includes('.mu-attach-pop{position:absolute;left:0;right:0;bottom:calc(100% + 10px);'), 'the popover is anchored above the composer');
+  });
+
+  test('8. the phone-width rail is not clipped by the closed sidebar', () => {
+    assert.ok(chatCss.includes('transform:translateX(calc(-100% - 60px))'), 'the closed sidebar is fully off-screen, past the rail');
+    assert.ok(chatCss.includes('.mu-shell .mu-rail{width:48px;min-width:48px;flex:none}'), 'the phone rail keeps its full 48px width');
+  });
+
+  test('9. the avatar pill is a compact two-line pill centred in the main pane', () => {
+    assert.ok(chatJs.includes('mu-pill-txts'), 'the pill stacks the name over the status text');
+    assert.ok(chatJs.includes('id="mu-pill-name"'), 'the pill name has an id so Identity edits update it');
+    assert.ok(chatCss.includes('.mu-pill-txts{display:flex;flex-direction:column;'), 'the pill text is a two-line column');
+    assert.ok(chatCss.includes('.mu-pill{position:absolute;top:64px;left:50%;transform:translateX(-50%);'), 'the pill stays top centre');
+  });
+
+  test('10. activity icons differ by state: working sparkles, done checkmark', () => {
+    assert.ok(chatJs.includes("working:'"), 'a working sparkles icon exists');
+    assert.ok(chatJs.includes('mu-act-working') && chatJs.includes("muRailIcon('working')"), 'working rows show the sparkles icon');
+    assert.ok(chatJs.includes('mu-act-check'), 'done rows keep the checkmark');
+    assert.ok(chatCss.includes('.mu-act-working{'), 'the working icon has its own style');
+  });
+
+  test('11. the header status tracks the live activity: Thinking... briefly, then the live step, then Connected', () => {
+    assert.ok(chatJs.includes("muSetStatus('thinking'"), 'muSend sets Thinking... first');
+    assert.ok(chatJs.includes('function muSyncStatus()'), 'a live status sync exists');
+    assert.ok(chatJs.includes("muSetStatus('working', cur?cur.label"), 'the sync shows the current step while working');
+    assert.ok(chatJs.includes("muSetStatus('ready','Connected')"), 'the sync returns to Connected when nothing is working');
+    const calls = (chatJs.match(/muSyncStatus\(\);/g) || []).length;
+    assert.ok(calls >= 3, 'muSyncStatus runs when an activity starts, completes, and on open (' + calls + ' calls)');
+    assert.ok(chatJs.includes("si.innerHTML=muRailIcon('working')"), 'the status icon becomes the working sparkles icon while working');
+    assert.ok(chatJs.includes("si.innerHTML=muRailIcon('check')"), 'the status icon becomes the green check when Connected');
+    assert.ok(chatCss.includes('@keyframes mu-pulse'), 'the working status icon pulses');
+  });
+
+  test('12. the modal card is styled: the HTML class matches the CSS (was mu-modal-card vs mu-modal-box)', () => {
+    assert.ok(chatCss.includes('.mu-modal-card{width:min(920px,94%);'), 'the modal card has its width/background/border');
+    assert.ok(!chatCss.includes('.mu-modal-box'), 'no stale mu-modal-box rules remain');
+    assert.ok(chatCss.includes('.mu-modal.mu-top{place-items:start center;'), 'the search overlay is top-aligned so it never covers the composer');
   });
 });

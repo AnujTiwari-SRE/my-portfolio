@@ -641,7 +641,7 @@ async function refreshFeed(env) {
       if (!r.ok) continue;
       const d = await r.json();
       if (!Array.isArray(d)) continue;
-      d.forEach(c => commits.push({ repo: owner + "/" + repo, msg: ((c.commit && c.commit.message) || "").split("\n")[0].slice(0, 120), date: (c.commit && c.commit.author && c.commit.author.date) || null, url: c.html_url || null }));
+      d.forEach(c => commits.push({ repo: owner + "/" + repo, msg: ((c.commit && c.commit.message) || "").split("\n")[0].slice(0, 120), date: (c.commit && c.commit.author && c.commit.author.date) || null, url: c.html_url || null, avatar: (c.author && c.author.avatar_url) || (c.committer && c.committer.avatar_url) || null }));
     } catch (e) {}
   }
   commits.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));

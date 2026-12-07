@@ -3061,7 +3061,7 @@ function browserHomeHTML(){
     +'<div class="br-search"><input id="br-home-q" placeholder="Search the web or type a URL..." aria-label="Search the web or type a URL"></div></div>'
     +'<div class="br-tiles">'+tiles+'</div>'
     +'<div class="br-feeds"><h3>Feeds &amp; Highlights</h3>'
-    +'<div class="br-feed"><b>Latest deploy — Chat sidebar pages is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47746366552 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47746366552">Open run</button></div>'
+    +'<div class="br-feed"><b>Latest deploy — Muse.ai replication is live</b><span>Deploy Ciago OS to Cloudflare Workers · run 47753685925 · success</span><button class="btn small ghost" data-bm="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47753685925">Open run</button></div>'
     +newest.map(p=>'<div class="br-feed"><b>Newest project: '+esc(p.name)+'</b><span>'+esc(p.tagline||'')+'</span>'+(p.githubUrl?'<button class="btn small ghost" data-bm="'+esc(p.githubUrl)+'">Open repo</button>':'<span class="muted">Private repo — no public link</span>')+'</div>').join('')
     +'<div class="br-feed"><b>Open source</b><span>'+(os.opened||0)+' PRs opened · '+(os.merged||0)+' merged · goal '+(os.goalMerged||100)+' merged</span><button class="btn small ghost" data-br-app="opensource">Open PR board</button></div>'
     +'</div><p class="muted">Local demo browser — pages open in a sandboxed frame. Proxy ON routes sites through the Ciago proxy; Direct never proxies.</p>'
@@ -3804,8 +3804,8 @@ function phGitHTML(){
 function phCicdHTML(){
   return '<h2 class="ph-title">CI/CD Actions</h2><p class="muted">The real deploy pipeline that ships this site — nothing here is simulated.</p>'
     +'<div class="ph-card"><b>Deploy Ciago OS to Cloudflare Workers</b><p>GitHub Actions · AnujTiwari-SRE/my-portfolio</p>'
-    +'<p>Last known deploy: <b>Chat sidebar pages</b> · run <b>47746366552</b> · <b>success</b></p>'
-    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47746366552">Open run 47746366552 in the Browser</button></p></div>';
+    +'<p>Last known deploy: <b>Muse.ai replication</b> · run <b>47753685925</b> · <b>success</b></p>'
+    +'<p><button class="btn small" data-ph-open="https://github.com/AnujTiwari-SRE/my-portfolio/actions/runs/47753685925">Open run 47753685925 in the Browser</button></p></div>';
 }
 /* Pure render of the whole hub body for a given state — openProjectHub wires
    events around it, and the Node runtime check calls it directly. */
@@ -6638,10 +6638,18 @@ const CHAT_APPROVALS_SEED=[
   {t:Date.UTC(2026,11,7,3,50), icon:'globe', title:'Run Cloudflare API code in Cloudflare', desc:'Bala wants to reorganise the search, products, and artifacts scrollbars into the sidebar so clicking an item opens its content in a new chat page, and update the KV cache handling to prevent it from being exhausted.', status:'Allowed', tool:'execute', code:'Push the sidebar-pages build to GitHub; the GitHub Actions workflow uploads to KV and deploys the worker.'},
   {t:Date.UTC(2026,11,7,3,46), icon:'globe', title:'Run Cloudflare API code in Cloudflare', desc:'Bala wants to list keys in Cloudflare KV storage that start with "plog:". This is for the scheduled task "Chat Ui Deploy After Kv Reset".', status:'Allowed', tool:'execute', code:'cloudflare.request({method:"GET", path:"/accounts/" + accountId + "/storage/kv/namespaces/" + ns + "/keys?prefix=plog:"})'}];
 const CHAT_CHIPS=['What projects use Rust?','Show Anuj\u2019s experience','What skills does Anuj have?','How do I hire Anuj?'];
-let MU={ chats:[], current:null, view:'chat', rightTab:'activity', status:'ready', activity:[], approvals:[], feed:null, feedLoaded:false, feedLikes:[], goalsDone:[], goalsNew:[], spaces:[], attach:null, activityDetailId:null, name:'Anuj' };
+let MU={ chats:[], current:null, view:'chat', rightTab:'activity', status:'ready', sendTimes:[], activity:[], approvals:[], feed:null, feedLoaded:false, feedLikes:[], goalsDone:[], goalsNew:[], spaces:[], attach:null, activityDetailId:null, name:'Anuj' };
 function muLoadChats(){ try{ const a=JSON.parse(localStorage.getItem('ciago_chats')||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
 function muSaveChats(){ try{ localStorage.setItem('ciago_chats', JSON.stringify((MU.chats||[]).slice(0,20))); }catch(e){} }
-function muLoadActivity(){ try{ const a=JSON.parse(localStorage.getItem('ciago_chat_activity')||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function muLoadActivity(){ try{ const a=JSON.parse(localStorage.getItem('ciago_chat_activity')||'[]'); if(!Array.isArray(a)) return []; return a.map((x,i)=>{
+  /* Old schema (before the replication) saved {t, text} with no title or
+     id — those rendered as blank Today rows that opened nothing. Migrate
+     them to the new schema; drop entries that have no title at all. */
+  if(!x||typeof x!=='object') return null;
+  const title=x.title||x.text||x.desc||x.summary||'';
+  if(!title) return null;
+  return {id:x.id||('act-legacy-'+(x.t||Date.now())+'-'+i), t:x.t||Date.now(), title:String(title).slice(0,120), desc:x.desc||'', status:x.status||'done', steps:Array.isArray(x.steps)&&x.steps.length?x.steps:[{label:'Started', state:'done'},{label:'Completed', state:'done'}], subagent:x.subagent||null, work:x.work||null, summary:x.summary||title};
+}).filter(Boolean); }catch(e){ return []; } }
 function muSaveActivity(){ try{ localStorage.setItem('ciago_chat_activity', JSON.stringify((MU.activity||[]).slice(0,20))); }catch(e){} }
 function muLoadApprovals(){ try{ const a=JSON.parse(localStorage.getItem('ciago_chat_approvals')||'null'); return Array.isArray(a)?a:null; }catch(e){ return null; } }
 function muSaveApprovals(){ try{ localStorage.setItem('ciago_chat_approvals', JSON.stringify((MU.approvals||[]).slice(0,30))); }catch(e){} }
@@ -6655,8 +6663,10 @@ function muLogActivity(e){
   const ent=typeof e==='string'
     ? {id:'act-'+now+'-'+Math.floor(Math.random()*1e6), t:now, title:e, desc:'', status:'done', steps:[{label:'Started', state:'done'},{label:'Completed', state:'done'}], subagent:null, work:null, summary:e}
     : Object.assign({id:'act-'+now+'-'+Math.floor(Math.random()*1e6), t:now, status:'working', steps:[{label:'Started', state:'done'}], subagent:null, work:null, summary:''}, e);
+  if(!ent.title) ent.title=ent.desc||ent.summary||'Activity';
   MU.activity.unshift(ent); MU.activity=MU.activity.slice(0,20); muSaveActivity();
   if(MU.rightTab==='activity') muRenderTabPane();
+  muSyncStatus();
   return ent;
 }
 function muUpdateActivity(id, patch){
@@ -6664,6 +6674,7 @@ function muUpdateActivity(id, patch){
   Object.assign(a, patch); muSaveActivity();
   if(MU.rightTab==='activity') muRenderTabPane();
   if(MU.activityDetailId===id) muActivityDetail(id);
+  muSyncStatus();
   const w=muWin(); const row=w&&w.querySelector('[data-mu-act="'+id+'"]');
   if(row){ row.classList.add('mu-flash'); setTimeout(()=>row.classList.remove('mu-flash'), 900); }
 }
@@ -6681,9 +6692,27 @@ function muSetStatus(state, text){
   MU.status=state;
   const s=document.querySelector('#mu-status-txt'); if(s) s.textContent=text;
   const av=document.querySelector('#mu-avatar'); if(av) av.classList.toggle('working', state!=='ready');
-  const si=document.querySelector('#mu-status-ico'); if(si) si.classList.toggle('spin', state!=='ready');
+  const si=document.querySelector('#mu-status-ico'); if(si){ if(state!=='ready'){ si.classList.add('working'); si.innerHTML=muRailIcon('working'); } else { si.classList.remove('working'); si.innerHTML=muRailIcon('check'); } }
   const ps=document.querySelector('#mu-pill-txt'); if(ps) ps.textContent=text;
   const pa=document.querySelector('#mu-pill'); if(pa) pa.classList.toggle('working', state!=='ready');
+}
+/* The header status tracks the live activity: while a task is working it
+   shows the current step (the subagent step first — that is the real work);
+   when nothing is working it returns to Connected. 'Thinking...' is only
+   the brief label muSend sets before the activity is logged. */
+function muSyncStatus(){
+  const act=(MU.activity||[]).find(a=>a.status==='working');
+  if(!act){ muSetStatus('ready','Connected'); return; }
+  const pick=steps=>{ if(!steps||!steps.length) return null; return steps.find(s=>s.state==='working')||steps.filter(s=>s.state==='done').pop()||steps[steps.length-1]; };
+  const cur=pick(act.subagent&&act.subagent.steps)||pick(act.steps);
+  muSetStatus('working', cur?cur.label:'Working…');
+}
+/* The shared modal has two variants: 'top' (search — sits near the top so it
+   never covers the composer) and 'act' (activity detail — a narrower card). */
+function muModalMode(mode){
+  const w=muWin(); if(!w) return;
+  const m=w.querySelector('#mu-modal'); if(m) m.classList.toggle('mu-top', mode==='top');
+  const c=w.querySelector('.mu-modal-card'); if(c) c.classList.toggle('mu-act-card', mode==='act');
 }
 function muRailIcon(name){
   const p={
@@ -6708,7 +6737,11 @@ function muRailIcon(name){
     finger:'<path d="M12 12.5a1.5 1.5 0 0 1 1.5 1.5c0 1.6-.3 3.2-.9 4.7M12 9.5a4.5 4.5 0 0 1 4.5 4.5c0 2.1-.4 4.2-1.3 6.1M12 6.5a7.5 7.5 0 0 1 7.5 7.5c0 2.7-.6 5.4-1.8 7.8M9.3 14.5a2.7 2.7 0 0 1 2.7-2.7M6.5 15.5A7.5 7.5 0 0 1 9 8.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
     heart:'<path d="M12 20.5S3.8 15.6 3.8 9.8A4.4 4.4 0 0 1 12 6.7a4.4 4.4 0 0 1 8.2 3.1c0 5.8-8.2 10.7-8.2 10.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
     heartfill:'<path d="M12 20.5S3.8 15.6 3.8 9.8A4.4 4.4 0 0 1 12 6.7a4.4 4.4 0 0 1 8.2 3.1c0 5.8-8.2 10.7-8.2 10.7z" fill="currentColor" stroke="none"/>',
-    attach:'<path d="m20 11-8.2 8.2a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.2 8.2a2 2 0 0 1-2.8-2.8L14.5 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+    attach:'<path d="m20 11-8.2 8.2a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.2 8.2a2 2 0 0 1-2.8-2.8L14.5 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    working:'<path d="M12 3.5c.8 4.2 3.3 6.7 7.5 7.5-4.2.8-6.7 3.3-7.5 7.5-.8-4.2-3.3-6.7-7.5-7.5 4.2-.8 6.7-3.3 7.5-7.5Z" fill="currentColor"/><circle cx="18.6" cy="17.4" r="1.4" fill="currentColor"/><circle cx="5.4" cy="18" r="1.1" fill="currentColor"/>',
+    doc:'<path d="M6 3h8l4 4v14H6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12h6M9 16h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+    working:'<path d="M12 3.5c.8 4.2 3.3 6.7 7.5 7.5-4.2.8-6.7 3.3-7.5 7.5-.8-4.2-3.3-6.7-7.5-7.5 4.2-.8 6.7-3.3 7.5-7.5Z" fill="currentColor"/><circle cx="18.6" cy="17.4" r="1.4" fill="currentColor"/><circle cx="5.4" cy="18" r="1.1" fill="currentColor"/>',
+    doc:'<path d="M6 3h8l4 4v14H6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12h6M9 16h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'
   }[name]||'';
   return '<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
 }
@@ -6740,20 +6773,20 @@ function muShellHTML(){
   +'<section class="mu-view mu-view-chat" id="mu-view-chat">'
   +'<div class="mu-hello" id="mu-hello"><h2><span class="mu-logo"><img src="'+CHAT_LOGO+'" alt=""></span><span id="mu-greeting">'+esc(muGreeting())+'</span></h2><div class="mu-composer-slot" id="mu-hello-slot"></div><div class="mu-chips" id="mu-chips">'+CHAT_CHIPS.map(c=>'<button class="mu-chip" data-q="'+esc(c)+'">'+esc(c)+'</button>').join('')+'</div></div>'
   +'<div class="mu-messages" id="mu-messages" hidden><div class="mu-thread" id="mu-thread"></div></div>'
-  +'<div class="mu-composer-wrap" id="mu-composer-wrap"><div class="mu-attach" id="mu-attach" hidden></div><div class="mu-composer"><textarea id="mu-input" rows="1" placeholder="How can I help you today?" aria-label="Message"></textarea><div class="mu-tools"><button class="mu-ico-btn mu-attach-btn" id="mu-attach-btn" title="Upload a file from Ciago OS" aria-label="Upload a file">'+muRailIcon('attach')+'</button><span class="mu-spacer"></span><button class="mu-send" id="mu-send" aria-label="Send" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></div><div class="mu-foot" id="mu-foot" hidden>AI can make mistakes. Please double-check responses.</div></div>'
+  +'<div class="mu-composer-wrap" id="mu-composer-wrap"><div class="mu-attach" id="mu-attach" hidden></div><div class="mu-attach-pop" id="mu-attach-pop" hidden></div><div class="mu-composer"><textarea id="mu-input" rows="1" placeholder="How can I help you today?" aria-label="Message"></textarea><div class="mu-tools"><button class="mu-ico-btn mu-attach-btn" id="mu-attach-btn" title="Upload a file from Ciago OS" aria-label="Upload a file">'+muRailIcon('plus')+'</button><span class="mu-spacer"></span><button class="mu-send" id="mu-send" aria-label="Send" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></div><div class="mu-foot" id="mu-foot" hidden>AI can make mistakes. Please double-check responses.</div></div>'
   +'</section>'
   +'<section class="mu-view" id="mu-view-feed" hidden><div class="mu-page"><h2>Feed</h2><p class="mu-page-sub">Latest commits + edge health \u2014 from /api/os/feed</p><div id="mu-feed-list" class="mu-feed"></div></div></section>'
   +'<section class="mu-view" id="mu-view-ideas" hidden><div class="mu-page"><h2>Ideas</h2><p class="mu-page-sub">I\u2019m always thinking about new and different ways to help you. I\u2019ll surface my favourite ideas here.</p><div id="mu-ideas-list"></div></div></section>'
   +'<section class="mu-view" id="mu-view-goals" hidden><div class="mu-page"><h2>Goals</h2><div class="mu-goals-track"><span class="mu-track-dot"></span><b>Tracking</b></div><div id="mu-goals-list"></div><h3 class="mu-sub-h">Create a goal</h3><div id="mu-goals-new"></div></div></section>'
   +'<section class="mu-view" id="mu-view-library" hidden><div class="mu-page"><h2>Library</h2><div id="mu-lib-list"></div></div></section>'
   +'</div>'
+  +'<button class="mu-pill" id="mu-pill" hidden><span class="mu-pill-av"><img src="assets/MyPic.jpeg" alt=""></span><span class="mu-pill-txts"><span class="mu-pill-name" id="mu-pill-name">Anuj</span><span class="mu-pill-txt" id="mu-pill-txt">Connected</span></span></button>'
   +'</main>'
   +'<aside class="mu-right" id="mu-right">'
-  +'<div class="mu-who"><span class="mu-avatar" id="mu-avatar"><img src="assets/MyPic.jpeg" alt="Anuj Tiwari"></span><b id="mu-who-name">Anuj</b><span class="mu-status" id="mu-status"><span class="mu-status-ico" id="mu-status-ico"></span><span id="mu-status-txt">Connected</span></span></div>'
+  +'<div class="mu-who"><span class="mu-avatar" id="mu-avatar"><img src="assets/MyPic.jpeg" alt="Anuj Tiwari"></span><b id="mu-who-name">Anuj</b><span class="mu-status" id="mu-status"><span class="mu-status-ico" id="mu-status-ico">'+muRailIcon('check')+'</span><span id="mu-status-txt">Connected</span></span></div>'
   +'<div class="mu-tabs" role="tablist"><button data-mu-tab="activity" class="on" title="Activity">'+muRailIcon('list')+'</button><button data-mu-tab="approvals" title="Approvals">'+muRailIcon('shield')+'</button><button data-mu-tab="identity" title="Identity">'+muRailIcon('finger')+'</button></div>'
   +'<div class="mu-tabpane" id="mu-tabpane"></div>'
   +'</aside>'
-  +'<button class="mu-pill" id="mu-pill" hidden><span class="mu-pill-av"><img src="assets/MyPic.jpeg" alt=""></span><span class="mu-pill-name">Anuj</span><span class="mu-pill-txt" id="mu-pill-txt">Connected</span></button>'
   +'<div class="mu-pop" id="mu-pop" hidden></div>'
   +'<div class="mu-modal" id="mu-modal" hidden><div class="mu-modal-card" role="dialog" aria-label="Chat settings"><div class="mu-modal-head"><b id="mu-modal-title">Settings</b><button class="mu-ico-btn" id="mu-modal-x" aria-label="Close">\u00d7</button></div><div class="mu-modal-body" id="mu-modal-body"></div></div></div>'
   +'</div>';
@@ -6804,10 +6837,10 @@ function muWire(w){
   w.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key===','){ e.preventDefault(); muOpenSettings('general'); }
     if((e.ctrlKey||e.metaKey)&&e.key==='/'){ e.preventDefault(); muOpenShortcuts(); }
-    if(e.key==='Escape'){ muClosePop(); const m=w.querySelector('#mu-modal'); if(m) m.hidden=true; MU.activityDetailId=null; }
+    if(e.key==='Escape'){ muClosePop(); const m=w.querySelector('#mu-modal'); if(m) m.hidden=true; MU.activityDetailId=null; const ap=w.querySelector('#mu-attach-pop'); if(ap) ap.hidden=true; }
   });
   /* Clicking anywhere else in the window closes the small popovers */
-  w.addEventListener('click',e=>{ const pop=w.querySelector('#mu-pop'); if(pop && !pop.hidden && !pop.contains(e.target) && !e.target.closest('#mu-profile') && !e.target.closest('[data-mu-rail="menu"]')) muClosePop(); });
+  w.addEventListener('click',e=>{ const pop=w.querySelector('#mu-pop'); if(pop && !pop.hidden && !pop.contains(e.target) && !e.target.closest('#mu-profile') && !e.target.closest('[data-mu-rail="menu"]')) muClosePop(); const ap=w.querySelector('#mu-attach-pop'); if(ap && !ap.hidden && !ap.contains(e.target) && !e.target.closest('#mu-attach-btn')) ap.hidden=true; });
   const wn=w.querySelector('#mu-who-name'); if(wn) wn.textContent=MU.name;
   muRenderSidebar(''); muRenderTabPane(); muSyncPill();
 }
@@ -6838,6 +6871,7 @@ function muRefresh(){
   muRenderSidebar('');
   muRenderThread();
   muSyncPill();
+  muSyncStatus();
 }
 
 function muAddMsgEl(role, text){
@@ -6864,7 +6898,14 @@ function muRenderThread(){
   msgs.scrollTop=msgs.scrollHeight;
 }
 function muNewChat(){
-  MU.current={id:'mu-'+Date.now(), title:'New chat', messages:[], created:Date.now(), updated:Date.now()};
+  /* The new blank chat joins MU.chats immediately, so a Side chats entry
+     appears at once. Clicking + again while the current chat is still a
+     blank entry just focuses it instead of piling up blanks. */
+  const cur=MU.current;
+  if(!(cur && !cur.messages.length && (MU.chats||[]).some(x=>x.id===cur.id))){
+    MU.current={id:'mu-'+Date.now(), title:'New chat', messages:[], created:Date.now(), updated:Date.now()};
+    MU.chats=[MU.current].concat(MU.chats||[]).slice(0,20); muSaveChats();
+  }
   muShowView('chat'); muRenderThread(); muRenderSidebar('');
   const inp=muWin().querySelector('#mu-input'); if(inp) inp.focus();
 }
@@ -6954,6 +6995,7 @@ function muShowView(name){
 function muSearchOverlay(q){
   const w=muWin(); if(!w) return;
   const m=w.querySelector('#mu-modal'); const body=w.querySelector('#mu-modal-body');
+  muModalMode('top');
   w.querySelector('#mu-modal-title').textContent='Search';
   const render=(needle)=>{
     const n=String(needle||'').toLowerCase().trim();
@@ -6994,13 +7036,18 @@ async function muRenderFeed(){
   if(!commits.length){ box.innerHTML='<p class="mu-empty">No feed items yet \u2014 the OS feed updates from Anuj\u2019s GitHub repos.</p>'; return; }
   box.innerHTML=commits.map((c,i)=>{
     const liked=(MU.feedLikes||[]).indexOf(c.url||c.msg)!==-1;
-    return '<article class="mu-post"><div class="mu-post-top"><span class="mu-post-ico">'+muRailIcon('feed')+'</span><div><b>'+esc(c.repo||'ciago-os')+'</b><small>'+esc(muRelTime(new Date(c.date||Date.now()).getTime()))+'</small></div></div>'
+    const owner=String(c.repo||'').split('/')[0]||'';
+    const img=c.avatar||(owner?'https://github.com/'+owner+'.png':'');
+    return '<article class="mu-post"><div class="mu-post-top"><span class="mu-post-img"><img class="mu-post-gh" src="icons/mac/github.png" alt="">'+(img?'<img class="mu-post-av" src="'+esc(img)+'" alt="" loading="lazy">':'')+'</span><div><b>'+esc(c.repo||'ciago-os')+'</b><small>'+esc(muRelTime(new Date(c.date||Date.now()).getTime()))+'</small></div></div>'
     +'<p>'+esc(c.msg||'')+'</p>'
     +'<div class="mu-post-actions"><button class="mu-like'+(liked?' on':'')+'" data-mu-like="'+i+'" aria-label="Like">'+(liked?'\u2764\ufe0f':'\u2661')+' Like</button>'
     +'<button class="mu-discuss" data-mu-discuss="'+i+'">Discuss</button>'
     +(c.url?'<a class="mu-open" href="'+esc(c.url)+'" target="_blank" rel="noopener">Open \u2197</a>':'')
     +'</div></article>';
   }).join('');
+  /* A post image that fails to load is dropped, revealing the real GitHub
+     source icon underneath — never a broken image. */
+  box.querySelectorAll('.mu-post-img .mu-post-av').forEach(im=>im.addEventListener('error',()=>im.remove()));
   box.querySelectorAll('[data-mu-like]').forEach(b=>b.onclick=()=>{
     const c=commits[+b.dataset.muLike]; const key=c.url||c.msg;
     const i=(MU.feedLikes||[]).indexOf(key);
@@ -7119,8 +7166,9 @@ function muRenderTabPane(){
       +CHAT_SCHED.map(t=>'<div class="mu-sched"><span class="mu-sched-ico">\u23f0</span><div><b>'+esc(t.t)+'</b><small>'+esc(t.s)+'</small></div></div>').join('')
       +'<button class="mu-link" id="mu-sched-all">See all scheduled tasks</button>';
     html+='<div class="mu-today-h">Today</div>';
-    html+=items.length?items.map(a=>{
-      const ico=a.status==='working'?'<span class="mu-act-spin"></span>':'<span class="mu-act-check">'+muRailIcon('check')+'</span>';
+    const shown=items.filter(a=>a&&a.title);
+    html+=shown.length?shown.map(a=>{
+      const ico=a.status==='working'?'<span class="mu-act-working">'+muRailIcon('working')+'</span>':'<span class="mu-act-check">'+muRailIcon('check')+'</span>';
       return '<button class="mu-act" data-mu-act="'+esc(a.id)+'">'+ico+'<span class="mu-act-txt"><b>'+esc(a.title)+'</b><small>'+esc(a.desc||'')+(a.desc?' \u00b7 ':'')+esc(muRelTime(a.t))+'</small></span></button>';
     }).join(''):'<p class="mu-empty">No activity yet \u2014 send a message and it will show up here.</p>';
     pane.innerHTML=html;
@@ -7171,19 +7219,26 @@ function muActivityDetail(id){
   const a=(MU.activity||[]).find(x=>x.id===id); if(!a) return;
   const w=muWin(); if(!w) return;
   MU.activityDetailId=id;
+  muModalMode('act');
   const m=w.querySelector('#mu-modal'); const body=w.querySelector('#mu-modal-body');
-  w.querySelector('#mu-modal-title').textContent=a.title;
-  const stepRow=s=>'<p class="mu-step '+s.state+'"><span class="mu-step-ico">'+(s.state==='done'?muRailIcon('check'):s.state==='working'?'<span class="mu-act-spin"></span>':'<span class="mu-step-dot"></span>')+'</span><span>'+esc(s.label)+'</span></p>';
-  let html='<div class="mu-act-det"><div class="mu-act-badge '+(a.status==='working'?'working':'done')+'">'+(a.status==='working'?'In progress':'Complete')+'</div>';
-  html+='<div class="mu-act-steps">'+(a.steps||[]).map(stepRow).join('')+'</div>';
+  w.querySelector('#mu-modal-title').textContent=a.title||'Activity';
+  const stepRow=s=>'<p class="mu-step '+s.state+'"><span class="mu-step-ico">'+(s.state==='done'?muRailIcon('check'):s.state==='working'?'<span class="mu-act-working">'+muRailIcon('working')+'</span>':'<span class="mu-step-dot"></span>')+'</span><span>'+esc(s.label)+'</span></p>';
+  const steps=a.steps||[];
+  const cur=steps.find(s=>s.state==='working')||steps.filter(s=>s.state==='done').pop()||steps[steps.length-1];
+  let left='<div class="mu-act-badge '+(a.status==='working'?'working':'done')+'">'+(a.status==='working'?'In progress':'Complete')+'</div>';
+  left+='<div class="mu-act-steps">'+steps.map(stepRow).join('')+'</div>';
   if(a.subagent){
-    html+='<h4>Subagent \u2014 '+esc(a.subagent.name)+'</h4><div class="mu-act-steps">'+(a.subagent.steps||[]).map(stepRow).join('')+'</div>';
+    left+='<h4>Subagent \u2014 '+esc(a.subagent.name)+'</h4><div class="mu-act-steps">'+(a.subagent.steps||[]).map(stepRow).join('')+'</div>';
   }
+  let right='<h4>Current step</h4><p class="mu-act-cur"><b>'+esc(cur?cur.label:'Started')+'</b></p>';
+  if(a.subagent) right+='<p class="mu-act-kv"><span>Tool</span><b>'+esc(a.subagent.name)+'</b></p>';
   if(a.work){
-    html+='<h4>Work</h4><p class="mu-appr-code">'+esc(a.work.command)+'</p><pre class="mu-work-out">'+esc(a.work.output||'')+'</pre>';
+    right+='<p class="mu-act-kv"><span>Path / arguments</span><b>'+esc(a.work.command)+'</b></p>';
+    if(a.summary) right+='<p class="mu-act-args">'+esc(a.summary)+'</p>';
+    right+='<h4>Result</h4><pre class="mu-work-out">'+esc(a.work.output||'')+'</pre>';
   }
-  html+='<h4>Summary</h4><p class="mu-act-sum">'+esc(a.summary||a.title)+'</p></div>';
-  body.innerHTML=html;
+  right+='<h4>Summary</h4><p class="mu-act-sum">'+esc(a.summary||a.title||'')+'</p>';
+  body.innerHTML='<div class="mu-act-cols"><div class="mu-act-col">'+left+'</div><div class="mu-act-col">'+right+'</div></div>';
   m.hidden=false;
 }
 function muRenderAttach(){
@@ -7196,26 +7251,61 @@ function muRenderAttach(){
 }
 /* The + in the composer opens a file picker: the Ciago OS files to attach,
    or a file from this device. */
+/* The + in the composer opens a file picker: a macOS-style open dialog
+   anchored above the composer — a sidebar of locations, a file grid with
+   icons + names, and an Open button — listing the real Ciago OS files, or
+   a file from this device. */
 function muFilePicker(){
   const w=muWin(); if(!w) return;
-  const m=w.querySelector('#mu-modal'); const body=w.querySelector('#mu-modal-body');
-  w.querySelector('#mu-modal-title').textContent='Upload a file';
+  const pop=w.querySelector('#mu-attach-pop'); if(!pop) return;
+  if(!pop.hidden){ pop.hidden=true; return; }
+  let loc='home';
   const homeFiles=(typeof VFS!=='undefined'&&(VFS['/home/anuj']||[])).filter(f=>f.charAt(0)!=='.'&&f!=='projects'&&f!=='experience'&&f!=='skills');
+  const docFiles=homeFiles.filter(f=>/\.(pdf|md|txt|log|json)$/i.test(f));
   const projFiles=(D.projects||[]).map(p=>p.name);
-  body.innerHTML='<p class="mu-empty">Pick a file from Ciago OS to attach to your message.</p>'
-    +'<h4>Home</h4>'+homeFiles.map(f=>'<button class="mu-res" data-mu-pick="'+esc(f)+'"><b>'+esc(f)+'</b><small>/home/anuj</small></button>').join('')
-    +'<h4>Projects</h4>'+projFiles.map(f=>'<button class="mu-res" data-mu-pick="'+esc(f)+'"><b>'+esc(f)+'</b><small>Project</small></button>').join('')
-    +'<h4>From this device</h4><label class="mu-btn" for="mu-file-input">Choose a file\u2026</label><input type="file" id="mu-file-input" hidden>';
-  m.hidden=false;
-  body.querySelectorAll('[data-mu-pick]').forEach(b=>b.onclick=()=>{
-    MU.attach={name:b.dataset.muPick}; m.hidden=true; muRenderAttach();
-    const inp=w.querySelector('#mu-input'); if(inp) inp.focus();
-  });
-  body.querySelector('#mu-file-input').onchange=e=>{
-    const f=e.target.files&&e.target.files[0]; if(!f) return;
-    MU.attach={name:f.name}; m.hidden=true; muRenderAttach();
-    const inp=w.querySelector('#mu-input'); if(inp) inp.focus();
+  const pics=(typeof BG_ORDER!=='undefined'?BG_ORDER:[]).filter(s=>s&&String(s).indexOf('video')!==0).map(s=>({name:(typeof BG_LABELS!=='undefined'&&BG_LABELS[s])||s, sub:'Wallpaper'}));
+  const vids=(typeof BG_ORDER!=='undefined'?BG_ORDER:[]).filter(s=>s&&String(s).indexOf('video')===0).map(s=>({name:(typeof BG_LABELS!=='undefined'&&BG_LABELS[s])||s, sub:'Live wallpaper'}));
+  const music=[{name:DEFAULT_TRACK.trackName+' \u2014 '+DEFAULT_TRACK.artistName, sub:'Music'}];
+  const locs={
+    home:{label:'Home', items:homeFiles.map(f=>({name:f, sub:'/home/anuj'})).concat(projFiles.map(f=>({name:f, sub:'Project'})))},
+    recent:{label:'Recent', items:[]},
+    starred:{label:'Starred', items:[]},
+    network:{label:'Network', items:[]},
+    documents:{label:'Documents', items:docFiles.map(f=>({name:f, sub:'/home/anuj'}))},
+    music:{label:'Music', items:music},
+    pictures:{label:'Pictures', items:pics},
+    videos:{label:'Videos', items:vids},
+    downloads:{label:'Downloads', items:[]}
   };
+  const side=['home','recent','starred','network','documents','music','pictures','videos','downloads'];
+  const empty={recent:'No recent files.', starred:'No starred files.', network:'No network locations.', downloads:'No downloads in Ciago OS yet.'};
+  let sel=null;
+  const render=()=>{
+    const items=locs[loc].items;
+    pop.innerHTML='<div class="mu-fp"><div class="mu-fp-head"><b>Open</b><button class="mu-ico-btn" id="mu-fp-x" aria-label="Close">\u00d7</button></div>'
+      +'<div class="mu-fp-body"><nav class="mu-fp-side">'+side.map(k=>'<button data-mu-fp-loc="'+k+'" class="'+(k===loc?'on':'')+'">'+esc(locs[k].label)+'</button>').join('')+'</nav>'
+      +'<div class="mu-fp-main"><div class="mu-fp-grid">'+(items.length?items.map((f,i)=>'<button class="mu-fp-file'+(sel===i?' on':'')+'" data-mu-fp-file="'+i+'"><span class="mu-fp-ico">'+muRailIcon('doc')+'</span><span class="mu-fp-name">'+esc(f.name)+'</span><small>'+esc(f.sub||'')+'</small></button>').join(''):'<p class="mu-empty">'+esc(empty[loc]||'No files here yet.')+'</p>')+'</div>'
+      +'<div class="mu-fp-foot"><label class="mu-btn" for="mu-file-input">Choose a file\u2026</label><input type="file" id="mu-file-input" hidden><span class="mu-fp-sel" id="mu-fp-sel">'+(sel!=null?esc(items[sel].name):'No file selected')+'</span><button class="mu-btn" id="mu-fp-open"'+(sel!=null?'':' disabled')+'>Open</button></div>'
+      +'</div></div></div>';
+    pop.querySelector('#mu-fp-x').onclick=()=>{ pop.hidden=true; };
+    pop.querySelectorAll('[data-mu-fp-loc]').forEach(b=>b.onclick=()=>{ loc=b.dataset.muFpLoc; sel=null; render(); });
+    pop.querySelectorAll('[data-mu-fp-file]').forEach(b=>{
+      b.onclick=()=>{ sel=+b.dataset.muFpFile; render(); };
+      b.ondblclick=()=>{ MU.attach={name:locs[loc].items[+b.dataset.muFpFile].name}; pop.hidden=true; muRenderAttach(); const inp=w.querySelector('#mu-input'); if(inp) inp.focus(); };
+    });
+    pop.querySelector('#mu-fp-open').onclick=()=>{
+      if(sel==null) return;
+      MU.attach={name:locs[loc].items[sel].name}; pop.hidden=true; muRenderAttach();
+      const inp=w.querySelector('#mu-input'); if(inp) inp.focus();
+    };
+    pop.querySelector('#mu-file-input').onchange=e=>{
+      const f=e.target.files&&e.target.files[0]; if(!f) return;
+      MU.attach={name:f.name}; pop.hidden=true; muRenderAttach();
+      const inp=w.querySelector('#mu-input'); if(inp) inp.focus();
+    };
+  };
+  render();
+  pop.hidden=false;
 }
 function muClosePop(){ const p=document.querySelector('#mu-pop'); if(p) p.hidden=true; }
 function muShowPop(cls, html){
@@ -7258,6 +7348,7 @@ function muHamMenu(){
 function muOpenShortcuts(){
   const w=muWin(); if(!w) return;
   const m=w.querySelector('#mu-modal'); const body=w.querySelector('#mu-modal-body');
+  muModalMode('');
   w.querySelector('#mu-modal-title').textContent='Keyboard shortcuts';
   body.innerHTML='<div class="mu-kbd-list">'
   +[['Ctrl+K','Open Spotlight search'],['Esc','Close panels and overlays'],['W','Toggle widgets'],['Enter','Send the message'],['Shift+Enter','New line in the message'],['Ctrl+,','Open Chat settings'],['Ctrl+/','Open this list']].map(([k,d])=>'<p class="mu-kbd-row"><kbd>'+esc(k)+'</kbd><span>'+esc(d)+'</span></p>').join('')
@@ -7282,6 +7373,7 @@ const MU_CONNECTORS=[
 function muOpenSettings(sec){
   const w=muWin(); if(!w) return;
   const m=w.querySelector('#mu-modal'); const body=w.querySelector('#mu-modal-body');
+  muModalMode('');
   w.querySelector('#mu-modal-title').textContent='Settings';
   const render=(s)=>{
     const nav=MU_SETTINGS.map(([k,l])=>'<button data-mu-set="'+k+'" class="'+(k===s?'on':'')+'">'+esc(l)+'</button>').join('');
@@ -7295,7 +7387,7 @@ function muOpenSettings(sec){
 function muSettingsHTML(s){
   const p=D.profile||{};
   if(s==='general'){
-    const sent=MU.sendTimes.filter(t=>Date.now()-t<60000).length;
+    const sent=(MU.sendTimes||[]).filter(t=>Date.now()-t<60000).length;
     return '<h3>General</h3><div class="mu-set-card"><b>'+esc(p.name||'Anuj Kumar Tiwari')+'</b><span class="mu-muted">'+esc(CHAT_EMAIL)+' \u00b7 Free plan</span></div>'
     +'<h4>Usage</h4><div class="mu-set-card"><p>Free plan \u2014 this portfolio chat is free, there is nothing to upgrade.</p><p>Edge rate limit: <b>10 messages a minute</b> per visitor.</p><p>Sent in the last minute: <b>'+sent+' / 10</b></p><p><button class="mu-link" id="mu-set-upgrade">Upgrade</button></p></div>'
     +'<h4>Language</h4><button class="mu-set-row" data-mu-setgo="language">Language <span>English \u203a</span></button>'
