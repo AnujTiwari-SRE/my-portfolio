@@ -77,9 +77,9 @@ ok(musicSvg.includes('viewBox="0 0 1024 1024"'), 'the Music SVG is a 1024 viewBo
 ok(!musicSvg.includes('<image') && !musicSvg.includes('xlink:href'), 'the Music SVG is self-contained (no external image refs)');
 ok(fs.existsSync('public/icons/mac/spotify.png'), 'the Spotify PNG file itself still exists in the repo');
 
-/* ================= 4. the deploy labels name Chat UI rebuild ================= */
-ok(js.includes('Latest deploy — Chat UI rebuild is live'), 'the Feeds card names Chat UI rebuild');
-ok(js.includes('Last known deploy: <b>Chat UI rebuild</b>'), 'the Project Hub CI/CD tab names Chat UI rebuild');
-ok(js.includes('47720837476'), 'Feeds + CI/CD name the Chat UI rebuild deploy run');
+/* ================= 4. the deploy labels name Chat sidebar pages ================= */
+ok(js.includes('Latest deploy — Chat sidebar pages is live'), 'the Feeds card names Chat sidebar pages');
+ok(js.includes('Last known deploy: <b>Chat sidebar pages</b>'), 'the Project Hub CI/CD tab names Chat sidebar pages');
+ok(js.includes('47746366552'), 'Feeds + CI/CD name the Chat sidebar pages deploy run');
 
 console.log('\nAll Repair 52 runtime checks passed (' + pass + ' checks).');

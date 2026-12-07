@@ -65,10 +65,10 @@ for (const src of Object.values(EXPECTED)) {
     rel + ' is a self-contained 1024-viewBox SVG (no <image> embeds)');
 }
 
-/* ================= 6. the deploy strings name Chat UI rebuild / run 47720837476 ================= */
-ok(js.indexOf('Latest deploy — Chat UI rebuild is live') !== -1, 'the Feeds card names Chat UI rebuild');
-ok(js.indexOf('Last known deploy: <b>Chat UI rebuild</b>') !== -1, 'the Project Hub CI/CD tab names Chat UI rebuild');
-ok(js.indexOf('run 47720837476') !== -1 && js.indexOf('actions/runs/47720837476') !== -1, 'both places name run 47720837476');
+/* ================= 6. the deploy strings name Chat sidebar pages / run 47746366552 ================= */
+ok(js.indexOf('Latest deploy — Chat sidebar pages is live') !== -1, 'the Feeds card names Chat sidebar pages');
+ok(js.indexOf('Last known deploy: <b>Chat sidebar pages</b>') !== -1, 'the Project Hub CI/CD tab names Chat sidebar pages');
+ok(js.indexOf('run 47746366552') !== -1 && js.indexOf('actions/runs/47746366552') !== -1, 'both places name run 47746366552');
 ok(js.indexOf('Latest deploy — Repair 49 is live') === -1 && js.indexOf('Last known deploy: <b>Repair 49</b>') === -1, 'the old Repair 49 label strings are gone');
 ok(js.indexOf('47556781612') === -1, 'the old run number 47556781612 is gone from js/app.js');
 

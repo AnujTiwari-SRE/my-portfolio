@@ -141,22 +141,27 @@ function makeReq(ip, body) {
   ok(js.includes('function copilotAnswer(q, mode)'), 'the local answerer is kept for explain mode and the fallback');
   ok(!js.includes('NVIDIA_API_KEY'), 'page JS never references the Worker secret name');
 
-  /* ================= (10) the Chat UI rebuild: Muse shell, no popover, no sign-out ================= */
+  /* ================= (10) the muse.ai replication: rail pages, no Search/Projects/Artifacts, no sign-out ================= */
   ok(!js.includes('copilot-popover'), 'the old ChatGPT popover is gone from page JS');
   ok(!js.includes('function toggleCopilot(') && !js.includes('function renderCopilot('), 'toggleCopilot/renderCopilot are gone');
   ok(js.includes('function openChat('), 'openChat opens the chat window');
   ok(js.includes("openWindow('copilot','Chat'"), 'the chat window is titled Chat');
-  ok(js.includes("copilot:'icons/claude-spark.svg'"), 'the taskbar icon is the Claude spark');
+  ok(js.includes("copilot:'icons/ai-chat-icon.svg'"), 'the taskbar icon is the new orange chat-bubble logo');
+  ok(!js.includes('icons/claude-spark.svg'), 'the Claude spark is gone from page JS');
   ok(js.includes("if(id==='copilot'){ hideCcPanel(); return openChat(); }"), 'route(copilot) opens the chat window');
   ok(js.includes('ciago_chats'), 'saved chats persist in localStorage');
   ok(js.includes('function muSaveChats(') && js.includes('function muLoadChats('), 'saved chats are loaded and saved');
   ok(js.includes('function muRenderSidebar('), 'the sidebar renders the saved chats');
-  ok(js.includes('function muRenderSearch('), 'Search searches the saved chats');
-  ok(js.includes('function muRenderProjects(') && js.includes('function muRenderArtifacts('), 'Projects and Artifacts pages render');
+  ok(js.includes('function muSearchOverlay('), 'Search opens the Muse-style overlay, not a Search page');
+  ok(js.includes('function muRenderFeed(') && js.includes('function muRenderIdeas(') && js.includes('function muRenderGoals(') && js.includes('function muRenderLibrary('), 'the rail pages render: Feed, Ideas, Goals, Library');
+  ok(!js.includes('function muRenderSearch(') && !js.includes('function muRenderProjects(') && !js.includes('function muRenderArtifacts('), 'Search/Projects/Artifacts renderers are gone');
+  ok(js.includes('function muActivityDetail('), 'the activity detail popup exists');
+  ok(js.includes('function muFilePicker('), 'the composer + opens a file picker');
+  ok(!js.includes('mu-model') && !js.includes('muModelPop'), 'there is no model picker anywhere in the chat');
   ok(js.includes('function muOpenSettings('), 'the Settings popup exists');
   ok(js.includes('function muProfileMenu('), 'the profile menu exists');
   ok(js.includes('anujtiwaristudent@gmail.com'), 'the profile menu shows the account email');
-  ok(js.includes('<b>Anuj</b>'), 'the avatar panel names Anuj, not Bala');
+  ok(js.includes('id="mu-who-name">Anuj</b>'), 'the avatar panel names Anuj, not Bala');
   ok(js.includes('assets/MyPic.jpeg'), 'the avatar uses Anuj\'s own photo');
   ok(js.includes('function muSetStatus('), 'the status updates with what the assistant is doing');
   ok(js.includes('CHAT_GOALS'), 'the Today list carries the real goals');
@@ -165,11 +170,13 @@ function makeReq(ip, body) {
   ok(!js.includes('Log out') && !js.includes('Log Out'), 'no Log out anywhere in page JS');
   ok(!js.includes('Plugins'), 'no Plugins option anywhere in page JS');
   const shellHtml = js.slice(js.indexOf('function muShellHTML(){'), js.indexOf('function muWire('));
-  ok(shellHtml.includes('data-mu-view="projects"') && shellHtml.includes('data-mu-view="artifacts"'), 'the sidebar nav has Projects and Artifacts');
+  ok(shellHtml.includes('data-mu-rail="feed"') && shellHtml.includes('data-mu-rail="ideas"') && shellHtml.includes('data-mu-rail="goals"') && shellHtml.includes('data-mu-rail="library"'), 'the rail has Feed, Ideas, Goals, Library');
+  ok(!shellHtml.includes('data-mu-view="projects"') && !shellHtml.includes('data-mu-view="artifacts"') && !shellHtml.includes('data-mu-view="search"'), 'Search/Projects/Artifacts are gone from the sidebar');
   ok(shellHtml.indexOf('data-mu-view="code"') === -1, 'the sidebar nav has no Code option');
   ok(css.includes('.mu-shell{'), 'the Muse shell CSS exists');
-  ok(css.includes('@container (max-width:760px)'), 'the shell has a phone container query');
-  ok(css.includes('@container (max-width:1100px)'), 'the shell has a tablet container query');
+  ok(css.includes('@container (max-width:479px)'), 'the shell has a phone container query');
+  ok(css.includes('@container (max-width:1199px)'), 'the shell has a tablet container query');
+  ok(css.includes('@container (max-width:839px)'), 'the shell has a fold container query');
   ok(css.includes('@media (prefers-reduced-motion:reduce)'), 'reduced motion is respected');
 
   /* ================= (11) the chat endpoint writes nothing to KV ================= */

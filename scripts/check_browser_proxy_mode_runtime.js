@@ -20,9 +20,9 @@ ok(js.includes('title="Proxy mode — ON routes sites through the Ciago proxy, D
 ok(js.includes('Proxy ON routes sites through the Ciago proxy · Direct checks framing (HEAD) and never proxies'), 'the Secure Hub text says Proxy ON routes sites');
 ok(js.includes('Proxy ON routes sites through the Ciago proxy; Direct never proxies.'), 'the home note says Proxy ON routes sites');
 ok(!js.includes('auto-proxies blocked sites') && !js.includes('blocked sites auto-proxy') && !js.includes('are auto-proxied'), 'no stale "blocked sites auto-proxy" wording remains');
-ok(js.includes('Latest deploy — Chat UI rebuild is live'), 'the Feeds card names Chat UI rebuild');
-ok(js.includes('Last known deploy: <b>Chat UI rebuild</b>'), 'the Project Hub CI/CD tab names Chat UI rebuild');
-ok(js.includes('47720837476'), 'Feeds + CI/CD name the Chat UI rebuild deploy run');
+ok(js.includes('Latest deploy — Chat sidebar pages is live'), 'the Feeds card names Chat sidebar pages');
+ok(js.includes('Last known deploy: <b>Chat sidebar pages</b>'), 'the Project Hub CI/CD tab names Chat sidebar pages');
+ok(js.includes('47746366552'), 'Feeds + CI/CD name the Chat sidebar pages deploy run');
 ok(!js.includes('47668482822'), 'the old run number is gone from js/app.js');
 ok(js.includes('sandbox="allow-scripts allow-forms allow-popups"'), 'the iframe keeps its sandbox');
 ok(!js.includes('allow-same-origin'), 'the iframe sandbox never gains allow-same-origin');
