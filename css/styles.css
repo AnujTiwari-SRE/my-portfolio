@@ -554,6 +554,72 @@ body[data-vp="phone"] .file-main,body[data-vp="cover"] .file-main{min-height:0}
 body[data-vp="phone"] .fe-cmdbar,body[data-vp="cover"] .fe-cmdbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 body[data-vp="phone"] .fe-cmdbar::-webkit-scrollbar,body[data-vp="cover"] .fe-cmdbar::-webkit-scrollbar{display:none}
 body[data-vp="phone"] .fe-cmdbar .btn,body[data-vp="cover"] .fe-cmdbar .btn{flex:none}
+/* Phone/cover column layout for EVERY app (user, 2026-12-08): any app whose
+   interior is still a side-by-side row (sidebar/nav + content) stacks it
+   instead — nav on top, content full-width below — following the Files
+   pattern above (capped scrolling nav, min-height:0 content). Tablet/fold/
+   laptop/desktop are untouched: every rule is scoped to body[data-vp]. */
+/* Settings: nav 210px + content squeezed to ~146px (dropdowns cut off). */
+body[data-vp="phone"] .set-layout,body[data-vp="cover"] .set-layout{flex-direction:column}
+body[data-vp="phone"] .set-nav,body[data-vp="cover"] .set-nav{width:100%;flex:none;max-height:30dvh;overflow-y:auto;border-right:0;border-bottom:1px solid var(--divider)}
+body[data-vp="phone"] .set-content,body[data-vp="cover"] .set-content{min-height:0}
+/* Code: Explorer is an absolute overlay (<=700px) open by default, covering
+   all but ~150px of the editor. Stack it: activity bar as a top strip,
+   Explorer on top (capped, scrolling), editor full-width below. */
+body[data-vp="phone"] .code-body,body[data-vp="cover"] .code-body{flex-direction:column}
+body[data-vp="phone"] .code-activity,body[data-vp="cover"] .code-activity{flex-direction:row;width:100%;height:44px;flex:none;padding:0 6px;overflow-x:auto;scrollbar-width:none}
+body[data-vp="phone"] .code-activity::-webkit-scrollbar,body[data-vp="cover"] .code-activity::-webkit-scrollbar{display:none}
+body[data-vp="phone"] .code-act,body[data-vp="cover"] .code-act{flex:none}
+body[data-vp="phone"] .code-side,body[data-vp="cover"] .code-side{position:static;width:100%;height:auto;flex:none;max-height:30dvh;overflow-y:auto;border-right:0;border-bottom:1px solid #2D2D2D;box-shadow:none}
+body[data-vp="phone"] .code-main,body[data-vp="cover"] .code-main{min-height:0;min-width:0}
+/* System Monitor: nav 112px + main 244px, table (318px) clipped inside a
+   216px wrap ("Opened" cut off). Nav becomes a top row, main full-width. */
+body[data-vp="phone"] .tm,body[data-vp="cover"] .tm{flex-direction:column}
+body[data-vp="phone"] .tm-nav,body[data-vp="cover"] .tm-nav{width:100%;flex:none;flex-direction:row;border-right:0;border-bottom:1px solid var(--divider);border-radius:10px 10px 0 0;padding:8px}
+body[data-vp="phone"] .tm-nav-btn,body[data-vp="cover"] .tm-nav-btn{flex:1;justify-content:center;min-width:0}
+body[data-vp="phone"] .tm-main,body[data-vp="cover"] .tm-main{min-height:0}
+/* PDF viewer / Resume: section list 220px + page squeezed to 168px (and the
+   body overflows at cover). List on top (capped, scrolling), page below. */
+body[data-vp="phone"] .pdf-main,body[data-vp="cover"] .pdf-main{flex-direction:column}
+body[data-vp="phone"] .pdf-side,body[data-vp="cover"] .pdf-side{width:100%;flex:none;max-height:30dvh;overflow-y:auto;border-right:0;border-bottom:1px solid var(--border)}
+body[data-vp="phone"] .pdf-frame,body[data-vp="cover"] .pdf-frame{flex:1;min-height:0;min-width:0}
+/* Music: now-playing row (180px art + 116px text column) squeezed the play
+   button to 19px wide (a tall oval). Stack it: art on top, text+controls
+   full-width below, so the 56px play button stays a circle. */
+body[data-vp="phone"] .sp-now,body[data-vp="cover"] .sp-now{flex-direction:column;align-items:flex-start;gap:12px}
+body[data-vp="phone"] .sp-now-right,body[data-vp="cover"] .sp-now-right{flex:none;width:100%}
+body[data-vp="phone"] .sp-ctl button,body[data-vp="cover"] .sp-ctl button{flex:none}
+/* DB Studio: the connections sidebar is already hidden (<=1199px), but the
+   toolbar wraps into 3 rows (181px) and the results table squeezes its
+   columns so URLs wrap character by character. One scrollable toolbar row;
+   the table keeps readable columns and scrolls inside #db-out. */
+body[data-vp="phone"] .db-panel-editor,body[data-vp="cover"] .db-panel-editor{align-items:stretch}
+/* Without this, align-items:flex-start (from the desktop row layout) sizes
+   the editor column to its content (560px, the table width) instead of
+   stretching it to the window, so the whole editor scrolls sideways. */
+body[data-vp="phone"] .db-toolbar,body[data-vp="cover"] .db-toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+body[data-vp="phone"] .db-toolbar::-webkit-scrollbar,body[data-vp="cover"] .db-toolbar::-webkit-scrollbar{display:none}
+body[data-vp="phone"] .db-toolbar .btn,body[data-vp="cover"] .db-toolbar .btn{flex:none}
+body[data-vp="phone"] .db-res,body[data-vp="cover"] .db-res{min-width:560px}
+/* DB Studio example chips: two queries are ~380-395px wide in a 364px
+   container, so the longest ("...LIMIT 10") is cut to "LIMIT 1". Cap the
+   chip width so its text wraps to two lines instead of overflowing. */
+body[data-vp="phone"] .db-examples .btn,body[data-vp="cover"] .db-examples .btn{max-width:100%;white-space:normal;text-align:left;height:auto}
+/* Calendar: the side is already hidden (<=700px), but the header bar clips
+   the view switcher ("Week" cut to "We"). Let the bar wrap instead. */
+body[data-vp="phone"] .macal-bar,body[data-vp="cover"] .macal-bar{flex-wrap:wrap}
+/* PDF bar (cover): zoom/fit/page/Download controls total 368px in a 318px
+   bar, so Download is cut off. Code toolbar (cover): the Run button is cut
+   off the same way (340px in 318px). One scrollable row each, same pattern. */
+body[data-vp="phone"] .pdf-bar,body[data-vp="cover"] .pdf-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+body[data-vp="phone"] .pdf-bar::-webkit-scrollbar,body[data-vp="cover"] .pdf-bar::-webkit-scrollbar{display:none}
+body[data-vp="phone"] .pdf-bar .btn,body[data-vp="cover"] .pdf-bar .btn,body[data-vp="phone"] .pdf-bar a,body[data-vp="cover"] .pdf-bar a,body[data-vp="phone"] .pdf-bar span,body[data-vp="cover"] .pdf-bar span{flex:none}
+body[data-vp="phone"] .code-toolbar,body[data-vp="cover"] .code-toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+body[data-vp="phone"] .code-toolbar::-webkit-scrollbar,body[data-vp="cover"] .code-toolbar::-webkit-scrollbar{display:none}
+body[data-vp="phone"] .code-toolbar .code-tb,body[data-vp="cover"] .code-toolbar .code-tb{flex:none}
+/* Open Source: the PR table (402px) overflows the body and the Status column
+   is cut off. Let the table scroll horizontally inside the window. */
+body[data-vp="phone"] #os-table,body[data-vp="cover"] #os-table{display:block;overflow-x:auto}
 /* dual-screen foldables: windows never straddle the centre crease */
 @media (horizontal-viewport-segments: 2){.window{max-width:calc(50vw - 24px)}}
 body[data-dual="1"] .window{max-width:calc(50vw - 24px)}

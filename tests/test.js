@@ -3443,6 +3443,44 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(js.includes("data-trash=\"1\""), 'the sidebar Trash entry exists and shows its count');
       assert.ok(js.includes("class=\"sb-count\""), 'the sidebar Trash count badge exists');
     });
+    test('phone/cover column layout for every app (user, 2026-12-08): row interiors stack, navs cap and scroll, tables scroll', ()=>{
+      const css = read('css/styles.css');
+      // Settings: nav 210px + content squeezed to ~146px; now a column, nav capped.
+      assert.ok(css.includes('body[data-vp="phone"] .set-layout,body[data-vp="cover"] .set-layout{flex-direction:column}'), 'Settings stacks nav above content on phone/cover');
+      assert.ok(css.includes('body[data-vp="phone"] .set-nav,body[data-vp="cover"] .set-nav{width:100%;flex:none;max-height:30dvh;overflow-y:auto'), 'Settings nav is full-width, capped at 30dvh and scrolls internally');
+      // Code: Explorer overlay covered all but ~150px of the editor; now activity is a top strip, Explorer on top (capped), editor full-width.
+      assert.ok(css.includes('body[data-vp="phone"] .code-body,body[data-vp="cover"] .code-body{flex-direction:column}'), 'Code stacks activity + Explorer + editor on phone/cover');
+      assert.ok(css.includes('body[data-vp="phone"] .code-side,body[data-vp="cover"] .code-side{position:static;width:100%;height:auto;flex:none;max-height:30dvh;overflow-y:auto'), 'Code Explorer is static on top (not the absolute overlay), capped at 30dvh');
+      assert.ok(css.includes('body[data-vp="phone"] .code-activity,body[data-vp="cover"] .code-activity{flex-direction:row;width:100%;height:44px'), 'Code activity bar becomes a horizontal top strip on phone/cover');
+      // System Monitor: nav 112px + main 244px, table clipped in a 216px wrap; now nav is a top row, main full-width.
+      assert.ok(css.includes('body[data-vp="phone"] .tm,body[data-vp="cover"] .tm{flex-direction:column}'), 'Monitor stacks nav above the table on phone/cover');
+      assert.ok(css.includes('body[data-vp="phone"] .tm-nav,body[data-vp="cover"] .tm-nav{width:100%;flex:none;flex-direction:row'), 'Monitor nav becomes a horizontal row on top on phone/cover');
+      // PDF viewer / Resume: section list 220px + page squeezed to 168px; now list on top (capped), page full-width.
+      assert.ok(css.includes('body[data-vp="phone"] .pdf-main,body[data-vp="cover"] .pdf-main{flex-direction:column}'), 'PDF viewer stacks the section list above the page on phone/cover');
+      assert.ok(css.includes('body[data-vp="phone"] .pdf-side,body[data-vp="cover"] .pdf-side{width:100%;flex:none;max-height:30dvh;overflow-y:auto'), 'PDF section list is full-width, capped at 30dvh and scrolls internally');
+      // PDF bar (cover): Download was cut off (368px of controls in 318px); one scrollable row.
+      assert.ok(css.includes('body[data-vp="phone"] .pdf-bar,body[data-vp="cover"] .pdf-bar{flex-wrap:nowrap;overflow-x:auto'), 'PDF toolbar is one scrollable row on phone/cover');
+      // Music: now-playing row squeezed the play button to 19px wide (a tall oval); now a column, play stays a 56px circle.
+      assert.ok(css.includes('body[data-vp="phone"] .sp-now,body[data-vp="cover"] .sp-now{flex-direction:column'), 'Music now-playing stacks art above text+controls on phone/cover');
+      assert.ok(css.includes('body[data-vp="phone"] .sp-ctl button,body[data-vp="cover"] .sp-ctl button{flex:none}'), 'Music playback buttons cannot shrink on phone/cover');
+      // DB Studio: toolbar wrapped into 3 rows (181px); table squeezed URLs character by character; the editor column was 560px wide (align-items:flex-start) so it scrolled sideways.
+      assert.ok(css.includes('body[data-vp="phone"] .db-toolbar,body[data-vp="cover"] .db-toolbar{flex-wrap:nowrap;overflow-x:auto'), 'DB Studio toolbar is one scrollable row on phone/cover');
+      assert.ok(css.includes('body[data-vp="phone"] .db-res,body[data-vp="cover"] .db-res{min-width:560px}'), 'DB Studio results table keeps readable columns and scrolls inside #db-out on phone/cover');
+      assert.ok(css.includes('body[data-vp="phone"] .db-panel-editor,body[data-vp="cover"] .db-panel-editor{align-items:stretch}'), 'DB Studio editor column stretches to the window instead of sizing to its content on phone/cover');
+      assert.ok(css.includes('body[data-vp="phone"] .db-examples .btn,body[data-vp="cover"] .db-examples .btn{max-width:100%;white-space:normal;text-align:left;height:auto}'), 'DB Studio example chips wrap to two lines instead of overflowing on phone/cover');
+      // Code toolbar (cover): the Run button was cut off (340px in 318px); one scrollable row.
+      assert.ok(css.includes('body[data-vp="phone"] .code-toolbar,body[data-vp="cover"] .code-toolbar{flex-wrap:nowrap;overflow-x:auto'), 'Code toolbar is one scrollable row on phone/cover');
+      // Calendar: the view switcher was clipped ("Week" cut to "We"); the bar wraps instead.
+      assert.ok(css.includes('body[data-vp="phone"] .macal-bar,body[data-vp="cover"] .macal-bar{flex-wrap:wrap}'), 'Calendar header bar wraps on phone/cover so the view switcher is not clipped');
+      // Open Source: the PR table (402px) overflowed the body and the Status column was cut off; it scrolls now.
+      assert.ok(css.includes('body[data-vp="phone"] #os-table,body[data-vp="cover"] #os-table{display:block;overflow-x:auto}'), 'Open Source PR table scrolls horizontally on phone/cover');
+      // Scope guard: every rule in the new phone/cover block is scoped to
+      // body[data-vp=...], so tablet/fold/laptop/desktop are untouched.
+      const block = css.slice(css.indexOf('Phone/cover column layout for EVERY app'), css.indexOf('dual-screen foldables'));
+      const ruleLines = block.split('\n').filter(l => l.includes('{') && !l.trim().startsWith('/*'));
+      assert.ok(ruleLines.length > 10, 'the phone/cover column block has its rules (' + ruleLines.length + ' found)');
+      assert.ok(ruleLines.every(l => l.includes('body[data-vp="phone"]') && l.includes('body[data-vp="cover"]')), 'every rule in the block is scoped to phone AND cover');
+    });
     test('long-press menu on phone (user, 2026-12-08): lift-off click must not close the menu', ()=>{
       assert.ok(js.includes("content.addEventListener('touchstart', ()=>{ feLastTouchAt=Date.now(); }, {passive:true});"), 'Files content records touchstart time');
       assert.ok(js.includes('feMenuFromTouch=Date.now()-feLastTouchAt<2000;'), 'a contextmenu after a recent touch is marked as a long-press open');
