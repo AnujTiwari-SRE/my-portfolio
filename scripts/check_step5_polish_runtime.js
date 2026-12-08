@@ -35,7 +35,7 @@ ok(css.includes('.cs-pill{') && css.includes('@keyframes cs-spin'), 'the status 
 ok(!/backdrop-filter/.test(css.slice(css.indexOf('Step 5 polish'))), 'no backdrop-filter in the new polish CSS');
 
 /* --- PDF mapping (pdftotext truth) + clamp --- */
-const pdf = grab('const PDF_SECTIONS=', 'function openPDFViewer', '{PDF_SECTIONS, PDF_PAGES, pdfPageClamp, pdfViewerURL}');
+const pdf = grab('const PDF_SECTIONS=', 'function openPDFViewer', '{PDF_SECTIONS, PDF_PAGES, pdfPageClamp, pdfScaleFor}');
 ok(pdf.PDF_PAGES === 2, 'the PDF has 2 pages');
 const expect = [['Summary', 1], ['Skills', 1], ['Experience', 1], ['Projects', 1], ['Leadership', 2], ['Education', 2]];
 ok(JSON.stringify(pdf.PDF_SECTIONS) === JSON.stringify(expect), 'the sidebar is the 6 real sections in PDF order (p1: Summary/Skills/Experience/Projects; p2: Leadership/Education)');
@@ -45,7 +45,9 @@ ok(pdf.pdfPageClamp(2) === 2, 'page 2 stays 2');
 ok(pdf.pdfPageClamp(3) === 2, 'Next on page 2 clamps to 2');
 ok(pdf.pdfPageClamp(99) === 2, 'a huge page clamps to 2');
 ok(pdf.pdfPageClamp(NaN) === 1, 'a non-number page clamps to 1');
-ok(pdf.pdfViewerURL(100, 2) === 'public/Anuj_Resume.pdf#zoom=100&page=2', 'page 2 builds the right fragment');
+const mockPdfPage = { getViewport: () => ({ width: 595 }) };
+ok(Math.abs(pdf.pdfScaleFor('fit', mockPdfPage, 300) - 300 / 595) < 1e-9, 'Fit scales the A4 page to the frame width');
+ok(Math.abs(pdf.pdfScaleFor(100, mockPdfPage, 300) - 96 / 72) < 1e-9, 'zoom 100 renders at 96/72');
 
 /* --- Browser hostname / initial --- */
 const br = grab('function browserHostInfo', 'function browserHomeHTML', 'browserHostInfo');

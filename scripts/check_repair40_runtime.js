@@ -1,5 +1,5 @@
 /* Runtime check for Repair 40 (PDF jumps, Browser framing race, mobile toolbar).
-   Extracts the real browserHeadCheck / browserFrameBlocked / pdfViewerURL from
+   Extracts the real browserHeadCheck / browserFrameBlocked / pdfScaleFor from
    js/app.js and runs them against mocks. Run: node scripts/check_repair40_runtime.js */
 const fs = require('fs');
 const assert = require('node:assert');
@@ -13,12 +13,13 @@ const fillFn = js.slice(js.indexOf('function browserFillPane'), js.indexOf('func
 ok(!fillFn.includes('let done=false') && !fillFn.includes("if(done) return;"), 'browserFillPane has no done-flag race');
 ok(fillFn.includes('browserHeadCheck(url, 0).then'), 'browserFillPane HEAD-checks before creating the iframe');
 ok(fillFn.includes("fr.addEventListener('load',()=>{ setTimeout(hideProg, 300); })") && !fillFn.includes('finish'), 'the iframe load listener only hides the progress bar — it cannot suppress the card');
-ok(js.includes("const pdfLoad=(url)=>{ frame.src='about:blank'; setTimeout(()=>{ frame.src=url; }, 60); };"), 'PDF jumps/zoom force a real reload via about:blank');
+ok(!js.includes("frame.src='about:blank'"), 'the about:blank iframe reload is gone — PDF.js re-renders the canvas (ph7)');
+ok(js.includes('const pdfRender=async()=>{'), 'the PDF.js canvas renderer exists');
 ok(css.includes('@media (max-width:700px){.br-bar{flex-wrap:wrap}.br-bar input{flex:1 1 100%;order:9}}'), 'browser toolbar wraps on phones');
 
 /* --- behaviour: run the real helpers with mocks --- */
 const headSrc = js.slice(js.indexOf('function browserFrameBlocked'), js.indexOf('function browserFillPane'));
-const pdfSrc = js.slice(js.indexOf('function pdfViewerURL'), js.indexOf('/* ---------- Open Source'));
+const pdfSrc = js.slice(js.indexOf('function pdfScaleFor'), js.indexOf('function openPDFViewer'));
 const URL_ = URL;
 global.URL = URL_;
 eval(headSrc + '\n' + pdfSrc);
@@ -44,16 +45,10 @@ global.fetch = (u, o) => {
   // Direct DENY => blocked.
   const b = await browserHeadCheck('https://blocked.example', 0);
   ok(b.blocked === true && /DENY/i.test(b.reason), 'a DENY site is detected as blocked');
-  // PDF fragments: zoom + page produce the right URL.
-  ok(pdfViewerURL(100, 1) === 'public/Anuj_Resume.pdf#zoom=100&page=1', 'jump to p1 builds #zoom=100&page=1');
-  ok(pdfViewerURL(150) === 'public/Anuj_Resume.pdf#zoom=150', 'zoom 150% builds #zoom=150');
-  ok(pdfViewerURL('fit', 2) === 'public/Anuj_Resume.pdf#zoom=fit&page=2', 'fit + p2 builds #zoom=fit&page=2');
-  // PDF reload helper: jump sets about:blank first, then the target URL.
-  const frame = { src: 'public/Anuj_Resume.pdf#zoom=100' };
-  const pdfLoad = (url) => { frame.src = 'about:blank'; setTimeout(() => { frame.src = url; }, 60); };
-  pdfLoad(pdfViewerURL(100, 1));
-  ok(frame.src === 'about:blank', 'a jump first blanks the frame (forces a real reload)');
-  await new Promise((r) => setTimeout(r, 80));
-  ok(frame.src === 'public/Anuj_Resume.pdf#zoom=100&page=1', '…then loads the target page URL');
+  // PDF scale: Fit / zoom produce the right canvas scale for an A4 page.
+  const mockPage = { getViewport: () => ({ width: 595 }) };
+  ok(Math.abs(pdfScaleFor('fit', mockPage, 300) - 300 / 595) < 1e-9, 'Fit scales the A4 page to the frame width');
+  ok(Math.abs(pdfScaleFor(100, mockPage, 300) - 96 / 72) < 1e-9, 'zoom 100 renders at 96/72 (PDF points to CSS px)');
+  ok(Math.abs(pdfScaleFor(150, mockPage, 300) - 1.5 * 96 / 72) < 1e-9, 'zoom 150 scales 1.5x');
   console.log('\nAll Repair 40 runtime checks passed (' + pass + ' checks).');
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

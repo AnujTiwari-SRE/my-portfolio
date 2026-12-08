@@ -1716,6 +1716,20 @@ describe('KV daily put limit — incremental upload (2026-11-30)', () => {
       { cwd: ROOT }).toString().trim();
     assert.ok(out === 'OK', 'public/vendor/codemirror-6.bundle.js must be collected and chunked, got: ' + out);
   });
+  test('the PDF.js bundle + worker are in the deploy set (ph7, 2026-12-08)', () => {
+    // Same regression as the CM6 bundle: collect() is an explicit allowlist.
+    const { execSync } = require('child_process');
+    const out = execSync(
+      'python3 -c "import sys; sys.path.insert(0, \'scripts\'); ' +
+      'from make_kv_bulk import collect, build_entries; ' +
+      'files = collect(); ' +
+      'keys = [e[\'key\'] for e in build_entries()]; ' +
+      'ok = \'public/vendor/pdfjs/pdf.min.js\' in files and \'public/vendor/pdfjs/pdf.worker.min.js\' in files and ' +
+      'any(k.startswith(\'vendor/pdfjs/pdf.min.js:\') for k in keys) and any(k.startswith(\'vendor/pdfjs/pdf.worker.min.js:\') for k in keys); ' +
+      'print(\'OK\' if ok else \'MISSING\')"',
+      { cwd: ROOT }).toString().trim();
+    assert.ok(out === 'OK', 'public/vendor/pdfjs/* must be collected and chunked, got: ' + out);
+  });
 });
 
 describe('scanlines off by default (user, 2026-11-30)', () => {
@@ -3146,7 +3160,8 @@ describe('Repair round 14c — widgets panel closes on outside click', ()=>{
     const m=js.match(/document\.addEventListener\('click', e=>\{ const p=wg2PanelEl\(\); if\(p && p\.classList\.contains\('open'\)[^}]*hideWidgets\(\); \}\);/);
     assert.ok(m, 'a document click closer for #widgets-panel exists and calls hideWidgets()');
     assert.ok(m[0].includes("!p.contains(e.target)"), 'clicks inside the panel itself do not close it');
-    assert.ok(m[0].includes("!e.target.closest('#taskbar-apps [data-open=\"widgets\"]')"), 'the taskbar Widgets toggle button is exempt, so its own click does not close the panel it just opened');
+    assert.ok(m[0].includes("!e.target.closest('[data-open=\"widgets\"]')"), 'any Widgets opener is exempt (taskbar, phone grid tile, drawer row, pinned tile), so its own click does not close the panel it just opened');
+    assert.ok(!m[0].includes('#taskbar-apps'), 'the exemption is not taskbar-only — the phone grid tile was closing the panel 3ms after opening it (ph7)');
     assert.ok(m[0].includes('e.target.isConnected'), 'the closer guards on e.target.isConnected (Repair 11c detached-target rule)');
   });
   test('Escape and the W key still close/toggle the panel', ()=>{
@@ -4479,18 +4494,24 @@ describe('Step 5 — Browser, DB Studio, CoveStack, PDF viewer', () => {
     assert.ok(js.includes('provisioning') && js.includes("setTimeout"), 'a new droplet provisions, then flips to running');
     assert.ok(js.includes('fetchSysinfo()'), 'Health reuses the edge health data');
   });
-  test('PDF viewer: built-in viewer with #zoom/#page, jump links, download; openResume rewired', () => {
-    assert.ok(js.includes('function pdfViewerURL('), 'the PDF fragment builder exists');
-    assert.ok(js.includes("public/Anuj_Resume.pdf#zoom="), 'zoom uses the #zoom= fragment');
-    assert.ok(js.includes("'&page='"), 'jump links use the #page= fragment');
+  test('PDF viewer: PDF.js canvas renderer with zoom/page, jump links, download; openResume rewired', () => {
+    // ph7 (user, 2026-12-08): the iframe did not paint the PDF on the user's
+    // phone, so the viewer renders with vendored PDF.js 3.11.174 instead.
+    assert.ok(js.includes('pdfjsLib.getDocument'), 'the viewer loads the PDF through pdfjsLib');
+    assert.ok(js.includes("pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdfjs/pdf.worker.min.js'"), 'the worker is the vendored same-origin worker');
+    assert.ok(js.includes('const pdfRender=async()=>{'), 'the canvas renderer exists');
+    assert.ok(js.includes('function pdfScaleFor('), 'the Fit / zoom scale helper exists');
+    assert.ok(js.includes('<canvas id="pdf-canvas"'), 'the PDF paints into a canvas, not an iframe');
+    assert.ok(!js.includes('<iframe id="pdf-frame"'), 'the old iframe is gone');
+    assert.ok(!js.includes('function pdfViewerURL('), 'the fragment builder is gone — pages are rendered, not jumped to by URL');
     assert.ok(js.includes('PDF_SECTIONS'), 'the section jump list exists');
     assert.ok(js.includes("['Summary',1]") && js.includes("['Skills',1]") && js.includes("['Experience',1]") && js.includes("['Projects',1]") && js.includes("['Leadership',2]") && js.includes("['Education',2]"), 'the jump links are the real resume sections (corrected mapping: p1 Summary/Skills/Experience/Projects, p2 Leadership/Education)');
     const iS = js.indexOf("['Summary',1]"), iSk = js.indexOf("['Skills',1]"), iE = js.indexOf("['Experience',1]"), iP = js.indexOf("['Projects',1]"), iL = js.indexOf("['Leadership',2]"), iEd = js.indexOf("['Education',2]");
     assert.ok(iS > 0 && iS < iSk && iSk < iE && iE < iP && iP < iL && iL < iEd, 'the sections are in PDF order');
     assert.ok(js.includes('download="Anuj_Resume.pdf"'), 'a Download button links the PDF');
-    assert.ok(js.includes('<iframe id="pdf-frame"'), 'the PDF renders in the built-in viewer iframe');
     assert.ok(js.includes("function openResume(){ pushRecent('file','Anuj_Resume.pdf','resume'); openPDFViewer(); }"), 'openResume opens the viewer (and keeps its pushRecent call)');
-    assert.ok(css.includes('.pdf-side') && css.includes('.pdf-frame'), 'the viewer has sidebar + frame CSS');
+    assert.ok(css.includes('.pdf-side') && css.includes('.pdf-frame') && css.includes('.pdf-frame canvas'), 'the viewer has sidebar + frame + canvas CSS');
+    assert.ok(read('index.html').includes('vendor/pdfjs/pdf.min.js'), 'index.html loads the vendored PDF.js bundle before js/app.js');
   });
   test('terminal: browser, dbstudio, projecthub, covestack, pdf commands registered', () => {
     for (const cmd of ['browser', 'dbstudio', 'projecthub', 'covestack', 'pdf']) {
@@ -4505,12 +4526,16 @@ describe('Step 5 — Browser, DB Studio, CoveStack, PDF viewer', () => {
 describe('Repair 40 — Step 5 follow-ups: PDF jumps, Browser framing race, mobile toolbar', () => {
   const js = read('js/app.js');
   const css = read('css/styles.css');
-  test('PDF jump/zoom force a real reload (fragment-only src changes are ignored by the viewer)', () => {
-    assert.ok(js.includes("const pdfLoad=(url)=>{ frame.src='about:blank'; setTimeout(()=>{ frame.src=url; }, 60); };"), 'pdfLoad reloads via about:blank so #page= / #zoom= are honoured');
-    assert.ok(js.includes("pdfLoad(pdfViewerURL(pdfZoom, +x.dataset.page))"), 'jump buttons use pdfLoad');
-    assert.ok(js.includes("pdfLoad(pdfViewerURL(pdfZoom, pdfPage))"), 'zoom apply uses pdfLoad and keeps the current page');
+  test('PDF jump/zoom re-render the canvas (the about:blank iframe reload is gone with PDF.js)', () => {
+    // ph7 (user, 2026-12-08): PDF.js renders into a canvas, so there is no
+    // fragment src to reload — a jump/zoom just re-renders the canvas.
+    assert.ok(!js.includes("frame.src='about:blank'"), 'the about:blank reload hack is gone');
+    assert.ok(!js.includes('function pdfViewerURL('), 'pdfViewerURL is gone');
+    assert.ok(js.includes('const pdfRender=async()=>{'), 'the canvas renderer exists');
+    assert.ok(js.includes('const pdfGoPage=(p)=>{ pdfPage=pdfPageClamp(p);'), 'jumps go through the clamped page setter');
+    assert.ok(js.includes('pdfPage=+x.dataset.page; pdfPageLbl(); pdfMarkPage(); pdfRender();'), 'a jump sets the page and re-renders the canvas');
     assert.ok(js.includes("jumpBtns.forEach(y=>y.classList.remove('on')); x.classList.add('on')"), 'the clicked jump button is highlighted');
-    assert.ok(js.includes("function pdfViewerURL(zoom, page)"), 'pdfViewerURL still builds #zoom= / #page= fragments');
+    assert.ok(js.includes("pdfScaleFor(pdfZoom, page, frame.clientWidth)"), 'zoom apply re-scales the canvas from the frame width');
   });
   test('Browser HEAD-checks first and follows redirects; no iframe before the verdict', () => {
     assert.ok(js.includes('function browserHeadCheck(url, hops){'), 'browserHeadCheck exists');
@@ -4560,7 +4585,7 @@ describe('Step 5 polish — PDF pager, Browser polish, DB Studio polish, CoveSta
     assert.ok(js.includes('id="pdf-page-lbl"'), 'a Page X / 2 indicator exists');
     assert.ok(js.includes("const pdfGoPage=(p)=>{ pdfPage=pdfPageClamp(p);"), 'Prev/Next go through the clamped page setter');
     assert.ok(js.includes("pdfGoPage(pdfPage-1)") && js.includes("pdfGoPage(pdfPage+1)"), 'Prev decrements and Next increments');
-    assert.ok(js.includes("pdfLoad(pdfViewerURL(pdfZoom, pdfPage))"), 'a page move reloads at the new page');
+    assert.ok(js.includes("const pdfGoPage=(p)=>{ pdfPage=pdfPageClamp(p); pdfPageLbl(); pdfMarkPage(); pdfRender(); }"), 'a page move re-renders the canvas at the new page');
     assert.ok(js.includes("pdfPage=1; /* a fresh open always starts on page 1 */"), 'a fresh open starts on page 1');
     assert.ok(js.includes('Jumps land on the section'), 'the sidebar is honest that a jump lands on the page, not the section');
     assert.ok(css.includes('.pdf-side .btn.on{'), 'the active jump button has a visible highlight style');
@@ -4992,8 +5017,11 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.strictEqual(slugs.length, 10, 'there are 10 real projects in data/projects.json');
     assert.ok(js.includes('function projectHubHTML(tab, sel, filter)'), 'the hub renders from a pure function of its state');
     assert.ok(js.includes('data-ph-proj='), 'the sidebar lists projects as clickable buttons');
-    assert.ok(js.includes('id="ph-proj-sel"'), 'the phone dropdown exists');
-    assert.ok(js.includes("list.map(x=>'<option value="), 'the dropdown options are built from the real projects');
+    assert.ok(js.includes('class="ph-dd"'), 'the project dropdown exists (shadcn-style custom dropdown, ph7)');
+    assert.ok(!js.includes('id="ph-proj-sel"'), 'the native select is gone — the custom dropdown replaces it on every screen');
+    assert.ok(js.includes('id="ph-dd-btn"') && js.includes('id="ph-dd-panel"') && js.includes('id="ph-dd-search"'), 'the dropdown has a button, a panel and a search input');
+    assert.ok(js.includes("list.map(x=>'<button class=\"ph-dd-opt\""), 'the dropdown options are built from the real projects');
+    assert.ok(js.includes('ph-dd-opt') && js.includes("'\\u2713'"), 'the selected option carries a checkmark');
     for (const fake of ['aero-desktop-ui', 'aero-desktop', 'neural-inference-hub', 'Alex Mercer', 'web-api-service', 'linux-kernel-module']) {
       assert.ok(!js.includes(fake), 'no fictional project/person from the reference images: ' + fake);
     }
@@ -5103,7 +5131,7 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
   });
 
   test('responsive structures exist: phone dropdown, DB tablet tab bar, breakpoints, no blur in the new CSS', () => {
-    assert.ok(js.includes('id="ph-proj-sel"'), 'Project Hub phone dropdown exists');
+    assert.ok(js.includes('class="ph-dd"') && js.includes('id="ph-dd-btn"'), 'Project Hub dropdown exists (custom shadcn-style, all screens)');
     assert.ok(js.includes('class="db-mtabs"'), 'the DB Studio tablet tab bar exists');
     for (const label of ['Query Editor', 'Tables &amp; Views', 'Schema Config', 'Console Logs']) {
       assert.ok(js.includes(label), 'the tablet tab bar has ' + label);
@@ -5113,7 +5141,8 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     const r46 = css.slice(css.indexOf('Repair 46 revised'), css.indexOf('Repair 47 - Browser Aero layout'));
     assert.ok(!r46.includes('backdrop-filter'), 'the new CSS has no backdrop-filter');
     assert.ok(!r46.includes('@keyframes'), 'the new CSS adds no animations');
-    assert.ok(css.includes('.ph-proj-sel{display:block}'), 'the phone dropdown shows at phone width');
+    assert.ok(css.includes('.ph-dd-panel[hidden]{display:none}'), 'the dropdown panel hides via the hidden attribute when closed');
+    assert.ok(!css.includes('.ph-proj-sel'), 'the old select CSS is gone');
     assert.ok(css.includes('.ph-side{display:none}'), 'the Project Hub sidebar hides on phones');
     assert.ok(css.includes('.db-side{display:none}'), 'the DB Studio tree hides on tablets');
   });
@@ -6350,5 +6379,53 @@ describe('iOS-style phone + hybrid tablet (user, 2026-12-08)', () => {
     assert.ok(!css.includes('body[data-vp="tablet"] #dyn-island{display:none'), 'tablet keeps its Dynamic Island');
     assert.ok(!css.includes('body[data-vp="fold"] #taskbar{display:none'), 'fold keeps its taskbar too');
     assert.ok(js.includes("['taskbar','side-dock','sd-edge','sd-edge-hit']"), 'the detach list is phone-only — on tablet these nodes stay in the DOM');
+  });
+});
+
+describe('4 phone fixes (user, 2026-12-08): iOS Files, Project Hub dropdown, PDF.js, Widgets', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const fs = require('fs');
+  test('item 1 — Files on phone is iOS-style: large title, Locations, Recents, bottom toolbar', () => {
+    assert.ok(js.includes('function iosFilesBodyHTML(win, path, addr, isThisPC, isTrash){'), 'the iOS Files body builder exists');
+    assert.ok(js.includes('body.innerHTML=iosFilesBodyHTML(win, path, addr, isThisPC, isTrash);'), 'renderFilesBody branches to the iOS layout on phone/cover');
+    assert.ok(js.includes('<h1 class="ios-title">'), 'the iOS layout has a large title');
+    assert.ok(js.includes('ios-locations') && js.includes('Locations'), 'a Locations section lists the real VFS locations');
+    assert.ok(js.includes('ios-recents') && js.includes('data-ios-recent="'), 'a Recents section lists recently opened files');
+    assert.ok(js.includes("body.querySelectorAll('[data-ios-recent]').forEach(b=>b.onclick=()=>{ const r=RECENT[+b.dataset.iosRecent]; if(r) openRecent(r); });"), 'recent rows open the file');
+    assert.ok(js.includes("if(sideEl){"), 'the sidebar delegation is guarded — the iOS layout has no sidebar outside the root');
+    assert.ok(css.includes('body[data-vp="phone"] .ios-title,body[data-vp="cover"] .ios-title{flex:1;min-width:0;font-size:28px'), 'the large iOS title (28px)');
+    assert.ok(css.includes('body[data-vp="phone"] .ios-files .file-grid,body[data-vp="cover"] .ios-files .file-grid{grid-template-columns:repeat(3,1fr)'), 'the iOS 3-column grid');
+    assert.ok(css.includes('body[data-vp="phone"] .ios-files .file-item .ico,body[data-vp="cover"] .ios-files .file-item .ico{height:76px'), 'large folder icons (64px)');
+    assert.ok(css.includes('body[data-vp="phone"] .ios-toolbar,body[data-vp="cover"] .ios-toolbar{flex:none;margin:0'), 'the action bar stays at the bottom as one scrollable row');
+    assert.ok(js.includes('feLastTouchAt'), 'the long-press menu state is untouched by the iOS rebuild');
+    assert.ok(css.includes('body[data-vp="phone"] .ios-scroll,body[data-vp="cover"] .ios-scroll{flex:1;min-height:0;overflow-y:auto;padding:6px 16px 12px;display:flex;flex-direction:column}'), 'the iOS list is a flex column so the content fills it');
+    assert.ok(css.includes('body[data-vp="phone"] .ios-files .fe-content,body[data-vp="cover"] .ios-files .fe-content{overflow:visible;flex:1 0 auto;padding-bottom:120px}'), 'the content fills the list with 120px of trailing empty space — long-press on empty space still opens the empty menu');
+  });
+  test('item 2 — Project Hub dropdown is shadcn-style on every screen: search, keyboard nav, checkmark', () => {
+    assert.ok(js.includes('class="ph-dd"') && js.includes('id="ph-dd-btn"') && js.includes('id="ph-dd-panel"') && js.includes('id="ph-dd-search"'), 'button + panel + search exist');
+    assert.ok(js.includes("e.key==='ArrowDown'") && js.includes("e.key==='ArrowUp'") && js.includes("e.key==='Enter'") && js.includes("e.key==='Escape'"), 'keyboard nav: arrows move, Enter selects, Escape closes');
+    assert.ok(js.includes("phSel=o.dataset.slug; render();"), 'selecting a project loads it, exactly like the old select');
+    assert.ok(js.includes('ph-dd-opt') && js.includes("'\\u2713'"), 'the selected option carries a checkmark');
+    assert.ok(css.includes('.ph-dd{') && css.includes('.ph-dd-panel{') && css.includes('.ph-dd-opt{'), 'the dropdown has styles');
+    assert.ok(css.includes('.ph-dd-opt:hover,.ph-dd-opt.active{background:rgba(34,211,238,.14)}'), 'the active option is highlighted in Ciago cyan');
+  });
+  test('item 3 — Resume PDF renders with vendored PDF.js (no iframe)', () => {
+    assert.ok(fs.existsSync('public/vendor/pdfjs/pdf.min.js'), 'pdf.min.js is vendored');
+    assert.ok(fs.existsSync('public/vendor/pdfjs/pdf.worker.min.js'), 'pdf.worker.min.js is vendored');
+    assert.ok(fs.statSync('public/vendor/pdfjs/pdf.min.js').size > 100000, 'the bundle is real (not a stub)');
+    assert.ok(fs.statSync('public/vendor/pdfjs/pdf.worker.min.js').size > 500000, 'the worker is real (not a stub)');
+    assert.ok(read('public/vendor/pdfjs/pdf.min.js').includes('3.11.174'), 'the vendored version is 3.11.174');
+    const html = read('index.html');
+    assert.ok(html.indexOf('vendor/pdfjs/pdf.min.js') >= 0 && html.indexOf('vendor/pdfjs/pdf.min.js') < html.indexOf('js/app.js'), 'PDF.js loads before app.js');
+    assert.ok(js.includes("pdfjsLib.getDocument('public/Anuj_Resume.pdf')"), 'the viewer fetches the real resume PDF through pdfjsLib');
+    assert.ok(js.includes('const pdfRender=async()=>{'), 'the canvas renderer exists');
+    assert.ok(js.includes('pdfDocPromise=null'), 'a failed load resets so a later open retries');
+    assert.ok(js.includes('ResizeObserver'), 'the viewer re-fits on window resize');
+    assert.ok(js.includes('id="pdf-status"'), 'honest loading / error text');
+  });
+  test('item 4 — Widgets opener exemption covers every opener, not just the taskbar', () => {
+    assert.ok(js.includes("!e.target.closest('[data-open=\"widgets\"]')"), 'any [data-open="widgets"] opener is exempt');
+    assert.ok(js.includes("document.querySelector('#taskbar-apps [data-open=\"widgets\"]')"), 'the taskbar button itself is still there and gets its aria-expanded synced');
   });
 });

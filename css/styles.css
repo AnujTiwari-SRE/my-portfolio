@@ -652,6 +652,35 @@ body[data-vp="phone"] .fe-cmdbar,body[data-vp="cover"] .fe-cmdbar{justify-conten
 body[data-vp="phone"] .fe-cmdbar select,body[data-vp="cover"] .fe-cmdbar select{flex:none;width:auto}
 body[data-vp="phone"] .fe-cmdsp,body[data-vp="cover"] .fe-cmdsp{flex:none}
 body[data-vp="phone"] .file-layout .sidebar,body[data-vp="cover"] .file-layout .sidebar{max-height:25dvh}
+/* iOS-style Files on phone/cover (user, 2026-12-08): single scrolling column,
+   large title, iOS search, Locations + Recents grouped rows, large folder
+   tiles, bottom action bar. Ciago colours only; no new motion, no blur. */
+body[data-vp="phone"] .ios-files,body[data-vp="cover"] .ios-files{flex-direction:column}
+body[data-vp="phone"] .ios-files .file-main,body[data-vp="cover"] .ios-files .file-main{padding:0;display:flex;flex-direction:column;overflow:hidden}
+body[data-vp="phone"] .ios-top,body[data-vp="cover"] .ios-top{flex:none;padding:14px 16px 10px;border-bottom:1px solid var(--border)}
+body[data-vp="phone"] .ios-titlebar,body[data-vp="cover"] .ios-titlebar{display:flex;align-items:center;gap:2px}
+body[data-vp="phone"] .ios-titlebar .fe-tbtn,body[data-vp="cover"] .ios-titlebar .fe-tbtn{width:34px;height:34px;font-size:19px}
+body[data-vp="phone"] .ios-title,body[data-vp="cover"] .ios-title{flex:1;min-width:0;font-size:28px;font-weight:700;line-height:1.15;margin:0;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-vp="phone"] .ios-search,body[data-vp="cover"] .ios-search{margin-top:10px}
+body[data-vp="phone"] .ios-search .fe-search,body[data-vp="cover"] .ios-search .fe-search{width:100%;height:38px;border-radius:10px;background:rgba(255,255,255,.08);border:0;text-align:center}
+body[data-vp="phone"] .ios-crumb,body[data-vp="cover"] .ios-crumb{margin-top:8px}
+body[data-vp="phone"] .ios-crumb .fe-addr,body[data-vp="cover"] .ios-crumb .fe-addr{border:0;background:none;padding:0;height:auto}
+body[data-vp="phone"] .ios-scroll,body[data-vp="cover"] .ios-scroll{flex:1;min-height:0;overflow-y:auto;padding:6px 16px 12px;display:flex;flex-direction:column}
+body[data-vp="phone"] .ios-files .sidebar,body[data-vp="cover"] .ios-files .sidebar{width:100%;max-height:none;overflow:visible;border:0;padding:0}
+body[data-vp="phone"] .ios-locations button,body[data-vp="cover"] .ios-locations button,body[data-vp="phone"] .ios-recents button,body[data-vp="cover"] .ios-recents button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.06);background:none;color:var(--text);cursor:pointer;font:inherit;text-align:left}
+body[data-vp="phone"] .ios-locations button.on,body[data-vp="cover"] .ios-locations button.on{background:rgba(34,211,238,.14)}
+body[data-vp="phone"] .ios-locations .sb-ico svg,body[data-vp="cover"] .ios-locations .sb-ico svg{width:28px;height:28px}
+body[data-vp="phone"] .ios-locations .sb-ico img,body[data-vp="cover"] .ios-locations .sb-ico img{width:28px;height:28px}
+body[data-vp="phone"] .ios-chev,body[data-vp="cover"] .ios-chev{margin-left:auto;color:var(--muted);font-size:18px}
+body[data-vp="phone"] .ios-kind,body[data-vp="cover"] .ios-kind{margin-left:auto;color:var(--muted);font-size:12px;text-transform:capitalize}
+body[data-vp="phone"] .ios-files .file-grid,body[data-vp="cover"] .ios-files .file-grid{grid-template-columns:repeat(3,1fr);gap:18px 8px;padding-top:8px}
+body[data-vp="phone"] .ios-files .file-item,body[data-vp="cover"] .ios-files .file-item{padding:6px 2px}
+body[data-vp="phone"] .ios-files .file-item .ico,body[data-vp="cover"] .ios-files .file-item .ico{height:76px}
+body[data-vp="phone"] .ios-files .file-item .ico svg,body[data-vp="cover"] .ios-files .file-item .ico svg,body[data-vp="phone"] .ios-files .file-item .ico img,body[data-vp="cover"] .ios-files .file-item .ico img{width:64px;height:64px}
+body[data-vp="phone"] .ios-files .file-item .nm,body[data-vp="cover"] .ios-files .file-item .nm{font-size:12px}
+body[data-vp="phone"] .ios-files .fe-content,body[data-vp="cover"] .ios-files .fe-content{overflow:visible;flex:1 0 auto;padding-bottom:120px}
+body[data-vp="phone"] .ios-toolbar,body[data-vp="cover"] .ios-toolbar{flex:none;margin:0;padding:8px 10px;border-top:1px solid var(--border);flex-wrap:nowrap;overflow-x:auto}
+body[data-vp="phone"] .ios-toolbar .btn,body[data-vp="cover"] .ios-toolbar .btn,body[data-vp="phone"] .ios-toolbar select,body[data-vp="cover"] .ios-toolbar select,body[data-vp="phone"] .ios-toolbar .fe-hidden-btn,body[data-vp="cover"] .ios-toolbar .fe-hidden-btn{min-height:44px;flex:none}
 /* dual-screen foldables: windows never straddle the centre crease */
 @media (horizontal-viewport-segments: 2){.window{max-width:calc(50vw - 24px)}}
 body[data-dual="1"] .window{max-width:calc(50vw - 24px)}
@@ -1504,8 +1533,9 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .pdf-main{flex:1;min-height:0;display:flex}
 .pdf-side{width:220px;flex-shrink:0;overflow:auto;padding:12px;border-right:1px solid var(--border)}
 .pdf-side .btn{display:block;width:100%;text-align:left;margin-top:6px}
-.pdf-frame{flex:1;min-width:0}
-.pdf-frame iframe{width:100%;height:100%;border:0;display:block}
+.pdf-frame{flex:1;min-width:0;overflow:auto}
+.pdf-frame canvas{display:block;margin:0 auto;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+.pdf-status{color:var(--muted);text-align:center;padding:24px 12px}
 /* ---------- Step 5 polish — Browser progress/tabs/tiles, DB Studio sidebar, CoveStack pills, PDF pager (transform-only keyframes; no blur) ---------- */
 .br-progress{height:3px;overflow:hidden;flex-shrink:0;background:rgba(255,255,255,.08)}
 .br-proxy-pill{white-space:nowrap}
@@ -1573,7 +1603,20 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .ph-tab-short{display:none}
 .ph-toolbar{display:flex;gap:8px;align-items:center;padding:10px 12px;flex-wrap:wrap;border-bottom:1px solid var(--border)}
 .ph-toolbar #ph-search{margin-left:auto;flex:0 1 260px;min-width:160px;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 10px;font:inherit}
-.ph-proj-sel{display:none;width:calc(100% - 24px);margin:10px 12px 0;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 10px;font:inherit}
+.ph-dd{position:relative;margin:10px 12px 0}
+.ph-dd-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 12px;font:inherit;cursor:pointer;text-align:left}
+.ph-dd-btn:hover{border-color:var(--accent)}
+.ph-dd-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ph-dd-chev{color:var(--muted);flex:none}
+.ph-dd-panel{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:60;background:#232633;border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.5);padding:6px;max-height:320px;display:flex;flex-direction:column}
+.ph-dd-panel[hidden]{display:none}
+#ph-dd-search{flex:none;background:rgba(255,255,255,.06);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 10px;font:inherit;margin-bottom:6px}
+.ph-dd-list{overflow-y:auto;min-height:0}
+.ph-dd-opt{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;color:var(--text);padding:9px 10px;border-radius:6px;cursor:pointer;text-align:left;font:inherit}
+.ph-dd-opt:hover,.ph-dd-opt.active{background:rgba(34,211,238,.14)}
+.ph-dd-check{width:16px;flex:none;color:var(--accent);font-weight:700;text-align:center}
+.ph-dd-name{font-weight:600}
+.ph-dd-slug{color:var(--muted);font-size:12px;margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ph-body{flex:1;min-height:0;display:flex}
 .ph-side{width:280px;flex-shrink:0;overflow:auto;padding:12px;border-right:1px solid var(--border)}
 .ph-side h3{margin:14px 0 6px;font-size:13px}
@@ -1677,7 +1720,6 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 }
 @media (max-width:479px){
 .ph-side{display:none}
-.ph-proj-sel{display:block}
 .ph-tab-full{display:none}
 .ph-tab-short{display:inline}
 .ph-tab{padding:7px 10px;font-size:12px}

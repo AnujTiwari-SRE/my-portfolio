@@ -51,7 +51,7 @@ ok(hub.indexOf('Go') !== -1 && hub.indexOf('CI/CD') !== -1, 'the local-ci sectio
 ok(hub.indexOf('https://github.com/Ciago-Technologies/local-ci') !== -1, 'the local-ci section links its real repo');
 ok(hub.indexOf('class="ph-term-in"') !== -1, 'the build terminal is a live input (Repair 47 — the dead note is gone)');
 for (const p of D.projects) {
-  ok(hub.indexOf('<option value="' + p.slug + '"') !== -1, 'the phone dropdown has the real project: ' + p.slug);
+  ok(hub.indexOf('data-slug="' + p.slug + '"') !== -1, 'the dropdown has the real project: ' + p.slug);
   ok(hub.indexOf('data-ph-proj="' + p.slug + '"') !== -1, 'the sidebar lists the real project: ' + p.slug);
 }
 ok(hub.indexOf('aero-desktop-ui') === -1 && hub.indexOf('neural-inference-hub') === -1 && hub.indexOf('Alex Mercer') === -1, 'no fictional projects/people from the reference images render');

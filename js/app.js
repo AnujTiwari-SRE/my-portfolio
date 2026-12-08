@@ -992,8 +992,8 @@ function wg2Toggle(open){
 }
 function toggleWidgets(){ wg2Toggle(); }
 function hideWidgets(){ wg2Toggle(false); }
-/* Repair 14c (user, 2026-12-04): after opening the widgets panel, a click anywhere outside it closes it — not just the taskbar Widgets button again. Exempts the panel itself (its Edit/remove/music/tasks controls) and the toggle button, whose own click must not close the panel it just opened. */
-document.addEventListener('click', e=>{ const p=wg2PanelEl(); if(p && p.classList.contains('open') && e.target.isConnected && !p.contains(e.target) && !e.target.closest('#taskbar-apps [data-open="widgets"]')) hideWidgets(); });
+/* Repair 14c (user, 2026-12-04): after opening the widgets panel, a click anywhere outside it closes it — not just the taskbar Widgets button again. Exempts the panel itself (its Edit/remove/music/tasks controls) and ANY Widgets opener, whose own click must not close the panel it just opened. Item 4 (user, 2026-12-08): the exemption used to name only the taskbar button, so tapping the phone grid/drawer Widgets tile opened the panel and the same click closed it 3ms later — the Widgets app looked dead on mobile. */
+document.addEventListener('click', e=>{ const p=wg2PanelEl(); if(p && p.classList.contains('open') && e.target.isConnected && !p.contains(e.target) && !e.target.closest('[data-open="widgets"]')) hideWidgets(); });
 function wg2Wire(){
   const p=wg2PanelEl(); if(!p || p._wired) return; p._wired=true;
   const edit=document.getElementById('wg2-edit');
@@ -2934,6 +2934,58 @@ function previewFolder(win, label, path){
   pane.querySelector('[data-act="open"]').onclick=()=>renderFiles(win, path);
   pane.querySelector('[data-act="term"]').onclick=()=>openTerminal();
 }
+/* iOS-style Files on phone (user, 2026-12-08): a single scrolling column —
+   large title, iOS search bar, breadcrumb, Locations + Recents sections at
+   the root, large folder tiles, and the action bar at the bottom. The file
+   system is ours (VFS + feState); only the phone presentation changes.
+   Every control keeps the id/class the existing wiring expects (data-nav,
+   data-addr, data-view, #fe-search, .sidebar delegation, #fe-sort,
+   [data-cmd], [data-listhead], .fe-content, .fe-status, #file-preview), so
+   the toolbar, cmdbar, search, sort, hidden toggle, content listeners and
+   keyboard shortcuts all work unchanged. */
+function iosFilesBodyHTML(win, path, addr, isThisPC, isTrash){
+  const title=isThisPC?'This PC':isTrash?'Trash':(path==='/home/anuj'?'Home':path.slice(path.lastIndexOf('/')+1)||path);
+  const atRoot=path==='/home/anuj'||isThisPC;
+  const trashCount=feState.trash.length;
+  const locRow=(label, p, ico)=>'<button data-p="'+esc(p)+'" class="'+(path===p?'on':'')+'"><span class="sb-ico">'+ico+'</span><span>'+esc(label)+'</span><span class="ios-chev">\u203a</span></button>';
+  const locations=atRoot
+    ? '<nav class="sidebar ios-locations" aria-label="Locations"><div class="sb-h">Locations</div>'
+    + locRow('Home','/home/anuj', feFolderSVG('Home'))
+    + locRow('Projects','/home/anuj/projects', feFolderSVG('Projects'))
+    + locRow('Desktop','/home/anuj/Desktop', feFolderSVG('Documents'))
+    + locRow('Experience','/home/anuj/experience', feFolderSVG('Documents'))
+    + locRow('Skills','/home/anuj/skills', feFolderSVG('Documents'))
+    + '<button data-thispc="1" class="'+(isThisPC?'on':'')+'"><span class="sb-ico"><img src="icons/win/drive.png" alt="" draggable="false"></span><span>This PC</span><span class="ios-chev">\u203a</span></button>'
+    + '<button data-trash="1" class="'+(isTrash?'on':'')+'">'+icon('trash')+'<span>Trash</span>'+(trashCount?'<b class="sb-count">'+trashCount+'</b>':'')+'<span class="ios-chev">\u203a</span></button></nav>'
+    : '';
+  const recents=atRoot && RECENT.length
+    ? '<div class="ios-recents"><div class="sb-h">Recents</div>'+RECENT.map((r,i)=>'<button data-ios-recent="'+i+'"><span class="sb-ico">'+icon(r.kind==='project'?'code':'file')+'</span><span>'+esc(r.label)+'</span><span class="ios-kind">'+esc(r.kind)+'</span></button>').join('')+'</div>'
+    : '';
+  return '<div class="file-layout ios-files">'
+    + '<div class="file-main ios-main"><div class="ios-top">'
+    + '<div class="ios-titlebar"><button class="fe-tbtn" data-nav="back" aria-label="Back">\u2039</button><button class="fe-tbtn" data-nav="fwd" aria-label="Forward">\u203a</button><h1 class="ios-title">'+esc(title)+'</h1>'
+    + '<button class="fe-tbtn fe-view" data-view="grid" title="Grid view" aria-label="Grid view">\u229e</button>'
+    + '<button class="fe-tbtn fe-view" data-view="list" title="List view" aria-label="List view">\u2630</button></div>'
+    + '<div class="ios-search"><input class="fe-search" id="fe-search" type="search" placeholder="Search" aria-label="Search this folder" value="'+esc(win._feQuery||'')+'"></div>'
+    + '<div class="ios-crumb"><div class="fe-addr">'+addr+'</div></div>'
+    + '</div>'
+    + '<div class="ios-scroll">'+locations+recents
+    + '<div class="fe-listhead" data-listhead><span data-k="n">Name</span><span data-k="m">Modified</span><span data-k="s">Size</span><span data-k="k">Kind</span></div>'
+    + '<div class="fe-content"></div>'
+    + '<div class="fe-status"><span data-fe-count></span><span class="fe-sel"></span></div></div>'
+    + '<div class="fe-cmdbar ios-toolbar">'
+    + '<select id="fe-sort" aria-label="Sort by"><option value="n">Sort: Name</option><option value="m">Modified</option><option value="s">Size</option><option value="k">Kind</option></select>'
+    + '<button class="btn small" data-cmd="dir" title="Sort direction">\u2195</button>'
+    + '<button class="fe-hidden-btn" data-cmd="hidden" aria-pressed="false">\uD83D\uDC41 Hidden</button>'
+    + '<span class="fe-cmdsp"></span>'
+    + '<button class="btn small" data-cmd="new">'+icon('folder')+' New Folder</button>'
+    + '<button class="btn small" data-cmd="share">'+icon('code')+' Share</button>'
+    + '<button class="btn small" data-cmd="term">'+icon('terminal')+' Terminal Here</button>'
+    + '<button class="btn small" data-cmd="ql">'+icon('search')+' Quick Look (Space)</button>'
+    + (isTrash?'<button class="btn small" data-cmd="emptytrash">'+icon('trash')+' Empty Trash</button>':'')
+    + '</div></div>'
+    + '<aside id="file-preview" class="file-preview" hidden><p class="pv-empty">Select a file to preview it here.</p></aside></div>';
+}
 function renderFilesBody(win, path){
   const body = win.querySelector('.win-body');
   const isThisPC = path==='thispc';
@@ -2977,6 +3029,9 @@ function renderFilesBody(win, path){
     +'<div class="sb-h">Places</div>'
     +sbFolder('/root','/root')+sbFolder('/etc','/etc')+sbFolder('/var','/var')
     +'<button data-trash="1" class="'+(isTrash?'on':'')+'">'+icon('trash')+' <span>Trash</span>'+(trashCount?'<b class="sb-count">'+trashCount+'</b>':'')+'</button></nav>';
+  if(phoneIsSmall()){
+    body.innerHTML=iosFilesBodyHTML(win, path, addr, isThisPC, isTrash);
+  } else {
   body.innerHTML = '<div class="file-layout">'
     + side
     + '<div class="file-main"><div class="fe-toolbar">'
@@ -3002,6 +3057,7 @@ function renderFilesBody(win, path){
     + '<div class="fe-content"></div>'
     + '<div class="fe-status"><span data-fe-count></span><span class="fe-sel"></span></div></div>'
     + '<aside id="file-preview" class="file-preview" hidden><p class="pv-empty">Select a file to preview it here.</p></aside></div>';
+  }
   win.querySelector('.win-title-text').textContent = 'Files — '+(isThisPC?'This PC':path);
   if(isTrash) win.querySelector('.win-title-text').textContent='Files — Trash';
   /* toolbar: history + breadcrumb */
@@ -3020,6 +3076,7 @@ function renderFilesBody(win, path){
   if(search) search.oninput=()=>{ win._feQuery=search.value; feRenderItems(win, path); };
   /* sidebar (delegated) + drag targets */
   const sideEl=body.querySelector('.sidebar');
+  if(sideEl){
   sideEl.addEventListener('click', e=>{
     const st=e.target.closest('[data-st]');
     if(st){ toast('No devices found'); return; }
@@ -3042,6 +3099,7 @@ function renderFilesBody(win, path){
     e.preventDefault(); b.classList.remove('drop');
     feMoveEntries(win, path, win._feDrag||[], b.dataset.p);
   });
+  }
   /* action bar */
   const sortSel=body.querySelector('#fe-sort');
   if(sortSel){ sortSel.value=win._feSort; sortSel.onchange=()=>{ win._feSort=sortSel.value; feRenderItems(win, path); }; }
@@ -3125,6 +3183,8 @@ function renderFilesBody(win, path){
   });
   /* window-scoped keyboard shortcuts (never global) */
   if(!win._feKeys){ win._feKeys=true; win.addEventListener('keydown', e=>feKeyHandler(win, e)); }
+  /* iOS phone: Recents rows open the recent item (project / resume / file). */
+  body.querySelectorAll('[data-ios-recent]').forEach(b=>b.onclick=()=>{ const r=RECENT[+b.dataset.iosRecent]; if(r) openRecent(r); });
   feRenderItems(win, path);
 }
 
@@ -4168,7 +4228,11 @@ function projectHubHTML(tab, sel, filter){
   return '<div class="ph-wrap">'
     +'<div class="ph-tabs">'+tabs.map(([id,full,short])=>'<button class="ph-tab'+(tab===id?' on':'')+'" data-ph-tab="'+id+'"><span class="ph-tab-full">'+full+'</span><span class="ph-tab-short">'+short+'</span></button>').join('')+'</div>'
     +'<div class="ph-toolbar"><button class="btn small" data-ph-act="new">New Project</button><button class="btn small" data-ph-act="import">Import Git Repo</button><button class="btn small" data-ph-act="term">Terminal Shell</button><button class="btn small" data-ph-act="sync">Sync All</button><input id="ph-search" placeholder="Search projects..." value="'+esc(filter||'')+'"></div>'
-    +'<select id="ph-proj-sel">'+list.map(x=>'<option value="'+esc(x.slug)+'"'+(p&&x.slug===p.slug?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select>'
+    +'<div class="ph-dd" id="ph-dd">'
+    +'<button class="ph-dd-btn" id="ph-dd-btn" aria-haspopup="listbox" aria-expanded="false"><span id="ph-dd-label">'+esc(p?p.name:'Select a project')+'</span><span class="ph-dd-chev">\u25be</span></button>'
+    +'<div class="ph-dd-panel" id="ph-dd-panel" hidden><input id="ph-dd-search" placeholder="Search projects..." aria-label="Search projects" autocomplete="off" spellcheck="false"><div class="ph-dd-list" id="ph-dd-list" role="listbox">'
+    +list.map(x=>'<button class="ph-dd-opt" role="option" data-slug="'+esc(x.slug)+'" aria-selected="'+(p&&x.slug===p.slug?'true':'false')+'"><span class="ph-dd-check">'+(p&&x.slug===p.slug?'\u2713':'')+'</span><span class="ph-dd-name">'+esc(x.name)+'</span><span class="ph-dd-slug">'+esc(x.slug)+'</span></button>').join('')
+    +'</div></div></div>'
     +'<div class="ph-body"><aside class="ph-side">'
     +'<h3>Starred Projects</h3><p class="muted">No projects starred in this demo.</p>'
     +'<h3>Recent Projects</h3><div class="ph-list">'
@@ -4186,8 +4250,29 @@ function openProjectHub(tab){
   const render=()=>{
     b.innerHTML=projectHubHTML(phTab, phSel, phFilter);
     if(phTab==='env'){ const env=b.querySelector('#ph-env'); if(env) covestackMount(env); }
-    const sel=b.querySelector('#ph-proj-sel');
-    if(sel) sel.onchange=()=>{ phSel=sel.value; render(); };
+    /* shadcn-style project dropdown (user, 2026-12-08): button + panel with
+       search, arrow-key navigation, Enter to select, Escape to close, a
+       checkmark on the selected project. Selecting a project sets phSel and
+       re-renders the hub, exactly like the old <select> did. */
+    const dd=b.querySelector('#ph-dd');
+    if(dd){
+      const btn=dd.querySelector('#ph-dd-btn'), panel=dd.querySelector('#ph-dd-panel'),
+            search=dd.querySelector('#ph-dd-search'), listEl=dd.querySelector('#ph-dd-list');
+      let activeIdx=-1;
+      const visibleOpts=()=>[...listEl.querySelectorAll('.ph-dd-opt')].filter(o=>o.style.display!=='none');
+      const setActive=(i)=>{ const opts=visibleOpts(); activeIdx=opts.length?((i%opts.length)+opts.length)%opts.length:-1; opts.forEach((o,j)=>o.classList.toggle('active', j===activeIdx)); if(activeIdx>=0) opts[activeIdx].scrollIntoView({block:'nearest'}); };
+      const setOpen=(open)=>{ panel.hidden=!open; btn.setAttribute('aria-expanded', open?'true':'false'); if(open){ search.value=''; listEl.querySelectorAll('.ph-dd-opt').forEach(o=>{ o.style.display=''; }); setActive(-1); search.focus(); } };
+      btn.onclick=(e)=>{ e.stopPropagation(); setOpen(panel.hidden); };
+      btn.onkeydown=(e)=>{ if(e.key==='ArrowDown'){ e.preventDefault(); if(panel.hidden) setOpen(true); else setActive(activeIdx+1); } else if(e.key==='Escape'&&!panel.hidden){ e.preventDefault(); setOpen(false); } };
+      search.oninput=()=>{ const f=search.value.toLowerCase(); listEl.querySelectorAll('.ph-dd-opt').forEach(o=>{ o.style.display=(!f||o.textContent.toLowerCase().includes(f))?'':'none'; }); setActive(-1); };
+      search.onkeydown=(e)=>{
+        if(e.key==='ArrowDown'){ e.preventDefault(); setActive(activeIdx+1); }
+        else if(e.key==='ArrowUp'){ e.preventDefault(); setActive(activeIdx-1); }
+        else if(e.key==='Enter'){ e.preventDefault(); const opts=visibleOpts(); const o=opts[activeIdx]||opts[0]; if(o){ phSel=o.dataset.slug; render(); } }
+        else if(e.key==='Escape'){ e.preventDefault(); setOpen(false); btn.focus(); }
+      };
+      listEl.querySelectorAll('.ph-dd-opt').forEach(o=>{ o.onclick=()=>{ phSel=o.dataset.slug; render(); }; });
+    }
     const search=b.querySelector('#ph-search');
     if(search) search.oninput=()=>{
       phFilter=search.value;
@@ -4340,6 +4425,16 @@ function covestackMount(b){
   };
   render();
 }
+/* Project Hub dropdown: a click anywhere outside the dropdown closes its
+   panel. The button stops propagation, so this never closes the panel the
+   button just opened; option clicks are inside .ph-dd and select first. */
+if(typeof document!=='undefined') document.addEventListener('click', e=>{
+  const panel=document.querySelector('.ph-dd-panel:not([hidden])');
+  if(!panel) return;
+  if(e.target.closest('.ph-dd')) return;
+  panel.hidden=true;
+  const btn=document.querySelector('#ph-dd-btn'); if(btn) btn.setAttribute('aria-expanded','false');
+});
 function openCoveStack(){ openProjectHub('env'); }
 
 /* ---------- Step 5 — PDF viewer (Evince-style, built-in viewer) ---------- */
@@ -4349,11 +4444,18 @@ function openCoveStack(){ openProjectHub('env'); }
 const PDF_SECTIONS=[['Summary',1],['Skills',1],['Experience',1],['Projects',1],['Leadership',2],['Education',2]];
 const PDF_PAGES=2;
 let pdfZoom=100, pdfPage=1;
+/* PDF.js rendering (user, 2026-12-08): iOS Safari does not render PDFs
+   inside iframes reliably — the Resume PDF showed a broken file icon on
+   the user's phone. The viewer now renders with vendored PDF.js (Mozilla,
+   Apache 2.0) into a canvas, same origin, no CDN at runtime. pdfjsLib is
+   loaded from vendor/pdfjs/pdf.min.js in index.html; the worker is
+   vendor/pdfjs/pdf.worker.min.js. */
+let pdfDocPromise=null, pdfRenderToken=0;
 function pdfPageClamp(p){ p=parseInt(p,10); if(isNaN(p)) p=1; return Math.max(1, Math.min(PDF_PAGES, p)); }
-function pdfViewerURL(zoom, page){
-  let u='public/Anuj_Resume.pdf#zoom='+(zoom||100);
-  if(page) u+='&page='+page;
-  return u;
+function pdfScaleFor(zoom, page, frameW){
+  const w=page.getViewport({scale:1}).width||595;
+  if(zoom==='fit') return (frameW||300)/w;
+  return (zoom/100)*(96/72);
 }
 function openPDFViewer(){
   /* Resume PDF on mobile (user, 2026-12-08): the A4 page is wider than the
@@ -4378,29 +4480,63 @@ function openPDFViewer(){
     +'<h3>'+esc(D.profile.name||'Anuj Kumar Tiwari')+'</h3><p class="muted">'+esc(D.profile.summary||'')+'</p>'
     +PDF_SECTIONS.map(s=>'<button class="btn small ghost" data-page="'+s[1]+'">'+esc(s[0])+' — p'+s[1]+'</button>').join('')
     +'<p class="muted">Jumps land on the section\u2019s page — the viewer cannot scroll to a section within a page.</p></nav>'
-    +'<div class="pdf-frame"><iframe id="pdf-frame" src="'+pdfViewerURL(pdfZoom)+'" title="Anuj_Resume.pdf"></iframe></div></div>';
-  const frame=b.querySelector('#pdf-frame');
+    +'<div class="pdf-frame"><canvas id="pdf-canvas" aria-label="Anuj_Resume.pdf page"></canvas><p class="pdf-status" id="pdf-status">Loading Anuj_Resume.pdf\u2026</p></div></div>';
+  const canvas=b.querySelector('#pdf-canvas');
+  const status=b.querySelector('#pdf-status');
+  const frame=b.querySelector('.pdf-frame');
   const lbl=b.querySelector('#pdf-zoom-lbl');
   const pageLbl=b.querySelector('#pdf-page-lbl');
   pdfPage=1; /* a fresh open always starts on page 1 */
-  /* Repair 40: Chrome's PDF viewer ignores fragment-only iframe src changes,
-     so a jump/zoom must force a REAL reload (blank, then the target URL) for
-     #page= / #zoom= to be honoured. */
-  const pdfLoad=(url)=>{ frame.src='about:blank'; setTimeout(()=>{ frame.src=url; }, 60); };
+  /* Render the current page into the canvas. A newer render cancels an
+     older one in flight (token), so rapid zoom/page taps never paint a
+     stale page. A failed load does not poison later opens. */
+  const pdfRender=async()=>{
+    if(typeof pdfjsLib==='undefined'){ status.style.display=''; status.textContent='PDF.js did not load \u2014 the viewer cannot render this PDF. Try Download.'; return; }
+    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdfjs/pdf.worker.min.js';
+    const token=++pdfRenderToken;
+    status.style.display=''; status.textContent='Loading Anuj_Resume.pdf\u2026';
+    try{
+      if(!pdfDocPromise) pdfDocPromise=pdfjsLib.getDocument('public/Anuj_Resume.pdf').promise;
+      const doc=await pdfDocPromise;
+      if(token!==pdfRenderToken) return;
+      const page=await doc.getPage(pdfPageClamp(pdfPage));
+      if(token!==pdfRenderToken) return;
+      const scale=pdfScaleFor(pdfZoom, page, frame.clientWidth);
+      const dpr=window.devicePixelRatio||1;
+      const vp=page.getViewport({scale:scale*dpr});
+      canvas.width=Math.floor(vp.width); canvas.height=Math.floor(vp.height);
+      canvas.style.width=Math.floor(vp.width/dpr)+'px'; canvas.style.height=Math.floor(vp.height/dpr)+'px';
+      await page.render({canvasContext:canvas.getContext('2d'), viewport:vp}).promise;
+      if(token!==pdfRenderToken) return;
+      status.style.display='none';
+    }catch(e){
+      if(token!==pdfRenderToken) return;
+      pdfDocPromise=null;
+      status.style.display=''; status.textContent='Could not render this PDF ('+((e&&e.message)||'load failed')+') \u2014 try Download.';
+    }
+  };
   const pdfPageLbl=()=>{ pageLbl.textContent='Page '+pdfPage+' / '+PDF_PAGES; };
   const jumpBtns=b.querySelectorAll('[data-page]');
   /* Highlight the first section on the current page (Prev/Next move by page,
      not by section, so the highlight follows the page). */
   const pdfMarkPage=()=>{ let first=true; jumpBtns.forEach(y=>{ const on=+y.dataset.page===pdfPage && first; y.classList.toggle('on', on); if(on) first=false; }); };
-  const pdfGoPage=(p)=>{ pdfPage=pdfPageClamp(p); pdfPageLbl(); pdfMarkPage(); pdfLoad(pdfViewerURL(pdfZoom, pdfPage)); };
-  const apply=()=>{ lbl.textContent=(pdfZoom==='fit'?'Fit':pdfZoom+'%'); pdfLoad(pdfViewerURL(pdfZoom, pdfPage)); };
+  const pdfGoPage=(p)=>{ pdfPage=pdfPageClamp(p); pdfPageLbl(); pdfMarkPage(); pdfRender(); };
+  const apply=()=>{ lbl.textContent=(pdfZoom==='fit'?'Fit':pdfZoom+'%'); pdfRender(); };
   b.querySelector('[data-pdf="out"]').onclick=()=>{ if(pdfZoom==='fit') pdfZoom=100; pdfZoom=Math.max(50, pdfZoom-25); apply(); };
   b.querySelector('[data-pdf="in"]').onclick=()=>{ if(pdfZoom==='fit') pdfZoom=100; pdfZoom=Math.min(200, pdfZoom+25); apply(); };
   b.querySelector('[data-pdf="fit"]').onclick=()=>{ pdfZoom='fit'; apply(); };
   b.querySelector('[data-pdf="prev"]').onclick=()=>pdfGoPage(pdfPage-1);
   b.querySelector('[data-pdf="next"]').onclick=()=>pdfGoPage(pdfPage+1);
-  jumpBtns.forEach(x=>x.onclick=()=>{ jumpBtns.forEach(y=>y.classList.remove('on')); x.classList.add('on'); pdfPage=+x.dataset.page; pdfPageLbl(); pdfLoad(pdfViewerURL(pdfZoom, +x.dataset.page)); });
+  jumpBtns.forEach(x=>x.onclick=()=>{ jumpBtns.forEach(y=>y.classList.remove('on')); x.classList.add('on'); pdfPage=+x.dataset.page; pdfPageLbl(); pdfMarkPage(); pdfRender(); });
+  /* Re-fit when the window is resized while zoom is Fit (the frame width
+     changed, so the Fit scale is stale). Self-cleans when the viewer closes. */
+  if(typeof ResizeObserver!=='undefined'){
+    let lastW=frame.clientWidth;
+    const ro=new ResizeObserver(()=>{ if(!canvas.isConnected){ ro.disconnect(); return; } const w=frame.clientWidth; if(w!==lastW){ lastW=w; if(pdfZoom==='fit') pdfRender(); } });
+    ro.observe(frame);
+  }
   pdfMarkPage();
+  pdfRender();
 }
 
 /* ---------- Open Source / Company / Resume / Contact / Settings ---------- */

@@ -80,7 +80,7 @@ eval(extractDecl(js, 'function covestackIp(')); /* polish: covestackCreate now a
 eval(extractDecl(js, 'function covestackSetStatus('));
 eval(extractDecl(js, 'function covestackDelete('));
 eval(extractDecl(js, 'function covestackNodes('));
-eval(extractDecl(js, 'function pdfViewerURL('));
+eval(extractDecl(js, 'function pdfScaleFor('));
 eval(extractDecl(js, 'function browserFrameBlocked('));
 eval(extractDecl(js, 'function browserNavURL('));
 
@@ -138,10 +138,11 @@ lsStore.set('ciago_kiri', JSON.stringify({ containers: [{ id: 'c1', name: 'ciago
 nodes = covestackNodes();
 ok(nodes.up === true && nodes.containers.length === 1 && nodes.containers[0].name === 'ciago-os-1', 'kiri k8s up + a running container appear as nodes here');
 
-/* ---------- PDF viewer: fragment builder ---------- */
-ok(pdfViewerURL(100) === 'public/Anuj_Resume.pdf#zoom=100', 'zoom 100 builds #zoom=100');
-ok(pdfViewerURL(150, 2) === 'public/Anuj_Resume.pdf#zoom=150&page=2', 'zoom 150 + page 2 builds #zoom=150&page=2');
-ok(pdfViewerURL('fit') === 'public/Anuj_Resume.pdf#zoom=fit', 'fit builds #zoom=fit');
+/* ---------- PDF viewer: PDF.js scale (ph7 — the iframe + fragment builder are gone) ---------- */
+const mockPdfPage = { getViewport: () => ({ width: 595 }) };
+ok(Math.abs(pdfScaleFor('fit', mockPdfPage, 300) - 300 / 595) < 1e-9, 'Fit scales the A4 page to the frame width');
+ok(Math.abs(pdfScaleFor(100, mockPdfPage, 300) - 96 / 72) < 1e-9, 'zoom 100 renders at 96/72 (PDF points to CSS px)');
+ok(Math.abs(pdfScaleFor(150, mockPdfPage, 300) - 1.5 * 96 / 72) < 1e-9, 'zoom 150 scales 1.5x');
 ok(Array.isArray(PDF_SECTIONS) && PDF_SECTIONS.length === 6 && PDF_SECTIONS[0][0] === 'Summary' && PDF_SECTIONS[5][0] === 'Education' && JSON.stringify(PDF_SECTIONS) === JSON.stringify([['Summary',1],['Skills',1],['Experience',1],['Projects',1],['Leadership',2],['Education',2]]), 'the 6 jump sections are the real resume sections in PDF order (Summary..Education)');
 ok(PDF_SECTIONS.every(s => s[1] === 1 || s[1] === 2), 'every jump target is page 1 or 2 (the PDF has 2 pages)');
 
