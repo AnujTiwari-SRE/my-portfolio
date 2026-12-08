@@ -836,6 +836,19 @@ body[data-vp="cover"] #ph-search{flex:0 0 auto;padding:10px}
    a 37px icon on cover. */
 body[data-vp="phone"] #ph-search,body[data-vp="cover"] #ph-search{flex:1 1 auto}
 body[data-vp="phone"] #ph-search-txt,body[data-vp="cover"] #ph-search-txt{display:inline}
+/* Phone home: top 2 widgets removed (user, 2026-12-08) — the System and
+   Calendar widgets go; Music, the terminal prompt and the search stay.
+   Desktop/tablet keep all widgets. */
+body[data-vp="phone"] #ph-sys,body[data-vp="cover"] #ph-sys,body[data-vp="phone"] #ph-cal,body[data-vp="cover"] #ph-cal{display:none}
+/* iOS phone drawer (user, 2026-12-08): the search tap opened the PC Start
+   menu because #app-grid always rendered the ag-launch-panel. On phone the
+   drawer is a full-screen app grid instead — every app, search on top,
+   nothing else. No backdrop blur on the full-screen panel (lag-free). */
+body[data-vp="phone"] #app-grid,body[data-vp="cover"] #app-grid{padding:0;justify-content:flex-start}
+body[data-vp="phone"] #app-grid .ag-phone-drawer,body[data-vp="cover"] #app-grid .ag-phone-drawer{width:100%;max-height:100%;height:100%;border-radius:0;border-left:0;border-right:0;background:#232633;backdrop-filter:none;-webkit-backdrop-filter:none;overflow-y:auto}
+body[data-vp="phone"] #app-grid .ag-phone-drawer .ag-grid,body[data-vp="cover"] #app-grid .ag-phone-drawer .ag-grid{grid-template-columns:repeat(4,1fr);gap:14px 10px;width:100%}
+body[data-vp="phone"] #app-grid .ag-phone-drawer .ag-tile,body[data-vp="cover"] #app-grid .ag-phone-drawer .ag-tile{height:auto;min-height:92px;padding:12px 4px}
+body[data-vp="phone"] #app-grid .ag-phone-drawer .ag-tile>span:last-child,body[data-vp="cover"] #app-grid .ag-phone-drawer .ag-tile>span:last-child{display:block;font-size:11px;line-height:1.25;white-space:normal;margin-top:6px}
 body[data-vp="cover"] .notif-card,body[data-vp="phone"] .notif-card{padding:8px 10px}
 body[data-vp="cover"] .notif-title,body[data-vp="phone"] .notif-title{margin-top:2px}
 /* 4+6. software keyboard open: hide the dock so the terminal input is visible */

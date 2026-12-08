@@ -3491,7 +3491,7 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(js.includes("sr.addEventListener('click',()=>toggleAppGrid());"), 'tapping the bottom search opens the app drawer');
       assert.ok(js.includes("if(phoneIsSmall()){ if(holder.innerHTML!=='') holder.innerHTML=''; return; }"), 'renderPhoneDock renders no app icons on phone');
       // Item 2: Resume / Anuj_Resume.pdf dedupe on phone; PDF opens at Fit.
-      assert.ok(js.includes("const gridApps=AG_APPS.filter(a=>a[1]!=='pdfviewer');"), 'phone home grid shows only Resume, not Anuj_Resume.pdf');
+      assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];"), 'phone home grid shows only Resume (not Anuj_Resume.pdf) and includes Chat + Widgets');
       assert.ok(js.includes("const drawerList=phoneIsSmall()?drawerApps.filter(a=>a[1]!=='pdfviewer'):drawerApps;"), 'phone drawer shows only Resume; desktop/tablet keep both');
       assert.ok(js.includes("const pinnedTiles=getStartPins().map(id=>{ const a=drawerList.find(x=>x[1]===id);"), 'drawer pinned tiles use the deduped list');
       assert.ok(js.includes("const recentRows=RECENT_APPS.map(id=>{ const a=drawerList.find(x=>x[1]===id);"), 'drawer recent rows use the deduped list');
@@ -3510,6 +3510,38 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(css.includes('body[data-vp="phone"] .fe-cmdbar select,body[data-vp="cover"] .fe-cmdbar select{flex:none;width:auto}'), 'Sort select neither shrinks nor fills the row on phone/cover (width:auto beats the global select{width:100%})');
       assert.ok(css.indexOf('body[data-vp="phone"] #ph-search,body[data-vp="cover"] #ph-search{flex:1 1 auto}') > css.indexOf('body[data-vp="cover"] #ph-search{flex:0 0 auto'), 'search-full-width rule sits AFTER the cover flex:0 0 auto rule (same specificity — later wins, or the cover search stays a 37px icon)');
       assert.ok(css.includes('body[data-vp="phone"] .file-layout .sidebar,body[data-vp="cover"] .file-layout .sidebar{max-height:25dvh}'), 'Files sidebar capped at 25dvh on phone/cover so the grid gets more room');
+    });
+    test('phone drawer/search (user, 2026-12-08): top 2 widgets off, every app in the grid, search opens the iOS drawer not the PC menu', ()=>{
+      const css = read('css/styles.css');
+      // Item 1: System + Calendar widgets gone from the phone home only.
+      assert.ok(css.includes('body[data-vp="phone"] #ph-sys,body[data-vp="cover"] #ph-sys,body[data-vp="phone"] #ph-cal,body[data-vp="cover"] #ph-cal{display:none}'), 'System and Calendar widgets hidden on phone/cover; Music, terminal prompt and search stay');
+      assert.ok(!css.includes('body[data-vp="tablet"] #ph-sys') && !css.includes('body[data-vp="tablet"] #ph-cal'), 'desktop/tablet keep all widgets');
+      // Item 2: home grid holds every app incl. Chat + Widgets (21).
+      assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];"), 'phone home grid is the 19 deduped apps plus Chat and Widgets');
+      assert.ok(js.includes("const drawerApps=[...AG_APPS, ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];"), 'drawer list is AG_APPS plus Chat and Widgets');
+      // Item 3: the phone search tap opens an iOS app grid, not the PC menu.
+      // Root cause of the re-fix: toggleAppGrid() opened #app-grid, and
+      // renderAppGrid always built the ag-launch-panel (Pinned/Recent Apps,
+      // user footer, power buttons) on every viewport — so the previous
+      // fix only swapped Spotlight for the Start menu. The phone branch
+      // below renders a plain grid and returns before the launch panel.
+      assert.ok(js.includes("if(phoneIsSmall()){\n    const tiles=drawerList.map("), 'renderAppGrid has a phone branch that builds the drawer from drawerList');
+      assert.ok(js.includes("g.innerHTML='<div class=\"ag-panel ag-phone-drawer\">'"), 'phone drawer is a plain panel, not the launch panel');
+      assert.ok(js.includes("id=\"ag-phone-grid\">'+tiles+'</div>'"), 'phone drawer is a grid of every app tile');
+      assert.ok(js.indexOf('ag-phone-drawer') < js.indexOf("const sorted=[...drawerList]"), 'the phone branch returns before the desktop A-Z / Pinned / Recent rendering');
+      assert.ok(js.includes("if(!phoneIsSmall()) inp.focus();"), 'no autofocus on phone — the keyboard would cover the drawer grid');
+      assert.ok(css.includes('body[data-vp="phone"] #app-grid,body[data-vp="cover"] #app-grid{padding:0;justify-content:flex-start}'), 'phone drawer fills the screen instead of sitting as a bottom sheet');
+      assert.ok(css.includes('body[data-vp="phone"] #app-grid .ag-phone-drawer,body[data-vp="cover"] #app-grid .ag-phone-drawer{width:100%;max-height:100%;height:100%'), 'phone drawer panel is full-screen');
+      assert.ok(css.includes('background:#232633;backdrop-filter:none'), 'phone drawer panel is solid (no see-through home behind it) and has no backdrop blur (lag-free)');
+      assert.ok(css.includes('backdrop-filter:none;-webkit-backdrop-filter:none'), 'phone drawer panel has no backdrop blur (lag-free)');
+      assert.ok(css.includes('body[data-vp="phone"] #app-grid .ag-phone-drawer .ag-tile>span:last-child,body[data-vp="cover"] #app-grid .ag-phone-drawer .ag-tile>span:last-child{display:block;font-size:11px;line-height:1.25;white-space:normal'), 'drawer labels wrap instead of ellipsizing, so no label is cut off');
+      // Scope guard: every new rule is phone AND cover only.
+      const block = css.slice(css.indexOf('/* Phone home: top 2 widgets removed'), css.indexOf('body[data-vp="cover"] .notif-card'));
+      for (const line of block.split('\n')) {
+        if (line.includes('{') && !line.startsWith('/*')) {
+          assert.ok(line.includes('body[data-vp="phone"]') && line.includes('body[data-vp="cover"]'), 'phone drawer rule scoped to phone AND cover: ' + line.slice(0, 80));
+        }
+      }
     });
     test('long-press menu on phone (user, 2026-12-08): lift-off click must not close the menu', ()=>{
       assert.ok(js.includes("content.addEventListener('touchstart', ()=>{ feLastTouchAt=Date.now(); }, {passive:true});"), 'Files content records touchstart time');
@@ -6220,8 +6252,8 @@ describe('Android phone home screen — user, 2026-12-07', () => {
     assert.ok(css.includes('body[data-vp="phone"]:not(.ph-home) .ph-home-ind,body[data-vp="cover"]:not(.ph-home) .ph-home-ind{display:block}'), 'the home indicator shows while a window is open on phone — the dock sits behind the 100% window, so the indicator is the way home');
   });
   test('grid renders all 20 real apps; dock renders the same pins as the taskbar', () => {
-    assert.ok(js.includes("const gridApps=AG_APPS.filter(a=>a[1]!=='pdfviewer');"), 'phone home grid filters out the duplicate Anuj_Resume.pdf tile (user, 2026-12-08: Resume and Anuj_Resume.pdf are the same PDF)');
-    assert.ok(js.includes("grid.innerHTML=gridApps.map(([name,id,iconKey])=>{"), 'grid renders the 19 deduped real apps');
+    assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];"), 'phone home grid filters out the duplicate Anuj_Resume.pdf tile (user, 2026-12-08: Resume and Anuj_Resume.pdf are the same PDF)');
+    assert.ok(js.includes("grid.innerHTML=gridApps.map(([name,id,iconKey])=>{"), 'grid renders the 21 apps (19 deduped + Chat + Widgets)');
     assert.ok(js.includes("grid.addEventListener('click',e=>{ const b=e.target.closest('.ph-app[data-open]'); if(b) route(b.dataset.open); })"), 'tapping a grid icon actually opens its app (delegated click on #ph-grid — without it the 20-app grid is dead)');
     assert.ok(js.includes("const ids=getTaskbarPins().filter(id=>id!=='home'&&id!=='widgets')"), 'dock pins come from the taskbar pins, same source of truth');
     assert.ok(js.includes("function renderPhoneDock(){"), 'renderPhoneDock exists');

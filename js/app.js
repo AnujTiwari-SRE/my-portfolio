@@ -1104,10 +1104,12 @@ function renderPhoneHome(){
   const drawer=document.getElementById('ph-drawer'); if(drawer) drawer.innerHTML=icon('grid');
   const sico=document.getElementById('ph-search-ico'); if(sico) sico.innerHTML=icon('search');
   const grid=document.getElementById('ph-grid');
-  /* Phone drawer dedupe (user, 2026-12-08): Resume and Anuj_Resume.pdf are the
-     same PDF — the phone home grid shows only Resume. The PDF viewer stays
-     reachable from Files and from Resume. */
-  const gridApps=AG_APPS.filter(a=>a[1]!=='pdfviewer');
+  /* Phone home grid holds EVERY app (user, 2026-12-08): Resume and
+     Anuj_Resume.pdf are the same PDF, so the grid shows only Resume (the
+     PDF viewer stays reachable from Files and from Resume) — but Chat and
+     Widgets, which are taskbar-only surfaces and not in AG_APPS, are
+     included: the user found Chat missing from the grid. */
+  const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];
   if(grid) grid.innerHTML=gridApps.map(([name,id,iconKey])=>{
     return '<button class="ph-app" data-open="'+id+'" aria-label="'+esc(name)+'">'
       +'<span class="aero-ico">'+aeroIcon(iconKey,id)+'</span><span>'+esc(name)+'</span></button>';
@@ -2017,7 +2019,7 @@ try{ RECENT_APPS=JSON.parse(localStorage.getItem('ciago_recent_apps')||'[]'); }c
 function pushRecentApp(id){ const a=AG_APPS.find(x=>x[1]===id); if(!a) return; RECENT_APPS=RECENT_APPS.filter(x=>x!==id); RECENT_APPS.unshift(id); RECENT_APPS=RECENT_APPS.slice(0,8); try{ localStorage.setItem('ciago_recent_apps', JSON.stringify(RECENT_APPS)); }catch(e){} }
 function appGridEl(){ return document.getElementById('app-grid'); }
 function appGridOpen(){ const g=appGridEl(); return !!g && g.classList.contains('open'); }
-function toggleAppGrid(){ const g=appGridEl(); if(!g) return; if(appGridOpen()){ hideAppGrid(); } else { renderAppGrid(); g.classList.add('open'); g.style.display='flex'; const dk=document.getElementById('taskbar'); if(dk) dk.classList.add('taskbar-on-top'); const inp=document.getElementById('ag-input'); if(inp){ inp.value=''; inp.focus(); } } }
+function toggleAppGrid(){ const g=appGridEl(); if(!g) return; if(appGridOpen()){ hideAppGrid(); } else { renderAppGrid(); g.classList.add('open'); g.style.display='flex'; const dk=document.getElementById('taskbar'); if(dk) dk.classList.add('taskbar-on-top'); const inp=document.getElementById('ag-input'); if(inp){ inp.value=''; if(!phoneIsSmall()) inp.focus(); /* phone: no autofocus — the keyboard would cover the drawer grid */ } } }
 function hideAppGrid(){ const g=appGridEl(); if(g){ g.classList.remove('open'); g.style.display='none'; } const dk=document.getElementById('taskbar'); if(dk) dk.classList.remove('taskbar-on-top'); }
 function renderAppGrid(){
   const g=appGridEl(); if(!g) return;
@@ -2030,6 +2032,24 @@ function renderAppGrid(){
      same PDF — on phone the drawer shows only Resume. The PDF viewer stays
      reachable from Files and from Resume; desktop/tablet keep both entries. */
   const drawerList=phoneIsSmall()?drawerApps.filter(a=>a[1]!=='pdfviewer'):drawerApps;
+  /* iOS phone drawer (user, 2026-12-08): tapping the phone search used to
+     open the PC Start menu — renderAppGrid always built the launch panel
+     (pinned/recent sections, user footer, power buttons) on every
+     viewport, so swapping the tap from openSpotlight() to toggleAppGrid()
+     only swapped one PC menu for another. On phone the drawer is a plain
+     full-screen app grid instead: every app, search on top, nothing else. */
+  if(phoneIsSmall()){
+    const tiles=drawerList.map(([name,id,iconKey])=>{ const ico=iconKey==='avatar'?'<img class="ag-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(iconKey); return '<button class="ag-tile" data-open="'+id+'" title="'+esc(name)+'">'+ico+'<span>'+esc(name)+'</span></button>'; }).join('');
+    g.innerHTML='<div class="ag-panel ag-phone-drawer">'
+      +'<div class="ag-search"><input id="ag-input" placeholder="Search" aria-label="Search applications"></div>'
+      +'<div class="ag-grid" id="ag-phone-grid">'+tiles+'</div>'
+      +'</div>';
+    g.querySelectorAll('.ag-tile[data-open]').forEach(b=>b.onclick=()=>{ hideAppGrid(); route(b.dataset.open); });
+    const inp=g.querySelector('#ag-input');
+    inp.oninput=()=>{ const q=inp.value.toLowerCase(); g.querySelectorAll('#ag-phone-grid .ag-tile').forEach(t=>{ t.style.display=(!q||t.textContent.toLowerCase().includes(q))?'':'none'; }); };
+    inp.onkeydown=e=>{ if(e.key==='Enter'){ const first=g.querySelector('#ag-phone-grid .ag-tile:not([style*="none"])'); if(first){ hideAppGrid(); route(first.dataset.open); } } };
+    return;
+  }
   const sorted=[...drawerList].sort((a,b)=>a[0].localeCompare(b[0]));
   let azHtml='', curL='';
   sorted.forEach(([l,id,key])=>{ const L=l[0].toUpperCase(); if(L!==curL){ curL=L; azHtml+='<div class="ag-az-h">'+L+'</div>'; } const ico=key==='avatar'?'<img class="ag-avatar ag-az-av" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(key); azHtml+='<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+l+'</span></button>'; });
