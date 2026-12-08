@@ -2498,3 +2498,42 @@ body[data-vp="phone"] .ag-az-list,body[data-vp="cover"] .ag-az-list{max-height:3
 .mu-flash{animation:mu-flash .9s ease}
 @keyframes mu-flash{from{background:rgba(34,211,238,.18)}to{background:transparent}}
 @media (prefers-reduced-motion:reduce){.mu-shell *{animation:none!important}}
+
+/* Camera / Photos / Clock (user, 2026-12-08) — iOS/S24 on phone, sleek Ciago UI elsewhere. No backdrop blur (lag-free). */
+.cam-body{display:flex;flex-direction:column;background:#000;min-height:0}
+.cam-stage{flex:1;min-height:0;position:relative;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.cam-stage video{width:100%;height:100%;object-fit:cover;display:block}
+.cam-status{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#fff;background:rgba(0,0,0,.55);padding:14px;margin:0}
+.cam-bar{display:flex;align-items:center;justify-content:space-around;padding:14px 20px;background:#111;flex:none}
+.cam-shutter{width:64px;height:64px;border-radius:50%;background:#fff;border:4px solid #22d3ee;cursor:pointer;padding:0}
+.cam-shutter:active{transform:scale(.94)}
+.cam-note{padding:8px 12px;text-align:center;flex:none}
+.pho-body{display:flex;flex-direction:column;min-height:0;position:relative}
+.pho-tabs{display:flex;gap:8px;padding:10px;flex:none;flex-wrap:wrap}
+.pho-grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 10px 10px;align-content:start}
+.pho-tile{aspect-ratio:1;padding:0;border:0;background:#232633;border-radius:8px;overflow:hidden;cursor:pointer}
+.pho-tile img{width:100%;height:100%;object-fit:cover;display:block}
+.pho-empty{padding:24px;text-align:center}
+.pho-viewer{position:absolute;inset:0;background:rgba(0,0,0,.96);display:flex;align-items:center;justify-content:center;z-index:5}
+.pho-viewer img{max-width:100%;max-height:100%;object-fit:contain}
+.pho-close{position:absolute;top:10px;right:10px;z-index:6}
+.pho-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:6}
+#pho-prev{left:8px}
+#pho-next{right:8px}
+.pho-cap{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#fff;display:flex;gap:12px;justify-content:center;align-items:center;z-index:6}
+.clk-body{display:flex;flex-direction:column;min-height:0}
+.clk-tabs{display:flex;gap:6px;padding:10px;flex:none;flex-wrap:wrap}
+.clk-pane{flex:1;overflow-y:auto;padding:12px;min-height:0}
+.clk-big{font-size:44px;text-align:center;font-variant-numeric:tabular-nums;padding:16px 0}
+.clk-row{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:10px 0}
+.clk-laps{margin:12px 0;padding-left:24px}
+.clk-zone{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
+.clk-zone b{font-size:20px;font-variant-numeric:tabular-nums}
+.clk-row input[type="number"]{width:64px}
+/* Focus must always be visible (ui-verify): a cyan ring, scoped to the new
+   surfaces only so no other app changes. */
+.cam-body .btn:focus-visible,.cam-shutter:focus-visible,.pho-body .btn:focus-visible,.pho-tile:focus-visible,.clk-body .btn:focus-visible,.clk-body input:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}
+.pho-tile:hover{opacity:.85}
+body[data-vp="phone"] .cam-shutter,body[data-vp="cover"] .cam-shutter{width:72px;height:72px}
+body[data-vp="phone"] .clk-big,body[data-vp="cover"] .clk-big{font-size:56px}
+body[data-vp="phone"] .pho-grid,body[data-vp="cover"] .pho-grid{grid-template-columns:repeat(3,1fr)}

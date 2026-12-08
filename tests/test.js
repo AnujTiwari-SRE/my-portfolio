@@ -3508,8 +3508,8 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(js.includes("sr.addEventListener('click',()=>toggleAppGrid());"), 'tapping the bottom search opens the app drawer');
       assert.ok(js.includes("if(phoneIsSmall()){ if(holder.innerHTML!=='') holder.innerHTML=''; return; }"), 'renderPhoneDock renders no app icons on phone');
       // Item 2: Resume / Anuj_Resume.pdf dedupe on phone; PDF opens at Fit.
-      assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];"), 'phone home grid shows only Resume (not Anuj_Resume.pdf) and includes Chat + Widgets');
-      assert.ok(js.includes("const drawerList=phoneIsSmall()?drawerApps.filter(a=>a[1]!=='pdfviewer'):drawerApps;"), 'phone drawer shows only Resume; desktop/tablet keep both');
+      assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];"), 'phone home grid shows only Resume (not Anuj_Resume.pdf) and includes Chat + Widgets');
+      assert.ok(js.includes("const drawerList=phoneIsSmall()?drawerApps.filter(a=>a[1]!=='pdfviewer'):drawerApps.filter(a=>a[1]!=='clock');"), 'phone drawer shows only Resume; desktop/tablet keep both');
       assert.ok(js.includes("const pinnedTiles=getStartPins().map(id=>{ const a=drawerList.find(x=>x[1]===id);"), 'drawer pinned tiles use the deduped list');
       assert.ok(js.includes("const recentRows=RECENT_APPS.map(id=>{ const a=drawerList.find(x=>x[1]===id);"), 'drawer recent rows use the deduped list');
       assert.ok(js.includes("if(phoneIsSmall()) pdfZoom='fit';"), 'PDF viewer opens at Fit on phone so the whole page is visible');
@@ -3534,8 +3534,8 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(css.includes('body[data-vp="phone"] #ph-sys,body[data-vp="cover"] #ph-sys,body[data-vp="phone"] #ph-cal,body[data-vp="cover"] #ph-cal{display:none}'), 'System and Calendar widgets hidden on phone/cover; Music, terminal prompt and search stay');
       assert.ok(!css.includes('body[data-vp="tablet"] #ph-sys') && !css.includes('body[data-vp="tablet"] #ph-cal'), 'desktop/tablet keep all widgets');
       // Item 2: home grid holds every app incl. Chat + Widgets (21).
-      assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];"), 'phone home grid is the 19 deduped apps plus Chat and Widgets');
-      assert.ok(js.includes("const drawerApps=[...AG_APPS, ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];"), 'drawer list is AG_APPS plus Chat and Widgets');
+      assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];"), 'phone home grid is the 19 deduped apps plus Chat and Widgets');
+      assert.ok(js.includes("const drawerApps=[...AG_APPS, ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];"), 'drawer list is AG_APPS plus Chat and Widgets');
       // Item 3: the phone search tap opens an iOS app grid, not the PC menu.
       // Root cause of the re-fix: toggleAppGrid() opened #app-grid, and
       // renderAppGrid always built the ag-launch-panel (Pinned/Recent Apps,
@@ -6090,7 +6090,7 @@ describe('Fix batch 2 — Settings width, dock full-screen gate, no scheduled ta
 
   test('7. the Ciago OS guide is in the chat context and in the deploy set', () => {
     const os = readJson('data/ciago-os.json');
-    assert.strictEqual(os.apps.length, 20, 'the guide covers all 20 apps');
+    assert.strictEqual(os.apps.length, 23, 'the guide covers all 23 apps');
     const hub = os.apps.find(a => a.id === 'projecthub');
     assert.ok(hub && hub.what.includes('Developer Interaction Center'), 'Project Hub is described from the real code');
     assert.ok(JSON.stringify(os).length < 12000, 'the guide fits in the 12000-char context slice (got ' + JSON.stringify(os).length + ')');
@@ -6283,8 +6283,8 @@ describe('Android phone home screen — user, 2026-12-07', () => {
     assert.ok(css.includes('body[data-vp="phone"]:not(.ph-home) .ph-home-ind,body[data-vp="cover"]:not(.ph-home) .ph-home-ind{display:block}'), 'the home indicator shows while a window is open on phone — the dock sits behind the 100% window, so the indicator is the way home');
   });
   test('grid renders all 20 real apps; dock renders the same pins as the taskbar', () => {
-    assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];"), 'phone home grid filters out the duplicate Anuj_Resume.pdf tile (user, 2026-12-08: Resume and Anuj_Resume.pdf are the same PDF)');
-    assert.ok(js.includes("grid.innerHTML=gridApps.map(([name,id,iconKey])=>{"), 'grid renders the 21 apps (19 deduped + Chat + Widgets)');
+    assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];"), 'phone home grid filters out the duplicate Anuj_Resume.pdf tile (user, 2026-12-08: Resume and Anuj_Resume.pdf are the same PDF)');
+    assert.ok(js.includes("grid.innerHTML=gridApps.map(([name,id,iconKey])=>{"), 'grid renders the 24 apps (21 deduped + Chat + Widgets + Clock)');
     assert.ok(js.includes("grid.addEventListener('click',e=>{ const b=e.target.closest('.ph-app[data-open]'); if(b) route(b.dataset.open); })"), 'tapping a grid icon actually opens its app (delegated click on #ph-grid — without it the 20-app grid is dead)');
     assert.ok(js.includes("const ids=getTaskbarPins().filter(id=>id!=='home'&&id!=='widgets')"), 'dock pins come from the taskbar pins, same source of truth');
     assert.ok(js.includes("function renderPhoneDock(){"), 'renderPhoneDock exists');
@@ -6356,8 +6356,8 @@ describe('iOS-style phone + hybrid tablet (user, 2026-12-08)', () => {
     assert.ok(!js.includes("find(w=>!w.classList.contains('min'))"), 'the old check (a min class no code ever sets) is gone — minimized windows used to keep the home hidden');
   });
   test('phone: the drawer holds all apps + Chat + Widgets (Resume deduped on phone)', () => {
-    assert.ok(js.includes("const drawerApps=[...AG_APPS, ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];"), 'the drawer list is AG_APPS plus Chat and Widgets');
-    assert.ok(js.includes('const drawerList=phoneIsSmall()?drawerApps.filter(a=>a[1]!==\'pdfviewer\'):drawerApps;'), 'the drawer dedupes Resume / Anuj_Resume.pdf on phone only (user, 2026-12-08); desktop/tablet keep both');
+    assert.ok(js.includes("const drawerApps=[...AG_APPS, ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];"), 'the drawer list is AG_APPS plus Chat and Widgets');
+    assert.ok(js.includes('const drawerList=phoneIsSmall()?drawerApps.filter(a=>a[1]!==\'pdfviewer\'):drawerApps.filter(a=>a[1]!==\'clock\');'), 'the drawer dedupes Resume / Anuj_Resume.pdf on phone only (user, 2026-12-08); desktop/tablet keep both — and Clock is filtered out of the desktop drawer (phone-only, user, 2026-12-08)');
     assert.ok(js.includes('const sorted=[...drawerList].sort((a,b)=>a[0].localeCompare(b[0]));'), 'the drawer renders from the deduped list, alphabetically');
     assert.ok(js.includes("copilot:'icons/ai-chat-icon.svg'"), 'the Chat drawer icon resolves to a real file');
     assert.ok(js.includes("widgets:'icons/win/widgets-white.png'"), 'the Widgets drawer icon resolves to a real file');
@@ -6497,4 +6497,89 @@ describe('phone overlap + PDF scroll (user, 2026-12-08): Files rows no longer ov
     assert.ok(js.includes('function fileIconFallback(el){'), 'the fallback swaps the failed img for the generic file SVG');
     assert.ok(js.includes("s.innerHTML=icon('file')"), 'the fallback uses the same generic file SVG the grid already uses');
   });
+describe('ph10 — PDF opens faster + zoom 10% + Camera, Photos, Clock (user, 2026-12-08)', () => {
+  test('PDF opens faster: document warmed after login + page 1 paints before page 2', () => {
+    assert.ok(js.includes('function warmPDF(){'), 'warmPDF starts the document load in the background');
+    assert.ok(js.includes('warmPDF();'), 'enterOS calls warmPDF after login');
+    assert.ok(js.includes("pdfDocPromise=pdfjsLib.getDocument('public/Anuj_Resume.pdf').promise;"), 'the warm-up loads the same document the viewer renders');
+    assert.ok(js.includes("pdfDocPromise.catch(()=>{ pdfDocPromise=null; });"), 'a failed warm-up clears the promise so the viewer loads normally on open');
+    assert.ok(js.includes("if(i===0){ status.style.display='none'; status.onclick=null; pdfScrollToPage(pdfPage, false); }"), 'page 1 is shown as soon as it paints — the Loading status clears before page 2 renders');
+    assert.ok(js.includes('pdfRenderTasks'), 'the progressive render still cancels stale worker tasks (ph9 fix kept)');
+  });
+  test('PDF zoom step is 10%, not 25%', () => {
+    assert.ok(js.includes('pdfZoom=Math.max(50, pdfZoom-10);'), 'zoom out steps 10%');
+    assert.ok(js.includes('pdfZoom=Math.min(200, pdfZoom+10);'), 'zoom in steps 10%');
+    assert.ok(!js.includes('pdfZoom-25') && !js.includes('pdfZoom+25'), 'no 25% zoom step remains');
+  });
+  test('Camera + Photos are registered in AG_APPS (22 apps) + route + icons', () => {
+    for (const [label, id] of [['Camera', 'camera'], ['Photos', 'photos']]) {
+      assert.ok(js.includes(`['${label}','${id}'`), `AG_APPS missing ${label}`);
+      assert.ok(js.includes(`if(id==='${id}') return open`), `route missing ${id}`);
+    }
+    assert.ok(js.includes('function openCamera(') && js.includes('function openPhotos('), 'both open functions exist');
+    assert.ok(js.includes("camera:'camera',photos:'image'"), 'the new apps use existing inline SVG glyphs (camera/image)');
+    assert.ok(js.includes("camera:['#0EA5E9','#0369A1']") && js.includes("photos:['#F59E0B','#D97706']"), 'both gradients exist');
+    const m = js.match(/const AG_APPS=\[([\s\S]*?)\];/);
+    assert.ok(m, 'AG_APPS literal found');
+    assert.strictEqual(m[1].split("'],['").length, 22, 'AG_APPS has 22 apps (20 + Camera + Photos)');
+  });
+  test('Clock is phone-only: NOT in AG_APPS, but in the phone grid and drawer', () => {
+    const m = js.match(/const AG_APPS=\[([\s\S]*?)\];/);
+    assert.ok(!m[1].includes("'clock'"), 'Clock is not in AG_APPS');
+    assert.ok(js.includes("['Clock','clock','clock']"), 'Clock is appended to the phone grid/drawer lists');
+    assert.ok(js.includes("if(id==='clock') return openClock();"), 'route opens Clock');
+    assert.ok(js.includes('function openClock('), 'openClock exists');
+    assert.ok(js.includes("clock:'clock'") && js.includes("clock:['#8B5CF6','#6D28D9']"), 'Clock has a glyph and gradient');
+    assert.ok(js.includes("drawerApps.filter(a=>a[1]!=='clock')"), 'the desktop drawer filters Clock out — phone only');
+    assert.ok(js.includes("if(!phoneIsSmall()){ toast('Clock is available on phones.'); return; }"), 'openClock refuses to open anywhere but a phone');
+  });
+  test('app counts: phone grid 24, phone drawer 24, desktop drawer 24 (different composition)', () => {
+    // Phone grid: AG_APPS (22) minus pdfviewer (21) + Chat + Widgets + Clock = 24.
+    // Phone drawer: same 24 (drawerApps minus pdfviewer). Desktop drawer:
+    // AG_APPS (22) + Chat + Widgets = 24, no Clock. Both are 24 but the
+    // phone set has Clock and no pdfviewer; the desktop set has pdfviewer
+    // and no Clock.
+    assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];"), 'phone grid is the 21 deduped apps plus Chat, Widgets and Clock');
+    assert.ok(js.includes("const drawerApps=[...AG_APPS, ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];"), 'drawer list is AG_APPS plus Chat, Widgets and Clock');
+    assert.ok(js.includes("const drawerList=phoneIsSmall()?drawerApps.filter(a=>a[1]!=='pdfviewer'):drawerApps.filter(a=>a[1]!=='clock');"), 'phone drawer drops pdfviewer, desktop drawer drops Clock');
+  });
+  test('Camera + Photos share one store (localStorage ciago_photos_captures)', () => {
+    assert.ok(js.includes("const CAMERA_KEY='ciago_photos_captures';"), 'the shared store key exists');
+    assert.ok(js.includes('function loadCaptures(') && js.includes('function saveCaptures('), 'the store helpers exist');
+    assert.ok(js.includes("localStorage.getItem(CAMERA_KEY)"), 'captures persist in localStorage under the shared key');
+    assert.ok(js.includes('function openCamera(') && js.includes('saveCaptures(list)'), 'Camera saves captures to the shared store');
+    assert.ok(js.includes('function photosForAlbum(') && js.includes('loadCaptures().map('), 'Photos reads the same store');
+    assert.ok(js.includes("navigator.mediaDevices.getUserMedia"), 'Camera uses getUserMedia');
+    assert.ok(js.includes('Camera permission was denied') && js.includes('No camera was found'), 'denied / no-camera states are honest, not a fake preview');
+  });
+  test('Photos: real photos in the repo + in the deploy set', () => {
+    assert.ok(exists('public/photos/mypic.jpg'), 'the professional headshot is in the repo');
+    assert.ok(exists('public/photos/anuj-mall.jpg'), 'the mall photo is in the repo');
+    assert.ok(js.includes("src:'photos/mypic.jpg'") && js.includes("src:'photos/anuj-mall.jpg'"), 'Photos lists the two personal photos');
+    assert.ok(js.includes("src:'assets/bg-moonlit.jpg'"), 'the Wallpapers album reuses the deployed wallpaper assets');
+    assert.ok(js.includes('function openPhotos(') && js.includes('pho-viewer'), 'Photos has a grid and a full-screen viewer');
+    assert.ok(js.includes("if(e.key==='Escape' && viewer.style.display!=='none')"), 'Escape closes the Photos viewer (ui-verify)');
+    assert.ok(js.includes('aria-label="View photo: '), 'every Photos tile names the photo it opens (ui-verify: icon-only buttons need an accessible name)');
+    assert.ok(js.includes('No photos yet'), 'the Camera album has an honest empty state');
+    const { execSync } = require('child_process');
+    const out = execSync(
+      'python3 -c "import sys; sys.path.insert(0, \'scripts\'); ' +
+      'from make_kv_bulk import collect, build_entries; ' +
+      'files = collect(); ' +
+      'keys = [e[\'key\'] for e in build_entries()]; ' +
+      'ok = \'public/photos/mypic.jpg\' in files and \'public/photos/anuj-mall.jpg\' in files and ' +
+      'any(k.startswith(\'photos/mypic.jpg:\') for k in keys) and any(k.startswith(\'photos/anuj-mall.jpg:\') for k in keys); ' +
+      'print(\'OK\' if ok else \'MISSING\')"',
+      { cwd: ROOT }).toString().trim();
+    assert.ok(out === 'OK', 'public/photos/*.jpg must be collected and chunked, got: ' + out);
+  });
+  test('Clock: world clock, stopwatch, timer, alarms — honest about web limits', () => {
+    assert.ok(js.includes('function openClock(') && js.includes('function clockAlert('), 'Clock and its vibrate alert exist (no WebAudio — Repair 29 pins zero AudioContext)');
+    assert.ok(js.includes("['Kolkata','Asia/Kolkata']") && js.includes("['Tokyo','Asia/Tokyo']"), 'world clock covers real time zones');
+    assert.ok(js.includes("Alarms alert (toast + vibration where supported) only while Ciago OS is open"), 'the UI is honest that alarms cannot be system alarms');
+    assert.ok(js.includes("const CLOCK_ALARMS_KEY='ciago_alarms';"), 'alarms persist in localStorage');
+    assert.ok(css.includes('.clk-big'), 'Clock has its styles');
+    assert.ok(css.includes('.cam-shutter') && css.includes('.pho-grid'), 'Camera and Photos have their styles');
+  });
+});
 });

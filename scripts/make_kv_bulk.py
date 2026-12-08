@@ -75,6 +75,8 @@ def collect():
     # but never reached KV, and the live site served the SPA fallback instead.
     vendor = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "public/vendor").rglob("*") if p.is_file())
     files += vendor
+    # Photos app (user, 2026-12-08): the user's real photos under public/photos/.
+    files += sorted("public/photos/" + p.name for p in (ROOT / "public/photos").glob("*.jpg"))
     # De-duplicate while keeping order; drop anything that does not exist.
     seen, out = set(), []
     for f in files:

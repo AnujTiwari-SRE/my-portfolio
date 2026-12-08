@@ -406,9 +406,10 @@ const AERO_GRAD={
  search:['#94A3B8','#475569'], music:['#FB7185','#BE123C'], resume:['#60A5FA','#1D4ED8'], widgets:['#22D3EE','#0284C7'],
  about:['#22D3EE','#2563EB'], settings:['#9CA3AF','#4B5563'], trash:['#9CA3AF','#4B5563'],
  doc:['#FFFFFF','#CBD5E1'],
- browser:['#38BDF8','#0369A1'], dbstudio:['#A78BFA','#6D28D9'], projecthub:['#22D3EE','#8B5CF6'], pdfviewer:['#F87171','#B91C1C'], code:['#007ACC','#0F3A9E']
+ browser:['#38BDF8','#0369A1'], dbstudio:['#A78BFA','#6D28D9'], projecthub:['#22D3EE','#8B5CF6'], pdfviewer:['#F87171','#B91C1C'], code:['#007ACC','#0F3A9E'],
+ camera:['#0EA5E9','#0369A1'], photos:['#F59E0B','#D97706'], clock:['#8B5CF6','#6D28D9']
 };
-const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc',widgets:'grid',browser:'search',dbstudio:'chart',projecthub:'hub',pdfviewer:'doc',code:'code'};
+const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc',widgets:'grid',browser:'search',dbstudio:'chart',projecthub:'hub',pdfviewer:'doc',code:'code',camera:'camera',photos:'image',clock:'clock'};
 const APP_ICON_IMG={browser:'icons/ciago-browser-icon.svg',files:'icons/file-explorer-icon.svg',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/music-app-icon.svg',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/ai-chat-icon.svg',search:'icons/mac/raycast.png',widgets:'icons/win/widgets-white.png',dbstudio:'icons/db-studio-icon.svg',projecthub:'icons/project-hub-icon.svg',settings:'icons/ciago-settings-icon.svg',scheduler:'icons/scheduler-playground-icon.svg',code:'icons/code-editor-icon.svg',about:'icons/about-icon.svg',calc:'icons/calculator-icon.svg',avatar:'icons/contact-icon.svg',pdfviewer:'icons/pdf-viewer-icon.svg',resume:'icons/resume-icon.svg'};
 function aeroIcon(id){ const img=APP_ICON_IMG[id]; if(img) return '<span class="aero-ico aero-img"><img src="'+img+'" alt="" draggable="false"></span>'; const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='doc'||id==='resume')?'#2563EB':'#fff'; const gl=icon(AERO_GLYPH[id]||'grid'); const g24=gl.includes('viewBox="0 0 24 24"'); return '<span class="aero-ico'+(g24?' aero-g24':'')+'" style="--g1:'+g[0]+';--g2:'+g[1]+';color:'+ink+'">'+gl+'</span>'; }
 function updateTray(){
@@ -585,6 +586,7 @@ function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').s
   if(whatsnewOn()) renderWhatsNew();
   renderWidgets();
   prefetchVideoWallpapers();
+  warmPDF();
   fetchSysinfo(true).then(s=>{ if(s&&s.colo) notify({title:'Edge connected', body:'Served from ' + s.colo + (s.country?' · '+s.country:''), icon:'wifi', category:'edge'}); });
   if(!window.__osLoops){ window.__osLoops=1; setInterval(()=>{ wallPoll(); }, 15000); setInterval(()=>{ tickWidgets(); }, 10000); /* Repair 15: was every 2s; the old Conky column is not in the DOM any more, so tickWidgets is a no-op — wake up 5x less often */ }
   if(bootMode==='recovery'){ toast('Recovery mode — minimal services'); }
@@ -1114,7 +1116,7 @@ function renderPhoneHome(){
      PDF viewer stays reachable from Files and from Resume) — but Chat and
      Widgets, which are taskbar-only surfaces and not in AG_APPS, are
      included: the user found Chat missing from the grid. */
-  const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];
+  const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];
   if(grid) grid.innerHTML=gridApps.map(([name,id,iconKey])=>{
     return '<button class="ph-app" data-open="'+id+'" aria-label="'+esc(name)+'">'
       +'<span class="aero-ico">'+aeroIcon(iconKey,id)+'</span><span>'+esc(name)+'</span></button>';
@@ -1993,7 +1995,7 @@ function buildDock(){
   if(startBtn) startBtn.addEventListener('contextmenu', e=>e.preventDefault()); /* the logo shows no menu */
 }
 /* ---------- Activities overview / App Grid ---------- */
-const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','resume'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings'],['Ciago Browser','browser','browser'],['DB Studio','dbstudio','dbstudio'],['Project Hub','projecthub','projecthub'],['Anuj_Resume.pdf','pdfviewer','pdfviewer'],['Code','code','code']];
+const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','resume'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings'],['Ciago Browser','browser','browser'],['DB Studio','dbstudio','dbstudio'],['Project Hub','projecthub','projecthub'],['Anuj_Resume.pdf','pdfviewer','pdfviewer'],['Code','code','code'],['Camera','camera','camera'],['Photos','photos','photos']];
 const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music'];
 /* ---------- Repair 43: Start menu pins + right-click menu ---------- */
 /* The pinned apps grid is dynamic: the pinned-start list lives in
@@ -2032,11 +2034,11 @@ function renderAppGrid(){
      20 in AG_APPS plus Chat and Widgets, which are taskbar-only surfaces
      and not in AG_APPS. Their icons resolve via APP_ICON_IMG (copilot /
      widgets) and route() already opens them. */
-  const drawerApps=[...AG_APPS, ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];
+  const drawerApps=[...AG_APPS, ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];
   /* Phone drawer dedupe (user, 2026-12-08): Resume and Anuj_Resume.pdf are the
      same PDF — on phone the drawer shows only Resume. The PDF viewer stays
      reachable from Files and from Resume; desktop/tablet keep both entries. */
-  const drawerList=phoneIsSmall()?drawerApps.filter(a=>a[1]!=='pdfviewer'):drawerApps;
+  const drawerList=phoneIsSmall()?drawerApps.filter(a=>a[1]!=='pdfviewer'):drawerApps.filter(a=>a[1]!=='clock');
   /* iOS phone drawer (user, 2026-12-08): tapping the phone search used to
      open the PC Start menu — renderAppGrid always built the launch panel
      (pinned/recent sections, user footer, power buttons) on every
@@ -2130,6 +2132,9 @@ function route(id){
   if(id==='dbstudio') return openDBStudio();
   if(id==='projecthub') return openProjectHub();
   if(id==='pdfviewer') return openPDFViewer();
+  if(id==='camera') return openCamera();
+  if(id==='photos') return openPhotos();
+  if(id==='clock') return openClock();
   if(id==='code') return openCodeEditor();
   if(id==='code') return openCodeEditor();
   if(id==='code') return openCodeEditor();
@@ -4551,6 +4556,11 @@ function openPDFViewer(){
         pdfRenderTasks.push(task);
         await task.promise;
         if(token!==pdfRenderToken) return;
+        /* Progressive paint (user, 2026-12-08: the Resume opens late):
+           page 1 is shown as soon as it paints instead of waiting for
+           page 2 — the Loading status clears and the view scrolls to
+           page 1, then page 2 renders in the background. */
+        if(i===0){ status.style.display='none'; status.onclick=null; pdfScrollToPage(pdfPage, false); }
       }
       status.style.display='none'; status.onclick=null;
       pdfScrollToPage(pdfPage, false);
@@ -4589,8 +4599,8 @@ function openPDFViewer(){
   }, {passive:true});
   const pdfCloseSections=()=>{ b.classList.remove('pdf-show-sections'); };
   const apply=()=>{ lbl.textContent=(pdfZoom==='fit'?'Fit':pdfZoom+'%'); pdfRender(); };
-  b.querySelector('[data-pdf="out"]').onclick=()=>{ if(pdfZoom==='fit') pdfZoom=100; pdfZoom=Math.max(50, pdfZoom-25); apply(); };
-  b.querySelector('[data-pdf="in"]').onclick=()=>{ if(pdfZoom==='fit') pdfZoom=100; pdfZoom=Math.min(200, pdfZoom+25); apply(); };
+  b.querySelector('[data-pdf="out"]').onclick=()=>{ if(pdfZoom==='fit') pdfZoom=100; pdfZoom=Math.max(50, pdfZoom-10); apply(); };
+  b.querySelector('[data-pdf="in"]').onclick=()=>{ if(pdfZoom==='fit') pdfZoom=100; pdfZoom=Math.min(200, pdfZoom+10); apply(); };
   b.querySelector('[data-pdf="fit"]').onclick=()=>{ pdfZoom='fit'; apply(); };
   b.querySelector('[data-pdf="prev"]').onclick=()=>pdfGoPage(pdfPage-1);
   b.querySelector('[data-pdf="next"]').onclick=()=>pdfGoPage(pdfPage+1);
@@ -4605,6 +4615,274 @@ function openPDFViewer(){
   }
   pdfMarkPage();
   pdfRender();
+}
+
+/* Resume PDF warm-up (user, 2026-12-08: the Resume opens late). The open
+   path used to pay for the 1MB worker + the 136KB PDF + parsing before the
+   first page could paint (~0.9s local, ~2.7s on Slow 4G — measured by
+   ph-10-pdf-measure.js). Warming moves that cost to just after boot, so
+   opening the viewer only pays for the render. Deferred 1.5s so it never
+   competes with boot; silent on failure — a failed warm-up clears the
+   promise and the viewer loads normally on open. */
+function warmPDF(){
+  setTimeout(()=>{
+    try{
+      if(typeof pdfjsLib==='undefined'||pdfDocPromise) return;
+      pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdfjs/pdf.worker.min.js';
+      pdfDocPromise=pdfjsLib.getDocument('public/Anuj_Resume.pdf').promise;
+      pdfDocPromise.catch(()=>{ pdfDocPromise=null; });
+    }catch(e){ pdfDocPromise=null; }
+  }, 1500);
+}
+
+/* ---------- Camera + Photos (user, 2026-12-08): real camera + real photos ----------
+   Shared store: localStorage 'ciago_photos_captures' — Camera saves captures
+   there, Photos reads the same key (same pattern as ciago_code_files and
+   ciago-widget-tasks). Captures are JPEG data URLs, downscaled to 1280px
+   on the long side, newest first, capped at 24 (oldest dropped). */
+const CAMERA_KEY='ciago_photos_captures';
+function loadCaptures(){ try{ const c=JSON.parse(localStorage.getItem(CAMERA_KEY)||'[]'); return Array.isArray(c)?c:[]; }catch(e){ return []; } }
+function saveCaptures(list){
+  try{ localStorage.setItem(CAMERA_KEY, JSON.stringify(list.slice(0,24))); return true; }
+  catch(e){ try{ localStorage.setItem(CAMERA_KEY, JSON.stringify(list.slice(0,12))); return true; }catch(e2){ return false; } }
+}
+function openCamera(){
+  const win=openWindow('camera','Camera','');
+  const b=win.querySelector('.win-body'); b.classList.add('cam-body');
+  b.innerHTML='<div class="cam-stage"><video id="cam-video" autoplay playsinline muted></video>'
+    +'<p class="cam-status" id="cam-status">Starting camera\u2026</p></div>'
+    +'<div class="cam-bar"><button class="btn" id="cam-flip" title="Switch camera" aria-label="Switch camera">'+icon('refresh')+'</button>'
+    +'<button class="cam-shutter" id="cam-shutter" title="Take a photo" aria-label="Take a photo"></button>'
+    +'<button class="btn" id="cam-stop" title="Stop camera">Stop</button></div>'
+    +'<p class="cam-note muted" id="cam-note"></p>';
+  const video=b.querySelector('#cam-video'), status=b.querySelector('#cam-status'), note=b.querySelector('#cam-note');
+  let stream=null, facing='environment';
+  const stopStream=()=>{ if(stream){ stream.getTracks().forEach(t=>{ try{ t.stop(); }catch(e){ console.warn('Camera track stop failed', e); } }); stream=null; } };
+  /* The window can close from anywhere (title-bar button, Escape flows) —
+     poll for the video leaving the DOM and stop the camera then, so the
+     camera never stays on after the app is gone. */
+  const watch=setInterval(()=>{ if(!video.isConnected){ stopStream(); clearInterval(watch); } }, 1000);
+  const showState=(txt, sub)=>{ status.style.display=''; status.textContent=txt; if(sub!==undefined) note.textContent=sub; };
+  const start=async()=>{
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ showState('Camera is not available in this browser.', 'This browser does not expose a camera (getUserMedia is missing).'); return; }
+    showState('Starting camera\u2026', '');
+    try{
+      stopStream();
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}, audio:false});
+      video.srcObject=stream;
+      status.style.display='none';
+      const n=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput').length;
+      b.querySelector('#cam-flip').style.display=n>1?'':'none';
+      note.textContent='Photos save to the Photos app (Camera album).';
+    }catch(e){
+      if(e && e.name==='NotAllowedError') showState('Camera permission was denied.', 'Allow camera access in your browser settings, then reopen Camera.');
+      else if(e && (e.name==='NotFoundError'||e.name==='OverconstrainedError')) showState('No camera was found on this device.', 'Connect a camera and reopen Camera.');
+      else showState('Could not start the camera ('+((e&&e.message)||'unknown error')+').', 'Try reopening Camera.');
+    }
+  };
+  b.querySelector('#cam-shutter').onclick=()=>{
+    if(!stream || video.videoWidth===0){ toast('Camera is not running yet.'); return; }
+    const scale=Math.min(1, 1280/Math.max(video.videoWidth, video.videoHeight));
+    const cv=document.createElement('canvas');
+    cv.width=Math.round(video.videoWidth*scale); cv.height=Math.round(video.videoHeight*scale);
+    cv.getContext('2d').drawImage(video, 0, 0, cv.width, cv.height);
+    const data=cv.toDataURL('image/jpeg', 0.85);
+    const list=loadCaptures();
+    list.unshift({id:'cap-'+Date.now(), ts:Date.now(), data});
+    if(saveCaptures(list)) toast('Photo saved — find it in Photos (Camera album).');
+    else toast('Photo taken but storage is full — free space and try again.');
+  };
+  b.querySelector('#cam-flip').onclick=async()=>{ facing=facing==='environment'?'user':'environment'; await start(); };
+  b.querySelector('#cam-stop').onclick=()=>{ stopStream(); showState('Camera stopped.', 'Reopen Camera to start it again.'); };
+  start();
+}
+/* Photos: the user's real photos. The two personal photos are copied into
+   public/photos/ (see the deploy-set pin test); the Wallpapers album reuses
+   the wallpaper assets already deployed under public/assets/. Captures come
+   from the shared CAMERA_KEY store. */
+const PHOTOS=[
+  {src:'photos/mypic.jpg', title:'Anuj Kumar Tiwari', album:'all'},
+  {src:'photos/anuj-mall.jpg', title:'Anuj at the mall', album:'all'},
+  {src:'assets/bg-moonlit.jpg', title:'Moonlit Mountains', album:'wallpapers'},
+  {src:'assets/bg-mountains.jpg', title:'Mountains — lake sunset', album:'wallpapers'},
+  {src:'assets/bg-valley.jpg', title:'Valley — sunset road', album:'wallpapers'},
+  {src:'assets/bg-aurora.jpg', title:'Aurora — glass waves', album:'wallpapers'},
+  {src:'assets/bg-anime.jpg', title:'Pink-Haired Hacker', album:'wallpapers'},
+  {src:'assets/bg-assassin.jpg', title:'Cyber Assassin', album:'wallpapers'},
+  {src:'assets/bg-hacker.jpg', title:'Faceless Hacker', album:'wallpapers'},
+  {src:'assets/bg-mystic.jpg', title:'Mystic Hacker', album:'wallpapers'},
+  {src:'assets/bg-skull.jpg', title:'Red Data Skull', album:'wallpapers'},
+  {src:'assets/itachi.jpg', title:'Itachi', album:'wallpapers'}
+];
+function photosForAlbum(album){
+  const caps=loadCaptures().map(c=>({src:c.data, title:'Camera — '+new Date(c.ts).toLocaleString(), album:'camera', id:c.id}));
+  if(album==='camera') return caps;
+  if(album==='wallpapers') return PHOTOS.filter(p=>p.album==='wallpapers');
+  return [...caps, ...PHOTOS];
+}
+function openPhotos(){
+  const win=openWindow('photos','Photos','');
+  const b=win.querySelector('.win-body'); b.classList.add('pho-body');
+  b.innerHTML='<div class="pho-tabs"><button class="btn small on" data-album="all">All Photos</button>'
+    +'<button class="btn small" data-album="camera">Camera</button>'
+    +'<button class="btn small" data-album="wallpapers">Wallpapers</button></div>'
+    +'<div class="pho-grid" id="pho-grid"></div>'
+    +'<div class="pho-viewer" id="pho-viewer" style="display:none"><button class="btn small pho-close" id="pho-close" title="Close" aria-label="Close viewer">\u00d7</button>'
+    +'<button class="btn small pho-nav" id="pho-prev" title="Previous" aria-label="Previous photo">\u2039</button>'
+    +'<img id="pho-img" alt=""><button class="btn small pho-nav" id="pho-next" title="Next" aria-label="Next photo">\u203a</button>'
+    +'<div class="pho-cap"><span id="pho-cap"></span><button class="btn small" id="pho-del" style="display:none">Delete</button></div></div>';
+  let album='all', list=[], idx=0;
+  const grid=b.querySelector('#pho-grid'), viewer=b.querySelector('#pho-viewer'), img=b.querySelector('#pho-img');
+  const render=()=>{
+    list=photosForAlbum(album);
+    b.querySelectorAll('.pho-tabs .btn').forEach(x=>x.classList.toggle('on', x.dataset.album===album));
+    if(!list.length){
+      grid.innerHTML=album==='camera'
+        ?'<p class="muted pho-empty">No photos yet — take one with the Camera app.</p>'
+        :'<p class="muted pho-empty">No photos here yet.</p>';
+      return;
+    }
+    grid.innerHTML=list.map((p,i)=>'<button class="pho-tile" data-i="'+i+'" aria-label="View photo: '+esc(p.title)+'"><img src="'+esc(p.src)+'" alt="'+esc(p.title)+'" loading="lazy"></button>').join('');
+  };
+  const show=(i)=>{
+    idx=(i+list.length)%list.length;
+    const p=list[idx]; if(!p) return;
+    img.src=p.src; img.alt=p.title;
+    b.querySelector('#pho-cap').textContent=p.title+' — '+(idx+1)+' / '+list.length;
+    b.querySelector('#pho-del').style.display=p.id?'':'none';
+    viewer.style.display='flex';
+  };
+  grid.addEventListener('click',e=>{ const t=e.target.closest('.pho-tile'); if(t) show(+t.dataset.i); });
+  b.querySelector('#pho-close').onclick=()=>{ viewer.style.display='none'; };
+  /* Escape closes the viewer (ui-verify: every overlay must close on Escape).
+     Document-level: a programmatic .click() never focuses the tile, and
+     clicking the viewer image leaves focus on <body>, so a win-body listener
+     would miss the key. The listener removes itself once the viewer is gone. */
+  const phoEsc=e=>{ if(!viewer.isConnected){ document.removeEventListener('keydown', phoEsc); return; } if(e.key==='Escape' && viewer.style.display!=='none') viewer.style.display='none'; };
+  document.addEventListener('keydown', phoEsc);
+  b.querySelector('#pho-prev').onclick=()=>show(idx-1);
+  b.querySelector('#pho-next').onclick=()=>show(idx+1);
+  b.querySelector('#pho-del').onclick=()=>{
+    const p=list[idx]; if(!p||!p.id) return;
+    saveCaptures(loadCaptures().filter(c=>c.id!==p.id));
+    viewer.style.display='none'; render(); toast('Photo deleted.');
+  };
+  b.querySelectorAll('.pho-tabs .btn').forEach(x=>x.onclick=()=>{ album=x.dataset.album; viewer.style.display='none'; render(); });
+  render();
+}
+/* ---------- Clock (PHONE ONLY, user, 2026-12-08): world clock, stopwatch,
+   timer, alarms. Real time, works offline. Alarms ring only while Ciago OS
+   is open in this tab — a web page cannot set system alarms, and the UI
+   says so honestly. Clock is NOT in AG_APPS: like Chat/Widgets it is
+   appended to the phone grid/drawer only. */
+const CLOCK_ALARMS_KEY='ciago_alarms';
+function loadAlarms(){ try{ const a=JSON.parse(localStorage.getItem(CLOCK_ALARMS_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function saveAlarms(a){ try{ localStorage.setItem(CLOCK_ALARMS_KEY, JSON.stringify(a)); }catch(e){ toast('Could not save alarms — storage may be full.'); } }
+/* No WebAudio here on purpose: the synth removal (Repair 29) pins zero
+   audio-context references in js/app.js. The alert is a vibration (phones)
+   plus the toast the caller shows. */
+function clockAlert(){
+  try{ if(navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]); }catch(e){ console.warn('Vibration failed', e); }
+}
+function openClock(){
+  /* Phone-only (user, 2026-12-08): Clock lives in the phone grid/drawer
+     only — it is not in AG_APPS and the desktop drawer filters it out, and
+     opening it anywhere else is refused here too. */
+  if(!phoneIsSmall()){ toast('Clock is available on phones.'); return; }
+  const win=openWindow('clock','Clock','');
+  const b=win.querySelector('.win-body'); b.classList.add('clk-body');
+  b.innerHTML='<div class="clk-tabs"><button class="btn small on" data-tab="world">World Clock</button>'
+    +'<button class="btn small" data-tab="stop">Stopwatch</button>'
+    +'<button class="btn small" data-tab="timer">Timer</button>'
+    +'<button class="btn small" data-tab="alarms">Alarms</button></div>'
+    +'<div class="clk-pane" id="clk-world"></div>'
+    +'<div class="clk-pane" id="clk-stop" style="display:none"><div class="clk-big" id="clk-sw">00:00.00</div>'
+    +'<div class="clk-row"><button class="btn" id="clk-sw-go">Start</button><button class="btn" id="clk-sw-lap">Lap</button><button class="btn" id="clk-sw-reset">Reset</button></div>'
+    +'<ol class="clk-laps" id="clk-laps"></ol></div>'
+    +'<div class="clk-pane" id="clk-timer" style="display:none"><div class="clk-big" id="clk-tm">05:00</div>'
+    +'<div class="clk-row"><label>Minutes <input id="clk-tm-min" type="number" min="0" max="599" value="5"></label>'
+    +'<label>Seconds <input id="clk-tm-sec" type="number" min="0" max="59" value="0"></label></div>'
+    +'<div class="clk-row"><button class="btn" id="clk-tm-go">Start</button><button class="btn" id="clk-tm-reset">Reset</button></div>'
+    +'<p class="muted">Alerts (toast + vibration where supported) when the countdown ends, while Ciago OS is open.</p></div>'
+    +'<div class="clk-pane" id="clk-alarms" style="display:none"><div class="clk-row"><input id="clk-al-time" type="time" value="07:00" aria-label="Alarm time"><input id="clk-al-label" type="text" placeholder="Label (optional)" maxlength="40" aria-label="Alarm label (optional)"><button class="btn" id="clk-al-add">Add</button></div>'
+    +'<div id="clk-al-list"></div>'
+    +'<p class="muted">Alarms alert (toast + vibration where supported) only while Ciago OS is open in this tab — a web page cannot set system alarms.</p></div>';
+  const zones=[['Local',undefined],['Kolkata','Asia/Kolkata'],['UTC','UTC'],['London','Europe/London'],['New York','America/New_York'],['Tokyo','Asia/Tokyo'],['Sydney','Australia/Sydney']];
+  const worldEl=b.querySelector('#clk-world');
+  const renderWorld=()=>{
+    const now=new Date();
+    worldEl.innerHTML=zones.map(([label,tz])=>{
+      const t=new Intl.DateTimeFormat('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZone:tz}).format(now);
+      const d=new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:tz}).format(now);
+      return '<div class="clk-zone"><span>'+esc(label)+'<br><small class="muted">'+esc(d)+'</small></span><b>'+esc(t)+'</b></div>';
+    }).join('');
+  };
+  b.querySelectorAll('.clk-tabs .btn').forEach(x=>x.onclick=()=>{
+    b.querySelectorAll('.clk-tabs .btn').forEach(y=>y.classList.toggle('on', y===x));
+    b.querySelectorAll('.clk-pane').forEach(p=>{ p.style.display=(p.id==='clk-'+x.dataset.tab)?'':'none'; });
+  });
+  /* Stopwatch */
+  let swBase=0, swAcc=0, swRun=false, swInt=null;
+  const swEl=b.querySelector('#clk-sw'), swGo=b.querySelector('#clk-sw-go');
+  const swFmt=ms=>{ const cs=Math.floor(ms/10)%100, s=Math.floor(ms/1000)%60, m=Math.floor(ms/60000); return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(cs).padStart(2,'0'); };
+  const swShow=()=>{ swEl.textContent=swFmt(swAcc+(swRun?performance.now()-swBase:0)); };
+  swGo.onclick=()=>{
+    if(swRun){ swAcc+=performance.now()-swBase; swRun=false; clearInterval(swInt); swInt=null; swGo.textContent='Start'; }
+    else{ swBase=performance.now(); swRun=true; swGo.textContent='Pause'; if(!swInt) swInt=setInterval(swShow, 50); }
+    swShow();
+  };
+  b.querySelector('#clk-sw-lap').onclick=()=>{
+    if(!swRun && swAcc===0) return;
+    const laps=b.querySelector('#clk-laps');
+    const li=document.createElement('li'); li.textContent=swEl.textContent;
+    laps.prepend(li);
+    while(laps.children.length>10) laps.removeChild(laps.lastChild);
+  };
+  b.querySelector('#clk-sw-reset').onclick=()=>{ swAcc=0; swRun=false; if(swInt){ clearInterval(swInt); swInt=null; } swGo.textContent='Start'; b.querySelector('#clk-laps').innerHTML=''; swShow(); };
+  /* Timer */
+  let tmLeft=0, tmTotal=300, tmRun=false;
+  const tmEl=b.querySelector('#clk-tm'), tmGo=b.querySelector('#clk-tm-go');
+  const tmFmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  const tmShow=()=>{ tmEl.textContent=tmFmt(tmLeft); };
+  tmGo.onclick=()=>{
+    if(tmRun){ tmRun=false; tmGo.textContent='Resume'; return; }
+    if(tmLeft<=0){ const m=Math.max(0,Math.min(599,parseInt(b.querySelector('#clk-tm-min').value,10)||0)); const s=Math.max(0,Math.min(59,parseInt(b.querySelector('#clk-tm-sec').value,10)||0)); tmTotal=m*60+s; if(tmTotal<=0){ toast('Set a time first.'); return; } tmLeft=tmTotal; }
+    tmRun=true; tmGo.textContent='Pause'; tmShow();
+  };
+  b.querySelector('#clk-tm-reset').onclick=()=>{ tmRun=false; tmLeft=0; tmGo.textContent='Start'; tmShow(); };
+  /* Alarms */
+  const alList=b.querySelector('#clk-al-list');
+  const renderAlarms=()=>{
+    const a=loadAlarms();
+    alList.innerHTML=a.length?a.map(x=>'<div class="clk-zone"><span><b>'+esc(x.time)+'</b> '+esc(x.label||'Alarm')+'</span><span><button class="btn small" data-al-tog="'+x.id+'">'+(x.on?'On':'Off')+'</button> <button class="btn small" data-al-del="'+x.id+'">Delete</button></span></div>').join('')
+      :'<p class="muted">No alarms yet.</p>';
+    alList.querySelectorAll('[data-al-tog]').forEach(y=>y.onclick=()=>{ const l=loadAlarms(); const it=l.find(z=>z.id===y.dataset.alTog); if(it){ it.on=!it.on; saveAlarms(l); renderAlarms(); } });
+    alList.querySelectorAll('[data-al-del]').forEach(y=>y.onclick=()=>{ saveAlarms(loadAlarms().filter(z=>z.id!==y.dataset.alDel)); renderAlarms(); });
+  };
+  b.querySelector('#clk-al-add').onclick=()=>{
+    const t=b.querySelector('#clk-al-time').value||'07:00';
+    const label=b.querySelector('#clk-al-label').value.trim();
+    const a=loadAlarms(); a.push({id:'al-'+Date.now(), time:t, label, on:true}); saveAlarms(a);
+    b.querySelector('#clk-al-label').value=''; renderAlarms();
+  };
+  renderAlarms();
+  /* One 1s tick drives the world clock, the timer countdown and the
+     alarms; it also stops everything (including the stopwatch interval)
+     when the window closes. */
+  let alFired='';
+  const tick=setInterval(()=>{
+    if(!b.isConnected){ clearInterval(tick); if(swInt){ clearInterval(swInt); swInt=null; } return; }
+    renderWorld();
+    if(tmRun && tmLeft>0){ tmLeft--; tmShow(); if(tmLeft===0){ tmRun=false; tmGo.textContent='Start'; clockAlert(); toast('Timer finished.'); } }
+    const now=new Date();
+    const hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+    const key=now.toDateString()+' '+hm;
+    if(key!==alFired){
+      const hit=loadAlarms().find(a=>a.on && a.time===hm);
+      if(hit){ alFired=key; clockAlert(); toast('Alarm: '+(hit.label||hit.time)); }
+    }
+  }, 1000);
+  renderWorld();
 }
 
 /* ---------- Open Source / Company / Resume / Contact / Settings ---------- */
