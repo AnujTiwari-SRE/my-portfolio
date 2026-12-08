@@ -581,7 +581,10 @@ body[data-vp="phone"] .tm-main,body[data-vp="cover"] .tm-main{min-height:0}
 /* PDF viewer / Resume: section list 220px + page squeezed to 168px (and the
    body overflows at cover). List on top (capped, scrolling), page below. */
 body[data-vp="phone"] .pdf-main,body[data-vp="cover"] .pdf-main{flex-direction:column}
-body[data-vp="phone"] .pdf-side,body[data-vp="cover"] .pdf-side{width:100%;flex:none;max-height:30dvh;overflow-y:auto;border-right:0;border-bottom:1px solid var(--border)}
+body[data-vp="phone"] .pdf-side,body[data-vp="cover"] .pdf-side{display:none;width:100%;flex:none;max-height:none;overflow-y:auto;border-right:0;border-bottom:0}
+body[data-vp="phone"] .pdf-main,body[data-vp="cover"] .pdf-main{position:relative}
+body[data-vp="phone"] .pdf-sections-btn,body[data-vp="cover"] .pdf-sections-btn{display:inline-block}
+body[data-vp="phone"] .pdf-show-sections .pdf-side,body[data-vp="cover"] .pdf-show-sections .pdf-side{display:block;position:absolute;top:0;left:0;right:0;max-height:65%;z-index:5;background:#232633;border-bottom:1px solid var(--border);overflow-y:auto}
 body[data-vp="phone"] .pdf-frame,body[data-vp="cover"] .pdf-frame{flex:1;min-height:0;min-width:0}
 /* Music: now-playing row (180px art + 116px text column) squeezed the play
    button to 19px wide (a tall oval). Stack it: art on top, text+controls
@@ -666,7 +669,8 @@ body[data-vp="phone"] .ios-search .fe-search,body[data-vp="cover"] .ios-search .
 body[data-vp="phone"] .ios-crumb,body[data-vp="cover"] .ios-crumb{margin-top:8px}
 body[data-vp="phone"] .ios-crumb .fe-addr,body[data-vp="cover"] .ios-crumb .fe-addr{border:0;background:none;padding:0;height:auto}
 body[data-vp="phone"] .ios-scroll,body[data-vp="cover"] .ios-scroll{flex:1;min-height:0;overflow-y:auto;padding:6px 16px 12px;display:flex;flex-direction:column}
-body[data-vp="phone"] .ios-files .sidebar,body[data-vp="cover"] .ios-files .sidebar{width:100%;max-height:none;overflow:visible;border:0;padding:0}
+body[data-vp="phone"] .ios-files .sidebar,body[data-vp="cover"] .ios-files .sidebar{width:100%;max-height:none;overflow:visible;border:0;padding:0;flex:none;min-height:auto}
+body[data-vp="phone"] .ios-files .ios-recents,body[data-vp="cover"] .ios-files .ios-recents,body[data-vp="phone"] .ios-files .fe-listhead,body[data-vp="cover"] .ios-files .fe-listhead,body[data-vp="phone"] .ios-files .fe-status,body[data-vp="cover"] .ios-files .fe-status{flex:none}
 body[data-vp="phone"] .ios-locations button,body[data-vp="cover"] .ios-locations button,body[data-vp="phone"] .ios-recents button,body[data-vp="cover"] .ios-recents button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.06);background:none;color:var(--text);cursor:pointer;font:inherit;text-align:left}
 body[data-vp="phone"] .ios-locations button.on,body[data-vp="cover"] .ios-locations button.on{background:rgba(34,211,238,.14)}
 body[data-vp="phone"] .ios-locations .sb-ico svg,body[data-vp="cover"] .ios-locations .sb-ico svg{width:28px;height:28px}
@@ -1533,8 +1537,12 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .pdf-main{flex:1;min-height:0;display:flex}
 .pdf-side{width:220px;flex-shrink:0;overflow:auto;padding:12px;border-right:1px solid var(--border)}
 .pdf-side .btn{display:block;width:100%;text-align:left;margin-top:6px}
-.pdf-frame{flex:1;min-width:0;overflow:auto}
+.pdf-frame{flex:1;min-width:0;overflow:auto;position:relative}
 .pdf-frame canvas{display:block;margin:0 auto;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+.pdf-pages{padding:12px 0 16px}
+.pdf-page{margin-bottom:16px}
+.pdf-page:last-child{margin-bottom:0}
+.pdf-sections-btn{display:none}
 .pdf-status{color:var(--muted);text-align:center;padding:24px 12px}
 /* ---------- Step 5 polish — Browser progress/tabs/tiles, DB Studio sidebar, CoveStack pills, PDF pager (transform-only keyframes; no blur) ---------- */
 .br-progress{height:3px;overflow:hidden;flex-shrink:0;background:rgba(255,255,255,.08)}

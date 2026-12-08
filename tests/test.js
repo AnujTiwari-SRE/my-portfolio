@@ -3472,7 +3472,9 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(css.includes('body[data-vp="phone"] .tm-nav,body[data-vp="cover"] .tm-nav{width:100%;flex:none;flex-direction:row'), 'Monitor nav becomes a horizontal row on top on phone/cover');
       // PDF viewer / Resume: section list 220px + page squeezed to 168px; now list on top (capped), page full-width.
       assert.ok(css.includes('body[data-vp="phone"] .pdf-main,body[data-vp="cover"] .pdf-main{flex-direction:column}'), 'PDF viewer stacks the section list above the page on phone/cover');
-      assert.ok(css.includes('body[data-vp="phone"] .pdf-side,body[data-vp="cover"] .pdf-side{width:100%;flex:none;max-height:30dvh;overflow-y:auto'), 'PDF section list is full-width, capped at 30dvh and scrolls internally');
+      assert.ok(css.includes('body[data-vp="phone"] .pdf-side,body[data-vp="cover"] .pdf-side{display:none;width:100%;flex:none;max-height:none;overflow-y:auto'), 'PDF section list is hidden by default on phone/cover — no more half-half split (ph8)');
+      assert.ok(css.includes('body[data-vp="phone"] .pdf-show-sections .pdf-side,body[data-vp="cover"] .pdf-show-sections .pdf-side{display:block;position:absolute'), 'the Sections toggle opens the list as an overlay over the PDF (ph8)');
+      assert.ok(css.includes('body[data-vp="phone"] .pdf-sections-btn,body[data-vp="cover"] .pdf-sections-btn{display:inline-block}'), 'the Sections toggle button shows on phone/cover (ph8)');
       // PDF bar (cover): Download was cut off (368px of controls in 318px); one scrollable row.
       assert.ok(css.includes('body[data-vp="phone"] .pdf-bar,body[data-vp="cover"] .pdf-bar{flex-wrap:nowrap;overflow-x:auto'), 'PDF toolbar is one scrollable row on phone/cover');
       // Music: now-playing row squeezed the play button to 19px wide (a tall oval); now a column, play stays a 56px circle.
@@ -4533,7 +4535,7 @@ describe('Repair 40 — Step 5 follow-ups: PDF jumps, Browser framing race, mobi
     assert.ok(!js.includes('function pdfViewerURL('), 'pdfViewerURL is gone');
     assert.ok(js.includes('const pdfRender=async()=>{'), 'the canvas renderer exists');
     assert.ok(js.includes('const pdfGoPage=(p)=>{ pdfPage=pdfPageClamp(p);'), 'jumps go through the clamped page setter');
-    assert.ok(js.includes('pdfPage=+x.dataset.page; pdfPageLbl(); pdfMarkPage(); pdfRender();'), 'a jump sets the page and re-renders the canvas');
+    assert.ok(js.includes('pdfPage=+x.dataset.page; pdfPageLbl(); pdfMarkPage(); pdfScrollToPage(pdfPage); pdfCloseSections();'), 'a jump sets the page and scrolls to it — both pages are already rendered, no re-render (ph8)');
     assert.ok(js.includes("jumpBtns.forEach(y=>y.classList.remove('on')); x.classList.add('on')"), 'the clicked jump button is highlighted');
     assert.ok(js.includes("pdfScaleFor(pdfZoom, page, frame.clientWidth)"), 'zoom apply re-scales the canvas from the frame width');
   });
@@ -4585,7 +4587,7 @@ describe('Step 5 polish — PDF pager, Browser polish, DB Studio polish, CoveSta
     assert.ok(js.includes('id="pdf-page-lbl"'), 'a Page X / 2 indicator exists');
     assert.ok(js.includes("const pdfGoPage=(p)=>{ pdfPage=pdfPageClamp(p);"), 'Prev/Next go through the clamped page setter');
     assert.ok(js.includes("pdfGoPage(pdfPage-1)") && js.includes("pdfGoPage(pdfPage+1)"), 'Prev decrements and Next increments');
-    assert.ok(js.includes("const pdfGoPage=(p)=>{ pdfPage=pdfPageClamp(p); pdfPageLbl(); pdfMarkPage(); pdfRender(); }"), 'a page move re-renders the canvas at the new page');
+    assert.ok(js.includes("const pdfGoPage=(p)=>{ pdfPage=pdfPageClamp(p); pdfPageLbl(); pdfMarkPage(); pdfScrollToPage(pdfPage); }"), 'a page move scrolls to the page — continuous scroll, no re-render (ph8)');
     assert.ok(js.includes("pdfPage=1; /* a fresh open always starts on page 1 */"), 'a fresh open starts on page 1');
     assert.ok(js.includes('Jumps land on the section'), 'the sidebar is honest that a jump lands on the page, not the section');
     assert.ok(css.includes('.pdf-side .btn.on{'), 'the active jump button has a visible highlight style');
@@ -6427,5 +6429,34 @@ describe('4 phone fixes (user, 2026-12-08): iOS Files, Project Hub dropdown, PDF
   test('item 4 — Widgets opener exemption covers every opener, not just the taskbar', () => {
     assert.ok(js.includes("!e.target.closest('[data-open=\"widgets\"]')"), 'any [data-open="widgets"] opener is exempt');
     assert.ok(js.includes("document.querySelector('#taskbar-apps [data-open=\"widgets\"]')"), 'the taskbar button itself is still there and gets its aria-expanded synced');
+  });
+});
+
+describe('phone overlap + PDF scroll (user, 2026-12-08): Files rows no longer overlap; PDF is one sharp scrollable view', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  test('item 1 — the iOS Files Locations nav cannot shrink to height 0 (the Recents/grid overlap)', () => {
+    // ph8: the nav inherited flex:0 1 auto; min-height:0 from the old phone
+    // .file-layout .sidebar rule, so inside the fixed-height .ios-scroll
+    // column flex it shrank to 0 and Recents / the file grid painted over
+    // its buttons. Nothing in the scroll column may shrink except .fe-content.
+    assert.ok(css.includes('body[data-vp="phone"] .ios-files .sidebar,body[data-vp="cover"] .ios-files .sidebar{width:100%;max-height:none;overflow:visible;border:0;padding:0;flex:none;min-height:auto}'), 'the Locations nav is flex:none with min-height:auto — it keeps its full height');
+    assert.ok(css.includes('body[data-vp="phone"] .ios-files .ios-recents,body[data-vp="cover"] .ios-files .ios-recents,'), 'Recents is flex:none too');
+    assert.ok(css.includes('body[data-vp="phone"] .ios-files .fe-listhead,body[data-vp="cover"] .ios-files .fe-listhead,'), 'the list head is flex:none too');
+    assert.ok(css.includes('body[data-vp="phone"] .ios-files .fe-content,body[data-vp="cover"] .ios-files .fe-content{overflow:visible;flex:1 0 auto;padding-bottom:120px}'), 'only .fe-content grows/shrinks in the column');
+  });
+  test('item 2 — PDF is one continuous scrollable view, both pages, sharp at DPR (floor 2)', () => {
+    assert.ok(js.includes('<div class="pdf-pages">'), 'both pages live in one scrollable .pdf-pages container');
+    assert.ok(js.includes('<canvas id="pdf-canvas"') && js.includes('<canvas id="pdf-canvas-2"'), 'one canvas per page (page 1 keeps #pdf-canvas)');
+    assert.ok(js.includes('for(let i=0;i<PDF_PAGES;i++){'), 'the renderer paints every page, not just the current one');
+    assert.ok(js.includes('const dpr=Math.max(window.devicePixelRatio||1, 2);'), 'rendering is at devicePixelRatio with a floor of 2 — crisp text, not blurry');
+    assert.ok(js.includes("const pdfScrollToPage=(p, smooth)=>{"), 'Prev/Next scroll to the page instead of re-rendering');
+    assert.ok(js.includes("frame.addEventListener('scroll'"), 'a scroll listener follows the page in view');
+    assert.ok(js.includes("if(cur!==pdfPage){ pdfPage=cur; pdfPageLbl(); pdfMarkPage(); }"), 'the Page X / 2 indicator follows the scrolled page');
+    assert.ok(js.includes('data-pdf="sections"') && js.includes('pdf-show-sections') && js.includes('pdfCloseSections'), 'the section list is a toggle that closes on section tap');
+    assert.ok(css.includes('.pdf-frame{flex:1;min-width:0;overflow:auto;position:relative}'), 'the frame is positioned so page offsets are in scroll coordinates');
+    assert.ok(css.includes('.pdf-page{margin-bottom:16px}'), 'pages are stacked with a gap between them');
+    assert.ok(css.includes('.pdf-sections-btn{display:none}'), 'the Sections toggle is hidden on desktop, where the side nav is always visible');
+    assert.ok(js.includes("pdfScrollToPage(pdfPage, false);"), 'after a zoom re-render the view returns to the current page');
   });
 });

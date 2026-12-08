@@ -4474,22 +4474,29 @@ function openPDFViewer(){
     +'<button class="btn small" data-pdf="prev" title="Previous page">\u2039</button>'
     +'<span id="pdf-page-lbl">Page 1 / 2</span>'
     +'<button class="btn small" data-pdf="next" title="Next page">\u203a</button>'
+    +'<button class="btn small pdf-sections-btn" data-pdf="sections" title="Resume sections">Sections</button>'
     +'<a class="btn small" href="public/Anuj_Resume.pdf" download="Anuj_Resume.pdf">Download</a>'
     +'</div>'
     +'<div class="pdf-main"><nav class="pdf-side" aria-label="Resume sections">'
     +'<h3>'+esc(D.profile.name||'Anuj Kumar Tiwari')+'</h3><p class="muted">'+esc(D.profile.summary||'')+'</p>'
     +PDF_SECTIONS.map(s=>'<button class="btn small ghost" data-page="'+s[1]+'">'+esc(s[0])+' — p'+s[1]+'</button>').join('')
     +'<p class="muted">Jumps land on the section\u2019s page — the viewer cannot scroll to a section within a page.</p></nav>'
-    +'<div class="pdf-frame"><canvas id="pdf-canvas" aria-label="Anuj_Resume.pdf page"></canvas><p class="pdf-status" id="pdf-status">Loading Anuj_Resume.pdf\u2026</p></div></div>';
-  const canvas=b.querySelector('#pdf-canvas');
+    +'<div class="pdf-frame"><div class="pdf-pages">'
+    +'<div class="pdf-page" data-page="1"><canvas id="pdf-canvas" aria-label="Anuj_Resume.pdf page 1"></canvas></div>'
+    +'<div class="pdf-page" data-page="2"><canvas id="pdf-canvas-2" aria-label="Anuj_Resume.pdf page 2"></canvas></div>'
+    +'</div><p class="pdf-status" id="pdf-status">Loading Anuj_Resume.pdf\u2026</p></div></div>';
+  const canvases=[b.querySelector('#pdf-canvas'), b.querySelector('#pdf-canvas-2')];
   const status=b.querySelector('#pdf-status');
   const frame=b.querySelector('.pdf-frame');
   const lbl=b.querySelector('#pdf-zoom-lbl');
   const pageLbl=b.querySelector('#pdf-page-lbl');
   pdfPage=1; /* a fresh open always starts on page 1 */
-  /* Render the current page into the canvas. A newer render cancels an
-     older one in flight (token), so rapid zoom/page taps never paint a
-     stale page. A failed load does not poison later opens. */
+  /* Render BOTH pages into their canvases — one continuous scrollable view
+     (user, 2026-12-08: one in-2-page scroll, sharp, not half-half). A newer
+     render cancels an older one in flight (token), so rapid zoom taps never
+     paint a stale page. A failed load does not poison later opens. Each page
+     renders at devicePixelRatio with a floor of 2, so the text stays crisp
+     on retina phones and when the page is shown through a scaled frame. */
   const pdfRender=async()=>{
     if(typeof pdfjsLib==='undefined'){ status.style.display=''; status.textContent='PDF.js did not load \u2014 the viewer cannot render this PDF. Try Download.'; return; }
     pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdfjs/pdf.worker.min.js';
@@ -4499,16 +4506,20 @@ function openPDFViewer(){
       if(!pdfDocPromise) pdfDocPromise=pdfjsLib.getDocument('public/Anuj_Resume.pdf').promise;
       const doc=await pdfDocPromise;
       if(token!==pdfRenderToken) return;
-      const page=await doc.getPage(pdfPageClamp(pdfPage));
-      if(token!==pdfRenderToken) return;
-      const scale=pdfScaleFor(pdfZoom, page, frame.clientWidth);
-      const dpr=window.devicePixelRatio||1;
-      const vp=page.getViewport({scale:scale*dpr});
-      canvas.width=Math.floor(vp.width); canvas.height=Math.floor(vp.height);
-      canvas.style.width=Math.floor(vp.width/dpr)+'px'; canvas.style.height=Math.floor(vp.height/dpr)+'px';
-      await page.render({canvasContext:canvas.getContext('2d'), viewport:vp}).promise;
-      if(token!==pdfRenderToken) return;
+      for(let i=0;i<PDF_PAGES;i++){
+        const page=await doc.getPage(i+1);
+        if(token!==pdfRenderToken) return;
+        const scale=pdfScaleFor(pdfZoom, page, frame.clientWidth);
+        const dpr=Math.max(window.devicePixelRatio||1, 2);
+        const vp=page.getViewport({scale:scale*dpr});
+        const canvas=canvases[i];
+        canvas.width=Math.floor(vp.width); canvas.height=Math.floor(vp.height);
+        canvas.style.width=Math.floor(vp.width/dpr)+'px'; canvas.style.height=Math.floor(vp.height/dpr)+'px';
+        await page.render({canvasContext:canvas.getContext('2d'), viewport:vp}).promise;
+        if(token!==pdfRenderToken) return;
+      }
       status.style.display='none';
+      pdfScrollToPage(pdfPage, false);
     }catch(e){
       if(token!==pdfRenderToken) return;
       pdfDocPromise=null;
@@ -4520,19 +4531,37 @@ function openPDFViewer(){
   /* Highlight the first section on the current page (Prev/Next move by page,
      not by section, so the highlight follows the page). */
   const pdfMarkPage=()=>{ let first=true; jumpBtns.forEach(y=>{ const on=+y.dataset.page===pdfPage && first; y.classList.toggle('on', on); if(on) first=false; }); };
-  const pdfGoPage=(p)=>{ pdfPage=pdfPageClamp(p); pdfPageLbl(); pdfMarkPage(); pdfRender(); };
+  /* Scroll the frame so page p is at the top — no re-render needed, both
+     pages are already painted. .pdf-frame is position:relative, so each
+     .pdf-page offsetTop is in frame scroll coordinates. */
+  const pdfScrollToPage=(p, smooth)=>{ const w=b.querySelector('.pdf-page[data-page="'+pdfPageClamp(p)+'"]'); if(!w) return; frame.scrollTo({top:w.offsetTop, behavior:smooth===false?'auto':'smooth'}); };
+  const pdfGoPage=(p)=>{ pdfPage=pdfPageClamp(p); pdfPageLbl(); pdfMarkPage(); pdfScrollToPage(pdfPage); };
+  /* The page indicator follows the page currently in view while scrolling. */
+  let pdfScrollTick=false;
+  frame.addEventListener('scroll', ()=>{
+    if(pdfScrollTick) return; pdfScrollTick=true;
+    requestAnimationFrame(()=>{
+      pdfScrollTick=false;
+      const mid=frame.scrollTop+frame.clientHeight/2;
+      let cur=1;
+      b.querySelectorAll('.pdf-page').forEach(w=>{ if(w.offsetTop<=mid) cur=+w.dataset.page; });
+      if(cur!==pdfPage){ pdfPage=cur; pdfPageLbl(); pdfMarkPage(); }
+    });
+  }, {passive:true});
+  const pdfCloseSections=()=>{ b.classList.remove('pdf-show-sections'); };
   const apply=()=>{ lbl.textContent=(pdfZoom==='fit'?'Fit':pdfZoom+'%'); pdfRender(); };
   b.querySelector('[data-pdf="out"]').onclick=()=>{ if(pdfZoom==='fit') pdfZoom=100; pdfZoom=Math.max(50, pdfZoom-25); apply(); };
   b.querySelector('[data-pdf="in"]').onclick=()=>{ if(pdfZoom==='fit') pdfZoom=100; pdfZoom=Math.min(200, pdfZoom+25); apply(); };
   b.querySelector('[data-pdf="fit"]').onclick=()=>{ pdfZoom='fit'; apply(); };
   b.querySelector('[data-pdf="prev"]').onclick=()=>pdfGoPage(pdfPage-1);
   b.querySelector('[data-pdf="next"]').onclick=()=>pdfGoPage(pdfPage+1);
-  jumpBtns.forEach(x=>x.onclick=()=>{ jumpBtns.forEach(y=>y.classList.remove('on')); x.classList.add('on'); pdfPage=+x.dataset.page; pdfPageLbl(); pdfMarkPage(); pdfRender(); });
+  b.querySelector('[data-pdf="sections"]').onclick=()=>{ b.classList.toggle('pdf-show-sections'); };
+  jumpBtns.forEach(x=>x.onclick=()=>{ jumpBtns.forEach(y=>y.classList.remove('on')); x.classList.add('on'); pdfPage=+x.dataset.page; pdfPageLbl(); pdfMarkPage(); pdfScrollToPage(pdfPage); pdfCloseSections(); });
   /* Re-fit when the window is resized while zoom is Fit (the frame width
      changed, so the Fit scale is stale). Self-cleans when the viewer closes. */
   if(typeof ResizeObserver!=='undefined'){
     let lastW=frame.clientWidth;
-    const ro=new ResizeObserver(()=>{ if(!canvas.isConnected){ ro.disconnect(); return; } const w=frame.clientWidth; if(w!==lastW){ lastW=w; if(pdfZoom==='fit') pdfRender(); } });
+    const ro=new ResizeObserver(()=>{ if(!canvases[0].isConnected){ ro.disconnect(); return; } const w=frame.clientWidth; if(w!==lastW){ lastW=w; if(pdfZoom==='fit') pdfRender(); } });
     ro.observe(frame);
   }
   pdfMarkPage();
