@@ -6459,4 +6459,42 @@ describe('phone overlap + PDF scroll (user, 2026-12-08): Files rows no longer ov
     assert.ok(css.includes('.pdf-sections-btn{display:none}'), 'the Sections toggle is hidden on desktop, where the side nav is always visible');
     assert.ok(js.includes("pdfScrollToPage(pdfPage, false);"), 'after a zoom re-render the view returns to the current page');
   });
+  test('ph9 — the render survives a resize storm: stale worker renders are cancelled, RO is debounced, a hung load errors with tap-to-retry', () => {
+    // ph9 (user, 2026-12-08): the PDF showed two blank canvases stuck on
+    // "Loading..." in the user's Mobile Simulator. Reproduced by
+    // ph-9-roflood.js: with ResizeObserver firing every 100ms, the old
+    // token guard abandoned the stale render's logic but left its
+    // page.render() tasks queued in the worker, so the latest render
+    // starved and the canvases stayed blank until the storm stopped.
+    assert.ok(js.includes('pdfRenderTasks'), 'the in-flight page.render() tasks are tracked');
+    assert.ok(js.includes("pdfRenderTasks.forEach(t=>{ try{ t.cancel(); }catch(e){} });"), 'a newer render cancels the older render\'s worker tasks at once');
+    assert.ok(js.includes('const task=page.render({canvasContext:canvas.getContext'), 'each page render is kept as a cancellable task');
+    assert.ok(js.includes("pdfRenderTasks.push(task);"), 'the task is tracked before it is awaited');
+    assert.ok(js.includes("if(e&&e.name==='RenderingCancelledException') return;"), 'a cancelled render is swallowed silently, not shown as an error');
+    assert.ok(js.includes('roTimer') && js.includes('setTimeout(()=>{ if(canvases[0].isConnected) pdfRender(); }, 150)'), 'the ResizeObserver re-render is debounced 150ms after the width settles');
+    assert.ok(js.includes("Promise.race([pdfDocPromise, new Promise((_, rej)=>setTimeout(()=>rej(new Error('PDF load timed out')), 12000))]"), 'a hung document load times out after 12s instead of "Loading..." forever');
+    assert.ok(js.includes('const pdfWatchdog=setTimeout(()=>{'), 'a 20s watchdog covers a hung worker render');
+    assert.ok(js.includes('tap to retry'), 'the error state offers a tap-to-retry instead of an endless Loading message');
+    assert.ok(js.includes("status.onclick=()=>{ status.onclick=null; pdfRender(); };"), 'tapping the error status retries the render');
+    assert.ok(js.includes('pdfDocPromise=null;') && js.includes("status.textContent='The PDF is taking too long to render"), 'the watchdog drops the cached document so the retry starts a fresh load');
+  });
+  test('ph9 — skills.json has its icon, and a failed icon PNG falls back to the file SVG instead of a blank tile', () => {
+    // ph9 (user, 2026-12-08): the skills.json tile was blank on the user's
+    // phone. The mapping was already correct (audit: .json -> json.png,
+    // loads and renders 64x64 locally) — the PNG never arrived in that
+    // session. A failed PNG now falls back to the generic file SVG.
+    const src = read('js/app.js');
+    const start = src.indexOf('function fileIconImg');
+    const brace = src.indexOf('{', start);
+    let i = brace, depth = 0, j = i;
+    for (; j < src.length; j++) { if (src[j] === '{') depth++; if (src[j] === '}') { depth--; if (depth === 0) { j++; break; } } }
+    const fnSrc = src.slice(start, j);
+    const FILE_ICON_IMG = { folder: 'icons/win/folder.png', pdf: 'icons/win/pdf.png', md: 'icons/win/markdown.png', json: 'icons/win/json.png', txt: 'icons/win/notepad.png', trash: 'icons/win/trash.png', drive: 'icons/win/drive.png', desktop: 'icons/win/desktop.png', folderProjects: 'icons/win/folder-projects.png' };
+    const fileIconImg = eval('(' + fnSrc + ')');
+    assert.strictEqual(fileIconImg('skills.json', false), 'icons/win/json.png', 'skills.json maps to the JSON icon');
+    assert.strictEqual(fileIconImg('ciago-os.json', false), 'icons/win/json.png', 'any .json file maps to the JSON icon');
+    assert.ok(js.includes('onerror="fileIconFallback(this)"'), 'the file icon img carries an onerror fallback');
+    assert.ok(js.includes('function fileIconFallback(el){'), 'the fallback swaps the failed img for the generic file SVG');
+    assert.ok(js.includes("s.innerHTML=icon('file')"), 'the fallback uses the same generic file SVG the grid already uses');
+  });
 });

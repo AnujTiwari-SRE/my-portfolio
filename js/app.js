@@ -681,7 +681,12 @@ function renderTrash(win){
 function deskRm(p){ if(DESK.dirs[p]){ DESK.dirs[p].slice().forEach(c=>deskRm(p+'/'+c)); delete DESK.dirs[p]; } delete DESK.files[p]; const par=deskParent(p); if(DESK.dirs[par]){ const i=DESK.dirs[par].indexOf(deskName(p)); if(i>=0) DESK.dirs[par].splice(i,1); } saveDesk(); renderDesktopIcons(); return true; }
 const FILE_ICON_IMG={folder:'icons/win/folder.png',pdf:'icons/win/pdf.png',md:'icons/win/markdown.png',json:'icons/win/json.png',txt:'icons/win/notepad.png',trash:'icons/win/trash.png',drive:'icons/win/drive.png',desktop:'icons/win/desktop.png',folderProjects:'icons/win/folder-projects.png'};
 function fileIconImg(name, isDir){ const n=(name||''); const l=n.toLowerCase(); /* Repair 11d: Projects and Trash resolve by NAME, before the isDir branch — the dock and Files computed isDir differently for the same item, so they showed different icons. */ if(l==='projects') return FILE_ICON_IMG.folderProjects; if(l==='trash') return FILE_ICON_IMG.trash; if(isDir){ if(n==='Desktop') return FILE_ICON_IMG.desktop; return FILE_ICON_IMG.folder; } if(l.endsWith('.pdf')) return FILE_ICON_IMG.pdf; if(l.endsWith('.md')) return FILE_ICON_IMG.md; if(l.endsWith('.json')) return FILE_ICON_IMG.json; if(l.endsWith('.txt')||l.endsWith('.log')) return FILE_ICON_IMG.txt; return null; }
-function fileGridIcon(name, isDir){ const img=fileIconImg(name, isDir); return img?'<img class="file-ico-img" src="'+img+'" alt="" draggable="false">':null; }
+function fileGridIcon(name, isDir){ const img=fileIconImg(name, isDir); return img?'<img class="file-ico-img" src="'+img+'" alt="" draggable="false" onerror="fileIconFallback(this)">':null; }
+/* A file icon PNG that fails to load (stale cache, transient network)
+   left a blank tile (skills.json on the user's phone, 2026-12-08) — the
+   mapping was correct, the image just never arrived. Swap in the generic
+   file SVG so a failed load never leaves a blank tile. */
+function fileIconFallback(el){ try{ const s=document.createElement('span'); s.innerHTML=icon('file'); const svg=s.firstChild; if(svg&&el.parentNode) el.parentNode.replaceChild(svg, el); }catch(e){} }
 function deskIconHTML(name, isDir){ const img=fileIconImg(name, isDir); if(img) return '<span class="dicon-sym"><img src="'+img+'" alt="" draggable="false"></span>'; const spec=DESK_ICONS[name]||(isDir?'folder':'doc'); return spec==='folder'?'<span class="dicon-sym">'+icon('folder')+'</span>':aeroIcon(spec); }
 const DESK_ICONS={'README.md':'doc','Projects':'folder','Resume.pdf':'doc','guestbook.log':'notes','Trash':'trash'};
 function renderDesktopIcons(){
@@ -4450,7 +4455,7 @@ let pdfZoom=100, pdfPage=1;
    Apache 2.0) into a canvas, same origin, no CDN at runtime. pdfjsLib is
    loaded from vendor/pdfjs/pdf.min.js in index.html; the worker is
    vendor/pdfjs/pdf.worker.min.js. */
-let pdfDocPromise=null, pdfRenderToken=0;
+let pdfDocPromise=null, pdfRenderToken=0, pdfRenderTasks=[];
 function pdfPageClamp(p){ p=parseInt(p,10); if(isNaN(p)) p=1; return Math.max(1, Math.min(PDF_PAGES, p)); }
 function pdfScaleFor(zoom, page, frameW){
   const w=page.getViewport({scale:1}).width||595;
@@ -4493,18 +4498,45 @@ function openPDFViewer(){
   pdfPage=1; /* a fresh open always starts on page 1 */
   /* Render BOTH pages into their canvases — one continuous scrollable view
      (user, 2026-12-08: one in-2-page scroll, sharp, not half-half). A newer
-     render cancels an older one in flight (token), so rapid zoom taps never
-     paint a stale page. A failed load does not poison later opens. Each page
-     renders at devicePixelRatio with a floor of 2, so the text stays crisp
-     on retina phones and when the page is shown through a scaled frame. */
+     render cancels an older one in flight — the token abandons the stale
+     render's logic AND its page.render() tasks are cancelled, because the
+     token alone leaves stale renders queued in the PDF.js worker and a
+     resize storm then starves the latest render (blank canvases stuck on
+     "Loading...", user 2026-12-08; reproduced by ph-9-roflood.js). A
+     failed load does not poison later opens: a hung load/render times
+     out, drops the cached document, and shows a tap-to-retry error.
+     Each page renders at devicePixelRatio with a floor of 2, so the text
+     stays crisp on retina phones and when the page is shown through a
+     scaled frame. */
   const pdfRender=async()=>{
-    if(typeof pdfjsLib==='undefined'){ status.style.display=''; status.textContent='PDF.js did not load \u2014 the viewer cannot render this PDF. Try Download.'; return; }
+    if(typeof pdfjsLib==='undefined'){ status.style.display=''; status.style.cursor='pointer'; status.textContent='PDF.js did not load \u2014 the viewer cannot render this PDF. Tap to retry, or use Download.'; status.onclick=()=>{ status.onclick=null; pdfRender(); }; return; }
     pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdfjs/pdf.worker.min.js';
     const token=++pdfRenderToken;
-    status.style.display=''; status.textContent='Loading Anuj_Resume.pdf\u2026';
+    /* Free the worker at once: cancel any page.render() still queued from
+       an older render before queueing new ones. Without this the worker
+       drains stale renders first and the newest render starves. */
+    pdfRenderTasks.forEach(t=>{ try{ t.cancel(); }catch(e){} });
+    pdfRenderTasks=[];
+    status.style.display=''; status.style.cursor=''; status.onclick=null; status.textContent='Loading Anuj_Resume.pdf\u2026';
+    /* Watchdog: a load or worker render that never settles must not leave
+       "Loading..." on screen forever. After 20s the render is declared
+       failed, the cached document is dropped so a retry starts a fresh
+       load, and the status offers a tap-to-retry. */
+    let pdfDone=false;
+    const pdfWatchdog=setTimeout(()=>{
+      if(pdfDone||token!==pdfRenderToken) return;
+      pdfDocPromise=null;
+      pdfRenderTasks.forEach(t=>{ try{ t.cancel(); }catch(e){} });
+      pdfRenderTasks=[];
+      status.style.display=''; status.style.cursor='pointer'; status.textContent='The PDF is taking too long to render \u2014 tap to retry, or use Download.';
+      status.onclick=()=>{ status.onclick=null; pdfRender(); };
+    }, 20000);
     try{
       if(!pdfDocPromise) pdfDocPromise=pdfjsLib.getDocument('public/Anuj_Resume.pdf').promise;
-      const doc=await pdfDocPromise;
+      /* The document promise can hang without ever rejecting (worker or
+         fetch stalled) — race it against a timeout so a stuck load shows
+         the honest error instead of "Loading..." forever. */
+      const doc=await Promise.race([pdfDocPromise, new Promise((_, rej)=>setTimeout(()=>rej(new Error('PDF load timed out')), 12000))]);
       if(token!==pdfRenderToken) return;
       for(let i=0;i<PDF_PAGES;i++){
         const page=await doc.getPage(i+1);
@@ -4515,15 +4547,22 @@ function openPDFViewer(){
         const canvas=canvases[i];
         canvas.width=Math.floor(vp.width); canvas.height=Math.floor(vp.height);
         canvas.style.width=Math.floor(vp.width/dpr)+'px'; canvas.style.height=Math.floor(vp.height/dpr)+'px';
-        await page.render({canvasContext:canvas.getContext('2d'), viewport:vp}).promise;
+        const task=page.render({canvasContext:canvas.getContext('2d'), viewport:vp});
+        pdfRenderTasks.push(task);
+        await task.promise;
         if(token!==pdfRenderToken) return;
       }
-      status.style.display='none';
+      status.style.display='none'; status.onclick=null;
       pdfScrollToPage(pdfPage, false);
     }catch(e){
       if(token!==pdfRenderToken) return;
+      /* A cancelled render is not an error — a newer render took over. */
+      if(e&&e.name==='RenderingCancelledException') return;
       pdfDocPromise=null;
-      status.style.display=''; status.textContent='Could not render this PDF ('+((e&&e.message)||'load failed')+') \u2014 try Download.';
+      status.style.display=''; status.style.cursor='pointer'; status.textContent='Could not render this PDF ('+((e&&e.message)||'load failed')+') \u2014 tap to retry, or use Download.';
+      status.onclick=()=>{ status.onclick=null; pdfRender(); };
+    }finally{
+      pdfDone=true; clearTimeout(pdfWatchdog);
     }
   };
   const pdfPageLbl=()=>{ pageLbl.textContent='Page '+pdfPage+' / '+PDF_PAGES; };
@@ -4560,8 +4599,8 @@ function openPDFViewer(){
   /* Re-fit when the window is resized while zoom is Fit (the frame width
      changed, so the Fit scale is stale). Self-cleans when the viewer closes. */
   if(typeof ResizeObserver!=='undefined'){
-    let lastW=frame.clientWidth;
-    const ro=new ResizeObserver(()=>{ if(!canvases[0].isConnected){ ro.disconnect(); return; } const w=frame.clientWidth; if(w!==lastW){ lastW=w; if(pdfZoom==='fit') pdfRender(); } });
+    let lastW=frame.clientWidth, roTimer=null;
+    const ro=new ResizeObserver(()=>{ if(!canvases[0].isConnected){ ro.disconnect(); if(roTimer) clearTimeout(roTimer); return; } const w=frame.clientWidth; if(w!==lastW){ lastW=w; if(pdfZoom==='fit'){ if(roTimer) clearTimeout(roTimer); roTimer=setTimeout(()=>{ if(canvases[0].isConnected) pdfRender(); }, 150); } } });
     ro.observe(frame);
   }
   pdfMarkPage();
