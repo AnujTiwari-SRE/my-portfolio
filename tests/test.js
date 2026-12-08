@@ -6090,7 +6090,7 @@ describe('Fix batch 2 — Settings width, dock full-screen gate, no scheduled ta
 
   test('7. the Ciago OS guide is in the chat context and in the deploy set', () => {
     const os = readJson('data/ciago-os.json');
-    assert.strictEqual(os.apps.length, 23, 'the guide covers all 23 apps');
+    assert.strictEqual(os.apps.length, 26, 'the guide covers all 26 apps');
     const hub = os.apps.find(a => a.id === 'projecthub');
     assert.ok(hub && hub.what.includes('Developer Interaction Center'), 'Project Hub is described from the real code');
     assert.ok(JSON.stringify(os).length < 12000, 'the guide fits in the 12000-char context slice (got ' + JSON.stringify(os).length + ')');
@@ -6166,14 +6166,16 @@ describe('Phase 5 — chat phone/tablet layouts, tablet terminal, phone launcher
   const js = read('js/app.js');
   const css = read('css/styles.css');
 
-  test('1. phone chat (phone/cover viewport): single column, rail re-laid as a bottom nav bar, composer above it', () => {
-    assert.ok(css.includes('body[data-vp="phone"] .mu-shell,body[data-vp="cover"] .mu-shell{flex-direction:column}'), 'the shell stacks vertically on phone/cover — scoped by body[data-vp], because a container query cannot restyle its own container');
-    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-main,body[data-vp="cover"] .mu-shell .mu-main{order:1;flex:1;min-height:0}'), 'the main pane sits on top and takes the space');
-    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-rail,body[data-vp="cover"] .mu-shell .mu-rail{order:10;width:100%;min-width:0;height:calc(56px + env(safe-area-inset-bottom,0px));flex:none;flex-direction:row;align-items:center;justify-content:space-evenly;padding:0 6px env(safe-area-inset-bottom,0px);border-right:0;border-top:1px solid rgba(255,255,255,.08)}'), 'the rail becomes a horizontal bottom bar with a top border, safe-area aware');
-    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-rail-sp,body[data-vp="cover"] .mu-shell .mu-rail-sp{display:none}'), 'the rail spacer is gone on phone — all 8 buttons share the bar');
-    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-rail button,body[data-vp="cover"] .mu-shell .mu-rail button{width:40px;height:40px}'), 'the bottom-nav buttons are 40px touch targets');
-    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-side,body[data-vp="cover"] .mu-shell .mu-side{left:0}'), 'the sidebar overlay starts at the left edge on phone (no left rail to clear)');
-    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-composer-wrap,body[data-vp="cover"] .mu-shell .mu-composer-wrap{padding:0 12px 12px}'), 'the composer sits full-width just above the bottom nav');
+  test('1. phone chat (phone/cover viewport): column layout — vertical icon column on the left, chat takes the rest (user, 2026-12-09)', () => {
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell,body[data-vp="cover"] .mu-shell{flex-direction:row}'), 'the shell is a row on phone/cover — scoped by body[data-vp], because a container query cannot restyle its own container');
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-rail,body[data-vp="cover"] .mu-shell .mu-rail{order:1;width:48px;min-width:48px;height:auto;flex:none;flex-direction:column;align-items:center;padding:10px 0;border-right:1px solid rgba(255,255,255,.08);border-top:0}'), 'the rail is a 48px vertical column on the left, like the laptop — no bottom icon row');
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-rail-main,body[data-vp="cover"] .mu-shell .mu-rail-main{margin:auto 0;flex-direction:column;align-items:center;gap:4px}'), 'the rail main group is a centred vertical column');
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-rail-bottom,body[data-vp="cover"] .mu-shell .mu-rail-bottom{flex-direction:column;align-items:center;gap:4px}'), 'the rail bottom group is a vertical column');
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-rail-sp,body[data-vp="cover"] .mu-shell .mu-rail-sp{display:block}'), 'the rail spacer is back — download + menu stay pinned at the bottom of the column');
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-main,body[data-vp="cover"] .mu-shell .mu-main{order:2;flex:1;min-height:0;min-width:0}'), 'the main pane takes the rest of the screen');
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-side,body[data-vp="cover"] .mu-shell .mu-side{left:48px}'), 'the sidebar overlay starts after the 48px rail');
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-rail button,body[data-vp="cover"] .mu-shell .mu-rail button{width:40px;height:40px}'), 'the rail buttons are 40px touch targets');
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-composer-wrap,body[data-vp="cover"] .mu-shell .mu-composer-wrap{padding:0 12px 12px}'), 'the composer sits full-width in the main pane');
   });
 
   test('2. tablet chat (tablet/fold viewport, shell >=760px): rail + sidebar + main + right panel', () => {
@@ -6284,7 +6286,7 @@ describe('Android phone home screen — user, 2026-12-07', () => {
   });
   test('grid renders all 20 real apps; dock renders the same pins as the taskbar', () => {
     assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];"), 'phone home grid filters out the duplicate Anuj_Resume.pdf tile (user, 2026-12-08: Resume and Anuj_Resume.pdf are the same PDF)');
-    assert.ok(js.includes("grid.innerHTML=gridApps.map(([name,id,iconKey])=>{"), 'grid renders the 24 apps (21 deduped + Chat + Widgets + Clock)');
+    assert.ok(js.includes("grid.innerHTML=gridApps.map(([name,id,iconKey])=>{"), 'grid renders the 27 apps (24 deduped + Chat + Widgets + Clock)');
     assert.ok(js.includes("grid.addEventListener('click',e=>{ const b=e.target.closest('.ph-app[data-open]'); if(b) route(b.dataset.open); })"), 'tapping a grid icon actually opens its app (delegated click on #ph-grid — without it the 20-app grid is dead)');
     assert.ok(js.includes("const ids=getTaskbarPins().filter(id=>id!=='home'&&id!=='widgets')"), 'dock pins come from the taskbar pins, same source of truth');
     assert.ok(js.includes("function renderPhoneDock(){"), 'renderPhoneDock exists');
@@ -6511,7 +6513,7 @@ describe('ph10 — PDF opens faster + zoom 10% + Camera, Photos, Clock (user, 20
     assert.ok(js.includes('pdfZoom=Math.min(200, pdfZoom+10);'), 'zoom in steps 10%');
     assert.ok(!js.includes('pdfZoom-25') && !js.includes('pdfZoom+25'), 'no 25% zoom step remains');
   });
-  test('Camera + Photos are registered in AG_APPS (22 apps) + route + icons', () => {
+  test('Camera + Photos are registered in AG_APPS (25 apps) + route + icons', () => {
     for (const [label, id] of [['Camera', 'camera'], ['Photos', 'photos']]) {
       assert.ok(js.includes(`['${label}','${id}'`), `AG_APPS missing ${label}`);
       assert.ok(js.includes(`if(id==='${id}') return open`), `route missing ${id}`);
@@ -6521,7 +6523,7 @@ describe('ph10 — PDF opens faster + zoom 10% + Camera, Photos, Clock (user, 20
     assert.ok(js.includes("camera:['#0EA5E9','#0369A1']") && js.includes("photos:['#F59E0B','#D97706']"), 'both gradients exist');
     const m = js.match(/const AG_APPS=\[([\s\S]*?)\];/);
     assert.ok(m, 'AG_APPS literal found');
-    assert.strictEqual(m[1].split("'],['").length, 22, 'AG_APPS has 22 apps (20 + Camera + Photos)');
+    assert.strictEqual(m[1].split("'],['").length, 25, 'AG_APPS has 25 apps (20 + Camera + Photos + Stocks + Translate + Social)');
   });
   test('Clock is phone-only: NOT in AG_APPS, but in the phone grid and drawer', () => {
     const m = js.match(/const AG_APPS=\[([\s\S]*?)\];/);
@@ -6533,13 +6535,13 @@ describe('ph10 — PDF opens faster + zoom 10% + Camera, Photos, Clock (user, 20
     assert.ok(js.includes("drawerApps.filter(a=>a[1]!=='clock')"), 'the desktop drawer filters Clock out — phone only');
     assert.ok(js.includes("if(!phoneIsSmall()){ toast('Clock is available on phones.'); return; }"), 'openClock refuses to open anywhere but a phone');
   });
-  test('app counts: phone grid 24, phone drawer 24, desktop drawer 24 (different composition)', () => {
-    // Phone grid: AG_APPS (22) minus pdfviewer (21) + Chat + Widgets + Clock = 24.
-    // Phone drawer: same 24 (drawerApps minus pdfviewer). Desktop drawer:
-    // AG_APPS (22) + Chat + Widgets = 24, no Clock. Both are 24 but the
+  test('app counts: phone grid 27, phone drawer 27, desktop drawer 27 (different composition)', () => {
+    // Phone grid: AG_APPS (25) minus pdfviewer (24) + Chat + Widgets + Clock = 27.
+    // Phone drawer: same 27 (drawerApps minus pdfviewer). Desktop drawer:
+    // AG_APPS (25) + Chat + Widgets = 27, no Clock. Both are 27 but the
     // phone set has Clock and no pdfviewer; the desktop set has pdfviewer
     // and no Clock.
-    assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];"), 'phone grid is the 21 deduped apps plus Chat, Widgets and Clock');
+    assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];"), 'phone grid is the 24 deduped apps plus Chat, Widgets and Clock');
     assert.ok(js.includes("const drawerApps=[...AG_APPS, ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];"), 'drawer list is AG_APPS plus Chat, Widgets and Clock');
     assert.ok(js.includes("const drawerList=phoneIsSmall()?drawerApps.filter(a=>a[1]!=='pdfviewer'):drawerApps.filter(a=>a[1]!=='clock');"), 'phone drawer drops pdfviewer, desktop drawer drops Clock');
   });
@@ -6582,4 +6584,79 @@ describe('ph10 — PDF opens faster + zoom 10% + Camera, Photos, Clock (user, 20
     assert.ok(css.includes('.cam-shutter') && css.includes('.pho-grid'), 'Camera and Photos have their styles');
   });
 });
+});
+
+describe('ph11 — chat column on mobile + Camera first-frame fix + Stocks, Translate, Social (user, 2026-12-09)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+
+  test('1. the three new apps are registered in AG_APPS + route + icons', () => {
+    for (const [label, id] of [['Stocks', 'stocks'], ['Translate', 'translate'], ['Social', 'social']]) {
+      assert.ok(js.includes(`['${label}','${id}'`), `AG_APPS missing ${label}`);
+      assert.ok(js.includes(`if(id==='${id}') return open`), `route missing ${id}`);
+    }
+    assert.ok(js.includes('function openStocks(') && js.includes('function openTranslate(') && js.includes('function openSocial('), 'all three open functions exist');
+    assert.ok(js.includes("stocks:['#22C55E','#15803D']") && js.includes("translate:['#38BDF8','#0369A1']") && js.includes("social:['#F472B6','#BE185D']"), 'all three gradients exist');
+    assert.ok(js.includes("stocks:'chart',translate:'translate',social:'social'"), 'all three glyph keys exist');
+    const m = js.match(/const AG_APPS=\[([\s\S]*?)\];/);
+    assert.ok(m, 'AG_APPS literal found');
+    assert.strictEqual(m[1].split("'],['").length, 25, 'AG_APPS has 25 apps');
+  });
+
+  test('2. Camera: explicit play + first-frame gate + timeout state + deviceId flip', () => {
+    assert.ok(js.includes('const waitForFrame=(ms)=>{'), 'waitForFrame() exists');
+    assert.ok(js.includes("Promise.race([video.play(), new Promise(r=>setTimeout(r, 3000))])"), 'the stream is played explicitly (not left to autoplay alone), raced against a 3s timeout — on a frameless stream play() can hang waiting for media data, which would strand the UI on "Starting…" forever');
+    assert.ok(js.includes("const hasFrame=await waitForFrame(5000);"), 'the first real frame is awaited (5s) before the status hides');
+    assert.ok(js.includes("if(!hasFrame){") && js.includes("showState('Camera started but no video is arriving.'") && js.includes("cam-retry") && js.includes("Retry camera"), 'a stream that delivers no frame shows an honest timeout state with Retry, and the dead stream is stopped');
+    assert.ok(js.includes("const stopStream=()=>{ if(stream){ stream.getTracks().forEach(t=>{ try{ t.stop(); }"), 'stopStream stops every track and clears the stream');
+    assert.ok(js.includes("const constraints=deviceId?{video:{deviceId:{exact:deviceId}}, audio:false}:{video:true, audio:false};"), 'first open asks for any camera — no facingMode constraint (there is no rear camera in the simulator)');
+    assert.ok(js.includes("video.srcObject=stream;") && js.includes("status.style.display='none'; if(retry) retry.style.display='none';"), 'the stream is attached, and the status hides only after the first frame arrives');
+    assert.ok(js.includes("devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput')") && js.includes("deviceId=devices[(idx+1)%devices.length].deviceId;"), 'flip cycles through real deviceIds instead of toggling facingMode');
+    assert.ok(js.includes("video.videoWidth>0 && video.readyState>=2"), 'the frame gate checks a real decoded frame (videoWidth and readyState), not just the stream existing');
+    assert.ok(js.includes("if(retry) retry.onclick=()=>{ retry.style.display='none'; start(); };"), 'Retry re-runs start()');
+  });
+
+  test('3. Stocks: real quotes from TradingView, charts from Yahoo — never a fake number', () => {
+    assert.ok(js.includes('https://scanner.tradingview.com/symbol?symbol='), 'the quote source is the TradingView scanner, direct browser fetch');
+    assert.ok(js.includes('https://api.allorigins.win/raw?url=') && js.includes('query1.finance.yahoo.com/v8/finance/chart/'), 'the chart source is Yahoo Finance v8 through the allorigins CORS proxy');
+    assert.ok(js.includes("const STOCKS_KEY='ciago_stocks_tickers';"), 'the ticker list persists in localStorage');
+    assert.ok(js.includes("Could not load — tap to retry"), 'a failed quote shows an honest per-ticker error, never a fake price');
+    assert.ok(js.includes("if(typeof d.close!=='number') throw new Error('no price in the response');"), 'a quote without a price is an error, not a zero');
+    assert.ok(js.includes("function stkSpark(") && js.includes("function openStocks("), 'sparkline + open function exist');
+    assert.ok(js.includes("Updated ") && js.includes("Tap a row for the chart"), 'the last-updated time and the chart hint are shown');
+    assert.ok(css.includes('.stk-row') && css.includes('.stk-detail'), 'Stocks has its styles');
+  });
+
+  test('4. Translate: MyMemory, 500-byte limit, quota warning is an error — never a translation', () => {
+    assert.ok(js.includes('https://api.mymemory.translated.net/get?q=') && js.includes('langpair='), 'the translation source is MyMemory, direct browser fetch');
+    assert.ok(js.includes('const TRN_LIMIT=500;'), 'the 500-byte MyMemory limit is enforced (per the MyMemory spec)');
+    assert.ok(js.includes("if(txt.indexOf('MYMEMORY WARNING')===0) throw new Error('quota');"), 'the quota warning is never shown as a translation');
+    assert.ok(js.includes("if(d.responseStatus===429||det.indexOf('MYMEMORY WARNING')===0) throw new Error('quota');"), 'a 429 (or a warning in responseDetails) is also a quota error, not the raw warning text in the UI');
+    assert.ok(js.includes("free daily limit is reached for this network"), 'an exhausted quota is explained honestly');
+    assert.ok(js.includes("Auto-detect") && js.includes("['auto','Auto-detect']"), 'auto-detect is offered as the source language');
+    assert.ok(js.includes("function openTranslate(") && js.includes("navigator.clipboard.writeText"), 'open function + Copy exist');
+    assert.ok(css.includes('.trn-out') && css.includes('.trn-row'), 'Translate has its styles');
+  });
+
+  test('5. Social: profile + posts CRUD in localStorage only, honest empty state, never published', () => {
+    assert.ok(js.includes("const SOCIAL_KEY='ciago_social_posts';"), 'posts persist in localStorage under their own key');
+    assert.ok(js.includes('function loadPosts(') && js.includes('function savePosts('), 'the post store helpers exist');
+    assert.ok(js.includes("Your posts stay in this browser — they are never published."), 'the privacy note is in the UI');
+    assert.ok(js.includes('No posts yet — write your first post.'), 'the feed starts empty — no invented posts');
+    assert.ok(js.includes('function openSocial(') && js.includes('src="assets/MyPic.jpeg"'), 'the profile header uses the user\'s own photo');
+    assert.ok(js.includes("data-like=") && js.includes("data-edit=") && js.includes("data-del="), 'like, edit and delete are wired');
+    assert.ok(js.includes("Confirm delete?"), 'delete is a two-tap confirm, not an accidental tap');
+    assert.ok(js.includes("localStorage.getItem(SOCIAL_KEY)") && js.includes("localStorage.setItem(SOCIAL_KEY"), 'the post store is localStorage only — no network call');
+    assert.ok(css.includes('.soc-post') && css.includes('.soc-composer'), 'Social has its styles');
+  });
+
+  test('6. the guide covers the three new apps and still fits the 12,000-char slice', () => {
+    const os = readJson('data/ciago-os.json');
+    assert.strictEqual(os.apps.length, 26, 'the guide covers all 26 apps');
+    for (const id of ['stocks', 'translate', 'social']) {
+      assert.ok(os.apps.some(a => a.id === id), 'the guide describes ' + id);
+    }
+    assert.ok(os.what.includes('and 25 apps.'), 'the top-level text counts 25 apps');
+    assert.ok(JSON.stringify(os).length < 12000, 'the guide fits in the 12000-char context slice (got ' + JSON.stringify(os).length + ')');
+  });
 });

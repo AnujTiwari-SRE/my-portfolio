@@ -387,6 +387,8 @@ const ICONS={
  'copy':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5v-3a2 2 0 0 0-2-2h-9a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>',
  'file':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4.96875 1.003906c-1.644531 0-3 1.355469-3 3v9c0 1.644532 1.355469 3 3 3h6c1.644531 0 3-1.355468 3-3v-7.5c0-.265625-.105469-.519531-.292969-.707031l-3.5-3.5c-.1875-.1875-.441406-.292969-.707031-.292969zm0 2h4v1.5q0 1.5 1.5 1.5h1.5v7c0 .570313-.429688 1-1 1h-6c-.570312 0-1-.429687-1-1v-9c0-.570312.429688-1 1-1m0 0"/></svg>',
  'activity':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M9.5.5c-.550781 0-1 .449219-1 1 .003906.035156.007812.066406.015625.097656-.003906.003906-.011719.003906-.015625.003906.054688.210938-.011719.433594-.175781.574219-.058594.046875-.125.085938-.195313.109375-.285156.089844-.589844-.058594-.699218-.332031 0 0-.003907 0-.007813.003906-.015625-.03125-.035156-.0625-.054687-.089843-.199219-.273438-.523438-.429688-.863282-.410157-.191406.011719-.375.078125-.53125.191407-.445312.324218-.546875.949218-.222656 1.394531.023438.027343.050781.050781.074219.074219 0 .003906-.003907.007812-.007813.011718.164063.136719.238282.355469.1875.566406-.015625.070313-.046875.140626-.09375.199219-.175781.242188-.507812.300781-.757812.144531 0 0 0 .003907-.003906.003907-.03125-.015625-.0625-.027344-.09375-.039063-.089844-.03125-.1875-.046875-.28125-.046875-.445313-.015625-.84375.265625-.980469.691407-.171875.523437.117187 1.085937.640625 1.257812.035156.007812.066406.011719.101562.015625 0 .003906 0 .007813-.003906.015625.21875.011719.410156.144531.492188.347656.027343.066406.042968.140625.042968.214844 0 .300781-.238281.542969-.535156.5625.003906.003906.003906.007812.003906.015625-.035156.003906-.066406.007813-.101562.015625-.523438.171875-.8125.734375-.640625 1.261719.171875.523437.734375.8125 1.261719.640625.03125-.011719.0625-.023438.09375-.039063.003906.003907.003906.003907.003906.007813.085937-.054688.179687-.085938.277344-.089844.113281-.007812.222656.019531.320312.082031.0625.039063.121094.089844.164062.152344.175782.242187.125.574219-.101562.761719l.011719.011718c-.023438.023438-.050781.046876-.074219.074219-.324219.445313-.222656 1.070313.222656 1.398438.445313.324219 1.070313.222656 1.394532-.222657.019531-.027343.039062-.054687.054687-.085937.003906 0 .003906 0 .007813.003906.078124-.203125.261718-.34375.480468-.359375.074219-.007812.148438.003906.21875.027344.289063.089844.449219.394531.371094.679688.007812 0 .011719 0 .015625.003906-.007813.03125-.011719.066406-.015625.097656 0 .550781.449219 1 1 1s1-.449219 1-1c0-.035156-.003906-.066406-.007812-.101562h.003906c-.074219-.289063.089844-.589844.375-.683594q.111327-.035156.222656-.023438c.207031.015625.394531.152344.472656.359375.007813-.003906.011719-.007812.015625-.007812.015625.03125.03125.058593.046875.089843.328125.445313.953125.546876 1.398438.222657.445312-.328125.546875-.953125.21875-1.398438-.023438-.027343-.046875-.050781-.074219-.074219.003906-.003906.007813-.003906.011719-.007812-.226563-.191406-.273438-.527344-.097656-.769531.113281-.15625.296874-.238281.476562-.230469.097656.003906.195312.03125.28125.085938l.011719-.011719c.027343.015625.058593.03125.089843.046875.527344.171875 1.089844-.117188 1.261719-.640625.171875-.527344-.117187-1.089844-.640625-1.261719-.035156-.007812-.066406-.011719-.101562-.019531 0-.003907 0-.007813.003906-.011719-.296875-.019531-.535156-.265625-.535156-.566406 0-.296875.238281-.539063.535156-.558594-.003906-.003906-.003906-.011719-.003906-.015625.035156-.003906.066406-.007813.101562-.015625.523438-.171875.8125-.734375.640625-1.261719-.136719-.421875-.535156-.703125-.980469-.6875-.09375 0-.191406.015625-.28125.046875-.03125.015625-.0625.03125-.089843.046875-.003907-.003906-.007813-.007812-.011719-.015625-.246094.160156-.582031.101563-.757812-.144531-.175782-.238281-.128907-.574219.097656-.765625-.003906 0-.007813-.003906-.011719-.007812.027344-.023438.050781-.046876.074219-.074219.328125-.445313.226562-1.070313-.21875-1.398438-.15625-.109375-.339844-.175781-.53125-.1875-.339844-.019531-.664063.136719-.867188.410157-.015625.03125-.03125.058593-.046875.089843-.003906 0-.007812-.003906-.011719-.003906-.109374.273437-.414062.421875-.703124.328125-.285157-.089844-.445313-.394531-.371094-.679688h-.003906C10.496094 1.566406 10.5 1.535156 10.5 1.5c0-.550781-.449219-1-1-1m0 3.5C10.878906 4 12 5.121094 12 6.5S10.878906 9 9.5 9 7 7.878906 7 6.5 8.121094 4 9.5 4m-7.011719 6c-1.367187 0-2.5 1.132812-2.5 2.5s1.132813 2.5 2.5 2.5c1.367188 0 2.5-1.132812 2.5-2.5s-1.132812-2.5-2.5-2.5m0 2c.289063 0 .5.210938.5.5s-.210937.5-.5.5-.5-.210938-.5-.5.210938-.5.5-.5m0 0"/></svg>',
+ 'translate':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h8M7 4v2c0 4-2 7-4.5 8.5M5 9.5c.8 2.3 2.2 4 4 4.5"/><path d="M13 20l4.5-9L22 20M14.8 16.5h5.4"/></svg>',
+ 'social':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.5-3 2.8-4.5 5.5-4.5s5 1.5 5.5 4.5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.6c2.3.3 4 1.7 4.5 4.4"/></svg>',
  'search':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6.5 0C2.921875 0 0 2.921875 0 6.5s2.921875 6.496094 6.5 6.496094c1.429688 0 2.753906-.464844 3.828125-1.253906l2.945313 2.945312c.957031.9375 2.363281-.5 1.40625-1.4375L11.75 10.320312C12.535156 9.246094 13 7.925781 13 6.5 13 2.921875 10.078125 0 6.5 0m0 2C8.996094 2 11 4.003906 11 6.5s-2.003906 4.496094-4.5 4.496094S2 8.996094 2 6.5 4.003906 2 6.5 2m0 0"/></svg>',
  'cart':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.5 11.5h11L21.5 8H7"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>',
  'building':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5.5A1.5 1.5 0 0 1 5.5 4h7A1.5 1.5 0 0 1 14 5.5V21"/><path d="M14 9.5h4.5A1.5 1.5 0 0 1 20 11V21"/><path d="M2.5 21h19"/><path d="M7 8h.01M10 8h.01M7 11h.01M10 11h.01M7 14h.01M10 14h.01M17 13h.01M17 16h.01"/></svg>',
@@ -407,9 +409,10 @@ const AERO_GRAD={
  about:['#22D3EE','#2563EB'], settings:['#9CA3AF','#4B5563'], trash:['#9CA3AF','#4B5563'],
  doc:['#FFFFFF','#CBD5E1'],
  browser:['#38BDF8','#0369A1'], dbstudio:['#A78BFA','#6D28D9'], projecthub:['#22D3EE','#8B5CF6'], pdfviewer:['#F87171','#B91C1C'], code:['#007ACC','#0F3A9E'],
- camera:['#0EA5E9','#0369A1'], photos:['#F59E0B','#D97706'], clock:['#8B5CF6','#6D28D9']
+ camera:['#0EA5E9','#0369A1'], photos:['#F59E0B','#D97706'], clock:['#8B5CF6','#6D28D9'],
+ stocks:['#22C55E','#15803D'], translate:['#38BDF8','#0369A1'], social:['#F472B6','#BE185D']
 };
-const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc',widgets:'grid',browser:'search',dbstudio:'chart',projecthub:'hub',pdfviewer:'doc',code:'code',camera:'camera',photos:'image',clock:'clock'};
+const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc',widgets:'grid',browser:'search',dbstudio:'chart',projecthub:'hub',pdfviewer:'doc',code:'code',camera:'camera',photos:'image',clock:'clock',stocks:'chart',translate:'translate',social:'social'};
 const APP_ICON_IMG={browser:'icons/ciago-browser-icon.svg',files:'icons/file-explorer-icon.svg',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/music-app-icon.svg',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/ai-chat-icon.svg',search:'icons/mac/raycast.png',widgets:'icons/win/widgets-white.png',dbstudio:'icons/db-studio-icon.svg',projecthub:'icons/project-hub-icon.svg',settings:'icons/ciago-settings-icon.svg',scheduler:'icons/scheduler-playground-icon.svg',code:'icons/code-editor-icon.svg',about:'icons/about-icon.svg',calc:'icons/calculator-icon.svg',avatar:'icons/contact-icon.svg',pdfviewer:'icons/pdf-viewer-icon.svg',resume:'icons/resume-icon.svg'};
 function aeroIcon(id){ const img=APP_ICON_IMG[id]; if(img) return '<span class="aero-ico aero-img"><img src="'+img+'" alt="" draggable="false"></span>'; const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='doc'||id==='resume')?'#2563EB':'#fff'; const gl=icon(AERO_GLYPH[id]||'grid'); const g24=gl.includes('viewBox="0 0 24 24"'); return '<span class="aero-ico'+(g24?' aero-g24':'')+'" style="--g1:'+g[0]+';--g2:'+g[1]+';color:'+ink+'">'+gl+'</span>'; }
 function updateTray(){
@@ -1995,7 +1998,7 @@ function buildDock(){
   if(startBtn) startBtn.addEventListener('contextmenu', e=>e.preventDefault()); /* the logo shows no menu */
 }
 /* ---------- Activities overview / App Grid ---------- */
-const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','resume'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings'],['Ciago Browser','browser','browser'],['DB Studio','dbstudio','dbstudio'],['Project Hub','projecthub','projecthub'],['Anuj_Resume.pdf','pdfviewer','pdfviewer'],['Code','code','code'],['Camera','camera','camera'],['Photos','photos','photos']];
+const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','resume'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings'],['Ciago Browser','browser','browser'],['DB Studio','dbstudio','dbstudio'],['Project Hub','projecthub','projecthub'],['Anuj_Resume.pdf','pdfviewer','pdfviewer'],['Code','code','code'],['Camera','camera','camera'],['Photos','photos','photos'],['Stocks','stocks','stocks'],['Translate','translate','translate'],['Social','social','social']];
 const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music'];
 /* ---------- Repair 43: Start menu pins + right-click menu ---------- */
 /* The pinned apps grid is dynamic: the pinned-start list lives in
@@ -2134,6 +2137,9 @@ function route(id){
   if(id==='pdfviewer') return openPDFViewer();
   if(id==='camera') return openCamera();
   if(id==='photos') return openPhotos();
+  if(id==='stocks') return openStocks();
+  if(id==='translate') return openTranslate();
+  if(id==='social') return openSocial();
   if(id==='clock') return openClock();
   if(id==='code') return openCodeEditor();
   if(id==='code') return openCodeEditor();
@@ -4650,27 +4656,63 @@ function openCamera(){
   const win=openWindow('camera','Camera','');
   const b=win.querySelector('.win-body'); b.classList.add('cam-body');
   b.innerHTML='<div class="cam-stage"><video id="cam-video" autoplay playsinline muted></video>'
-    +'<p class="cam-status" id="cam-status">Starting camera\u2026</p></div>'
+    +'<p class="cam-status" id="cam-status">Starting camera\u2026</p>'
+    +'<button class="btn cam-retry" id="cam-retry" style="display:none">Retry camera</button></div>'
     +'<div class="cam-bar"><button class="btn" id="cam-flip" title="Switch camera" aria-label="Switch camera">'+icon('refresh')+'</button>'
     +'<button class="cam-shutter" id="cam-shutter" title="Take a photo" aria-label="Take a photo"></button>'
     +'<button class="btn" id="cam-stop" title="Stop camera">Stop</button></div>'
     +'<p class="cam-note muted" id="cam-note"></p>';
-  const video=b.querySelector('#cam-video'), status=b.querySelector('#cam-status'), note=b.querySelector('#cam-note');
-  let stream=null, facing='environment';
+  const video=b.querySelector('#cam-video'), status=b.querySelector('#cam-status'), note=b.querySelector('#cam-note'), retry=b.querySelector('#cam-retry');
+  let stream=null, deviceId=null;
   const stopStream=()=>{ if(stream){ stream.getTracks().forEach(t=>{ try{ t.stop(); }catch(e){ console.warn('Camera track stop failed', e); } }); stream=null; } };
   /* The window can close from anywhere (title-bar button, Escape flows) —
      poll for the video leaving the DOM and stop the camera then, so the
      camera never stays on after the app is gone. */
   const watch=setInterval(()=>{ if(!video.isConnected){ stopStream(); clearInterval(watch); } }, 1000);
-  const showState=(txt, sub)=>{ status.style.display=''; status.textContent=txt; if(sub!==undefined) note.textContent=sub; };
+  const showState=(txt, sub, showRetry)=>{ status.style.display=''; status.textContent=txt; if(sub!==undefined) note.textContent=sub; if(retry) retry.style.display=showRetry?'':'none'; };
+  /* First-frame gate (user, 2026-12-09: permission was given but the
+     preview stayed black — the stream was obtained yet no frame ever
+     rendered, and the old code hid "Starting…" as soon as the stream
+     arrived). Wait for a real frame; resolve false after ~5s so the
+     caller can say so honestly instead of showing a black box. */
+  const waitForFrame=(ms)=>{
+    return new Promise((resolve)=>{
+      if(video.videoWidth>0 && video.readyState>=2) return resolve(true);
+      let done=false;
+      const finish=(ok)=>{ if(done) return; done=true; clearTimeout(to); video.removeEventListener('loadeddata', onFrame); video.removeEventListener('playing', onFrame); resolve(ok); };
+      const onFrame=()=>{ if(video.videoWidth>0 && video.readyState>=2) finish(true); };
+      const to=setTimeout(()=>finish(false), ms);
+      video.addEventListener('loadeddata', onFrame);
+      video.addEventListener('playing', onFrame);
+    });
+  };
   const start=async()=>{
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ showState('Camera is not available in this browser.', 'This browser does not expose a camera (getUserMedia is missing).'); return; }
     showState('Starting camera\u2026', '');
     try{
       stopStream();
-      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}, audio:false});
+      /* No facingMode on first open (user, 2026-12-09): the old default
+         asked for the rear camera, which the laptop/simulator the user
+         tests in does not have. Let the browser pick any camera; flip
+         cycles by deviceId below. */
+      const constraints=deviceId?{video:{deviceId:{exact:deviceId}}, audio:false}:{video:true, audio:false};
+      stream=await navigator.mediaDevices.getUserMedia(constraints);
       video.srcObject=stream;
-      status.style.display='none';
+      /* Race play() against a timeout: on a stream that never delivers a
+         frame, play() can hang (it waits for media data), so without the
+         race the first-frame gate below would never run and the UI would
+         sit on "Starting…" forever instead of showing the timeout state. */
+      try{ await Promise.race([video.play(), new Promise(r=>setTimeout(r, 3000))]); }catch(pe){ console.warn('Camera play() rejected', pe); }
+      const hasFrame=await waitForFrame(5000);
+      if(!video.isConnected) return;
+      if(!hasFrame){
+        /* The stream exists but no frame arrived — stop it so the camera
+           is not left on behind a black box, and say so honestly. */
+        stopStream();
+        showState('Camera started but no video is arriving.', 'The preview can be blocked inside an embedded frame or simulator — try opening the site directly in your browser, then tap Retry.', true);
+        return;
+      }
+      status.style.display='none'; if(retry) retry.style.display='none';
       const n=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput').length;
       b.querySelector('#cam-flip').style.display=n>1?'':'none';
       note.textContent='Photos save to the Photos app (Camera album).';
@@ -4692,7 +4734,17 @@ function openCamera(){
     if(saveCaptures(list)) toast('Photo saved — find it in Photos (Camera album).');
     else toast('Photo taken but storage is full — free space and try again.');
   };
-  b.querySelector('#cam-flip').onclick=async()=>{ facing=facing==='environment'?'user':'environment'; await start(); };
+  b.querySelector('#cam-flip').onclick=async()=>{
+    let devices=[];
+    try{ devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'); }catch(e){ console.warn('Camera enumerateDevices failed', e); }
+    if(devices.length<2) return;
+    let cur=deviceId;
+    try{ const t=stream&&stream.getVideoTracks()[0]; if(t&&t.getSettings) cur=t.getSettings().deviceId||cur; }catch(e){ /* keep deviceId */ }
+    const idx=devices.findIndex(d=>d.deviceId===cur);
+    deviceId=devices[(idx+1)%devices.length].deviceId;
+    await start();
+  };
+  if(retry) retry.onclick=()=>{ retry.style.display='none'; start(); };
   b.querySelector('#cam-stop').onclick=()=>{ stopStream(); showState('Camera stopped.', 'Reopen Camera to start it again.'); };
   start();
 }
@@ -4883,6 +4935,289 @@ function openClock(){
     }
   }, 1000);
   renderWorld();
+}
+
+/* ---------- Stocks (user, 2026-12-09): live quotes, real data only ----------
+   Quotes: TradingView scanner (direct browser fetch — it echoes the site
+   origin in Access-Control-Allow-Origin, so no proxy is needed), one GET
+   per symbol. Sparklines/charts: Yahoo Finance v8 chart through the
+   public allorigins CORS proxy (Yahoo blocks the worker IP and sends no
+   CORS headers, so the site proxy cannot reach it). A failed fetch shows
+   an honest per-ticker error — never a fake number. */
+const STOCKS_KEY='ciago_stocks_tickers';
+const STOCKS_DEFAULT=[
+  {tv:'NASDAQ:AAPL', yh:'AAPL', label:'Apple', sym:'AAPL'},
+  {tv:'NASDAQ:MSFT', yh:'MSFT', label:'Microsoft', sym:'MSFT'},
+  {tv:'NASDAQ:GOOGL', yh:'GOOGL', label:'Alphabet', sym:'GOOGL'},
+  {tv:'NASDAQ:NVDA', yh:'NVDA', label:'NVIDIA', sym:'NVDA'},
+  {tv:'NASDAQ:TSLA', yh:'TSLA', label:'Tesla', sym:'TSLA'},
+  {tv:'NSE:RELIANCE', yh:'RELIANCE.NS', label:'Reliance Industries', sym:'RELIANCE'},
+  {tv:'NSE:TCS', yh:'TCS.NS', label:'TCS', sym:'TCS'},
+  {tv:'NSE:INFY', yh:'INFY.NS', label:'Infosys', sym:'INFY'}
+];
+function loadTickers(){ try{ const t=JSON.parse(localStorage.getItem(STOCKS_KEY)||'null'); return Array.isArray(t)&&t.length?t:STOCKS_DEFAULT.slice(); }catch(e){ return STOCKS_DEFAULT.slice(); } }
+function saveTickers(list){ try{ localStorage.setItem(STOCKS_KEY, JSON.stringify(list)); }catch(e){ toast('Could not save tickers — storage may be full.'); } }
+function stkCurrency(tv){ return tv.indexOf('NSE:')===0||tv.indexOf('BSE:')===0?'INR':'USD'; }
+function stkFmt(v, cur){ return (cur==='INR'?'\u20b9':'$')+Number(v).toLocaleString('en-IN',{minimumFractionDigits:2, maximumFractionDigits:2}); }
+function stkSigned(v){ return (v<0?'\u2212':'+')+Math.abs(v).toFixed(2); }
+async function tvQuote(tv){
+  const r=await fetch('https://scanner.tradingview.com/symbol?symbol='+encodeURIComponent(tv)+'&fields=close,change,change_abs,description,name', {signal:AbortSignal.timeout(8000)});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const d=await r.json();
+  if(typeof d.close!=='number') throw new Error('no price in the response');
+  return {close:d.close, change:typeof d.change==='number'?d.change:null, changeAbs:typeof d.change_abs==='number'?d.change_abs:null, name:d.description||d.name||tv};
+}
+async function yahooChart(yh){
+  const url='https://api.allorigins.win/raw?url='+encodeURIComponent('https://query1.finance.yahoo.com/v8/finance/chart/'+yh+'?range=5d&interval=1d');
+  const r=await fetch(url, {signal:AbortSignal.timeout(10000)});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const d=await r.json();
+  const res=d&&d.chart&&d.chart.result&&d.chart.result[0];
+  if(!res||!res.timestamp||!res.indicators||!res.indicators.quote||!res.indicators.quote[0]) throw new Error('no history in the response');
+  const closes=res.indicators.quote[0].close.filter(c=>typeof c==='number');
+  if(closes.length<2) throw new Error('not enough history');
+  const m=res.meta||{};
+  return {closes, dayHigh:m.regularMarketDayHigh, dayLow:m.regularMarketDayLow, high52:m.fiftyTwoWeekHigh, low52:m.fiftyTwoWeekLow};
+}
+function stkSpark(closes, up, w, h){
+  w=w||72; h=h||26;
+  const min=Math.min.apply(null,closes), max=Math.max.apply(null,closes), span=(max-min)||1;
+  const pts=closes.map((c,i)=>((i/(closes.length-1))*w).toFixed(1)+','+(h-2-((c-min)/span)*(h-4)).toFixed(1)).join(' ');
+  return '<svg class="stk-spark" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pts+'" fill="none" stroke="'+(up?'#22c55e':'#ef4444')+'" stroke-width="1.5"/></svg>';
+}
+function openStocks(){
+  const win=openWindow('stocks','Stocks','');
+  const b=win.querySelector('.win-body'); b.classList.add('stk-body');
+  b.innerHTML='<div class="stk-head"><span class="muted stk-src">Live quotes: TradingView · Charts: Yahoo Finance</span><button class="btn small" id="stk-refresh">Refresh</button></div>'
+    +'<div class="stk-add"><input id="stk-add-in" placeholder="Add a symbol — e.g. NASDAQ:AMZN or NSE:HDFCBANK" aria-label="Add a ticker symbol"><button class="btn small" id="stk-add-btn">Add</button></div>'
+    +'<div class="stk-list" id="stk-list"></div>'
+    +'<div class="stk-detail" id="stk-detail" style="display:none"></div>'
+    +'<p class="muted stk-updated" id="stk-updated"></p>';
+  const listEl=b.querySelector('#stk-list'), detail=b.querySelector('#stk-detail'), updated=b.querySelector('#stk-updated');
+  let tickers=loadTickers(), quotes={}, errors={}, sparks={};
+  const curOf=t=>stkCurrency(t.tv);
+  const fmtChg=(q, cur)=>{
+    if(q.change==null) return '<i class="muted">\u2014</i>';
+    const abs=q.changeAbs==null?'':((q.changeAbs<0?'\u2212':'+')+stkFmt(Math.abs(q.changeAbs), cur)+' ');
+    return '<i class="'+(q.change>=0?'up':'down')+'">'+abs+'('+stkSigned(q.change)+'%)</i>';
+  };
+  const render=()=>{
+    if(!tickers.length){ listEl.innerHTML='<p class="muted stk-empty">No tickers — add one above.</p>'; return; }
+    listEl.innerHTML=tickers.map(t=>{
+      const q=quotes[t.tv], err=errors[t.tv], sp=sparks[t.tv];
+      const px=q?'<b>'+stkFmt(q.close, curOf(t))+'</b>'+fmtChg(q, curOf(t))
+        :err?'<span class="stk-err">Could not load — tap to retry</span>'
+        :'<span class="stk-err">Loading\u2026</span>';
+      const spark=sp?stkSpark(sp.closes, sp.closes[sp.closes.length-1]>=sp.closes[0]):'';
+      return '<div class="stk-row" data-tv="'+esc(t.tv)+'" tabindex="0" role="button" aria-label="'+esc(t.sym+' — '+t.label)+'"><span class="stk-sym">'+esc(t.sym)+'<small>'+esc(q?q.name:t.label)+'</small></span><span class="stk-spark-wrap">'+spark+'</span><span class="stk-px">'+px+'</span><button class="stk-x" data-del="'+esc(t.tv)+'" title="Remove '+esc(t.sym)+'" aria-label="Remove '+esc(t.sym)+'">\u00d7</button></div>';
+    }).join('');
+  };
+  const loadSparks=async()=>{
+    for(const t of tickers){
+      if(!b.isConnected) return;
+      if(sparks[t.tv]) continue;
+      try{ sparks[t.tv]=await yahooChart(t.yh); if(b.isConnected) render(); }catch(e){ /* best-effort: the row keeps its price without a sparkline */ }
+      await new Promise(r=>setTimeout(r, 300));
+    }
+  };
+  const refresh=async()=>{
+    updated.textContent='Updating\u2026';
+    const results=await Promise.allSettled(tickers.map(t=>tvQuote(t.tv)));
+    if(!b.isConnected) return;
+    results.forEach((r,i)=>{ const tv=tickers[i].tv; if(r.status==='fulfilled'){ quotes[tv]=r.value; delete errors[tv]; } else { errors[tv]=r.reason; delete quotes[tv]; } });
+    render();
+    updated.textContent='Updated '+new Date().toLocaleTimeString()+' · Tap a row for the chart';
+    loadSparks();
+  };
+  const showDetail=async(t)=>{
+    const q=quotes[t.tv];
+    listEl.style.display='none'; detail.style.display='block';
+    detail.innerHTML='<button class="btn small" id="stk-back">\u2190 Back</button>'
+      +'<h3 class="stk-d-title">'+esc(t.sym)+' — '+esc(q?q.name:t.label)+'</h3>'
+      +'<p class="stk-d-price">'+(q?stkFmt(q.close, curOf(t))+' '+fmtChg(q, curOf(t)):'Loading\u2026')+'</p>'
+      +'<div class="stk-d-chart" id="stk-d-chart"><p class="muted">Loading chart\u2026</p></div>'
+      +'<p class="muted stk-d-range" id="stk-d-range"></p>';
+    detail.querySelector('#stk-back').onclick=()=>{ detail.style.display='none'; listEl.style.display=''; };
+    try{
+      const ch=sparks[t.tv]||await yahooChart(t.yh);
+      sparks[t.tv]=ch;
+      const up=ch.closes[ch.closes.length-1]>=ch.closes[0];
+      detail.querySelector('#stk-d-chart').innerHTML=stkSpark(ch.closes, up, 320, 120);
+      const r=[];
+      if(ch.dayLow!=null&&ch.dayHigh!=null) r.push('Day range: '+stkFmt(ch.dayLow, curOf(t))+' – '+stkFmt(ch.dayHigh, curOf(t)));
+      if(ch.low52!=null&&ch.high52!=null) r.push('52-week: '+stkFmt(ch.low52, curOf(t))+' – '+stkFmt(ch.high52, curOf(t)));
+      detail.querySelector('#stk-d-range').textContent=r.join(' · ');
+      render();
+    }catch(e){
+      detail.querySelector('#stk-d-chart').innerHTML='<p class="muted">Chart unavailable — the Yahoo chart could not be loaded ('+esc(e.message||'error')+'). <button class="btn small" id="stk-d-retry">Retry</button></p>';
+      const rb=detail.querySelector('#stk-d-retry'); if(rb) rb.onclick=()=>showDetail(t);
+    }
+  };
+  listEl.addEventListener('click', e=>{
+    const del=e.target.closest('[data-del]');
+    if(del){ e.stopPropagation(); tickers=tickers.filter(t=>t.tv!==del.dataset.del); saveTickers(tickers); render(); return; }
+    const row=e.target.closest('.stk-row'); if(!row) return;
+    const t=tickers.find(x=>x.tv===row.dataset.tv); if(!t) return;
+    if(errors[t.tv]){ delete errors[t.tv]; render(); tvQuote(t.tv).then(q=>{ quotes[t.tv]=q; render(); }).catch(er=>{ errors[t.tv]=er; render(); }); return; }
+    showDetail(t);
+  });
+  listEl.addEventListener('keydown', e=>{
+    if(e.key!=='Enter'&&e.key!==' ') return;
+    const row=e.target.closest('.stk-row'); if(!row) return;
+    e.preventDefault();
+    const t=tickers.find(x=>x.tv===row.dataset.tv); if(t) showDetail(t);
+  });
+  const addIn=b.querySelector('#stk-add-in');
+  const add=async()=>{
+    const raw=addIn.value.trim().toUpperCase();
+    if(!raw) return;
+    const m=raw.match(/^([A-Z]+):([A-Z0-9.\-]+)$/);
+    if(!m){ toast('Use a TradingView symbol like NASDAQ:AMZN or NSE:HDFCBANK.'); return; }
+    const ex=m[1], sym=m[2];
+    if(tickers.some(t=>t.tv===ex+':'+sym)){ toast(sym+' is already in your list.'); return; }
+    const yh=ex==='NSE'?sym+'.NS':ex==='BSE'?sym+'.BO':sym;
+    const t={tv:ex+':'+sym, yh, label:sym, sym};
+    tickers.push(t); saveTickers(tickers); addIn.value=''; render();
+    try{ quotes[t.tv]=await tvQuote(t.tv); render(); loadSparks(); }catch(e){ errors[t.tv]=e; render(); }
+  };
+  b.querySelector('#stk-add-btn').onclick=add;
+  addIn.addEventListener('keydown', e=>{ if(e.key==='Enter') add(); });
+  b.querySelector('#stk-refresh').onclick=refresh;
+  render(); refresh();
+}
+
+/* ---------- Translate (user, 2026-12-09): real translation via MyMemory
+   (free, no key, direct browser fetch). MyMemory allows 500 bytes per
+   request (see mymemory.translated.net/doc/spec.php). The anonymous quota
+   is per visitor IP; when it is exhausted the API answers 429 with a
+   "MYMEMORY WARNING" — the app shows that honestly instead of printing
+   the warning as a translation. */
+const TRN_LANGS=[['auto','Auto-detect'],['en','English'],['hi','Hindi'],['es','Spanish'],['fr','French'],['de','German'],['pt','Portuguese'],['ja','Japanese'],['ko','Korean'],['ta','Tamil'],['te','Telugu'],['bn','Bengali'],['ar','Arabic'],['ru','Russian'],['it','Italian'],['nl','Dutch']];
+const TRN_LIMIT=500; // bytes, per the MyMemory spec
+function trnBytes(s){ try{ return new TextEncoder().encode(s).length; }catch(e){ return s.length; } }
+async function trnTranslate(q, src, dst){
+  const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(q)+'&langpair='+src+'|'+dst, {signal:AbortSignal.timeout(10000)});
+  const d=await r.json();
+  if(d.responseStatus&&d.responseStatus!==200){
+    /* Quota exhausted: the API answers 429 and puts the MYMEMORY WARNING
+       in responseDetails (and in translatedText). Never surface that raw
+       warning as the error — the caller shows the honest quota message. */
+    const det=d.responseDetails||'';
+    if(d.responseStatus===429||det.indexOf('MYMEMORY WARNING')===0) throw new Error('quota');
+    throw new Error(det||('HTTP '+d.responseStatus));
+  }
+  const txt=d.responseData&&d.responseData.translatedText;
+  if(!txt) throw new Error('empty response');
+  if(txt.indexOf('MYMEMORY WARNING')===0) throw new Error('quota');
+  return txt;
+}
+function openTranslate(){
+  const win=openWindow('translate','Translate','');
+  const b=win.querySelector('.win-body'); b.classList.add('trn-body');
+  const srcOpts=TRN_LANGS.map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('');
+  const dstOpts=TRN_LANGS.filter(([v])=>v!=='auto').map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('');
+  b.innerHTML='<div class="trn-row"><label for="trn-src">From</label><select id="trn-src" aria-label="Source language">'+srcOpts+'</select>'
+    +'<button class="btn small" id="trn-swap" title="Swap languages" aria-label="Swap languages">\u21c4</button>'
+    +'<label for="trn-dst">To</label><select id="trn-dst" aria-label="Target language">'+dstOpts+'</select></div>'
+    +'<textarea id="trn-in" placeholder="Type text to translate\u2026" aria-label="Text to translate" rows="4"></textarea>'
+    +'<div class="trn-meta"><span class="muted" id="trn-count">0 / 500 bytes</span><button class="btn" id="trn-go">Translate</button></div>'
+    +'<div class="trn-out" id="trn-out" aria-live="polite"><span class="muted">Your translation will appear here.</span></div>'
+    +'<div class="trn-foot"><button class="btn small" id="trn-copy">Copy translation</button><span class="muted trn-note">Translated with MyMemory — free, no key. 500 bytes per request.</span></div>';
+  const srcEl=b.querySelector('#trn-src'), dstEl=b.querySelector('#trn-dst'), inEl=b.querySelector('#trn-in'), outEl=b.querySelector('#trn-out'), countEl=b.querySelector('#trn-count');
+  srcEl.value='en'; dstEl.value='es';
+  const updateCount=()=>{ const n=trnBytes(inEl.value); countEl.textContent=n+' / 500 bytes'; countEl.style.color=n>TRN_LIMIT?'#ef4444':''; };
+  inEl.addEventListener('input', updateCount); updateCount();
+  b.querySelector('#trn-swap').onclick=()=>{
+    const s=srcEl.value, d=dstEl.value;
+    if(s==='auto'){ srcEl.value=d; dstEl.value='en'; }
+    else { srcEl.value=d; dstEl.value=s; }
+  };
+  b.querySelector('#trn-go').onclick=async()=>{
+    const q=inEl.value.trim();
+    if(!q){ toast('Type some text first.'); return; }
+    if(trnBytes(q)>TRN_LIMIT){ outEl.innerHTML='<span class="trn-err">That text is over the 500-byte limit — shorten it and try again.</span>'; return; }
+    if(srcEl.value===dstEl.value){ outEl.innerHTML='<span class="trn-err">Pick two different languages.</span>'; return; }
+    outEl.innerHTML='<span class="muted">Translating\u2026</span>';
+    try{
+      const txt=await trnTranslate(q, srcEl.value, dstEl.value);
+      outEl.textContent=txt;
+    }catch(e){
+      const msg=e.message==='quota'?'MyMemory\u2019s free daily limit is reached for this network — try again tomorrow.':'Translation failed ('+(e.message||'unknown error')+') — try again.';
+      outEl.innerHTML='<span class="trn-err">'+esc(msg)+'</span>';
+    }
+  };
+  b.querySelector('#trn-copy').onclick=async()=>{
+    const txt=outEl.textContent;
+    if(!txt||outEl.querySelector('.muted,.trn-err')){ toast('Nothing to copy yet.'); return; }
+    try{ await navigator.clipboard.writeText(txt); toast('Copied.'); }
+    catch(e){
+      const ta=document.createElement('textarea'); ta.value=txt; b.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); toast('Copied.'); }catch(e2){ toast('Copy failed — select the text manually.'); }
+      ta.remove();
+    }
+  };
+}
+
+/* ---------- Social (user, 2026-12-09): a very small social app inside the
+   OS. Profile + posts with full CRUD, stored ONLY in localStorage — posts
+   are never published to the internet and never visible to site visitors.
+   No posts are invented: the feed starts empty. */
+const SOCIAL_KEY='ciago_social_posts';
+function loadPosts(){ try{ const p=JSON.parse(localStorage.getItem(SOCIAL_KEY)||'[]'); return Array.isArray(p)?p:[]; }catch(e){ return []; } }
+function savePosts(list){ try{ localStorage.setItem(SOCIAL_KEY, JSON.stringify(list)); return true; }catch(e){ toast('Could not save posts — storage may be full.'); return false; } }
+function openSocial(){
+  const win=openWindow('social','Social','');
+  const b=win.querySelector('.win-body'); b.classList.add('soc-body');
+  b.innerHTML='<div class="soc-profile"><img src="assets/MyPic.jpeg" alt="Anuj Kumar Tiwari"><div><b>Anuj Kumar Tiwari</b><span class="muted">Software Engineer — Linux, SQL, Bash, SRE and Backend Systems</span></div></div>'
+    +'<p class="muted soc-privacy">Your posts stay in this browser — they are never published.</p>'
+    +'<div class="soc-composer"><textarea id="soc-in" placeholder="Write a post\u2026" aria-label="Write a post" rows="3"></textarea><button class="btn" id="soc-post">Post</button></div>'
+    +'<div class="soc-feed" id="soc-feed"></div>';
+  const inEl=b.querySelector('#soc-in'), feed=b.querySelector('#soc-feed');
+  let posts=loadPosts();
+  const render=()=>{
+    if(!posts.length){ feed.innerHTML='<p class="muted soc-empty">No posts yet — write your first post.</p>'; return; }
+    feed.innerHTML=posts.slice().sort((a,c)=>c.ts-a.ts).map(p=>
+      '<article class="soc-post" data-id="'+esc(p.id)+'">'
+      +'<div class="soc-post-head"><img src="assets/MyPic.jpeg" alt=""><b>Anuj Kumar Tiwari</b><span class="muted">'+esc(new Date(p.ts).toLocaleString())+'</span></div>'
+      +'<p class="soc-text">'+esc(p.text)+'</p>'
+      +'<div class="soc-actions"><button class="btn small soc-like" data-like="'+esc(p.id)+'">'+(p.liked?'Liked':'Like')+' \u00b7 '+(p.likes||0)+'</button>'
+      +'<button class="btn small soc-edit" data-edit="'+esc(p.id)+'">Edit</button>'
+      +'<button class="btn small soc-del" data-del="'+esc(p.id)+'">Delete</button></div>'
+      +'<div class="soc-editbox" style="display:none"><textarea aria-label="Edit post">'+esc(p.text)+'</textarea><button class="btn small soc-save" data-save="'+esc(p.id)+'">Save</button> <button class="btn small soc-cancel">Cancel</button></div>'
+      +'</article>').join('');
+  };
+  b.querySelector('#soc-post').onclick=()=>{
+    const text=inEl.value.trim();
+    if(!text){ toast('Write something first.'); return; }
+    posts.unshift({id:'p-'+Date.now(), ts:Date.now(), text, likes:0, liked:false});
+    if(savePosts(posts)){ inEl.value=''; render(); toast('Posted — only you can see it.'); }
+  };
+  feed.addEventListener('click', e=>{
+    const like=e.target.closest('[data-like]'), edit=e.target.closest('[data-edit]'), del=e.target.closest('[data-del]'), save=e.target.closest('[data-save]'), cancel=e.target.closest('.soc-cancel');
+    if(like){
+      const p=posts.find(x=>x.id===like.dataset.like); if(!p) return;
+      p.liked=!p.liked; p.likes=Math.max(0,(p.likes||0)+(p.liked?1:-1));
+      savePosts(posts); render(); return;
+    }
+    if(edit){
+      const box=edit.closest('.soc-post').querySelector('.soc-editbox');
+      box.style.display=box.style.display==='none'?'block':'none';
+      return;
+    }
+    if(cancel){ const box=cancel.closest('.soc-editbox'); box.style.display='none'; return; }
+    if(save){
+      const p=posts.find(x=>x.id===save.dataset.save); if(!p) return;
+      const text=save.closest('.soc-post').querySelector('.soc-editbox textarea').value.trim();
+      if(!text){ toast('A post cannot be empty.'); return; }
+      p.text=text; savePosts(posts); render(); toast('Post updated.'); return;
+    }
+    if(del){
+      if(del.dataset.armed){ posts=posts.filter(x=>x.id!==del.dataset.del); savePosts(posts); render(); toast('Post deleted.'); }
+      else { del.dataset.armed='1'; del.textContent='Confirm delete?'; setTimeout(()=>{ if(del.isConnected){ delete del.dataset.armed; del.textContent='Delete'; } }, 3000); }
+      return;
+    }
+  });
+  render();
 }
 
 /* ---------- Open Source / Company / Resume / Contact / Settings ---------- */
