@@ -2646,3 +2646,89 @@ body[data-vp="phone"] .pho-grid,body[data-vp="cover"] .pho-grid{grid-template-co
 .mail-connect p{margin:0;font-size:14px;line-height:1.5}
 body[data-vp="phone"] .yt-row img,body[data-vp="cover"] .yt-row img{width:80px}
 body[data-vp="phone"] .qn-grid,body[data-vp="cover"] .qn-grid{max-width:none}
+
+/* Harness v10 polish (user, 2026-12-09): black translucent background +
+   interactivity + motion for the 10 new apps (Camera, Photos, Clock,
+   Stocks, Translate, Social, YouTube, Queens, Device Care, Mail).
+   No blur anywhere (lag-free rule). Transform/opacity only,
+   150-300ms. Queens board cells stay opaque (ph12 readability fix). */
+/* Item 1 — black translucent background on the 10 app windows. Each
+   .xxx-body class IS the .win-body, so this covers the whole content
+   area; the OS glass behind stays visible through the alpha. */
+.cam-body,.pho-body,.clk-body,.stk-body,.trn-body,.soc-body,.yt-body,.qn-body,.dc-body,.mail-body{background:rgba(0,0,0,.6)}
+/* Gentle fade as each app opens (opacity only, 180ms — the window itself
+   already animates, this is just the content settling in). */
+.cam-body,.pho-body,.clk-body,.stk-body,.trn-body,.soc-body,.yt-body,.qn-body,.dc-body,.mail-body{animation:ph13-fade-in .18s ease}
+@keyframes ph13-fade-in{from{opacity:0}to{opacity:1}}
+/* Item 2 — shared press/hover feedback. Every button in the 10 apps
+   presses in (the global .btn already transitions transform .15s). */
+.cam-body .btn:active,.pho-body .btn:active,.clk-body .btn:active,.stk-body .btn:active,.trn-body .btn:active,.soc-body .btn:active,.yt-body .btn:active,.qn-body .btn:active,.dc-body .btn:active,.mail-body .btn:active{transform:scale(.97)}
+/* Rows, cards and tiles: border lifts on hover, press in on tap. */
+.stk-row,.yt-row,.soc-post,.dc-card{transition:transform .15s ease,border-color .15s ease,background-color .15s ease}
+.stk-row:hover,.yt-row:hover{border-color:rgba(34,211,238,.55)}
+.stk-row:active,.yt-row:active,.dc-card:active{transform:scale(.99)}
+.soc-post:hover,.dc-card:hover{border-color:rgba(255,255,255,.2)}
+.pho-tile{transition:transform .15s ease,opacity .15s ease}
+.pho-tile:hover{opacity:.9;transform:scale(.98)}
+.pho-tile:active{transform:scale(.96)}
+/* Tab buttons: visible active state + press. */
+.pho-tabs .btn.on,.clk-tabs .btn.on,.qn-puzzles .btn.on,.qn-modes .btn.on{background:rgba(34,211,238,.18);border-color:rgba(34,211,238,.5)}
+.pho-tabs .btn,.clk-tabs .btn,.qn-puzzles .btn,.qn-modes .btn{transition:background-color .15s ease,border-color .15s ease,transform .15s ease}
+.pho-tabs .btn:active,.clk-tabs .btn:active,.qn-puzzles .btn:active,.qn-modes .btn:active{transform:scale(.97)}
+/* Small icon buttons. */
+.stk-x{transition:background-color .15s ease,color .15s ease,transform .15s ease}
+.stk-x:active{transform:scale(.9)}
+/* Clock zones: hover. */
+.clk-zone{transition:background-color .15s ease}
+.clk-zone:hover{background:rgba(255,255,255,.04)}
+/* Inputs: focus border (the cyan focus-visible ring already exists). */
+.stk-add input:focus,.yt-search input:focus,.trn-body textarea:focus,.trn-row select:focus,.soc-composer textarea:focus,.soc-editbox textarea:focus{border-color:rgba(34,211,238,.6)}
+/* Camera: the bar joins the translucent family; the stage stays solid
+   black (the video needs it). Shutter press + capture flash. */
+.cam-bar{background:rgba(0,0,0,.6)}
+.cam-shutter{transition:transform .15s ease,background-color .15s ease,border-color .15s ease}
+.cam-shutter:hover{border-color:#22d3ee}
+.cam-shutter:active{transform:scale(.9)}
+.cam-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:3}
+.cam-flash.on{animation:ph13-flash .25s ease}
+@keyframes ph13-flash{0%{opacity:.85}100%{opacity:0}}
+/* Photos: viewer fades in on open; the image settles on every photo. */
+.pho-viewer{animation:ph13-viewer-in .2s ease}
+@keyframes ph13-viewer-in{from{opacity:0}to{opacity:1}}
+.pho-viewer img.pho-img-in{animation:ph13-viewer-img .22s ease}
+@keyframes ph13-viewer-img{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+/* Clock: the pane fades in on every tab switch (the display toggle
+   restarts the animation). */
+.clk-pane{animation:ph13-pane-in .18s ease}
+@keyframes ph13-pane-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+/* Stocks detail + Translate output + YT player + Mail connect: the same
+   reveal (opacity + a 6px rise, 220-250ms). */
+.stk-detail{animation:ph13-reveal .22s ease}
+@keyframes ph13-reveal{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.trn-out.trn-pop{animation:ph13-reveal .25s ease}
+.yt-player-wrap.yt-playing{animation:ph13-reveal .25s ease}
+.mail-connect{animation:ph13-reveal .25s ease}
+/* Social: like pop + new/updated post slide-in. */
+.soc-like-pop{animation:ph13-like-pop .25s ease}
+@keyframes ph13-like-pop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+.soc-post-new{animation:ph13-post-in .25s ease}
+@keyframes ph13-post-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+/* Queens: cell press (pure CSS) + queen placement pop + win celebration.
+   The board cells themselves stay opaque (ph12 fix) — only the queen
+   icon inside scales. */
+.qn-cell{transition:transform .12s ease}
+.qn-cell:active{transform:scale(.92)}
+.qn-cell.qn-pop{animation:ph13-queen-pop .25s ease}
+@keyframes ph13-queen-pop{0%{transform:scale(.6)}55%{transform:scale(1.18)}100%{transform:scale(1)}}
+.qn-win{animation:ph13-win-in .3s ease}
+@keyframes ph13-win-in{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+.qn-grid.qn-won .qn-cell .ic{animation:ph13-queen-pop .35s ease}
+/* Device Care: bars grow in from the left (transform only — the inline
+   width stays the value). */
+.dc-bar i{animation:ph13-bar-in .5s ease;transform-origin:left}
+@keyframes ph13-bar-in{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+/* Reduced motion: collapse every polish animation/transition to instant
+   (ui-motion law) — the final states still apply, nothing moves. */
+@media (prefers-reduced-motion:reduce){
+  .cam-body,.pho-body,.clk-body,.stk-body,.trn-body,.soc-body,.yt-body,.qn-body,.dc-body,.mail-body,.cam-body *,.pho-body *,.clk-body *,.stk-body *,.trn-body *,.soc-body *,.yt-body *,.qn-body *,.dc-body *,.mail-body *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}

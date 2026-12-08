@@ -6802,3 +6802,69 @@ describe('ph12 — chat greeting column + YouTube, Queens, Device Care, Mail + i
     assert.ok(JSON.stringify(os).length < 12000, 'the guide fits in the 12000-char context slice (got ' + JSON.stringify(os).length + ')');
   });
 });
+
+describe('ph13 — harness v10 polish: black translucent background + interactivity + motion for the 10 new apps (user, 2026-12-09)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const polish = css.slice(css.indexOf('/* Harness v10 polish'));
+  const stripped = polish.replace(/\/\*[\s\S]*?\*\//g, '');
+
+  test('1. all 10 app windows get the black translucent background', () => {
+    assert.ok(polish.includes('.cam-body,.pho-body,.clk-body,.stk-body,.trn-body,.soc-body,.yt-body,.qn-body,.dc-body,.mail-body{background:rgba(0,0,0,.6)}'), 'the 10 bodies share one translucent-black background rule (rgba(0,0,0,.6))');
+    const polishBg = css.indexOf('.cam-body,.pho-body,.clk-body,.stk-body,.trn-body,.soc-body,.yt-body,.qn-body,.dc-body,.mail-body{background:rgba(0,0,0,.6)}');
+    assert.ok(polishBg > css.indexOf('.cam-body{display:flex'), 'the polish rule comes after the old solid-black Camera rule, so it wins');
+    assert.ok(polish.includes('.cam-bar{background:rgba(0,0,0,.6)}'), 'the Camera bar joins the translucent family');
+    assert.ok(css.includes('.cam-stage{flex:1;min-height:0;position:relative;background:#000;'), 'the Camera stage stays solid black — the video needs it');
+  });
+
+  test('2. no backdrop-filter and no transition-all in the polish block', () => {
+    assert.ok(!stripped.includes('backdrop-filter'), 'no backdrop-filter declaration in the polish block (lag-free rule)');
+    assert.ok(!stripped.includes('transition-all'), 'no transition-all in the polish block');
+    assert.ok(!/transition:[^;]*\ball\b/.test(stripped), 'no transition lists the all keyword');
+  });
+
+  test('3. Queens board cells stay opaque (ph12 readability fix)', () => {
+    assert.ok(css.includes('.qn-grid{display:grid;gap:3px;padding:8px 12px 12px;flex:none;width:100%;max-width:480px;margin:0 auto;background:#14151c;border-radius:10px}'), 'the Queens grid keeps its opaque #14151c backing');
+    const cellRules = stripped.split('\n').filter(l => l.includes('.qn-cell') && l.includes('background'));
+    assert.strictEqual(cellRules.length, 0, 'the polish block never sets a translucent background on a Queens cell, got ' + cellRules.length);
+  });
+
+  test('4. the animation keyframes exist and animate transform/opacity only', () => {
+    const names = ['ph13-fade-in', 'ph13-flash', 'ph13-viewer-in', 'ph13-viewer-img', 'ph13-pane-in', 'ph13-reveal', 'ph13-like-pop', 'ph13-post-in', 'ph13-queen-pop', 'ph13-win-in', 'ph13-bar-in'];
+    for (const k of names) assert.ok(css.includes('@keyframes ' + k), 'keyframe ' + k + ' exists');
+    const frames = [...stripped.matchAll(/@keyframes (ph13-[a-z-]+)\{([^\n]*)\}/g)];
+    assert.ok(frames.length >= names.length, 'all keyframes found in the polish block, got ' + frames.length);
+    for (const [, name, body] of frames) {
+      assert.ok(!/width|height|top:|left:|margin|padding|background|color/.test(body), 'keyframe ' + name + ' animates transform/opacity only, got: ' + body);
+    }
+  });
+
+  test('5. the JS animation hooks exist (one per app)', () => {
+    assert.ok(js.includes('cam-flash') && js.includes("fl.classList.add('on')"), 'Camera: flash element + trigger on capture');
+    assert.ok(js.includes("img.classList.add('pho-img-in')"), 'Photos: viewer image settle re-trigger');
+    assert.ok(js.includes('popOut()') && js.includes("outEl.classList.add('trn-pop')"), 'Translate: output reveal helper + trigger');
+    assert.ok(js.includes("btn.classList.add('soc-like-pop')"), 'Social: like pop on the fresh button');
+    assert.ok(js.includes("first.classList.add('soc-post-new')"), 'Social: new-post slide-in');
+    assert.ok(js.includes("host.classList.add('yt-playing')"), 'YouTube: player reveal on play');
+    assert.ok(js.includes("el.classList.add('qn-pop')"), 'Queens: placement pop on the fresh cell');
+    assert.ok(js.includes("grid.classList.toggle('qn-won', won)"), 'Queens: win celebration class on the grid');
+    assert.ok(js.includes("opt.disabled=true; opt.textContent='Checking") && js.includes("opt.disabled=false; opt.textContent='Optimize now'"), 'Device Care: honest Optimize busy state');
+  });
+
+  test('6. hover/press feedback exists on rows, cards, tiles, tabs and cells', () => {
+    assert.ok(polish.includes('.stk-row:hover,.yt-row:hover{border-color:rgba(34,211,238,.55)}'), 'stock/YT rows lift their border on hover');
+    assert.ok(polish.includes('.stk-row:active,.yt-row:active,.dc-card:active{transform:scale(.99)}'), 'rows/cards press in on tap');
+    assert.ok(polish.includes('.pho-tile:hover{opacity:.9;transform:scale(.98)}'), 'photo tiles respond on hover');
+    assert.ok(polish.includes('.pho-tile:active{transform:scale(.96)}'), 'photo tiles press in on tap');
+    assert.ok(polish.includes('.qn-cell:active{transform:scale(.92)}'), 'queens cells press in on tap');
+    assert.ok(polish.includes('.pho-tabs .btn.on,.clk-tabs .btn.on,.qn-puzzles .btn.on,.qn-modes .btn.on{background:rgba(34,211,238,.18)'), 'tab buttons show a visible active state');
+    assert.ok(polish.includes('.cam-shutter:active{transform:scale(.9)}'), 'the camera shutter presses in');
+    assert.ok(polish.includes('.clk-zone:hover{background:rgba(255,255,255,.04)}'), 'clock zones respond on hover');
+  });
+
+  test('7. reduced motion collapses every polish animation', () => {
+    assert.ok(polish.includes('@media (prefers-reduced-motion:reduce)'), 'a reduced-motion rule exists in the polish block');
+    assert.ok(polish.includes('animation-duration:.01ms!important'), 'animations collapse to instant under reduced motion');
+    assert.ok(polish.includes('transition-duration:.01ms!important'), 'transitions collapse to instant under reduced motion');
+  });
+});

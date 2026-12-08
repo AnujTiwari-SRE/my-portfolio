@@ -4663,7 +4663,7 @@ function saveCaptures(list){
 function openCamera(){
   const win=openWindow('camera','Camera','');
   const b=win.querySelector('.win-body'); b.classList.add('cam-body');
-  b.innerHTML='<div class="cam-stage"><video id="cam-video" autoplay playsinline muted></video>'
+  b.innerHTML='<div class="cam-stage"><video id="cam-video" autoplay playsinline muted></video><div class="cam-flash" id="cam-flash"></div>'
     +'<p class="cam-status" id="cam-status">Starting camera\u2026</p>'
     +'<button class="btn cam-retry" id="cam-retry" style="display:none">Retry camera</button></div>'
     +'<div class="cam-bar"><button class="btn" id="cam-flip" title="Switch camera" aria-label="Switch camera">'+icon('refresh')+'</button>'
@@ -4737,6 +4737,9 @@ function openCamera(){
     cv.width=Math.round(video.videoWidth*scale); cv.height=Math.round(video.videoHeight*scale);
     cv.getContext('2d').drawImage(video, 0, 0, cv.width, cv.height);
     const data=cv.toDataURL('image/jpeg', 0.85);
+    /* Capture flash (harness v10 polish): a 250ms white flash over the stage. */
+    const fl=b.querySelector('#cam-flash');
+    if(fl){ fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on'); }
     const list=loadCaptures();
     list.unshift({id:'cap-'+Date.now(), ts:Date.now(), data});
     if(saveCaptures(list)) toast('Photo saved — find it in Photos (Camera album).');
@@ -4808,6 +4811,8 @@ function openPhotos(){
     idx=(i+list.length)%list.length;
     const p=list[idx]; if(!p) return;
     img.src=p.src; img.alt=p.title;
+    /* Viewer image settle (harness v10 polish): re-trigger the entrance. */
+    img.classList.remove('pho-img-in'); void img.offsetWidth; img.classList.add('pho-img-in');
     b.querySelector('#pho-cap').textContent=p.title+' — '+(idx+1)+' / '+list.length;
     b.querySelector('#pho-del').style.display=p.id?'':'none';
     viewer.style.display='flex';
@@ -5132,6 +5137,8 @@ function openTranslate(){
     +'<div class="trn-out" id="trn-out" aria-live="polite"><span class="muted">Your translation will appear here.</span></div>'
     +'<div class="trn-foot"><button class="btn small" id="trn-copy">Copy translation</button><span class="muted trn-note">Translated with MyMemory — free, no key. 500 bytes per request.</span></div>';
   const srcEl=b.querySelector('#trn-src'), dstEl=b.querySelector('#trn-dst'), inEl=b.querySelector('#trn-in'), outEl=b.querySelector('#trn-out'), countEl=b.querySelector('#trn-count');
+  /* Output reveal (harness v10 polish): pop the output on every update. */
+  const popOut=()=>{ outEl.classList.remove('trn-pop'); void outEl.offsetWidth; outEl.classList.add('trn-pop'); };
   srcEl.value='en'; dstEl.value='es';
   const updateCount=()=>{ const n=trnBytes(inEl.value); countEl.textContent=n+' / 500 bytes'; countEl.style.color=n>TRN_LIMIT?'#ef4444':''; };
   inEl.addEventListener('input', updateCount); updateCount();
@@ -5143,15 +5150,15 @@ function openTranslate(){
   b.querySelector('#trn-go').onclick=async()=>{
     const q=inEl.value.trim();
     if(!q){ toast('Type some text first.'); return; }
-    if(trnBytes(q)>TRN_LIMIT){ outEl.innerHTML='<span class="trn-err">That text is over the 500-byte limit — shorten it and try again.</span>'; return; }
-    if(srcEl.value===dstEl.value){ outEl.innerHTML='<span class="trn-err">Pick two different languages.</span>'; return; }
-    outEl.innerHTML='<span class="muted">Translating\u2026</span>';
+    if(trnBytes(q)>TRN_LIMIT){ outEl.innerHTML='<span class="trn-err">That text is over the 500-byte limit — shorten it and try again.</span>'; popOut(); return; }
+    if(srcEl.value===dstEl.value){ outEl.innerHTML='<span class="trn-err">Pick two different languages.</span>'; popOut(); return; }
+    outEl.innerHTML='<span class="muted">Translating\u2026</span>'; popOut();
     try{
       const txt=await trnTranslate(q, srcEl.value, dstEl.value);
-      outEl.textContent=txt;
+      outEl.textContent=txt; popOut();
     }catch(e){
       const msg=e.message==='quota'?'MyMemory\u2019s free daily limit is reached for this network — try again tomorrow.':'Translation failed ('+(e.message||'unknown error')+') — try again.';
-      outEl.innerHTML='<span class="trn-err">'+esc(msg)+'</span>';
+      outEl.innerHTML='<span class="trn-err">'+esc(msg)+'</span>'; popOut();
     }
   };
   b.querySelector('#trn-copy').onclick=async()=>{
@@ -5198,14 +5205,18 @@ function openSocial(){
     const text=inEl.value.trim();
     if(!text){ toast('Write something first.'); return; }
     posts.unshift({id:'p-'+Date.now(), ts:Date.now(), text, likes:0, liked:false});
-    if(savePosts(posts)){ inEl.value=''; render(); toast('Posted — only you can see it.'); }
+    if(savePosts(posts)){ inEl.value=''; render(); const first=feed.querySelector('.soc-post'); if(first) first.classList.add('soc-post-new'); toast('Posted — only you can see it.'); }
   };
   feed.addEventListener('click', e=>{
     const like=e.target.closest('[data-like]'), edit=e.target.closest('[data-edit]'), del=e.target.closest('[data-del]'), save=e.target.closest('[data-save]'), cancel=e.target.closest('.soc-cancel');
     if(like){
       const p=posts.find(x=>x.id===like.dataset.like); if(!p) return;
       p.liked=!p.liked; p.likes=Math.max(0,(p.likes||0)+(p.liked?1:-1));
-      savePosts(posts); render(); return;
+      savePosts(posts); render();
+      /* Like pop (harness v10 polish): the fresh button pops once. */
+      const btn=feed.querySelector('[data-id="'+p.id+'"] [data-like]');
+      if(btn) btn.classList.add('soc-like-pop');
+      return;
     }
     if(edit){
       const box=edit.closest('.soc-post').querySelector('.soc-editbox');
@@ -5217,7 +5228,7 @@ function openSocial(){
       const p=posts.find(x=>x.id===save.dataset.save); if(!p) return;
       const text=save.closest('.soc-post').querySelector('.soc-editbox textarea').value.trim();
       if(!text){ toast('A post cannot be empty.'); return; }
-      p.text=text; savePosts(posts); render(); toast('Post updated.'); return;
+      p.text=text; savePosts(posts); render(); const art=feed.querySelector('[data-id="'+p.id+'"]'); if(art) art.classList.add('soc-post-new'); toast('Post updated.'); return;
     }
     if(del){
       if(del.dataset.armed){ posts=posts.filter(x=>x.id!==del.dataset.del); savePosts(posts); render(); toast('Post deleted.'); }
@@ -5271,6 +5282,8 @@ function openYouTube(){
   const playVid=(v)=>{
     if(ytPlaying()) ytPause(); /* never two audios at once */
     nowEl.textContent=v.title+' \u2014 '+v.channel;
+    /* Player reveal (harness v10 polish): the player settles on every play. */
+    host.classList.remove('yt-playing'); void host.offsetWidth; host.classList.add('yt-playing');
     ytViewWhenReady((err)=>{
       if(err || !host.isConnected){ nowEl.textContent='The YouTube player could not be loaded \u2014 check your connection and try again.'; return; }
       try{
@@ -5378,6 +5391,7 @@ function openQueens(){
     status.textContent='Queens: '+queens.size+'/'+p.n+(bad.size?' \u00b7 '+bad.size+' in conflict':'');
     const won=checkWin();
     winEl.style.display=won?'':'none';
+    grid.classList.toggle('qn-won', won);
     if(won) winEl.innerHTML='You solved it \u2014 all '+p.n+' queens placed correctly. <button class="btn small" id="qn-next">Next puzzle</button>';
     const nx=winEl.querySelector('#qn-next'); if(nx) nx.onclick=()=>load((pi+1)%QUEENS_PUZZLES.length);
   };
@@ -5389,15 +5403,18 @@ function openQueens(){
   grid.addEventListener('click',e=>{
     const cell=e.target.closest('.qn-cell'); if(!cell) return;
     const r=+cell.dataset.r, c=+cell.dataset.c, k=key(r,c);
+    let placed=false;
     if(mode==='q'){
       if(queens.has(k)) queens.delete(k);
-      else { queens.add(k); marks.delete(k); }
+      else { queens.add(k); marks.delete(k); placed=true; }
     }else{
       if(queens.has(k)) queens.delete(k);
       else if(marks.has(k)) marks.delete(k);
       else marks.add(k);
     }
     render();
+    /* Queen placement pop (harness v10 polish): the fresh cell pops once. */
+    if(placed){ const el=grid.querySelector('[data-r="'+r+'"][data-c="'+c+'"]'); if(el) el.classList.add('qn-pop'); }
   });
   b.querySelectorAll('.qn-modes [data-mode]').forEach(x=>x.onclick=()=>{ mode=x.dataset.mode; b.querySelectorAll('.qn-modes [data-mode]').forEach(y=>y.classList.toggle('on', y===x)); });
   b.querySelectorAll('.qn-puzzles [data-p]').forEach(x=>x.onclick=()=>load(+x.dataset.p));
@@ -5467,10 +5484,15 @@ function openDeviceCare(){
     score.innerHTML='<b>'+(m.battery&&m.battery.level<20?'Battery is low \u2014 plug in.':m.storage&&m.storage.quota&&m.storage.used/m.storage.quota>0.9?'Storage is almost full.':'Your device looks healthy.')+'</b><span class="muted">'+esc(parts.join(' \u00b7 '))+'</span>';
   };
   const run=async(label)=>{
+    const opt=b.querySelector('#dc-opt');
+    /* Optimize progress (harness v10 polish): an honest busy state — the
+       button shows it is measuring, then returns. Nothing is faked. */
+    opt.disabled=true; opt.textContent='Checking\u2026';
     score.innerHTML='<b>Checking your device\u2026</b>';
     const m=await measure();
     if(!b.isConnected) return;
     render(m);
+    opt.disabled=false; opt.textContent='Optimize now';
     updated.textContent=(label||'Checked')+' '+new Date().toLocaleTimeString()+' \u2014 nothing was deleted.';
   };
   b.querySelector('#dc-opt').onclick=()=>run('Optimized');
