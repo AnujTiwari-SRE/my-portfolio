@@ -971,7 +971,12 @@ describe('v17: edge backend + Fedora-exact desktop (2026-11-28)', () => {
     const js = read('js/app.js');
     assert.ok(!js.includes(" 'gear':'<svg class=\"ic\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path fill=\"#2e3436\""), 'Settings gear must not use the fixed dark #2e3436 fill');
     assert.ok(js.includes("'battGood'"), 'level-aware battery icons must exist');
-    assert.ok(js.includes("['Resume','resume','doc']"), 'Resume tile uses the aero doc tile (white tile, blue doc glyph)');
+    assert.ok(js.includes("['Resume','resume','resume']"), 'Resume tile uses the user-supplied resume icon (not the generic doc tile)');
+    assert.ok(js.includes("resume:'icons/resume-icon.svg'"), 'Resume app icon is the user-supplied resume SVG');
+    assert.ok(js.includes("calc:'icons/calculator-icon.svg'"), 'Calculator app icon is the user-supplied calculator SVG');
+    assert.ok(js.includes("avatar:'icons/contact-icon.svg'"), 'Contact app icon (phone grid) is the user-supplied contacts SVG; dock/Start still show the user photo');
+    assert.ok(js.includes("pdfviewer:'icons/pdf-viewer-icon.svg'"), 'PDF viewer app icon is the user-supplied PDF SVG');
+    assert.ok(js.includes("files:'icons/file-explorer-icon.svg'"), 'Files app icon is the user-supplied file-explorer SVG (replaces the mac Finder PNG)');
   });
 });
 
@@ -1377,10 +1382,10 @@ describe('Step 1: viewport profiles — responsive layout engine (2026-11-29)', 
   test('windows open as sheets on small profiles and never overflow horizontally', () => {
     const css = read('css/styles.css');
     assert.ok(css.includes('html,body{height:100vh;height:100dvh}'), '100dvh respected');
-    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:148px!important;'), 'cover sheet: top 148px (island + one toast slot; the longest toast wraps to 3 lines, ~79px, at <=359px — Responsiveness fix 1, cover correction 2026-12-07)');
-    assert.ok(css.includes('height:calc(100dvh - 148px - 60px)!important'), 'cover sheet: bottom 60px (taskbar only), top 148px reserved');
-    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:132px!important;'), 'phone sheet: top 132px (below the island + one toast slot)');
-    assert.ok(css.includes('height:calc(100dvh - 132px - 66px)!important'), 'phone sheet: bottom 66px, top 132px reserved');
+    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:0!important;width:100%!important;max-width:100vw;height:100dvh!important;max-height:none;min-width:0;border-radius:0}'), 'cover app is 100% (top:0, height:100dvh — iOS phone, user 2026-12-08)');
+    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:0!important;width:100%!important;max-width:100vw;height:100dvh!important;max-height:none;min-width:0;border-radius:0}'), 'phone app is 100% (top:0, height:100dvh — iOS phone, user 2026-12-08)');
+    assert.ok(!css.includes('height:calc(100dvh - 148px - 60px)!important'), 'the old cover sheet (148px top + 60px bottom strip) is gone');
+    assert.ok(!css.includes('height:calc(100dvh - 132px - 66px)!important'), 'the old phone sheet (132px top + 66px bottom strip) is gone');
     assert.ok(css.includes('env(safe-area-inset-left)') && css.includes('env(safe-area-inset-bottom, 0px)'), 'safe-area insets respected (the bottom inset is folded into the taskbar height, Repair 11b)');
     assert.ok(css.includes('#taskbar-apps{scrollbar-width:none}'), 'taskbar app row scrollbar hidden on touch scroll');
   });
@@ -1759,8 +1764,8 @@ describe('mobile + iPad fixes (user, 2026-11-30, 7 screenshots)', () => {
     const js = read('js/app.js');
     assert.ok(js.includes("document.body.classList.toggle('kb-open', !!vv && vv.height < window.innerHeight - 100)"), 'applyViewportProfile detects the keyboard via visualViewport');
     assert.ok(css.includes('body.kb-open #taskbar{display:none}'), 'the taskbar hides while the keyboard is open');
-    assert.ok(css.includes('body.kb-open[data-vp="phone"] .window{height:calc(100dvh - 132px - 12px)!important}'), 'phone sheets extend to 12px above the keyboard, keeping the 132px top reservation (Responsiveness fix 1)');
-    assert.ok(css.includes('body.kb-open[data-vp="cover"] .window{height:calc(100dvh - 148px - 12px)!important}'), 'cover sheets extend to 12px above the keyboard, keeping the 148px top reservation (Responsiveness fix 1, cover correction)');
+    assert.ok(css.includes('body.kb-open[data-vp="phone"] .window{height:calc(100dvh - 12px)!important}'), 'phone apps extend to 12px above the keyboard, from a 0 top (iOS phone, user 2026-12-08)');
+    assert.ok(css.includes('body.kb-open[data-vp="cover"] .window{height:calc(100dvh - 12px)!important}'), 'cover apps extend to 12px above the keyboard, from a 0 top (iOS phone, user 2026-12-08)');
     assert.ok(css.includes('body.kb-open[data-vp="fold"] .window,body.kb-open[data-vp="tablet"] .window{top:132px!important;left:0!important;width:100%!important;height:calc(100dvh - 132px - 12px)!important;max-width:100vw}'), 'iPad windows become a sheet above the keyboard, starting below the island + toast slot');
     assert.ok(js.includes("inp.addEventListener('focus',()=>{ const o=win.querySelector('#term-out'); if(o) o.scrollTop=o.scrollHeight; })"), 'the terminal scrolls its output to the bottom on input focus');
   });
@@ -1817,11 +1822,11 @@ describe('Aero Phase 2: toasts are transient, notify dedupes, toasts sit top-cen
     assert.ok(!css.includes('#toasts{position:fixed;bottom:68px;'), 'the old bottom-right toast stack is gone');
     assert.ok(!css.includes('#toasts{position:fixed;top:44px;left:50%;transform:translateX(-50%)'), 'the old top-centre toast stack (44px, would overlap the island) is gone');
   });
-  test('small-profile sheets reserve 132px for the island + toast slot, not the old top bar (Responsiveness fix 1, 2026-12-07; cover 148px, 2026-12-07)', () => {
+  test('iOS phone sheets are 100% (user, 2026-12-08); fold keeps the 132px sheet (Responsiveness fix 1, 2026-12-07)', () => {
     const css = read('css/styles.css');
-    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:148px!important;'), 'cover sheets start below the island + one toast slot (148px: the longest toast wraps to 3 lines at <=359px)');
-    assert.ok(css.includes('height:calc(100dvh - 148px - 60px)!important'), 'cover sheets end above the taskbar');
-    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:132px!important;'), 'phone sheets start below the island + one toast slot');
+    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:0!important;'), 'cover apps start at top:0 (100% — the 148px island + toast reservation is gone)');
+    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:0!important;'), 'phone apps start at top:0 (100% — the 132px island + toast reservation is gone)');
+    assert.ok(css.includes('@media (max-width:768px){.window{left:0!important;top:132px!important;'), 'fold (480-768px) still uses the 132px full-sheet rule');
     assert.ok(!css.includes('top:30px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 30px - 60px)'), 'the old 30px top-bar offset on cover is gone');
     assert.ok(!css.includes('top:32px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 32px - 66px)'), 'the old 32px top-bar offset on phone is gone');
   });
@@ -2412,7 +2417,7 @@ describe('Repair round 6 (user, 2026-12-03 20:10 IST): Windows tray, no widgets,
   test('real icons: macOS app icons + Windows folder/file icons, with attribution', () => {
     const js = read('js/app.js'); const css = read('css/styles.css');
     assert.ok(js.includes('const APP_ICON_IMG='), 'the macOS icon map exists');
-    assert.ok(js.includes("files:'icons/mac/finder.png'") && js.includes("terminal:'icons/mac/terminal.png'"), 'Finder and Terminal map to the real mac icons');
+    assert.ok(js.includes("files:'icons/file-explorer-icon.svg'") && js.includes("terminal:'icons/mac/terminal.png'"), 'Files uses the user-supplied file-explorer SVG (replaces Finder); Terminal still maps to the real mac icon');
     assert.ok(js.includes('aero-img'), 'aeroIcon returns the image tile when a real icon exists');
     assert.ok(css.includes('.aero-ico.aero-img img{'), 'the image fills the squircle tile');
     assert.ok(js.includes('function fileIconImg('), 'folders and file types map to the Windows icons');
@@ -2643,7 +2648,7 @@ describe('Repair round 9 (user, 2026-12-03 22:17 IST): Compiz port — real Magi
     assert.ok(!css.includes('#task-copilot{'), 'no Copilot button styles left');
     assert.ok(js.includes("copilot:'copilot'"), 'the dock icon map has Chat');
     assert.ok(js.includes("['Chat','copilot']"), 'Chat is in the taskbar dock');
-    assert.ok(!js.includes("['Chat','copilot','copilot']"), 'Chat is NOT in the Start menu app list any more (user, 2026-12-04)');
+    assert.ok(js.includes("['Chat','copilot','copilot']"), 'Chat IS in the app drawer (iOS phone, user 2026-12-08: the drawer holds all apps)');
     assert.ok(js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music']"), 'Chat is NOT pinned in Start (user, 2026-12-04)');
     assert.ok(js.includes("if(id==='copilot'){ hideCcPanel(); return openChat(); }"), 'route(copilot) still opens the Chat window from the dock');
     assert.ok(!js.includes("copilot-popover"), 'the old popover click-outside closer is gone with the popover');
@@ -2677,7 +2682,7 @@ describe('Repair round 11 (user, 2026-12-04 00:02 IST): rename Copilot to ChatGP
     assert.ok(js.includes('placeholder="How can I help you today?"'), 'the chat input invites a question');
     assert.ok(js.includes("return 'I am Chat inside Ciago OS"), 'the "who are you" answer says Chat');
     assert.ok(js.includes('asks Chat about Anuj'), 'the terminal ask help says Chat');
-    assert.ok(!js.includes("['Chat','copilot','copilot']"), 'Chat is NOT in the Start menu app list (user, 2026-12-04)');
+    assert.ok(js.includes("['Chat','copilot','copilot']"), 'Chat IS in the app drawer (iOS phone, user 2026-12-08: the drawer holds all apps)');
     assert.ok(!js.includes("AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music','copilot']"), 'Chat is NOT pinned in Start (user, 2026-12-04)');
     assert.ok(js.includes("if(id==='copilot'){ hideCcPanel(); return openChat(); }"), 'the dock icon still opens the Chat window via route(copilot)');
     assert.ok(js.includes("copilot:'copilot'"), 'the dock icon map still maps the copilot id (internal id unchanged)');
@@ -6063,12 +6068,12 @@ describe('Responsiveness fix — notification pills clear of windows, phone task
   const js = read('js/app.js');
   const css = read('css/styles.css');
 
-  test('1. full-sheet windows start 132px down, below the island + one toast slot', () => {
-    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:132px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 132px - 66px)!important;max-height:none;min-width:0;border-radius:16px 16px 0 0}'), 'phone windows start at top:132px (island ~48 + 12 gap + toast ~58 + margin), so a toast never covers the title bar or text');
-    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:148px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 148px - 60px)!important;max-height:none;min-width:0;border-radius:16px 16px 0 0}'), 'cover windows start at top:148px (the longest toast wraps to 3 lines, ~79px, at <=359px)');
-    assert.ok(css.includes('@media (max-width:768px){.window{left:0!important;top:132px!important;width:100%!important;height:calc(100dvh - 132px - 60px)!important;min-width:0;border-radius:0}}'), 'the <=768px full-sheet rule (iPad Mini width) also starts at top:132px');
-    assert.ok(css.includes('.window{left:0!important;top:132px!important;width:100%!important;height:calc(100dvh - 132px - 54px)!important;min-width:0}'), 'the <=700px full-sheet rule also starts at top:132px');
-    assert.ok(css.includes('body.kb-open[data-vp="phone"] .window{height:calc(100dvh - 132px - 12px)!important}'), 'the keyboard-open phone window keeps the 132px reservation in its height');
+  test('1. iOS phone apps are 100% (top:0, height:100dvh); fold keeps the 132px full-sheet rule', () => {
+    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:0!important;width:100%!important;max-width:100vw;height:100dvh!important;max-height:none;min-width:0;border-radius:0}'), 'phone apps are 100% full screen (iOS phone, user 2026-12-08)');
+    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:0!important;width:100%!important;max-width:100vw;height:100dvh!important;max-height:none;min-width:0;border-radius:0}'), 'cover apps are 100% full screen (iOS phone, user 2026-12-08)');
+    assert.ok(css.includes('@media (max-width:768px){.window{left:0!important;top:132px!important;width:100%!important;height:calc(100dvh - 132px - 60px)!important;min-width:0;border-radius:0}}'), 'the <=768px full-sheet rule (fold) still starts at top:132px');
+    assert.ok(css.includes('.window{left:0!important;top:132px!important;width:100%!important;height:calc(100dvh - 132px - 54px)!important;min-width:0}'), 'the <=700px full-sheet rule (fold) still starts at top:132px');
+    assert.ok(css.includes('body.kb-open[data-vp="phone"] .window{height:calc(100dvh - 12px)!important}'), 'the keyboard-open phone window keeps 12px above the keys from a 0 top');
     assert.ok(css.includes('body.kb-open[data-vp="fold"] .window,body.kb-open[data-vp="tablet"] .window{top:132px!important;left:0!important;width:100%!important;height:calc(100dvh - 132px - 12px)!important;max-width:100vw}'), 'the keyboard-open fold/tablet window also starts at top:132px');
     assert.ok(!css.includes('.window{left:0!important;top:0!important;width:100%!important;height:100%!important;min-width:0}'), 'no full-sheet window rule still starts at top:0');
   });
@@ -6119,21 +6124,23 @@ describe('Android phone home screen — user, 2026-12-07', () => {
     assert.ok(html.includes('id="ph-dock"'), 'bottom dock exists');
     assert.ok(html.includes('id="ph-drawer"') && html.includes('id="ph-search"') && html.includes('id="ph-dock-apps"'), 'dock has drawer + search + pinned apps');
   });
-  test('phone only: taskbar hidden, home shown at <=479px; tablet/desktop untouched', () => {
-    assert.ok(css.includes('body[data-vp="phone"] #taskbar,body[data-vp="cover"] #taskbar{display:none}'), 'Windows taskbar hidden on phone/cover');
+  test('phone only: taskbar + side dock detached from the DOM, home shown at <=479px; tablet/desktop untouched', () => {
+    assert.ok(js.includes('function syncPhoneShell(){'), 'syncPhoneShell detaches the phone shell');
+    assert.ok(js.includes("['taskbar','side-dock','sd-edge','sd-edge-hit']"), 'the detach list is the taskbar, the side dock, the bump and its hit area');
+    assert.ok(!css.includes('body[data-vp="phone"] #taskbar,body[data-vp="cover"] #taskbar{display:none}'), 'no CSS-only hide any more — the taskbar is detached from the DOM by JS on phone');
     assert.ok(css.includes('body[data-vp="phone"] #phone-home,body[data-vp="cover"] #phone-home{display:flex'), 'home shown on phone/cover');
     assert.ok(!css.includes('body[data-vp="tablet"] #taskbar{display:none'), 'tablet keeps its taskbar');
     assert.ok(!css.includes('body[data-vp="tablet"] #phone-home'), 'tablet has no phone home');
   });
-  test('island vs status bar (option b): island hides on the phone home only, status bar shows on home only', () => {
-    assert.ok(css.includes('body[data-vp="phone"].ph-home #dyn-island,body[data-vp="cover"].ph-home #dyn-island{display:none}'), 'island hides on phone home');
+  test('island vs status bar: island hides on phone entirely, status bar shows on home only', () => {
+    assert.ok(css.includes('body[data-vp="phone"] #dyn-island,body[data-vp="cover"] #dyn-island{display:none}'), 'island hides on phone entirely — with 100% apps it would cover the traffic lights / title text (measured: 220px pill centred on 390px starts at x=85, the max button ends at x=88)');
     assert.ok(css.includes('body[data-vp="phone"]:not(.ph-home) #ph-status,body[data-vp="cover"]:not(.ph-home) #ph-status{visibility:hidden}'), 'status bar hides once a window is open');
     assert.ok(js.includes("function syncPhoneHome(){"), 'syncPhoneHome exists');
     assert.ok(js.includes("if(home){ islClose(); } positionToasts();"), 'entering home closes the island and re-positions toasts');
     assert.ok(js.includes("document.querySelectorAll('.window')"), 'phoneHasOpenWindow checks the real outer window class (.window), not .win — otherwise it never sees an open window and the home stays on top of it');
     assert.ok(css.includes('body[data-vp="phone"]:not(.ph-home) #ph-scroll,body[data-vp="cover"]:not(.ph-home) #ph-scroll{display:none}'), 'home content hides once a window is open (dock stays visible)');
     assert.ok(css.includes('body[data-vp="phone"]:not(.ph-home) #phone-home,body[data-vp="cover"]:not(.ph-home) #phone-home{pointer-events:none}'), 'the full-viewport home overlay cannot eat taps on the window once one is open');
-    assert.ok(css.includes('body[data-vp="phone"]:not(.ph-home) #ph-dock,body[data-vp="cover"]:not(.ph-home) #ph-dock{pointer-events:auto}'), 'the dock stays tappable as the window switcher while a window is open');
+    assert.ok(css.includes('body[data-vp="phone"]:not(.ph-home) .ph-home-ind,body[data-vp="cover"]:not(.ph-home) .ph-home-ind{display:block}'), 'the home indicator shows while a window is open on phone — the dock sits behind the 100% window, so the indicator is the way home');
   });
   test('grid renders all 20 real apps; dock renders the same pins as the taskbar', () => {
     assert.ok(js.includes("grid.innerHTML=AG_APPS.map(([name,id,iconKey])=>{"), 'grid renders from AG_APPS (the 20 real apps)');
@@ -6161,5 +6168,75 @@ describe('Android phone home screen — user, 2026-12-07', () => {
     assert.ok(js.includes("syncPhoneHome();\n  clampWindows();"), 'viewport profile changes re-sync the home state');
     assert.ok(js.includes("syncPhoneHome();\n}"), 'syncDockDots (the updateTaskbar funnel) re-syncs the home state');
     assert.ok(js.includes('renderPhoneHome(); syncPhoneHome(); phStartTick();'), 'home renders at boot and paints every 2s');
+  });
+});
+
+describe('iOS-style phone + hybrid tablet (user, 2026-12-08)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const html = read('index.html');
+
+  test('phone shell: taskbar + side dock are detached from the DOM on phone, re-attached otherwise', () => {
+    assert.ok(js.includes('function shellDetach(id){'), 'shellDetach removes a shell node and remembers where it was');
+    assert.ok(js.includes('function shellReattach(id){'), 'shellReattach puts a shell node back in its original place');
+    assert.ok(js.includes('function syncPhoneShell(){'), 'syncPhoneShell drives the detach/re-attach');
+    assert.ok(js.includes("syncPhoneShell();\n  syncPhoneHome();"), 'the shell re-syncs on every viewport-profile change (resize / orientation)');
+    assert.ok(js.includes('if(reattached){'), 're-attaching re-wires the taskbar buttons and the dock (login may have happened on phone)');
+    assert.ok(js.includes('function wireTaskbarButtons(){'), 'the taskbar buttons are wired by a re-runnable function');
+    assert.ok(js.includes("if(buildDock._done) return;"), 'buildDock runs once — its handlers survive detach/re-attach on the same node');
+    assert.ok(!js.includes("['taskbar','side-dock','sd-edge','sd-edge-hit'].forEach(id=>{ if(phone) shellDetach(id); else shellReattach(id); });") || js.includes('else if(SHELL_NODES[id]){ shellReattach(id); reattached=true; }'), 're-attach only runs the wiring when a node actually came back');
+  });
+  test('phone: every app opens at 100% full screen', () => {
+    assert.ok(css.includes('body[data-vp="phone"] .window{left:0!important;top:0!important;width:100%!important;max-width:100vw;height:100dvh!important;max-height:none;min-width:0;border-radius:0}'), 'phone apps are 100% (top:0, height:100dvh, no radius)');
+    assert.ok(css.includes('body[data-vp="cover"] .window{left:0!important;top:0!important;width:100%!important;max-width:100vw;height:100dvh!important;max-height:none;min-width:0;border-radius:0}'), 'cover apps are 100% too');
+    assert.ok(!css.includes('height:calc(100dvh - 132px - 66px)'), 'the old 66px phone bottom strip is gone');
+    assert.ok(!css.includes('height:calc(100dvh - 148px - 60px)'), 'the old 60px cover bottom strip is gone');
+    assert.ok(css.includes('body[data-vp="cover"] .window .win-body,body[data-vp="phone"] .window .win-body{padding-bottom:24px}'), 'the win-body keeps 24px of bottom padding so the home indicator never sits on content');
+  });
+  test('phone: no About window on phone login; About stays on laptop/tablet', () => {
+    assert.ok(js.includes("else if(!phoneIsSmall()){ openWindow('about','About — Anuj Kumar Tiwari', aboutHTML());"), 'the About-on-login opens only when NOT on phone');
+    assert.ok(js.includes("else { toast('Recruiter Mode — resume is one tap away: open the Resume app.'); }"), 'phone login lands on the home screen with a toast instead of a window');
+    assert.ok(js.includes("function phoneIsSmall(){ const p=viewportProfile(); return p==='phone'||p==='cover'; }"), 'phoneIsSmall covers phone + cover');
+  });
+  test('phone: home indicator is present and returns home', () => {
+    assert.ok(html.includes('id="ph-home-ind"'), 'the home indicator button exists in the markup');
+    assert.ok(css.includes('.ph-home-ind{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(5px + env(safe-area-inset-bottom,0px));width:134px;height:5px;'), 'the indicator is a thin 134x5 bar at the bottom centre');
+    assert.ok(css.includes('body[data-vp="phone"]:not(.ph-home) .ph-home-ind,body[data-vp="cover"]:not(.ph-home) .ph-home-ind{display:block}'), 'the indicator shows only while a window is open on phone/cover');
+    assert.ok(css.includes('body.kb-open .ph-home-ind{display:none}'), 'the indicator hides while the keyboard is open');
+    assert.ok(!css.includes('.ph-home-ind{backdrop-filter') && !css.includes('#ph-home-ind{backdrop-filter'), 'no backdrop-filter on the indicator (lag-free rule)');
+    assert.ok(js.includes('function goPhoneHome(){'), 'goPhoneHome exists');
+    assert.ok(js.includes("hi.addEventListener('click',()=>goPhoneHome())"), 'tapping the indicator calls goPhoneHome');
+    assert.ok(js.includes("Object.keys(windows).forEach(id=>{ const w=windows[id]; if(w && w.style.display!=='none' && !w.classList.contains('closing')) genieMinimize(id); });"), 'going home minimizes every open window (apps stay running, a tap restores one)');
+    assert.ok(js.includes('hideAppGrid(); hideCcPanel(); hideNotifBar(); hideWidgets(); islClose();'), 'going home dismisses the overlays too, like iOS');
+  });
+  test('phone: phoneHasOpenWindow counts only windows that are actually shown', () => {
+    assert.ok(js.includes("w.style.display!=='none' && !w.classList.contains('closing')"), 'a minimized (display:none) or closing window does not count as open');
+    assert.ok(!js.includes("find(w=>!w.classList.contains('min'))"), 'the old check (a min class no code ever sets) is gone — minimized windows used to keep the home hidden');
+  });
+  test('phone: the drawer holds all 20 apps + Chat + Widgets', () => {
+    assert.ok(js.includes("const drawerApps=[...AG_APPS, ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];"), 'the drawer list is AG_APPS plus Chat and Widgets');
+    assert.ok(js.includes('const sorted=[...drawerApps].sort((a,b)=>a[0].localeCompare(b[0]));'), 'the drawer renders from the combined list, alphabetically');
+    assert.ok(js.includes("copilot:'icons/ai-chat-icon.svg'"), 'the Chat drawer icon resolves to a real file');
+    assert.ok(js.includes("widgets:'icons/win/widgets-white.png'"), 'the Widgets drawer icon resolves to a real file');
+    assert.ok(!js.includes("AG_PINNED=[") || js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music']"), 'Chat/Widgets are in the drawer list, not in the pinned Start tiles');
+  });
+  test('phone: the dock is cleaner — no wifi/battery/volume cluster (the status bar already shows them)', () => {
+    assert.ok(!html.includes('ph-dock-status') && !html.includes('ph-dock-vol') && !html.includes('ph-dock-wifi') && !html.includes('ph-dock-batt'), 'the dock status cluster is gone from the markup');
+    assert.ok(!js.includes('ph-dock-vol') && !js.includes('ph-dock-wifi') && !js.includes('ph-dock-batt'), 'no JS updates the removed dock status elements');
+    assert.ok(!css.includes('#ph-dock-status') && !css.includes('#ph-dock-vol'), 'no CSS rules for the removed dock status elements');
+    assert.ok(html.includes('id="ph-dock-apps"'), 'the pinned apps are still in the dock');
+    assert.ok(css.includes('#ph-dock-apps{flex:none;display:flex;gap:2px;align-items:center;max-width:40%;'), 'the pinned apps get more room in the cleaner dock');
+  });
+  test('phone: the dock is hidden while an app is open — it must not float over the app', () => {
+    assert.ok(css.includes('body[data-vp="phone"]:not(.ph-home) #ph-dock,body[data-vp="cover"]:not(.ph-home) #ph-dock{display:none}'), 'the dock shows on the home screen only (Mobile Simulator: the old pointer-events:auto rule left it floating at top:32 over an open app once #ph-scroll hid and the flex column collapsed)');
+    assert.ok(!css.includes('body[data-vp="phone"]:not(.ph-home) #ph-dock,body[data-vp="cover"]:not(.ph-home) #ph-dock{pointer-events:auto}'), 'the old keep-the-dock-tappable-inside-an-app rule is gone — with 100% apps there is no strip for it to sit in');
+    assert.ok(css.includes('#ph-dock{flex:none;display:flex'), 'the dock itself is unchanged — it still renders on the home screen');
+  });
+  test('tablet keeps the desktop shell: taskbar, windows, side dock all stay', () => {
+    assert.ok(!css.includes('body[data-vp="tablet"] #taskbar{display:none'), 'tablet keeps its taskbar');
+    assert.ok(!css.includes('body[data-vp="tablet"] #phone-home'), 'tablet has no phone home');
+    assert.ok(!css.includes('body[data-vp="tablet"] #dyn-island{display:none'), 'tablet keeps its Dynamic Island');
+    assert.ok(!css.includes('body[data-vp="fold"] #taskbar{display:none'), 'fold keeps its taskbar too');
+    assert.ok(js.includes("['taskbar','side-dock','sd-edge','sd-edge-hit']"), 'the detach list is phone-only — on tablet these nodes stay in the DOM');
   });
 });

@@ -512,17 +512,18 @@ body[data-vp="cover"] .dicon,body[data-vp="phone"] .dicon{position:static;width:
 body[data-vp="cover"] .dicon span{font-size:11px}
 /* CIAGO EDGE card: bottom sheet above the dock on small profiles, collapsed by default */
 /* windows open as full sheets on small profiles */
-/* Responsiveness fix 1 (user, 2026-12-07): a full-sheet window starts 132px
-   down, below the Dynamic Island + one toast slot (island ~48 + 12 gap +
-   toast ~58 + margin), so a top-centre toast never covers the window's
-   title bar or text. The same 132px reservation is in the <=700/<=768
-   full-sheet rules and the kb-open rules below; openWindow() in js/app.js
-   clamps the centred placement on fold/tablet/laptop/desktop to >=136px.
-   Cover only: the longest toast (Recruiter Mode, title-only) wraps to 3
-   lines, ~79px tall, at <=359px, so the cover sheet reserves 148px
-   (60 + 79 + 9) instead. */
-body[data-vp="cover"] .window{left:0!important;top:148px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 148px - 60px)!important;max-height:none;min-width:0;border-radius:16px 16px 0 0}
-body[data-vp="phone"] .window{left:0!important;top:132px!important;width:100%!important;max-width:100vw;height:calc(100dvh - 132px - 66px)!important;max-height:none;min-width:0;border-radius:16px 16px 0 0}
+/* iOS phone (user, 2026-12-08): on phone/cover an app is 100% — the whole
+   screen, edge to edge, top to bottom, like opening an app on iOS. The old
+   132px/148px top reservation (below the island + one toast slot) and the
+   66px/60px bottom strip (for the taskbar/dock) are gone: the island hides
+   on phone, the taskbar is detached, and the dock lives on the home screen
+   only. A toast sits at 52px, just below the 48px title bar. The
+   <=700/<=768 full-sheet rules below still govern fold (480-839px), and
+   openWindow() in js/app.js still clamps centred placement to >=136px on
+   fold/tablet/laptop/desktop. */
+body[data-vp="cover"] .window{left:0!important;top:0!important;width:100%!important;max-width:100vw;height:100dvh!important;max-height:none;min-width:0;border-radius:0}
+body[data-vp="phone"] .window{left:0!important;top:0!important;width:100%!important;max-width:100vw;height:100dvh!important;max-height:none;min-width:0;border-radius:0}
+body[data-vp="cover"] .window .win-body,body[data-vp="phone"] .window .win-body{padding-bottom:24px}
 body[data-vp="cover"] .win-title,body[data-vp="phone"] .win-title{height:48px}
 body[data-vp="cover"] .win-btns button,body[data-vp="phone"] .win-btns button,body[data-vp="fold"] .win-btns button,body[data-vp="tablet"] .win-btns button{width:20px;height:20px}
 body[data-vp="cover"] .win-resize,body[data-vp="phone"] .win-resize,body[data-vp="fold"] .win-resize{display:none}
@@ -618,22 +619,35 @@ body[data-vp="cover"] .notif-body,body[data-vp="phone"] .notif-body{display:none
    on phone. Tablet/desktop are untouched. The glass reuses the widgets
    panel's .w2 look (gradient + inset shadow, NO backdrop-filter) so the
    lag-free rule holds. The home scrolls; the dock stays fixed at the
-   bottom, in the 66px strip the full-sheet windows already reserve. */
+   bottom of the home screen only — it is hidden while an app is open
+   (the home indicator is the way back), because with 100% apps there is
+   no strip for it to sit in and the flex column would float it to the
+   top over the app's own content. */
 #phone-home{display:none}
 body[data-vp="phone"] #phone-home,body[data-vp="cover"] #phone-home{display:flex;position:absolute;inset:0;z-index:1;flex-direction:column;pointer-events:auto}
-body[data-vp="phone"] #taskbar,body[data-vp="cover"] #taskbar{display:none}
 body.kb-open #ph-dock{display:none}
-/* Dynamic Island vs status bar (option b, measured cleanest): the island
-   hides on the phone HOME screen only and shows when a window is open; the
-   status bar shows on home only. They never overlap: island top:10px +
-   40px tall would sit on the 32px status bar. Toasts stay correct in both
-   states — positionToasts() reads the island's offsetTop (0 while hidden)
-   + 40px + 12px = 52px on home, 62px with a window open. */
-body[data-vp="phone"].ph-home #dyn-island,body[data-vp="cover"].ph-home #dyn-island{display:none}
+/* Dynamic Island vs status bar: the island hides on phone entirely. It
+   used to hide on the phone HOME screen only and show when a window was
+   open (option b) — but with 100% apps the island would sit on the app's
+   title bar and cover the traffic lights / title text (measured: the 220px
+   pill centred on 390px starts at x=85, the max button ends at x=88; on
+   320px cover it starts at x=50 and covers min+max). The status bar shows
+   on home only. Toasts stay at 52px on phone — positionToasts() reads the
+   island's offsetTop (0 while hidden) + 40px + 12px. */
+body[data-vp="phone"] #dyn-island,body[data-vp="cover"] #dyn-island{display:none}
 body[data-vp="phone"]:not(.ph-home) #ph-status,body[data-vp="cover"]:not(.ph-home) #ph-status{visibility:hidden}
 body[data-vp="phone"]:not(.ph-home) #ph-scroll,body[data-vp="cover"]:not(.ph-home) #ph-scroll{display:none}
 body[data-vp="phone"]:not(.ph-home) #phone-home,body[data-vp="cover"]:not(.ph-home) #phone-home{pointer-events:none}
-body[data-vp="phone"]:not(.ph-home) #ph-dock,body[data-vp="cover"]:not(.ph-home) #ph-dock{pointer-events:auto}
+body[data-vp="phone"]:not(.ph-home) #ph-dock,body[data-vp="cover"]:not(.ph-home) #ph-dock{display:none}
+/* iOS home indicator (user, 2026-12-08): the thin bar at the bottom of a
+   100% phone app. Tapping it returns home. It shows only while a window is
+   open on phone/cover (not on the home screen, where the dock is the way
+   in, and not while the keyboard is open). 5px tall at the very bottom, so
+   it never covers an app control — the win-body keeps 24px of bottom
+   padding above it. No backdrop-filter (lag-free rule). */
+.ph-home-ind{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(5px + env(safe-area-inset-bottom,0px));width:134px;height:5px;border:0;border-radius:99px;background:rgba(255,255,255,.55);cursor:pointer;z-index:9400;display:none;padding:0}
+body[data-vp="phone"]:not(.ph-home) .ph-home-ind,body[data-vp="cover"]:not(.ph-home) .ph-home-ind{display:block}
+body.kb-open .ph-home-ind{display:none}
 #ph-status{flex:none;height:32px;display:flex;align-items:center;justify-content:space-between;padding:2px 14px 0;color:#fff;font-size:13px;cursor:pointer}
 #ph-status .ph-status-l{display:flex;align-items:center;gap:6px;font-weight:700}
 #ph-status .ph-status-l img{width:18px;height:18px;border-radius:5px}
@@ -696,24 +710,19 @@ body[data-vp="cover"] .ph-app .aero-ico,body[data-vp="cover"] .ph-app .aero-ico 
 #ph-search{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);border-radius:999px;color:rgba(255,255,255,.6);padding:10px 14px;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden}
 #ph-search .ic{width:15px;height:15px;flex:none}
 #ph-search-txt{overflow:hidden;text-overflow:ellipsis}
-#ph-dock-apps{flex:none;display:flex;gap:2px;align-items:center;max-width:34%;overflow-x:auto;scrollbar-width:none}
+#ph-dock-apps{flex:none;display:flex;gap:2px;align-items:center;max-width:40%;overflow-x:auto;scrollbar-width:none}
 #ph-dock-apps::-webkit-scrollbar{display:none}
 #ph-dock-apps .dock-item{width:44px;padding:2px 0}
 #ph-dock-apps .dock-item .ico svg,#ph-dock-apps .dock-item .ico img{width:34px;height:34px}
 #ph-dock-apps .dock-item .ico .aero-ico,#ph-dock-apps .dock-avatar{width:34px;height:34px;border-radius:9px}
-#ph-dock-status{flex:none;display:flex;align-items:center;gap:8px;color:#fff}
-#ph-dock-status .ic{width:16px;height:16px}
-#ph-dock-status span{font-size:12px}
-#ph-dock-vol{background:none;border:0;color:#fff;padding:4px;cursor:pointer;display:flex}
-#ph-dock-vol .ic{width:16px;height:16px}
 body[data-vp="cover"] #ph-search-txt{display:none}
 body[data-vp="cover"] #ph-search{flex:0 0 auto;padding:10px}
 body[data-vp="cover"] .notif-card,body[data-vp="phone"] .notif-card{padding:8px 10px}
 body[data-vp="cover"] .notif-title,body[data-vp="phone"] .notif-title{margin-top:2px}
 /* 4+6. software keyboard open: hide the dock so the terminal input is visible */
 body.kb-open #taskbar{display:none}
-body.kb-open[data-vp="cover"] .window{height:calc(100dvh - 148px - 12px)!important}
-body.kb-open[data-vp="phone"] .window{height:calc(100dvh - 132px - 12px)!important}
+body.kb-open[data-vp="cover"] .window{height:calc(100dvh - 12px)!important}
+body.kb-open[data-vp="phone"] .window{height:calc(100dvh - 12px)!important}
 body.kb-open[data-vp="fold"] .window,body.kb-open[data-vp="tablet"] .window{top:132px!important;left:0!important;width:100%!important;height:calc(100dvh - 132px - 12px)!important;max-width:100vw}
 
 /* ---------- Files preview pane (Aero Phase 2) ---------- */

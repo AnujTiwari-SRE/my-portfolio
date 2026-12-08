@@ -409,7 +409,7 @@ const AERO_GRAD={
  browser:['#38BDF8','#0369A1'], dbstudio:['#A78BFA','#6D28D9'], projecthub:['#22D3EE','#8B5CF6'], pdfviewer:['#F87171','#B91C1C'], code:['#007ACC','#0F3A9E']
 };
 const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc',widgets:'grid',browser:'search',dbstudio:'chart',projecthub:'hub',pdfviewer:'doc',code:'code'};
-const APP_ICON_IMG={browser:'icons/ciago-browser-icon.svg',files:'icons/mac/finder.png',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/music-app-icon.svg',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/ai-chat-icon.svg',search:'icons/mac/raycast.png',widgets:'icons/win/widgets-white.png',dbstudio:'icons/db-studio-icon.svg',projecthub:'icons/project-hub-icon.svg',settings:'icons/ciago-settings-icon.svg',scheduler:'icons/scheduler-playground-icon.svg',code:'icons/code-editor-icon.svg',about:'icons/about-icon.svg'};
+const APP_ICON_IMG={browser:'icons/ciago-browser-icon.svg',files:'icons/file-explorer-icon.svg',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/music-app-icon.svg',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/ai-chat-icon.svg',search:'icons/mac/raycast.png',widgets:'icons/win/widgets-white.png',dbstudio:'icons/db-studio-icon.svg',projecthub:'icons/project-hub-icon.svg',settings:'icons/ciago-settings-icon.svg',scheduler:'icons/scheduler-playground-icon.svg',code:'icons/code-editor-icon.svg',about:'icons/about-icon.svg',calc:'icons/calculator-icon.svg',avatar:'icons/contact-icon.svg',pdfviewer:'icons/pdf-viewer-icon.svg',resume:'icons/resume-icon.svg'};
 function aeroIcon(id){ const img=APP_ICON_IMG[id]; if(img) return '<span class="aero-ico aero-img"><img src="'+img+'" alt="" draggable="false"></span>'; const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='doc'||id==='resume')?'#2563EB':'#fff'; const gl=icon(AERO_GLYPH[id]||'grid'); const g24=gl.includes('viewBox="0 0 24 24"'); return '<span class="aero-ico'+(g24?' aero-g24':'')+'" style="--g1:'+g[0]+';--g2:'+g[1]+';color:'+ink+'">'+gl+'</span>'; }
 function updateTray(){
   const w=$('#tray-wifi'), bt=$('#tray-batt'), v=$('#tray-vol');
@@ -564,7 +564,12 @@ function showLock(){ $('#boot').style.display='none'; const l=$('#lock'); l.styl
   const ld=$('#login-date'); if(ld) ld.textContent=now.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',weekday:'long',day:'numeric',month:'long',year:'numeric'});
   $('#lock-greet').textContent = visits>1 ? 'Welcome back — visit #'+visits+'. Your windows, theme and hacker progress were saved on this device.' : 'First visit on this device. Your theme and progress will be saved locally.';
 }
-function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').style.display='none'; $('#desktop').classList.add('on'); clock(); updateTray(); paintIsland();
+/* iOS phone (user, 2026-12-08): the taskbar buttons are wired by this
+   function (not inline in enterOS) so the wiring can be re-run when the
+   taskbar is re-attached after a phone -> non-phone viewport change.
+   Setting .onclick is idempotent. On phone the taskbar is detached, so the
+   lookups return null and the wiring is skipped. */
+function wireTaskbarButtons(){
   const ts=$('#task-start'); if(ts) ts.onclick=()=>toggleAppGrid();
   const tsearch=$('#task-search'); if(tsearch) tsearch.onclick=()=>openSpotlight();
   const ck=$('#clock'); if(ck) ck.onclick=e=>{ e.stopPropagation(); hideCcPanel(); route('calendar'); };
@@ -572,7 +577,10 @@ function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').s
   const tray=$('#tray'); if(tray) tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); };
   const bell=$('#tray-bell'); if(bell){ const bi=$('#tray-bell-ico'); if(bi) bi.innerHTML=icon('bell'); bell.onclick=e=>{ e.stopPropagation(); toggleNotifBar(); }; }
   updateBellBadge();
-  buildDock(); renderDesktopIcons(); updateTaskbar();
+}
+function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').style.display='none'; $('#desktop').classList.add('on'); clock(); updateTray(); paintIsland();
+  wireTaskbarButtons();
+  buildDock(); renderDesktopIcons(); updateTaskbar(); syncPhoneShell();
   syncModePill();
   if(whatsnewOn()) renderWhatsNew();
   renderWidgets();
@@ -581,7 +589,12 @@ function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').s
   if(!window.__osLoops){ window.__osLoops=1; setInterval(()=>{ wallPoll(); }, 15000); setInterval(()=>{ tickWidgets(); }, 10000); /* Repair 15: was every 2s; the old Conky column is not in the DOM any more, so tickWidgets is a no-op — wake up 5x less often */ }
   if(bootMode==='recovery'){ toast('Recovery mode — minimal services'); }
   if(m==='hacker'){ openTerminal(); toast('Hacker Mode — terminal first. Try: ls -a ~'); }
-  else { openWindow('about','About — Anuj Kumar Tiwari', aboutHTML()); toast('Recruiter Mode — resume is one click away: open README.txt or Files → Anuj_Resume.pdf'); }
+  /* iOS phone (user, 2026-12-08): phone login lands straight on the home
+     screen — no About window. The About-on-login (Recruiter Mode) stays
+     only on laptop/tablet. The toast still fires on phone: the resume is
+     one tap away in the app grid. */
+  else if(!phoneIsSmall()){ openWindow('about','About — Anuj Kumar Tiwari', aboutHTML()); toast('Recruiter Mode — resume is one click away: open README.txt or Files → Anuj_Resume.pdf'); }
+  else { toast('Recruiter Mode — resume is one tap away: open the Resume app.'); }
   maybeRestoreSnapshot();
 }
 function setMode(m){
@@ -1020,7 +1033,13 @@ wg2Wire(); wg2Render();
    change. Option (b) keeps all measured window/toast geometry intact. */
 let phPaintTimer=null, phLoadHist=[], phLastTrack=null;
 function phoneIsSmall(){ const p=viewportProfile(); return p==='phone'||p==='cover'; }
-function phoneHasOpenWindow(){ return !!Array.from(document.querySelectorAll('.window')).find(w=>!w.classList.contains('min')); }
+/* iOS phone (user, 2026-12-08): a window counts as open only while it is
+   actually shown. The old check looked for a 'min' class that no code ever
+   sets, so a minimized window (display:none) still counted as open and the
+   home never returned after minimizing. A closing window (fading out) also
+   does not count, so the home appears as soon as the user dismisses the
+   last window. */
+function phoneHasOpenWindow(){ return !!Array.from(document.querySelectorAll('.window')).find(w=>w.style.display!=='none' && !w.classList.contains('closing')); }
 function syncPhoneHome(){
   if(!phoneIsSmall()){ document.body.classList.remove('ph-home'); return; }
   const home=!phoneHasOpenWindow();
@@ -1028,6 +1047,57 @@ function syncPhoneHome(){
   document.body.classList.toggle('ph-home',home);
   if(home!==was){ if(home){ islClose(); } positionToasts(); }
   if(home) phPaint();
+}
+/* ---------- iOS phone shell (user, 2026-12-08) ----------
+   On phone the Windows taskbar and the side dock do not exist at all — not
+   merely CSS-hidden. They are detached from the DOM while the viewport is
+   phone/cover and re-attached in place when it is not. The nodes themselves
+   are kept (handlers survive remove()), so re-attaching restores them; the
+   taskbar buttons are re-wired by wireTaskbarButtons() and the dock by
+   buildDock()/renderSideDock(). Detaching also removes the side dock's
+   46x210px hit area, so it can never intercept a tap or pop open on phone. */
+const SHELL_NODES={};
+function shellDetach(id){
+  const el=document.getElementById(id); if(!el) return;
+  if(SHELL_NODES[id]) return;
+  SHELL_NODES[id]={node:el, parent:el.parentNode, next:el.nextSibling};
+  el.remove();
+}
+function shellReattach(id){
+  const rec=SHELL_NODES[id]; if(!rec) return;
+  if(document.getElementById(id)){ delete SHELL_NODES[id]; return; }
+  if(rec.next && rec.next.parentNode===rec.parent) rec.parent.insertBefore(rec.node, rec.next);
+  else rec.parent.appendChild(rec.node);
+  delete SHELL_NODES[id];
+}
+function syncPhoneShell(){
+  const phone=phoneIsSmall();
+  let reattached=false;
+  ['taskbar','side-dock','sd-edge','sd-edge-hit'].forEach(id=>{
+    if(phone) shellDetach(id);
+    else if(SHELL_NODES[id]){ shellReattach(id); reattached=true; }
+  });
+  if(reattached){
+    /* The nodes come back with their handlers, but the taskbar buttons and
+       the dock were never wired if login happened on phone — and the pins
+       may have changed while on phone (app-grid Pin to taskbar). */
+    wireTaskbarButtons();
+    buildDock();
+    renderSideDock();
+    updateTaskbar();
+  }
+}
+/* iOS home indicator (user, 2026-12-08): with apps at 100% there is no
+   dock or taskbar inside an app, so the thin bar at the bottom is the way
+   home. Tapping it minimizes every open window (the genie animation) and
+   shows the phone home; the apps stay running and a tap in the grid or
+   dock restores one. Overlays (app grid, Quick Settings, notifications,
+   widgets, island) are dismissed too, like iOS. */
+function goPhoneHome(){
+  if(!phoneIsSmall()) return;
+  hideAppGrid(); hideCcPanel(); hideNotifBar(); hideWidgets(); islClose();
+  Object.keys(windows).forEach(id=>{ const w=windows[id]; if(w && w.style.display!=='none' && !w.classList.contains('closing')) genieMinimize(id); });
+  syncPhoneHome();
 }
 function renderPhoneHome(){
   const root=document.getElementById('phone-home'); if(!root) return;
@@ -1054,10 +1124,10 @@ function renderPhoneHome(){
   }
   const dr=document.getElementById('ph-drawer');
   if(dr && !dr._wired){ dr._wired=true; dr.addEventListener('click',()=>toggleAppGrid()); }
+  const hi=document.getElementById('ph-home-ind');
+  if(hi && !hi._wired){ hi._wired=true; hi.addEventListener('click',()=>goPhoneHome()); }
   const sr=document.getElementById('ph-search');
   if(sr && !sr._wired){ sr._wired=true; sr.addEventListener('click',()=>openSpotlight()); }
-  const vol=document.getElementById('ph-dock-vol');
-  if(vol && !vol._wired){ vol._wired=true; vol.addEventListener('click',()=>{ setSound(!soundOn()); phPaint(); }); }
   const mu=document.getElementById('ph-music');
   if(mu && !mu._wired){ mu._wired=true;
     mu.addEventListener('click',e=>{
@@ -1121,8 +1191,8 @@ function phPaint(){
   if(time){ const t=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Kolkata'}); if(time.textContent!==t) time.textContent=t; }
   const onLine=cc.wifi && !cc.airplane && navigator.onLine;
   const wifiIco=onLine?icon('wifi'):icon('wifiOff');
-  const w1=document.getElementById('ph-wifi'), w2=document.getElementById('ph-dock-wifi');
-  if(w1) w1.innerHTML=wifiIco; if(w2) w2.innerHTML=wifiIco;
+  const w1=document.getElementById('ph-wifi');
+  if(w1) w1.innerHTML=wifiIco;
   const load=mainThreadLoad();
   phLoadHist.push(load); if(phLoadHist.length>30) phLoadHist.shift();
   phSetBar('ph-sys-main',load+'%',load/100);
@@ -1133,10 +1203,10 @@ function phPaint(){
   getBatteryInfo().then(b=>{
     if(!b) return;
     phSetBar('ph-sys-bat',Math.round(b.level*100)+'%',b.level);
-    const bt=document.getElementById('ph-batt'), bt2=document.getElementById('ph-dock-batt');
+    const bt=document.getElementById('ph-batt');
     const ico=b.level>=0.9?'battFull':b.level>=0.5?'battGood':b.level>=0.2?'battLow':'battEmpty';
     const h=icon(ico)+(b.charging?icon('plug'):'')+' '+Math.round(b.level*100)+'%';
-    if(bt) bt.innerHTML=h; if(bt2) bt2.innerHTML=h;
+    if(bt) bt.innerHTML=h;
   });
   const cores=(typeof navigator!=='undefined' && navigator.hardwareConcurrency)||null;
   Promise.all([getStorageInfo(), measureLatency()]).then(([s, ms])=>{
@@ -1150,8 +1220,6 @@ function phPaint(){
   });
   const line=document.getElementById('ph-spark-line');
   if(line) line.setAttribute('points',phLoadHist.map((v,i)=>(i*(300/Math.max(1,29))).toFixed(1)+','+(34-v*0.3).toFixed(1)).join(' '));
-  const vol=document.getElementById('ph-dock-vol');
-  if(vol) vol.innerHTML=icon(soundOn()?'volume':'volumeOff');
   const t=ytTrack||{};
   const playing=ytPlaying();
   const wgt=document.getElementById('ph-music');
@@ -1859,6 +1927,8 @@ function taskbarMenuAction(a, appId){
   else if(a==='close'){ const wid=taskbarWindowId(appId); if(windows[wid]) closeWin(wid); }
 }
 function buildDock(){
+  const dock0=$('#taskbar-apps'); if(!dock0) return; /* iOS phone: the taskbar is detached, so there is nothing to build */
+  if(buildDock._done) return; buildDock._done=true; /* the handlers below are set once; the taskbar node survives detach/re-attach */
   renderTaskbarApps(); /* Repair 42: the taskbar is the dynamic pinned list (+ running apps + the fixed ChatGPT/Widgets buttons) */
   const dock=$('#taskbar-apps'), tip=$('#dock-tip');
   dock.onmouseover=(e)=>{ const b=e.target.closest('.dock-item'); if(!b||!tip) return; const r=b.getBoundingClientRect(); tip.textContent=b.getAttribute('aria-label')||''; tip.style.top=(r.top-8)+'px'; tip.classList.add('show'); const hw=tip.offsetWidth/2; tip.style.left=Math.max(hw+8,Math.min(innerWidth-hw-8,r.left+r.width/2))+'px'; };
@@ -1886,7 +1956,7 @@ function buildDock(){
   if(startBtn) startBtn.addEventListener('contextmenu', e=>e.preventDefault()); /* the logo shows no menu */
 }
 /* ---------- Activities overview / App Grid ---------- */
-const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','doc'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings'],['Ciago Browser','browser','browser'],['DB Studio','dbstudio','dbstudio'],['Project Hub','projecthub','projecthub'],['Anuj_Resume.pdf','pdfviewer','pdfviewer'],['Code','code','code']];
+const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','resume'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings'],['Ciago Browser','browser','browser'],['DB Studio','dbstudio','dbstudio'],['Project Hub','projecthub','projecthub'],['Anuj_Resume.pdf','pdfviewer','pdfviewer'],['Code','code','code']];
 const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music'];
 /* ---------- Repair 43: Start menu pins + right-click menu ---------- */
 /* The pinned apps grid is dynamic: the pinned-start list lives in
@@ -1921,7 +1991,12 @@ function toggleAppGrid(){ const g=appGridEl(); if(!g) return; if(appGridOpen()){
 function hideAppGrid(){ const g=appGridEl(); if(g){ g.classList.remove('open'); g.style.display='none'; } const dk=document.getElementById('taskbar'); if(dk) dk.classList.remove('taskbar-on-top'); }
 function renderAppGrid(){
   const g=appGridEl(); if(!g) return;
-  const sorted=[...AG_APPS].sort((a,b)=>a[0].localeCompare(b[0]));
+  /* iOS phone drawer (user, 2026-12-08): the drawer holds ALL apps — the
+     20 in AG_APPS plus Chat and Widgets, which are taskbar-only surfaces
+     and not in AG_APPS. Their icons resolve via APP_ICON_IMG (copilot /
+     widgets) and route() already opens them. */
+  const drawerApps=[...AG_APPS, ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];
+  const sorted=[...drawerApps].sort((a,b)=>a[0].localeCompare(b[0]));
   let azHtml='', curL='';
   sorted.forEach(([l,id,key])=>{ const L=l[0].toUpperCase(); if(L!==curL){ curL=L; azHtml+='<div class="ag-az-h">'+L+'</div>'; } const ico=key==='avatar'?'<img class="ag-avatar ag-az-av" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(key); azHtml+='<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+l+'</span></button>'; });
   const pinnedTiles=getStartPins().map(id=>{ const a=AG_APPS.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-tile" data-open="'+id+'" title="'+a[0]+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
@@ -8295,6 +8370,7 @@ function applyViewportProfile(){
   // windows extend to just above the keys — the terminal input stays visible.
   const vv = window.visualViewport;
   document.body.classList.toggle('kb-open', !!vv && vv.height < window.innerHeight - 100);
+  syncPhoneShell();
   syncPhoneHome();
   clampWindows();
 }
