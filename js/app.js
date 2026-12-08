@@ -389,6 +389,10 @@ const ICONS={
  'activity':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M9.5.5c-.550781 0-1 .449219-1 1 .003906.035156.007812.066406.015625.097656-.003906.003906-.011719.003906-.015625.003906.054688.210938-.011719.433594-.175781.574219-.058594.046875-.125.085938-.195313.109375-.285156.089844-.589844-.058594-.699218-.332031 0 0-.003907 0-.007813.003906-.015625-.03125-.035156-.0625-.054687-.089843-.199219-.273438-.523438-.429688-.863282-.410157-.191406.011719-.375.078125-.53125.191407-.445312.324218-.546875.949218-.222656 1.394531.023438.027343.050781.050781.074219.074219 0 .003906-.003907.007812-.007813.011718.164063.136719.238282.355469.1875.566406-.015625.070313-.046875.140626-.09375.199219-.175781.242188-.507812.300781-.757812.144531 0 0 0 .003907-.003906.003907-.03125-.015625-.0625-.027344-.09375-.039063-.089844-.03125-.1875-.046875-.28125-.046875-.445313-.015625-.84375.265625-.980469.691407-.171875.523437.117187 1.085937.640625 1.257812.035156.007812.066406.011719.101562.015625 0 .003906 0 .007813-.003906.015625.21875.011719.410156.144531.492188.347656.027343.066406.042968.140625.042968.214844 0 .300781-.238281.542969-.535156.5625.003906.003906.003906.007812.003906.015625-.035156.003906-.066406.007813-.101562.015625-.523438.171875-.8125.734375-.640625 1.261719.171875.523437.734375.8125 1.261719.640625.03125-.011719.0625-.023438.09375-.039063.003906.003907.003906.003907.003906.007813.085937-.054688.179687-.085938.277344-.089844.113281-.007812.222656.019531.320312.082031.0625.039063.121094.089844.164062.152344.175782.242187.125.574219-.101562.761719l.011719.011718c-.023438.023438-.050781.046876-.074219.074219-.324219.445313-.222656 1.070313.222656 1.398438.445313.324219 1.070313.222656 1.394532-.222657.019531-.027343.039062-.054687.054687-.085937.003906 0 .003906 0 .007813.003906.078124-.203125.261718-.34375.480468-.359375.074219-.007812.148438.003906.21875.027344.289063.089844.449219.394531.371094.679688.007812 0 .011719 0 .015625.003906-.007813.03125-.011719.066406-.015625.097656 0 .550781.449219 1 1 1s1-.449219 1-1c0-.035156-.003906-.066406-.007812-.101562h.003906c-.074219-.289063.089844-.589844.375-.683594q.111327-.035156.222656-.023438c.207031.015625.394531.152344.472656.359375.007813-.003906.011719-.007812.015625-.007812.015625.03125.03125.058593.046875.089843.328125.445313.953125.546876 1.398438.222657.445312-.328125.546875-.953125.21875-1.398438-.023438-.027343-.046875-.050781-.074219-.074219.003906-.003906.007813-.003906.011719-.007812-.226563-.191406-.273438-.527344-.097656-.769531.113281-.15625.296874-.238281.476562-.230469.097656.003906.195312.03125.28125.085938l.011719-.011719c.027343.015625.058593.03125.089843.046875.527344.171875 1.089844-.117188 1.261719-.640625.171875-.527344-.117187-1.089844-.640625-1.261719-.035156-.007812-.066406-.011719-.101562-.019531 0-.003907 0-.007813.003906-.011719-.296875-.019531-.535156-.265625-.535156-.566406 0-.296875.238281-.539063.535156-.558594-.003906-.003906-.003906-.011719-.003906-.015625.035156-.003906.066406-.007813.101562-.015625.523438-.171875.8125-.734375.640625-1.261719-.136719-.421875-.535156-.703125-.980469-.6875-.09375 0-.191406.015625-.28125.046875-.03125.015625-.0625.03125-.089843.046875-.003907-.003906-.007813-.007812-.011719-.015625-.246094.160156-.582031.101563-.757812-.144531-.175782-.238281-.128907-.574219.097656-.765625-.003906 0-.007813-.003906-.011719-.007812.027344-.023438.050781-.046876.074219-.074219.328125-.445313.226562-1.070313-.21875-1.398438-.15625-.109375-.339844-.175781-.53125-.1875-.339844-.019531-.664063.136719-.867188.410157-.015625.03125-.03125.058593-.046875.089843-.003906 0-.007812-.003906-.011719-.003906-.109374.273437-.414062.421875-.703124.328125-.285157-.089844-.445313-.394531-.371094-.679688h-.003906C10.496094 1.566406 10.5 1.535156 10.5 1.5c0-.550781-.449219-1-1-1m0 3.5C10.878906 4 12 5.121094 12 6.5S10.878906 9 9.5 9 7 7.878906 7 6.5 8.121094 4 9.5 4m-7.011719 6c-1.367187 0-2.5 1.132812-2.5 2.5s1.132813 2.5 2.5 2.5c1.367188 0 2.5-1.132812 2.5-2.5s-1.132812-2.5-2.5-2.5m0 2c.289063 0 .5.210938.5.5s-.210937.5-.5.5-.5-.210938-.5-.5.210938-.5.5-.5m0 0"/></svg>',
  'translate':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h8M7 4v2c0 4-2 7-4.5 8.5M5 9.5c.8 2.3 2.2 4 4 4.5"/><path d="M13 20l4.5-9L22 20M14.8 16.5h5.4"/></svg>',
  'social':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.5-3 2.8-4.5 5.5-4.5s5 1.5 5.5 4.5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.6c2.3.3 4 1.7 4.5 4.4"/></svg>',
+ 'yt':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><path d="M10.5 9.5v5l4.5-2.5z" fill="currentColor" stroke="none"/></svg>',
+ 'queens':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M5 19 4 8l4 3.5L12 5l4 6.5L20 8l-1 11z"/></svg>',
+ 'devicecare':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.5 7 10 4-1.5 7-5.5 7-10V6Z"/><path d="m9 11.5 2 2 4-4.5"/></svg>',
+ 'mail':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m4 7 8 6 8-6"/></svg>',
  'search':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6.5 0C2.921875 0 0 2.921875 0 6.5s2.921875 6.496094 6.5 6.496094c1.429688 0 2.753906-.464844 3.828125-1.253906l2.945313 2.945312c.957031.9375 2.363281-.5 1.40625-1.4375L11.75 10.320312C12.535156 9.246094 13 7.925781 13 6.5 13 2.921875 10.078125 0 6.5 0m0 2C8.996094 2 11 4.003906 11 6.5s-2.003906 4.496094-4.5 4.496094S2 8.996094 2 6.5 4.003906 2 6.5 2m0 0"/></svg>',
  'cart':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.5 11.5h11L21.5 8H7"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>',
  'building':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5.5A1.5 1.5 0 0 1 5.5 4h7A1.5 1.5 0 0 1 14 5.5V21"/><path d="M14 9.5h4.5A1.5 1.5 0 0 1 20 11V21"/><path d="M2.5 21h19"/><path d="M7 8h.01M10 8h.01M7 11h.01M10 11h.01M7 14h.01M10 14h.01M17 13h.01M17 16h.01"/></svg>',
@@ -410,9 +414,10 @@ const AERO_GRAD={
  doc:['#FFFFFF','#CBD5E1'],
  browser:['#38BDF8','#0369A1'], dbstudio:['#A78BFA','#6D28D9'], projecthub:['#22D3EE','#8B5CF6'], pdfviewer:['#F87171','#B91C1C'], code:['#007ACC','#0F3A9E'],
  camera:['#0EA5E9','#0369A1'], photos:['#F59E0B','#D97706'], clock:['#8B5CF6','#6D28D9'],
- stocks:['#22C55E','#15803D'], translate:['#38BDF8','#0369A1'], social:['#F472B6','#BE185D']
+ stocks:['#22C55E','#15803D'], translate:['#38BDF8','#0369A1'], social:['#F472B6','#BE185D'],
+ yt:['#FF3B30','#991B1B'], queens:['#C084FC','#7E22CE'], devicecare:['#34D399','#047857'], mail:['#60A5FA','#1E40AF']
 };
-const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc',widgets:'grid',browser:'search',dbstudio:'chart',projecthub:'hub',pdfviewer:'doc',code:'code',camera:'camera',photos:'image',clock:'clock',stocks:'chart',translate:'translate',social:'social'};
+const AERO_GLYPH={terminal:'terminal',files:'folderW',projects:'code',scheduler:'gauge',opensource:'code',calc:'calculator',notes:'note',calendar:'calendar',monitor:'chart',search:'search',music:'music',resume:'doc',about:'info',settings:'gear',trash:'trash',doc:'doc',widgets:'grid',browser:'search',dbstudio:'chart',projecthub:'hub',pdfviewer:'doc',code:'code',camera:'camera',photos:'image',clock:'clock',stocks:'chart',translate:'translate',social:'social',yt:'yt',queens:'queens',devicecare:'devicecare',mail:'mail'};
 const APP_ICON_IMG={browser:'icons/ciago-browser-icon.svg',files:'icons/file-explorer-icon.svg',terminal:'icons/mac/terminal.png',projects:'icons/mac/vscode.png',monitor:'icons/mac/stats.png',music:'icons/music-app-icon.svg',opensource:'icons/mac/github.png',calendar:'icons/mac/calendar.png',notes:'icons/mac/obsidian.png',copilot:'icons/ai-chat-icon.svg',search:'icons/mac/raycast.png',widgets:'icons/win/widgets-white.png',dbstudio:'icons/db-studio-icon.svg',projecthub:'icons/project-hub-icon.svg',settings:'icons/ciago-settings-icon.svg',scheduler:'icons/scheduler-playground-icon.svg',code:'icons/code-editor-icon.svg',about:'icons/about-icon.svg',calc:'icons/calculator-icon.svg',avatar:'icons/contact-icon.svg',pdfviewer:'icons/pdf-viewer-icon.svg',resume:'icons/resume-icon.svg'};
 function aeroIcon(id){ const img=APP_ICON_IMG[id]; if(img) return '<span class="aero-ico aero-img"><img src="'+img+'" alt="" draggable="false"></span>'; const g=AERO_GRAD[id]||AERO_GRAD.doc; const ink=(id==='doc'||id==='resume')?'#2563EB':'#fff'; const gl=icon(AERO_GLYPH[id]||'grid'); const g24=gl.includes('viewBox="0 0 24 24"'); return '<span class="aero-ico'+(g24?' aero-g24':'')+'" style="--g1:'+g[0]+';--g2:'+g[1]+';color:'+ink+'">'+gl+'</span>'; }
 function updateTray(){
@@ -1701,7 +1706,7 @@ let overviewOpen=false, overviewWins=[];
 function overviewAppIcon(id){
   const a=AG_APPS.find(x=>x[1]===id);
   const k=a?a[2]:'doc';
-  return k==='avatar' ? '<img src="icons/adwaita/avatar-anuj.jpg" alt="">' : aeroIcon(k);
+  return aeroIcon(k);
 }
 function openOverview(){
   const list=Object.entries(windows).filter(([id,el])=>el.style.display!=='none'&&!el.classList.contains('closing'));
@@ -1916,7 +1921,6 @@ function setTaskbarPins(list){ TASKBAR_PINS=list; try{ localStorage.setItem('cia
 function taskbarLabelFor(id){ if(TASKBAR_LABELS[id]) return TASKBAR_LABELS[id]; const a=AG_APPS.find(x=>x[1]===id); return a?a[0]:id; }
 function taskbarIconFor(id){
   const k=DOCK_ICONS[id] || (AG_APPS.find(x=>x[1]===id)||[])[2] || 'grid';
-  if(k==='avatar') return '<img class="dock-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="" draggable="false">';
   return aeroIcon(k);
 }
 function taskbarWindowId(id){ return {home:'files'}[id]||id; }
@@ -1998,7 +2002,7 @@ function buildDock(){
   if(startBtn) startBtn.addEventListener('contextmenu', e=>e.preventDefault()); /* the logo shows no menu */
 }
 /* ---------- Activities overview / App Grid ---------- */
-const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','resume'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings'],['Ciago Browser','browser','browser'],['DB Studio','dbstudio','dbstudio'],['Project Hub','projecthub','projecthub'],['Anuj_Resume.pdf','pdfviewer','pdfviewer'],['Code','code','code'],['Camera','camera','camera'],['Photos','photos','photos'],['Stocks','stocks','stocks'],['Translate','translate','translate'],['Social','social','social']];
+const AG_APPS=[['Terminal','terminal','terminal'],['Files','files','files'],['Projects','projects','projects'],['Scheduler Playground','scheduler','scheduler'],['Open Source','opensource','opensource'],['Calculator','calc','calc'],['Notes','notes','notes'],['Calendar','calendar','calendar'],['System Monitor','monitor','monitor'],['File Search','search','search'],['Music Player','music','music'],['Resume','resume','resume'],['About','about','about'],['Contact','contact','avatar'],['Settings','settings','settings'],['Ciago Browser','browser','browser'],['DB Studio','dbstudio','dbstudio'],['Project Hub','projecthub','projecthub'],['Anuj_Resume.pdf','pdfviewer','pdfviewer'],['Code','code','code'],['Camera','camera','camera'],['Photos','photos','photos'],['Stocks','stocks','stocks'],['Translate','translate','translate'],['Social','social','social'],['YouTube','yt','yt'],['Queens','queens','queens'],['Device Care','devicecare','devicecare'],['Mail','mail','mail']];
 const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music'];
 /* ---------- Repair 43: Start menu pins + right-click menu ---------- */
 /* The pinned apps grid is dynamic: the pinned-start list lives in
@@ -2049,7 +2053,7 @@ function renderAppGrid(){
      only swapped one PC menu for another. On phone the drawer is a plain
      full-screen app grid instead: every app, search on top, nothing else. */
   if(phoneIsSmall()){
-    const tiles=drawerList.map(([name,id,iconKey])=>{ const ico=iconKey==='avatar'?'<img class="ag-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(iconKey); return '<button class="ag-tile" data-open="'+id+'" title="'+esc(name)+'">'+ico+'<span>'+esc(name)+'</span></button>'; }).join('');
+    const tiles=drawerList.map(([name,id,iconKey])=>{ const ico=aeroIcon(iconKey); return '<button class="ag-tile" data-open="'+id+'" title="'+esc(name)+'">'+ico+'<span>'+esc(name)+'</span></button>'; }).join('');
     g.innerHTML='<div class="ag-panel ag-phone-drawer">'
       +'<div class="ag-search"><input id="ag-input" placeholder="Search" aria-label="Search applications"></div>'
       +'<div class="ag-grid" id="ag-phone-grid">'+tiles+'</div>'
@@ -2062,9 +2066,9 @@ function renderAppGrid(){
   }
   const sorted=[...drawerList].sort((a,b)=>a[0].localeCompare(b[0]));
   let azHtml='', curL='';
-  sorted.forEach(([l,id,key])=>{ const L=l[0].toUpperCase(); if(L!==curL){ curL=L; azHtml+='<div class="ag-az-h">'+L+'</div>'; } const ico=key==='avatar'?'<img class="ag-avatar ag-az-av" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(key); azHtml+='<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+l+'</span></button>'; });
-  const pinnedTiles=getStartPins().map(id=>{ const a=drawerList.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-tile" data-open="'+id+'" title="'+a[0]+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
-  const recentRows=RECENT_APPS.map(id=>{ const a=drawerList.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar ag-az-av" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
+  sorted.forEach(([l,id,key])=>{ const L=l[0].toUpperCase(); if(L!==curL){ curL=L; azHtml+='<div class="ag-az-h">'+L+'</div>'; } const ico=aeroIcon(key); azHtml+='<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+l+'</span></button>'; });
+  const pinnedTiles=getStartPins().map(id=>{ const a=drawerList.find(x=>x[1]===id); if(!a) return ''; const ico=aeroIcon(a[2]); return '<button class="ag-tile" data-open="'+id+'" title="'+a[0]+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
+  const recentRows=RECENT_APPS.map(id=>{ const a=drawerList.find(x=>x[1]===id); if(!a) return ''; const ico=aeroIcon(a[2]); return '<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
   g.innerHTML='<div class="ag-panel ag-launch-panel">'
     +'<div class="ag-search"><input id="ag-input" placeholder="Search" aria-label="Search applications"></div>'
     +'<div class="ag-launch">'
@@ -2140,6 +2144,10 @@ function route(id){
   if(id==='stocks') return openStocks();
   if(id==='translate') return openTranslate();
   if(id==='social') return openSocial();
+  if(id==='yt') return openYouTube();
+  if(id==='queens') return openQueens();
+  if(id==='devicecare') return openDeviceCare();
+  if(id==='mail') return openMail();
   if(id==='clock') return openClock();
   if(id==='code') return openCodeEditor();
   if(id==='code') return openCodeEditor();
@@ -5218,6 +5226,274 @@ function openSocial(){
     }
   });
   render();
+}
+
+/* ---------- YouTube (user, 2026-12-09): search + visible playback.
+   Reuses the Music app's YT_API_KEY (referrer-restricted to this site)
+   and the IFrame API loader (ytLoadApi). Unlike Music's hidden 0x0
+   audio player, this player is VISIBLE (16:9). Playing a video pauses
+   Music first so two audios never overlap. The player is destroyed
+   when the window closes (DOM watch, like Camera) so audio never
+   keeps playing after the app is gone. */
+let ytViewPlayer=null;
+async function ytSearchVideos(q){
+  if(!YT_API_KEY) throw new Error('no key');
+  const r=await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=12&q='+encodeURIComponent(q)+'&key='+YT_API_KEY, {signal:AbortSignal.timeout(10000)});
+  if(!r.ok){
+    let det=null;
+    try{ const d=await r.json(); det=d&&d.error&&d.error.errors&&d.error.errors[0]; }catch(e){}
+    if(r.status===403 && det && det.reason==='quotaExceeded') throw new Error('quota');
+    throw new Error('http '+r.status);
+  }
+  const d=await r.json();
+  return (d.items||[]).filter(it=>it.id && it.id.videoId).map(it=>({videoId:it.id.videoId, title:it.snippet.title, channel:it.snippet.channelTitle, thumb:((it.snippet.thumbnails.medium||it.snippet.thumbnails.default)||{}).url||'', published:(it.snippet.publishedAt||'').slice(0,10)}));
+}
+function ytViewWhenReady(cb){
+  if(window.YT && window.YT.Player){ cb(); return; }
+  ytLoadApi();
+  let tries=0;
+  const iv=setInterval(()=>{
+    tries++;
+    if(window.YT && window.YT.Player){ clearInterval(iv); cb(); }
+    else if(tries>50){ clearInterval(iv); cb(new Error('player unavailable')); }
+  }, 200);
+}
+function openYouTube(){
+  const win=openWindow('yt','YouTube','');
+  const b=win.querySelector('.win-body'); b.classList.add('yt-body');
+  b.innerHTML='<div class="yt-player-wrap" id="yt-player-wrap"><div class="yt-player"><div id="yt-view"></div></div><p class="muted yt-now" id="yt-now">Search for a video to play it here.</p></div>'
+    +'<div class="yt-search"><input id="yt-q" type="search" placeholder="Search YouTube\u2026" aria-label="Search YouTube"><button class="btn" id="yt-go">Search</button></div>'
+    +'<div class="yt-chips"><button class="btn small" data-q="lofi beats">Lo-fi beats</button><button class="btn small" data-q="Arijit Singh">Arijit Singh</button><button class="btn small" data-q="cricket highlights">Cricket highlights</button><button class="btn small" data-q="Blender tutorial">Blender tutorial</button></div>'
+    +'<div class="yt-list" id="yt-list"><p class="muted yt-empty">No search yet \u2014 try one of the suggestions above, or type your own.</p></div>';
+  const listEl=b.querySelector('#yt-list'), nowEl=b.querySelector('#yt-now'), host=b.querySelector('#yt-player-wrap');
+  /* Stop the visible player when the window closes (DOM watch, like Camera). */
+  const watch=setInterval(()=>{ if(!host.isConnected){ try{ if(ytViewPlayer) ytViewPlayer.destroy(); }catch(e){} ytViewPlayer=null; clearInterval(watch); } }, 1000);
+  const playVid=(v)=>{
+    if(ytPlaying()) ytPause(); /* never two audios at once */
+    nowEl.textContent=v.title+' \u2014 '+v.channel;
+    ytViewWhenReady((err)=>{
+      if(err || !host.isConnected){ nowEl.textContent='The YouTube player could not be loaded \u2014 check your connection and try again.'; return; }
+      try{
+        if(ytViewPlayer){ ytViewPlayer.loadVideoById(v.videoId); }
+        else{ ytViewPlayer=new YT.Player('yt-view',{width:'100%',height:'100%',videoId:v.videoId,playerVars:{playsinline:1,rel:0}}); }
+      }catch(e){ nowEl.textContent='The YouTube player could not be loaded \u2014 check your connection and try again.'; }
+    });
+  };
+  const render=(items)=>{
+    if(!items.length){ listEl.innerHTML='<p class="muted yt-empty">No videos found \u2014 try another search.</p>'; return; }
+    listEl.innerHTML=items.map((v,i)=>'<button class="yt-row" data-i="'+i+'" aria-label="Play '+esc(v.title)+'"><img src="'+esc(v.thumb)+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'"><span class="yt-row-t"><b>'+esc(v.title)+'</b><i>'+esc(v.channel)+(v.published?' \u00b7 '+esc(v.published):'')+'</i></span></button>').join('');
+    listEl._items=items;
+  };
+  const doSearch=async(q)=>{
+    q=(q||'').trim();
+    if(!q){ listEl.innerHTML='<p class="muted yt-empty">Type something to search for first.</p>'; return; }
+    if(!YT_API_KEY){ listEl.innerHTML='<p class="muted yt-empty">YouTube search needs the API key \u2014 it is not set.</p>'; return; }
+    listEl.innerHTML='<p class="muted yt-empty">Searching YouTube\u2026</p>';
+    try{
+      const items=await ytSearchVideos(q);
+      if(!b.isConnected) return;
+      render(items);
+    }catch(e){
+      if(!b.isConnected) return;
+      if(e && e.message==='quota') listEl.innerHTML='<p class="muted yt-empty">YouTube\u2019s free daily search limit is reached for this network \u2014 try again tomorrow (about 100 searches a day).</p>';
+      else listEl.innerHTML='<p class="muted yt-empty">Could not reach YouTube \u2014 check your connection and try again.</p>';
+    }
+  };
+  b.querySelector('#yt-go').onclick=()=>doSearch(b.querySelector('#yt-q').value);
+  b.querySelector('#yt-q').addEventListener('keydown',e=>{ if(e.key==='Enter') doSearch(e.target.value); });
+  b.querySelectorAll('.yt-chips [data-q]').forEach(ch=>ch.onclick=()=>{ b.querySelector('#yt-q').value=ch.dataset.q; doSearch(ch.dataset.q); });
+  listEl.addEventListener('click',e=>{ const row=e.target.closest('.yt-row'); if(!row||!listEl._items) return; playVid(listEl._items[+row.dataset.i]); });
+}
+
+/* ---------- Queens (user, 2026-12-09): the LinkedIn-style grid puzzle.
+   One queen per row, column and region; no two queens touch, even
+   diagonally. Tap a cell to place/remove a queen; X mode marks a cell
+   as blocked. The puzzles were generated by a script and each has
+   exactly one solution — proven by queensSolve() below (the ph12 test
+   re-solves every puzzle and asserts exactly one solution, equal to
+   the stored one). */
+const QUEENS_COLORS=['rgba(248,113,113,.30)','rgba(251,191,36,.30)','rgba(52,211,153,.30)','rgba(56,189,248,.30)','rgba(167,139,250,.32)','rgba(244,114,182,.30)','rgba(251,146,60,.30)','rgba(147,197,253,.30)'];
+const QUEENS_PUZZLES=[
+ {name:'Easy', n:6, regions:[[1,1,1,0,0,0],[1,1,1,0,0,0],[2,2,2,2,0,0],[5,4,4,2,0,3],[5,4,4,4,3,3],[5,5,4,4,3,3]]},
+ {name:'Medium', n:7, regions:[[0,0,0,0,0,1,1],[0,0,0,2,2,1,1],[3,3,3,2,2,2,1],[6,3,3,4,4,4,1],[6,5,5,4,4,4,4],[6,5,5,5,5,4,4],[6,6,6,6,5,4,4]]},
+ {name:'Hard', n:8, regions:[[0,0,0,1,1,3,3,3],[2,2,2,2,1,3,1,3],[2,2,2,2,1,1,1,3],[7,7,7,4,4,4,3,3],[7,7,7,7,4,4,4,4],[5,6,6,7,7,4,4,4],[5,6,6,6,7,4,4,4],[5,6,6,6,7,7,4,4]]}
+];
+const QUEENS_SOLUTIONS=[[[0,4],[1,2],[2,0],[3,5],[4,3],[5,1]],[[0,0],[1,5],[2,3],[3,1],[4,6],[5,4],[6,2]],[[0,2],[1,6],[2,1],[3,7],[4,4],[5,0],[6,3],[7,5]]];
+function queensSolve(regions, limit){
+  const n=regions.length, sols=[];
+  const cols=new Set(), regs=new Set(), placed=[];
+  const bt=(r)=>{
+    if(sols.length>=limit) return;
+    if(r===n){ sols.push(placed.map(p=>p.slice())); return; }
+    for(let c=0;c<n;c++){
+      if(cols.has(c)||regs.has(regions[r][c])) continue;
+      if(placed.some(([pr,pc])=>Math.abs(pr-r)===Math.abs(pc-c))) continue;
+      cols.add(c); regs.add(regions[r][c]); placed.push([r,c]);
+      bt(r+1);
+      placed.pop(); regs.delete(regions[r][c]); cols.delete(c);
+      if(sols.length>=limit) return;
+    }
+  };
+  bt(0);
+  return sols;
+}
+function openQueens(){
+  const win=openWindow('queens','Queens','');
+  const b=win.querySelector('.win-body'); b.classList.add('qn-body');
+  b.innerHTML='<p class="muted qn-rules">One queen per row, column and region. Queens must not touch \u2014 not even diagonally. Tap a cell to place a queen; X marks a cell as blocked.</p>'
+    +'<div class="qn-bar"><div class="qn-puzzles" role="group" aria-label="Puzzle">'+QUEENS_PUZZLES.map((p,i)=>'<button class="btn small" data-p="'+i+'">'+esc(p.name)+' '+p.n+'\u00d7'+p.n+'</button>').join('')+'</div>'
+    +'<div class="qn-modes" role="group" aria-label="Place mode"><button class="btn small on" data-mode="q" aria-label="Place queens">Queen</button><button class="btn small" data-mode="x" aria-label="Mark blocked cells">X</button></div>'
+    +'<button class="btn small" id="qn-clear">Clear</button></div>'
+    +'<div class="qn-status" id="qn-status"></div>'
+    +'<div class="qn-grid" id="qn-grid"></div>'
+    +'<p class="qn-win" id="qn-win" style="display:none"></p>';
+  const grid=b.querySelector('#qn-grid'), status=b.querySelector('#qn-status'), winEl=b.querySelector('#qn-win');
+  let pi=0, mode='q', queens=new Set(), marks=new Set();
+  const key=(r,c)=>r+','+c;
+  const conflicts=()=>{
+    const bad=new Set();
+    const qs=[...queens].map(s=>s.split(',').map(Number));
+    const reg=QUEENS_PUZZLES[pi].regions;
+    for(let i=0;i<qs.length;i++) for(let j=i+1;j<qs.length;j++){
+      const [r1,c1]=qs[i], [r2,c2]=qs[j];
+      if(r1===r2||c1===c2||reg[r1][c1]===reg[r2][c2]||Math.abs(r1-r2)===Math.abs(c1-c2)){ bad.add(key(r1,c1)); bad.add(key(r2,c2)); }
+    }
+    return bad;
+  };
+  const checkWin=()=>{
+    const p=QUEENS_PUZZLES[pi];
+    return queens.size===p.n && conflicts().size===0;
+  };
+  const render=()=>{
+    const p=QUEENS_PUZZLES[pi];
+    grid.style.gridTemplateColumns='repeat('+p.n+',1fr)';
+    const bad=conflicts();
+    let html='';
+    for(let r=0;r<p.n;r++) for(let c=0;c<p.n;c++){
+      const k=key(r,c), reg=p.regions[r][c];
+      const q=queens.has(k), m=marks.has(k);
+      html+='<button class="qn-cell'+(bad.has(k)?' qn-bad':'')+'" data-r="'+r+'" data-c="'+c+'" style="background:'+QUEENS_COLORS[reg]+'" aria-label="Row '+(r+1)+' column '+(c+1)+(q?', queen placed':m?', marked blocked':'')+'">'+(q?icon('queens'):m?'\u00d7':'')+'</button>';
+    }
+    grid.innerHTML=html;
+    status.textContent='Queens: '+queens.size+'/'+p.n+(bad.size?' \u00b7 '+bad.size+' in conflict':'');
+    const won=checkWin();
+    winEl.style.display=won?'':'none';
+    if(won) winEl.innerHTML='You solved it \u2014 all '+p.n+' queens placed correctly. <button class="btn small" id="qn-next">Next puzzle</button>';
+    const nx=winEl.querySelector('#qn-next'); if(nx) nx.onclick=()=>load((pi+1)%QUEENS_PUZZLES.length);
+  };
+  const load=(i)=>{
+    pi=i; queens=new Set(); marks=new Set();
+    b.querySelectorAll('.qn-puzzles [data-p]').forEach(x=>x.classList.toggle('on', +x.dataset.p===pi));
+    render();
+  };
+  grid.addEventListener('click',e=>{
+    const cell=e.target.closest('.qn-cell'); if(!cell) return;
+    const r=+cell.dataset.r, c=+cell.dataset.c, k=key(r,c);
+    if(mode==='q'){
+      if(queens.has(k)) queens.delete(k);
+      else { queens.add(k); marks.delete(k); }
+    }else{
+      if(queens.has(k)) queens.delete(k);
+      else if(marks.has(k)) marks.delete(k);
+      else marks.add(k);
+    }
+    render();
+  });
+  b.querySelectorAll('.qn-modes [data-mode]').forEach(x=>x.onclick=()=>{ mode=x.dataset.mode; b.querySelectorAll('.qn-modes [data-mode]').forEach(y=>y.classList.toggle('on', y===x)); });
+  b.querySelectorAll('.qn-puzzles [data-p]').forEach(x=>x.onclick=()=>load(+x.dataset.p));
+  b.querySelector('#qn-clear').onclick=()=>{ queens=new Set(); marks=new Set(); render(); };
+  load(0);
+}
+
+/* ---------- Device Care (user, 2026-12-09): Samsung-style, but only
+   real measurable numbers. Battery via navigator.getBattery(), storage
+   via navigator.storage.estimate(), memory via performance.memory
+   (Chrome/Edge only), cores via navigator.hardwareConcurrency. Where
+   an API is missing the value is "\u2014" with an honest note. Optimize
+   re-measures everything and reports the current state; it deletes
+   nothing and never claims to free memory. */
+function dcFmtBytes(n){
+  if(n==null||!isFinite(n)) return '\u2014';
+  if(n>=1073741824) return (n/1073741824).toFixed(1)+' GB';
+  if(n>=1048576) return (n/1048576).toFixed(0)+' MB';
+  return Math.round(n/1024)+' KB';
+}
+function openDeviceCare(){
+  const win=openWindow('devicecare','Device Care','');
+  const b=win.querySelector('.win-body'); b.classList.add('dc-body');
+  b.innerHTML='<div class="dc-score" id="dc-score"><b>Checking your device\u2026</b></div>'
+    +'<div class="dc-grid" id="dc-grid"></div>'
+    +'<button class="btn" id="dc-opt">Optimize now</button>'
+    +'<p class="muted dc-note">Optimize re-checks your device and reports the current numbers. It does not delete files, close apps, or free memory.</p>'
+    +'<p class="muted dc-updated" id="dc-updated"></p>';
+  const grid=b.querySelector('#dc-grid'), score=b.querySelector('#dc-score'), updated=b.querySelector('#dc-updated');
+  const card=(label, value, sub, pct)=>'<div class="dc-card"><span class="dc-label">'+label+'</span><b class="dc-val">'+value+'</b><span class="muted dc-sub">'+sub+'</span>'+(pct!=null?'<span class="dc-bar"><i style="width:'+Math.min(100,Math.max(0,pct))+'%"></i></span>':'')+'</div>';
+  const measure=async()=>{
+    const out={};
+    try{
+      if(navigator.getBattery){
+        const bat=await Promise.race([navigator.getBattery(), new Promise(r=>setTimeout(()=>r(null), 3000))]);
+        out.battery=bat?{level:Math.round(bat.level*100), charging:!!bat.charging}:null;
+      } else out.battery=null;
+    }catch(e){ out.battery=null; }
+    try{
+      if(navigator.storage && navigator.storage.estimate){
+        const est=await Promise.race([navigator.storage.estimate(), new Promise(r=>setTimeout(()=>r(null), 3000))]);
+        out.storage=est?{used:est.usage||0, quota:est.quota||0}:null;
+      } else out.storage=null;
+    }catch(e){ out.storage=null; }
+    out.memory=(window.performance && performance.memory)?{used:performance.memory.usedJSHeapSize, limit:performance.memory.jsHeapSizeLimit}:null;
+    out.cores=(typeof navigator.hardwareConcurrency==='number')?navigator.hardwareConcurrency:null;
+    out.windows=Object.keys(windows).length;
+    return out;
+  };
+  const render=(m)=>{
+    const cards=[];
+    cards.push(m.battery?card('Battery', m.battery.level+'%', m.battery.charging?'Charging':'Not charging', m.battery.level)
+      :card('Battery','\u2014','Battery status is not available in this browser.'));
+    cards.push(m.storage&&m.storage.quota?card('Storage', dcFmtBytes(m.storage.used)+' of '+dcFmtBytes(m.storage.quota), 'Used by this site and browser data', Math.round(100*m.storage.used/m.storage.quota))
+      :card('Storage','\u2014','Storage estimate is not available in this browser.'));
+    cards.push(m.memory?card('Memory (JS heap)', dcFmtBytes(m.memory.used)+' of '+dcFmtBytes(m.memory.limit), 'JavaScript heap used by this page', Math.round(100*m.memory.used/m.memory.limit))
+      :card('Memory (JS heap)','\u2014','JS heap size is only exposed by Chrome and Edge.'));
+    cards.push(m.cores!=null?card('Processor', m.cores+' cores', 'Logical CPU cores reported by this device')
+      :card('Processor','\u2014','Core count is not available in this browser.'));
+    cards.push(card('Open windows', String(m.windows), 'Ciago OS windows open right now'));
+    grid.innerHTML=cards.join('');
+    const parts=[];
+    if(m.battery) parts.push('Battery '+m.battery.level+'%'+(m.battery.charging?' (charging)':''));
+    if(m.storage&&m.storage.quota) parts.push('Storage '+Math.round(100*m.storage.used/m.storage.quota)+'% used');
+    if(m.memory) parts.push('Memory '+dcFmtBytes(m.memory.used)+' used');
+    parts.push(m.cores!=null?m.cores+' cores':'cores unknown');
+    score.innerHTML='<b>'+(m.battery&&m.battery.level<20?'Battery is low \u2014 plug in.':m.storage&&m.storage.quota&&m.storage.used/m.storage.quota>0.9?'Storage is almost full.':'Your device looks healthy.')+'</b><span class="muted">'+esc(parts.join(' \u00b7 '))+'</span>';
+  };
+  const run=async(label)=>{
+    score.innerHTML='<b>Checking your device\u2026</b>';
+    const m=await measure();
+    if(!b.isConnected) return;
+    render(m);
+    updated.textContent=(label||'Checked')+' '+new Date().toLocaleTimeString()+' \u2014 nothing was deleted.';
+  };
+  b.querySelector('#dc-opt').onclick=()=>run('Optimized');
+  run('Checked');
+}
+
+/* ---------- Mail (user, 2026-12-09): real Gmail via the Gmail
+   connector. Gmail is NOT connected on this machine (status checked
+   2026-12-09: not_connected), so the app shows the connect state \u2014
+   an honest message + a button that opens the connector's setup flow.
+   No fake emails are ever shown. Once Gmail is connected, the inbox
+   would be read through the connector \u2014 the browser cannot call
+   the connector CLI directly, so a live inbox needs a server route
+   first (future step). */
+const GMAIL_CONNECT_URL='https://agent.meta.ai/connectors/connect/gmail';
+function openMail(){
+  const win=openWindow('mail','Mail','');
+  const b=win.querySelector('.win-body'); b.classList.add('mail-body');
+  b.innerHTML='<div class="mail-connect"><span class="mail-ico">'+icon('mail')+'</span>'
+    +'<h3>Connect Gmail to see your inbox</h3>'
+    +'<p>Mail reads your real Gmail through the Gmail connector. Your Gmail is not connected yet, so there is nothing to show here \u2014 no demo inbox, no fake mail.</p>'
+    +'<p class="muted">Once connected, your inbox appears here: newest first, tap a message to read it, and compose + send with your approval.</p>'
+    +'<a class="btn" href="'+GMAIL_CONNECT_URL+'" target="_blank" rel="noopener">Connect Gmail</a></div>';
 }
 
 /* ---------- Open Source / Company / Resume / Contact / Settings ---------- */

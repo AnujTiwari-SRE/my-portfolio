@@ -2036,7 +2036,7 @@ describe('Preview pane shows for every file + window size fixes (user, 2026-12-0
     assert.ok(css.includes('.aero-ico.aero-g24 .ic{width:72%;height:72%}'), '24px stroke glyphs render larger so they match the 16px glyphs');
     assert.ok(css.includes('.dicon-sym{display:flex;justify-content:center}'), 'desktop folder is flex-centred, no baseline gap');
     assert.ok(css.includes('.dicon .aero-ico{display:flex;margin:0 auto;'), 'desktop tiles are block-level flex, centred');
-    assert.ok(css.includes('.ag-avatar{display:block;margin:0 auto;'), 'the app-grid photo is block-level, centred like the tiles');
+    assert.ok(css.includes('.ag-tile .aero-ico{display:flex;margin:0 auto;width:56px;height:56px;border-radius:14px}'), 'the app-grid tiles are block-level, centred like the tiles (Item 6: no photo tile any more)');
   });
   test('taskbar icons do not lift on hover (user, 2026-12-02 20:59 IST)', () => {
     const css = read('css/styles.css');
@@ -2349,7 +2349,7 @@ describe('Repair round 3 (user, 2026-12-03 15:00 IST): Launchpad, monitor fill, 
 describe('Repair round 5 (user screenshots, 2026-12-03)', () => {
   test('Start menu Contact avatar no longer overflows its row', () => {
     const css = read('css/styles.css');
-    assert.ok(css.includes('.ag-az-row .ag-az-av{width:28px;height:28px;border-radius:50%;margin:0;flex:none}'), 'the row avatar drops the .ag-avatar auto margin that shoved it to the middle');
+    assert.ok(css.includes('.ag-az-row .aero-ico{width:28px;height:28px;border-radius:8px;flex:none}'), 'the row icon is a fixed 28px tile that cannot overflow its row (Item 6: Contact uses the contacts SVG here, not the photo)');
   });
   test('Start menu glass matches the windows', () => {
     const css = read('css/styles.css');
@@ -6090,7 +6090,7 @@ describe('Fix batch 2 — Settings width, dock full-screen gate, no scheduled ta
 
   test('7. the Ciago OS guide is in the chat context and in the deploy set', () => {
     const os = readJson('data/ciago-os.json');
-    assert.strictEqual(os.apps.length, 26, 'the guide covers all 26 apps');
+    assert.strictEqual(os.apps.length, 30, 'the guide covers all 30 apps');
     const hub = os.apps.find(a => a.id === 'projecthub');
     assert.ok(hub && hub.what.includes('Developer Interaction Center'), 'Project Hub is described from the real code');
     assert.ok(JSON.stringify(os).length < 12000, 'the guide fits in the 12000-char context slice (got ' + JSON.stringify(os).length + ')');
@@ -6286,7 +6286,7 @@ describe('Android phone home screen — user, 2026-12-07', () => {
   });
   test('grid renders all 20 real apps; dock renders the same pins as the taskbar', () => {
     assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];"), 'phone home grid filters out the duplicate Anuj_Resume.pdf tile (user, 2026-12-08: Resume and Anuj_Resume.pdf are the same PDF)');
-    assert.ok(js.includes("grid.innerHTML=gridApps.map(([name,id,iconKey])=>{"), 'grid renders the 27 apps (24 deduped + Chat + Widgets + Clock)');
+    assert.ok(js.includes("grid.innerHTML=gridApps.map(([name,id,iconKey])=>{"), 'grid renders the 31 apps (28 deduped + Chat + Widgets + Clock)');
     assert.ok(js.includes("grid.addEventListener('click',e=>{ const b=e.target.closest('.ph-app[data-open]'); if(b) route(b.dataset.open); })"), 'tapping a grid icon actually opens its app (delegated click on #ph-grid — without it the 20-app grid is dead)');
     assert.ok(js.includes("const ids=getTaskbarPins().filter(id=>id!=='home'&&id!=='widgets')"), 'dock pins come from the taskbar pins, same source of truth');
     assert.ok(js.includes("function renderPhoneDock(){"), 'renderPhoneDock exists');
@@ -6513,7 +6513,7 @@ describe('ph10 — PDF opens faster + zoom 10% + Camera, Photos, Clock (user, 20
     assert.ok(js.includes('pdfZoom=Math.min(200, pdfZoom+10);'), 'zoom in steps 10%');
     assert.ok(!js.includes('pdfZoom-25') && !js.includes('pdfZoom+25'), 'no 25% zoom step remains');
   });
-  test('Camera + Photos are registered in AG_APPS (25 apps) + route + icons', () => {
+  test('Camera + Photos are registered in AG_APPS (29 apps) + route + icons', () => {
     for (const [label, id] of [['Camera', 'camera'], ['Photos', 'photos']]) {
       assert.ok(js.includes(`['${label}','${id}'`), `AG_APPS missing ${label}`);
       assert.ok(js.includes(`if(id==='${id}') return open`), `route missing ${id}`);
@@ -6523,7 +6523,7 @@ describe('ph10 — PDF opens faster + zoom 10% + Camera, Photos, Clock (user, 20
     assert.ok(js.includes("camera:['#0EA5E9','#0369A1']") && js.includes("photos:['#F59E0B','#D97706']"), 'both gradients exist');
     const m = js.match(/const AG_APPS=\[([\s\S]*?)\];/);
     assert.ok(m, 'AG_APPS literal found');
-    assert.strictEqual(m[1].split("'],['").length, 25, 'AG_APPS has 25 apps (20 + Camera + Photos + Stocks + Translate + Social)');
+    assert.strictEqual(m[1].split("'],['").length, 29, 'AG_APPS has 29 apps (20 + Camera + Photos + Stocks + Translate + Social + YouTube + Queens + Device Care + Mail)');
   });
   test('Clock is phone-only: NOT in AG_APPS, but in the phone grid and drawer', () => {
     const m = js.match(/const AG_APPS=\[([\s\S]*?)\];/);
@@ -6535,13 +6535,13 @@ describe('ph10 — PDF opens faster + zoom 10% + Camera, Photos, Clock (user, 20
     assert.ok(js.includes("drawerApps.filter(a=>a[1]!=='clock')"), 'the desktop drawer filters Clock out — phone only');
     assert.ok(js.includes("if(!phoneIsSmall()){ toast('Clock is available on phones.'); return; }"), 'openClock refuses to open anywhere but a phone');
   });
-  test('app counts: phone grid 27, phone drawer 27, desktop drawer 27 (different composition)', () => {
-    // Phone grid: AG_APPS (25) minus pdfviewer (24) + Chat + Widgets + Clock = 27.
-    // Phone drawer: same 27 (drawerApps minus pdfviewer). Desktop drawer:
-    // AG_APPS (25) + Chat + Widgets = 27, no Clock. Both are 27 but the
+  test('app counts: phone grid 31, phone drawer 31, desktop drawer 31 (different composition)', () => {
+    // Phone grid: AG_APPS (29) minus pdfviewer (28) + Chat + Widgets + Clock = 31.
+    // Phone drawer: same 31 (drawerApps minus pdfviewer). Desktop drawer:
+    // AG_APPS (29) + Chat + Widgets = 31, no Clock. Both are 31 but the
     // phone set has Clock and no pdfviewer; the desktop set has pdfviewer
     // and no Clock.
-    assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];"), 'phone grid is the 24 deduped apps plus Chat, Widgets and Clock');
+    assert.ok(js.includes("const gridApps=[...AG_APPS.filter(a=>a[1]!=='pdfviewer'), ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];"), 'phone grid is the 28 deduped apps plus Chat, Widgets and Clock');
     assert.ok(js.includes("const drawerApps=[...AG_APPS, ['Chat','copilot','copilot'], ['Widgets','widgets','widgets'], ['Clock','clock','clock']];"), 'drawer list is AG_APPS plus Chat, Widgets and Clock');
     assert.ok(js.includes("const drawerList=phoneIsSmall()?drawerApps.filter(a=>a[1]!=='pdfviewer'):drawerApps.filter(a=>a[1]!=='clock');"), 'phone drawer drops pdfviewer, desktop drawer drops Clock');
   });
@@ -6600,7 +6600,7 @@ describe('ph11 — chat column on mobile + Camera first-frame fix + Stocks, Tran
     assert.ok(js.includes("stocks:'chart',translate:'translate',social:'social'"), 'all three glyph keys exist');
     const m = js.match(/const AG_APPS=\[([\s\S]*?)\];/);
     assert.ok(m, 'AG_APPS literal found');
-    assert.strictEqual(m[1].split("'],['").length, 25, 'AG_APPS has 25 apps');
+    assert.strictEqual(m[1].split("'],['").length, 29, 'AG_APPS has 29 apps');
   });
 
   test('2. Camera: explicit play + first-frame gate + timeout state + deviceId flip', () => {
@@ -6652,11 +6652,153 @@ describe('ph11 — chat column on mobile + Camera first-frame fix + Stocks, Tran
 
   test('6. the guide covers the three new apps and still fits the 12,000-char slice', () => {
     const os = readJson('data/ciago-os.json');
-    assert.strictEqual(os.apps.length, 26, 'the guide covers all 26 apps');
-    for (const id of ['stocks', 'translate', 'social']) {
+    assert.strictEqual(os.apps.length, 30, 'the guide covers all 30 apps');
+    for (const id of ['stocks', 'translate', 'social', 'yt', 'queens', 'devicecare', 'mail']) {
       assert.ok(os.apps.some(a => a.id === id), 'the guide describes ' + id);
     }
-    assert.ok(os.what.includes('and 25 apps.'), 'the top-level text counts 25 apps');
+    assert.ok(os.what.includes('and 29 apps.'), 'the top-level text counts 29 apps');
+    assert.ok(JSON.stringify(os).length < 12000, 'the guide fits in the 12000-char context slice (got ' + JSON.stringify(os).length + ')');
+  });
+});
+
+describe('ph12 — chat greeting column + YouTube, Queens, Device Care, Mail + icon consistency (user, 2026-12-09)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+
+  test('1. Chat greeting: logo ABOVE the heading on phone/cover only — row everywhere else', () => {
+    assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-hello h2,body[data-vp="cover"] .mu-shell .mu-hello h2{flex-direction:column;gap:12px}'), 'phone/cover make the greeting a column (logo above the heading, both centred by the base align-items:center)');
+    const base = css.match(/\.mu-hello h2\{[^}]*\}/);
+    assert.ok(base, 'the base greeting rule exists');
+    assert.ok(!base[0].includes('flex-direction:column'), 'the base rule is still a row — desktop/tablet keep the logo beside the heading');
+    const colRules = css.split('\n').filter(l => l.includes('.mu-hello h2') && l.includes('flex-direction:column'));
+    assert.strictEqual(colRules.length, 1, 'exactly one rule pairs the greeting with a column layout, got ' + colRules.length);
+    assert.ok(colRules[0].includes('body[data-vp="phone"]') && colRules[0].includes('body[data-vp="cover"]'), 'that one column rule is scoped to phone/cover only');
+  });
+
+  test('2. the four new apps are registered in AG_APPS + route + icons', () => {
+    for (const [label, id] of [['YouTube', 'yt'], ['Queens', 'queens'], ['Device Care', 'devicecare'], ['Mail', 'mail']]) {
+      assert.ok(js.includes(`['${label}','${id}'`), `AG_APPS missing ${label}`);
+      assert.ok(js.includes(`if(id==='${id}') return open`), `route missing ${id}`);
+    }
+    assert.ok(js.includes('function openYouTube(') && js.includes('function openQueens(') && js.includes('function openDeviceCare(') && js.includes('function openMail('), 'all four open functions exist');
+    assert.ok(js.includes("yt:['#FF3B30','#991B1B']") && js.includes("queens:['#C084FC','#7E22CE']") && js.includes("devicecare:['#34D399','#047857']") && js.includes("mail:['#60A5FA','#1E40AF']"), 'all four gradients exist');
+    assert.ok(js.includes("yt:'yt',queens:'queens',devicecare:'devicecare',mail:'mail'"), 'all four glyph keys exist');
+    assert.ok(js.includes(" 'yt':'<svg") && js.includes(" 'queens':'<svg") && js.includes(" 'devicecare':'<svg") && js.includes(" 'mail':'<svg"), 'all four inline SVG glyphs exist');
+    const m = js.match(/const AG_APPS=\[([\s\S]*?)\];/);
+    assert.ok(m, 'AG_APPS literal found');
+    assert.strictEqual(m[1].split("'],['").length, 29, 'AG_APPS has 29 apps');
+  });
+
+  test('3. YouTube: real Data API v3 search, honest quota error, visible 16:9 player, Music pauses first', () => {
+    const yts = js.match(/async function ytSearchVideos\(q\)\{[\s\S]*?\n\}/);
+    assert.ok(yts, 'ytSearchVideos exists');
+    assert.ok(yts[0].includes('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=12&q='), 'search is the YouTube Data API v3, same key as Music (no new key)');
+    assert.ok(!yts[0].includes('videoCategoryId'), 'the YT app search is NOT restricted to the Music category (Music alone uses videoCategoryId=10)');
+    assert.ok(js.includes("det.reason==='quotaExceeded'") && js.includes("throw new Error('quota')"), 'an exhausted quota is a quota error, never fake results');
+    assert.ok(js.includes('AbortSignal.timeout(10000)'), 'the search times out after 10s instead of hanging');
+    assert.ok(js.includes("free daily search limit is reached for this network"), 'the quota message is honest about the ~100 searches/day free limit');
+    assert.ok(js.includes('Could not reach YouTube'), 'a failed search shows an honest error');
+    assert.ok(js.includes("new YT.Player('yt-view'"), 'playback uses a real IFrame player');
+    assert.ok(css.includes('.yt-player{aspect-ratio:16/9'), 'the player is a visible 16:9 box, not Music\'s hidden 0x0 player');
+    assert.ok(js.includes('if(ytPlaying()) ytPause();'), 'playing a video pauses Music first — two audios never overlap');
+    assert.ok(js.includes('ytViewPlayer.destroy()'), 'the visible player is destroyed when the window closes, so audio never keeps playing');
+    assert.ok(css.includes('.yt-row') && css.includes('.yt-list'), 'YouTube has its styles');
+  });
+
+  test('4. Queens: every puzzle is proven winnable — the solver finds exactly one solution, equal to the stored one', () => {
+    const grab = (re, what) => { const m = js.match(re); assert.ok(m, what + ' found in js/app.js'); return m[0]; };
+    const src = [
+      grab(/const QUEENS_PUZZLES=\[[\s\S]*?\];/, 'QUEENS_PUZZLES'),
+      grab(/const QUEENS_SOLUTIONS=\[[\s\S]*?\];/, 'QUEENS_SOLUTIONS'),
+      grab(/function queensSolve\(regions, limit\)\{[\s\S]*?\n\}/, 'queensSolve'),
+    ].join('\n') + '\nreturn {QUEENS_PUZZLES, QUEENS_SOLUTIONS, queensSolve};';
+    const { QUEENS_PUZZLES, QUEENS_SOLUTIONS, queensSolve } = new Function(src)();
+    assert.strictEqual(QUEENS_PUZZLES.length, 3, 'at least 3 puzzles ship');
+    assert.strictEqual(QUEENS_SOLUTIONS.length, QUEENS_PUZZLES.length, 'every puzzle has a stored solution');
+    const valid = (p, sol) => {
+      if (sol.length !== p.n) return false;
+      const rows = new Set(), cols = new Set(), regs = new Set();
+      for (const [r, c] of sol) {
+        if (rows.has(r) || cols.has(c) || regs.has(p.regions[r][c])) return false;
+        rows.add(r); cols.add(c); regs.add(p.regions[r][c]);
+      }
+      for (let i = 0; i < sol.length; i++) for (let j = i + 1; j < sol.length; j++) {
+        if (Math.abs(sol[i][0] - sol[j][0]) === Math.abs(sol[i][1] - sol[j][1])) return false;
+      }
+      return true;
+    };
+    QUEENS_PUZZLES.forEach((p, i) => {
+      assert.ok(valid(p, QUEENS_SOLUTIONS[i]), p.name + ': the stored solution is valid (one queen per row, column and region, none touching)');
+      const sols = queensSolve(p.regions, 2);
+      assert.strictEqual(sols.length, 1, p.name + ': the solver finds exactly one solution — the puzzle is winnable and unambiguous');
+      assert.deepStrictEqual(sols[0], QUEENS_SOLUTIONS[i], p.name + ': the unique solution is the stored one');
+    });
+    assert.ok(js.includes('function openQueens(') && js.includes("data-mode=\"q\"") && js.includes("data-mode=\"x\""), 'Queen/X modes exist');
+    assert.ok(js.includes('id="qn-clear"') && js.includes('You solved it'), 'Clear + the win banner exist');
+    assert.ok(css.includes('.qn-grid') && css.includes('.qn-cell'), 'Queens has its styles');
+  });
+
+  test('5. Device Care: only real measurable numbers, honest "—" where an API is missing, Optimize re-measures and deletes nothing', () => {
+    assert.ok(js.includes('navigator.getBattery()'), 'battery comes from navigator.getBattery()');
+    assert.ok(js.includes('navigator.storage.estimate()'), 'storage comes from navigator.storage.estimate()');
+    assert.ok(js.includes('performance.memory'), 'memory comes from performance.memory (Chrome/Edge only)');
+    assert.ok(js.includes('navigator.hardwareConcurrency'), 'cores come from navigator.hardwareConcurrency');
+    assert.ok(js.includes('Battery status is not available in this browser.'), 'a missing battery API shows an honest note, not a fake number');
+    assert.ok(js.includes('JS heap size is only exposed by Chrome and Edge.'), 'a missing memory API shows an honest note');
+    assert.ok(js.includes('id="dc-opt"') && js.includes('Optimize now'), 'the Optimize button exists');
+    assert.ok(js.includes('nothing was deleted.'), 'Optimize says plainly that nothing was deleted');
+    assert.ok(!js.includes('freed') && !js.includes('cleaned up'), 'Device Care never claims to free memory or clean anything');
+    assert.ok(css.includes('.dc-grid') && css.includes('.dc-card'), 'Device Care has its styles');
+    const src = js.match(/function dcFmtBytes\(n\)\{[\s\S]*?\n\}/)[0] + '\nreturn dcFmtBytes;';
+    const dcFmtBytes = new Function(src)();
+    assert.strictEqual(dcFmtBytes(1073741824), '1.0 GB', 'byte formatting: GB');
+    assert.strictEqual(dcFmtBytes(1048576), '1 MB', 'byte formatting: MB');
+    assert.strictEqual(dcFmtBytes(null), '\u2014', 'a missing number formats as an em dash');
+  });
+
+  test('6. Mail: Gmail is not connected, so the app shows the connect state — never fake emails', () => {
+    assert.ok(js.includes("const GMAIL_CONNECT_URL='https://agent.meta.ai/connectors/connect/gmail';"), 'the connect button opens the Gmail connector setup flow');
+    assert.ok(js.includes('Connect Gmail to see your inbox'), 'the connect state says what Mail needs');
+    assert.ok(js.includes('Your Gmail is not connected yet'), 'the state is honest that Gmail is not connected');
+    assert.ok(js.includes('no demo inbox, no fake mail'), 'the app promises no fake mail');
+    const m = js.match(/function openMail\(\)\{[\s\S]*?\n\}/);
+    assert.ok(m, 'openMail exists');
+    assert.ok(!m[0].includes('unread') && !m[0].includes('sender'), 'no fake inbox rows, senders or unread counts in the Mail UI');
+    assert.ok(css.includes('.mail-connect'), 'Mail has its styles');
+  });
+
+  test('7. icon consistency: every icon path resolves to the same APP_ICON_IMG file — the user photo is never an app icon', () => {
+    const grab = (re, what) => { const m = js.match(re); assert.ok(m, what + ' found in js/app.js'); return m[0]; };
+    const src = [
+      grab(/const ICONS=\{[\s\S]*?\n\};/, 'ICONS'),
+      grab(/const APP_ICON_IMG=\{[^}]*\};/, 'APP_ICON_IMG'),
+      grab(/const AERO_GRAD=\{[\s\S]*?\n\};/, 'AERO_GRAD'),
+      grab(/const AERO_GLYPH=\{[^}]*\};/, 'AERO_GLYPH'),
+      grab(/function icon\(n\)\{ return ICONS\[n\]\|\|''; \}/, 'icon'),
+      grab(/function aeroIcon\(id\)\{[^\n]*\}/, 'aeroIcon'),
+    ].join('\n') + '\nreturn {icon, aeroIcon, APP_ICON_IMG};';
+    const { icon, aeroIcon, APP_ICON_IMG } = new Function(src)();
+    assert.strictEqual(APP_ICON_IMG.avatar, 'icons/contact-icon.svg', 'APP_ICON_IMG maps Contact to the contacts SVG');
+    assert.strictEqual(APP_ICON_IMG.music, 'icons/music-app-icon.svg', 'APP_ICON_IMG maps Music to the user-supplied purple note SVG');
+    assert.ok(aeroIcon('avatar').includes('icons/contact-icon.svg') && !aeroIcon('avatar').includes('avatar-anuj'), 'aeroIcon(Contact) is the contacts SVG, never the photo');
+    assert.ok(aeroIcon('music').includes('icons/music-app-icon.svg'), 'aeroIcon(Music) is the purple note SVG');
+    for (const id of ['yt', 'queens', 'devicecare', 'mail']) {
+      assert.ok(aeroIcon(id).includes('aero-ico'), 'aeroIcon(' + id + ') renders a tile');
+      assert.ok(icon(id).includes('<svg'), 'the ' + id + ' glyph is an inline SVG');
+    }
+    const avatarLines = js.split('\n').filter(l => l.includes('avatar-anuj.jpg'));
+    assert.strictEqual(avatarLines.length, 2, 'the user photo appears exactly twice in js/app.js, got ' + avatarLines.length);
+    assert.ok(avatarLines.every(l => l.includes('ag-foot') || l.includes('set-nav-user')), 'both photo uses are profile surfaces (Start menu user footer, Settings nav user) — never an app icon');
+    assert.ok(!js.includes("==='avatar'?") && !js.includes("k==='avatar'"), 'no avatar special-case remains in any icon path (taskbar, dock, drawer, overview, phone grid)');
+  });
+
+  test('8. the guide covers the four new apps and still fits the 12,000-char slice', () => {
+    const os = readJson('data/ciago-os.json');
+    assert.strictEqual(os.apps.length, 30, 'the guide covers all 30 apps');
+    for (const id of ['yt', 'queens', 'devicecare', 'mail']) {
+      assert.ok(os.apps.some(a => a.id === id), 'the guide describes ' + id);
+    }
+    assert.ok(os.what.includes('and 29 apps.'), 'the top-level text counts 29 apps');
     assert.ok(JSON.stringify(os).length < 12000, 'the guide fits in the 12000-char context slice (got ' + JSON.stringify(os).length + ')');
   });
 });
