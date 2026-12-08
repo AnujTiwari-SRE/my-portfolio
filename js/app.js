@@ -1104,7 +1104,11 @@ function renderPhoneHome(){
   const drawer=document.getElementById('ph-drawer'); if(drawer) drawer.innerHTML=icon('grid');
   const sico=document.getElementById('ph-search-ico'); if(sico) sico.innerHTML=icon('search');
   const grid=document.getElementById('ph-grid');
-  if(grid) grid.innerHTML=AG_APPS.map(([name,id,iconKey])=>{
+  /* Phone drawer dedupe (user, 2026-12-08): Resume and Anuj_Resume.pdf are the
+     same PDF — the phone home grid shows only Resume. The PDF viewer stays
+     reachable from Files and from Resume. */
+  const gridApps=AG_APPS.filter(a=>a[1]!=='pdfviewer');
+  if(grid) grid.innerHTML=gridApps.map(([name,id,iconKey])=>{
     return '<button class="ph-app" data-open="'+id+'" aria-label="'+esc(name)+'">'
       +'<span class="aero-ico">'+aeroIcon(iconKey,id)+'</span><span>'+esc(name)+'</span></button>';
   }).join('');
@@ -1115,7 +1119,18 @@ function renderPhoneHome(){
   if(term && !term._wired){ term._wired=true;
     const go=()=>route('terminal');
     term.addEventListener('click',go);
-    term.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } });
+    term.addEventListener('keydown',e=>{ if(e.target!==term) return; if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } });
+  }
+  /* Phone home terminal (user, 2026-12-08): the card is a direct-typing
+     prompt — Enter runs the command in the Terminal app. The input stops its
+     own clicks/Enter/Space so the card never navigates while the user types. */
+  const hin=document.getElementById('ph-home-term-in');
+  if(hin && !hin._wired){ hin._wired=true;
+    hin.addEventListener('click',e=>e.stopPropagation());
+    hin.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){ e.preventDefault(); e.stopPropagation(); const cmd=hin.value.trim(); if(!cmd) return; hin.value=''; runHomeTermCmd(cmd); }
+      else if(e.key===' '){ e.stopPropagation(); }
+    });
   }
   const st=document.getElementById('ph-status');
   if(st && !st._wired){ st._wired=true;
@@ -1127,7 +1142,9 @@ function renderPhoneHome(){
   const hi=document.getElementById('ph-home-ind');
   if(hi && !hi._wired){ hi._wired=true; hi.addEventListener('click',()=>goPhoneHome()); }
   const sr=document.getElementById('ph-search');
-  if(sr && !sr._wired){ sr._wired=true; sr.addEventListener('click',()=>openSpotlight()); }
+  /* No menu bar on mobile (user, 2026-12-08): the bottom bar is search-only
+     and tapping it opens the app drawer (which has its own search box). */
+  if(sr && !sr._wired){ sr._wired=true; sr.addEventListener('click',()=>toggleAppGrid()); }
   const mu=document.getElementById('ph-music');
   if(mu && !mu._wired){ mu._wired=true;
     mu.addEventListener('click',e=>{
@@ -1159,17 +1176,30 @@ function renderPhoneCal(){
   const note=document.getElementById('ph-cal-note');
   if(note) note.textContent='No events today'+(wg2Tasks.length>4?' · +'+(wg2Tasks.length-4)+' more tasks':'');
 }
+/* Phone home terminal (user, 2026-12-08): no info dump on mobile — the card
+   is a compact direct-typing prompt. Only the prompt text is refreshed here;
+   the input itself is wired in renderPhoneHome. */
 function renderPhoneTerm(){
-  const el=document.getElementById('ph-term-lines'); if(!el) return;
-  const cores=(typeof navigator!=='undefined' && navigator.hardwareConcurrency)||null;
-  const edge=(SYSINFO&&SYSINFO.colo)?SYSINFO.colo+(SYSINFO.country?' ('+SYSINFO.country+')':''):'—';
-  const rows=[['OS:','Ciago OS 1.0'],['Kernel:','6.11.0-ciago'],['Shell:','zsh 5.9'],['Uptime:','visit #'+visits],['Cores:',cores?String(cores):'—'],['Edge:',edge]];
-  const html=rows.map(([k,v])=>'<b>'+esc(k)+'</b> '+esc(v)).join('\n');
-  if(el._last!==html){ el._last=html; el.innerHTML=html; }
-  const pr=document.getElementById('ph-term-prompt'); if(pr){ const p=phTermPrompt(); if(pr.textContent!==p) pr.textContent=p; }
+  const pr=document.getElementById('ph-home-term-prompt'); if(!pr) return;
+  const p=phTermPrompt(); if(pr.textContent!==p) pr.textContent=p;
+}
+/* Phone home terminal (user, 2026-12-08): Enter in the home prompt runs the
+   command in the Terminal app — open it, type the command, press Enter. */
+function runHomeTermCmd(cmd){
+  route('terminal');
+  setTimeout(()=>{
+    const inp=document.getElementById('term-input');
+    if(!inp) return;
+    inp.value=cmd;
+    inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+    inp.focus();
+  }, 150);
 }
 function renderPhoneDock(){
   const holder=document.getElementById('ph-dock-apps'); if(!holder) return;
+  /* No menu bar on mobile (user, 2026-12-08): the bottom bar is search-only,
+     so no app icons are rendered into the phone dock. */
+  if(phoneIsSmall()){ if(holder.innerHTML!=='') holder.innerHTML=''; return; }
   const ids=getTaskbarPins().filter(id=>id!=='home'&&id!=='widgets');
   const fixedIds=['copilot','widgets'].filter(id=>!ids.includes(id));
   const all=[...ids,...fixedIds];
@@ -1996,11 +2026,15 @@ function renderAppGrid(){
      and not in AG_APPS. Their icons resolve via APP_ICON_IMG (copilot /
      widgets) and route() already opens them. */
   const drawerApps=[...AG_APPS, ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];
-  const sorted=[...drawerApps].sort((a,b)=>a[0].localeCompare(b[0]));
+  /* Phone drawer dedupe (user, 2026-12-08): Resume and Anuj_Resume.pdf are the
+     same PDF — on phone the drawer shows only Resume. The PDF viewer stays
+     reachable from Files and from Resume; desktop/tablet keep both entries. */
+  const drawerList=phoneIsSmall()?drawerApps.filter(a=>a[1]!=='pdfviewer'):drawerApps;
+  const sorted=[...drawerList].sort((a,b)=>a[0].localeCompare(b[0]));
   let azHtml='', curL='';
   sorted.forEach(([l,id,key])=>{ const L=l[0].toUpperCase(); if(L!==curL){ curL=L; azHtml+='<div class="ag-az-h">'+L+'</div>'; } const ico=key==='avatar'?'<img class="ag-avatar ag-az-av" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(key); azHtml+='<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+l+'</span></button>'; });
-  const pinnedTiles=getStartPins().map(id=>{ const a=AG_APPS.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-tile" data-open="'+id+'" title="'+a[0]+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
-  const recentRows=RECENT_APPS.map(id=>{ const a=AG_APPS.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar ag-az-av" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
+  const pinnedTiles=getStartPins().map(id=>{ const a=drawerList.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-tile" data-open="'+id+'" title="'+a[0]+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
+  const recentRows=RECENT_APPS.map(id=>{ const a=drawerList.find(x=>x[1]===id); if(!a) return ''; const ico=a[2]==='avatar'?'<img class="ag-avatar ag-az-av" src="icons/adwaita/avatar-anuj.jpg" alt="">':aeroIcon(a[2]); return '<button class="ag-az-row" data-open="'+id+'">'+ico+'<span>'+a[0]+'</span></button>'; }).join('');
   g.innerHTML='<div class="ag-panel ag-launch-panel">'
     +'<div class="ag-search"><input id="ag-input" placeholder="Search" aria-label="Search applications"></div>'
     +'<div class="ag-launch">'
@@ -4302,6 +4336,10 @@ function pdfViewerURL(zoom, page){
   return u;
 }
 function openPDFViewer(){
+  /* Resume PDF on mobile (user, 2026-12-08): the A4 page is wider than the
+     phone frame, so open at Fit — the whole page is visible instead of a
+     cut-off slice at 100%. The user can still tap + to zoom in. */
+  if(phoneIsSmall()) pdfZoom='fit';
   const win=openWindow('pdfviewer','Anuj_Resume.pdf','');
   const b=win.querySelector('.win-body');
   b.classList.add('pdf-body-wrap');
@@ -6614,8 +6652,12 @@ function openTerminal(){
   const out=win.querySelector('#term-out'), inp=win.querySelector('#term-input');
   if(!termTabs.length){ termTabs=[{cwd:cwd,root:termRoot,hist:[...termHist],histIdx:histIdx,outHTML:'',input:''}]; termActive=0; }
   if(!out.dataset.init){ out.dataset.init='1';
-    out.innerHTML='<span class="ok">Ciago OS 1.0 (security edition) — type help, or try launch projects</span>\n';
-    print(out,'Type <b>help</b> for commands. Recruiter? <b>resume</b> opens the PDF in 1 click.\n');
+    /* Terminal on mobile (user, 2026-12-08): no info banner — open straight
+       to the prompt for direct typing. Desktop/tablet keep the welcome. */
+    if(!phoneIsSmall()){
+      out.innerHTML='<span class="ok">Ciago OS 1.0 (security edition) — type help, or try launch projects</span>\n';
+      print(out,'Type <b>help</b> for commands. Recruiter? <b>resume</b> opens the PDF in 1 click.\n');
+    }
     termTabs[0].outHTML=out.innerHTML;
   }
   applyTermTheme(); renderTermTabs(); setTermTitle(); renderTermHL();

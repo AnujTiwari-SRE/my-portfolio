@@ -3481,6 +3481,36 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(ruleLines.length > 10, 'the phone/cover column block has its rules (' + ruleLines.length + ' found)');
       assert.ok(ruleLines.every(l => l.includes('body[data-vp="phone"]') && l.includes('body[data-vp="cover"]')), 'every rule in the block is scoped to phone AND cover');
     });
+    test('5 phone items (user, 2026-12-08): search-only bottom bar, Resume dedupe, direct-typing terminal, Files cmdbar, PDF Fit', ()=>{
+      const css = read('css/styles.css');
+      const html = read('index.html');
+      // Item 1: no menu bar on mobile — the bottom bar is search-only.
+      assert.ok(css.includes('body[data-vp="phone"] #ph-drawer,body[data-vp="cover"] #ph-drawer{display:none}'), 'drawer button hidden on phone/cover');
+      assert.ok(css.includes('body[data-vp="phone"] #ph-dock-apps,body[data-vp="cover"] #ph-dock-apps{display:none}'), 'pinned-apps strip hidden on phone/cover');
+      assert.ok(css.includes('body[data-vp="phone"] #ph-search,body[data-vp="cover"] #ph-search{flex:1 1 auto}'), 'search takes the full bottom-bar width on phone/cover');
+      assert.ok(js.includes("sr.addEventListener('click',()=>toggleAppGrid());"), 'tapping the bottom search opens the app drawer');
+      assert.ok(js.includes("if(phoneIsSmall()){ if(holder.innerHTML!=='') holder.innerHTML=''; return; }"), 'renderPhoneDock renders no app icons on phone');
+      // Item 2: Resume / Anuj_Resume.pdf dedupe on phone; PDF opens at Fit.
+      assert.ok(js.includes("const gridApps=AG_APPS.filter(a=>a[1]!=='pdfviewer');"), 'phone home grid shows only Resume, not Anuj_Resume.pdf');
+      assert.ok(js.includes("const drawerList=phoneIsSmall()?drawerApps.filter(a=>a[1]!=='pdfviewer'):drawerApps;"), 'phone drawer shows only Resume; desktop/tablet keep both');
+      assert.ok(js.includes("const pinnedTiles=getStartPins().map(id=>{ const a=drawerList.find(x=>x[1]===id);"), 'drawer pinned tiles use the deduped list');
+      assert.ok(js.includes("const recentRows=RECENT_APPS.map(id=>{ const a=drawerList.find(x=>x[1]===id);"), 'drawer recent rows use the deduped list');
+      assert.ok(js.includes("if(phoneIsSmall()) pdfZoom='fit';"), 'PDF viewer opens at Fit on phone so the whole page is visible');
+      // Item 3+4: terminal is direct typing with no info dump on mobile.
+      assert.ok(html.includes('id="ph-home-term-in"'), 'phone home terminal card has a direct-typing input');
+      assert.ok(!html.includes('id="ph-term-lines"'), 'phone home terminal card has no info-dump lines element');
+      assert.ok(js.includes('function runHomeTermCmd(cmd){'), 'Enter in the home prompt runs the command in the Terminal app');
+      assert.ok(js.includes("inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'"), 'home command is executed via the terminal input Enter handler');
+      assert.ok(js.includes("if(!phoneIsSmall()){\n      out.innerHTML='<span class=\"ok\">Ciago OS 1.0"), 'Terminal app prints its welcome banner only off-phone');
+      assert.ok(css.includes("body[data-vp=\"phone\"] #ph-term,body[data-vp=\"cover\"] #ph-term{background:#0f1117;"), 'compact terminal card keeps its dark terminal look');
+      assert.ok(css.includes('body[data-vp="phone"] .ph-home-term-in,body[data-vp="cover"] .ph-home-term-in{flex:1;min-width:0;'), 'home terminal input takes the card width');
+      // Item 5: Files cmdbar left-aligns (leading controls were at negative x)
+      // and the Sort select no longer shrinks; sidebar capped lower.
+      assert.ok(css.includes('body[data-vp="phone"] .fe-cmdbar,body[data-vp="cover"] .fe-cmdbar{justify-content:flex-start}'), 'Files command row left-aligns on phone/cover so the first controls are visible');
+      assert.ok(css.includes('body[data-vp="phone"] .fe-cmdbar select,body[data-vp="cover"] .fe-cmdbar select{flex:none;width:auto}'), 'Sort select neither shrinks nor fills the row on phone/cover (width:auto beats the global select{width:100%})');
+      assert.ok(css.indexOf('body[data-vp="phone"] #ph-search,body[data-vp="cover"] #ph-search{flex:1 1 auto}') > css.indexOf('body[data-vp="cover"] #ph-search{flex:0 0 auto'), 'search-full-width rule sits AFTER the cover flex:0 0 auto rule (same specificity — later wins, or the cover search stays a 37px icon)');
+      assert.ok(css.includes('body[data-vp="phone"] .file-layout .sidebar,body[data-vp="cover"] .file-layout .sidebar{max-height:25dvh}'), 'Files sidebar capped at 25dvh on phone/cover so the grid gets more room');
+    });
     test('long-press menu on phone (user, 2026-12-08): lift-off click must not close the menu', ()=>{
       assert.ok(js.includes("content.addEventListener('touchstart', ()=>{ feLastTouchAt=Date.now(); }, {passive:true});"), 'Files content records touchstart time');
       assert.ok(js.includes('feMenuFromTouch=Date.now()-feLastTouchAt<2000;'), 'a contextmenu after a recent touch is marked as a long-press open');
@@ -6190,7 +6220,8 @@ describe('Android phone home screen — user, 2026-12-07', () => {
     assert.ok(css.includes('body[data-vp="phone"]:not(.ph-home) .ph-home-ind,body[data-vp="cover"]:not(.ph-home) .ph-home-ind{display:block}'), 'the home indicator shows while a window is open on phone — the dock sits behind the 100% window, so the indicator is the way home');
   });
   test('grid renders all 20 real apps; dock renders the same pins as the taskbar', () => {
-    assert.ok(js.includes("grid.innerHTML=AG_APPS.map(([name,id,iconKey])=>{"), 'grid renders from AG_APPS (the 20 real apps)');
+    assert.ok(js.includes("const gridApps=AG_APPS.filter(a=>a[1]!=='pdfviewer');"), 'phone home grid filters out the duplicate Anuj_Resume.pdf tile (user, 2026-12-08: Resume and Anuj_Resume.pdf are the same PDF)');
+    assert.ok(js.includes("grid.innerHTML=gridApps.map(([name,id,iconKey])=>{"), 'grid renders the 19 deduped real apps');
     assert.ok(js.includes("grid.addEventListener('click',e=>{ const b=e.target.closest('.ph-app[data-open]'); if(b) route(b.dataset.open); })"), 'tapping a grid icon actually opens its app (delegated click on #ph-grid — without it the 20-app grid is dead)');
     assert.ok(js.includes("const ids=getTaskbarPins().filter(id=>id!=='home'&&id!=='widgets')"), 'dock pins come from the taskbar pins, same source of truth');
     assert.ok(js.includes("function renderPhoneDock(){"), 'renderPhoneDock exists');
@@ -6201,7 +6232,8 @@ describe('Android phone home screen — user, 2026-12-07', () => {
     assert.ok(js.includes("phSetBar('ph-sys-mem','—',0)"), 'missing JS heap shows "—", never a fake number');
     assert.ok(js.includes("wg2Tasks.slice(0,4)"), 'calendar widget shows the user\'s real task list');
     assert.ok(js.includes("note.textContent='No events today'"), 'calendar is honest: the Calendar app stores no events');
-    assert.ok(js.includes("['Kernel:','6.11.0-ciago']"), 'terminal card uses the product\'s real kernel version, not the reference image\'s fictional one');
+    assert.ok(js.includes("let bootKernel='6.11.0-ciago'"), 'the product\'s real kernel version is still in the boot lines, not the reference image\'s fictional one');
+    assert.ok(!js.includes("['Kernel:','6.11.0-ciago']"), 'the phone home terminal card no longer shows the info dump (user, 2026-12-08: direct typing instead)');
     assert.ok(!js.includes('6.12.0-mobile-zen') && !js.includes('AeroOS') && !js.includes('Aurora Phone Pro'), 'no fictional content from the reference image');
     assert.ok(js.includes("t.trackName||t.title||'—'"), 'music widget reads the real track field names (trackName/artistName, like the island), not title/channel');
     assert.ok(js.includes("Promise.all([getStorageInfo(), measureLatency()])"), 'latency is awaited (measureLatency is async) — never stringified as [object Promise]');
@@ -6260,9 +6292,10 @@ describe('iOS-style phone + hybrid tablet (user, 2026-12-08)', () => {
     assert.ok(js.includes("w.style.display!=='none' && !w.classList.contains('closing')"), 'a minimized (display:none) or closing window does not count as open');
     assert.ok(!js.includes("find(w=>!w.classList.contains('min'))"), 'the old check (a min class no code ever sets) is gone — minimized windows used to keep the home hidden');
   });
-  test('phone: the drawer holds all 20 apps + Chat + Widgets', () => {
+  test('phone: the drawer holds all apps + Chat + Widgets (Resume deduped on phone)', () => {
     assert.ok(js.includes("const drawerApps=[...AG_APPS, ['Chat','copilot','copilot'], ['Widgets','widgets','widgets']];"), 'the drawer list is AG_APPS plus Chat and Widgets');
-    assert.ok(js.includes('const sorted=[...drawerApps].sort((a,b)=>a[0].localeCompare(b[0]));'), 'the drawer renders from the combined list, alphabetically');
+    assert.ok(js.includes('const drawerList=phoneIsSmall()?drawerApps.filter(a=>a[1]!==\'pdfviewer\'):drawerApps;'), 'the drawer dedupes Resume / Anuj_Resume.pdf on phone only (user, 2026-12-08); desktop/tablet keep both');
+    assert.ok(js.includes('const sorted=[...drawerList].sort((a,b)=>a[0].localeCompare(b[0]));'), 'the drawer renders from the deduped list, alphabetically');
     assert.ok(js.includes("copilot:'icons/ai-chat-icon.svg'"), 'the Chat drawer icon resolves to a real file');
     assert.ok(js.includes("widgets:'icons/win/widgets-white.png'"), 'the Widgets drawer icon resolves to a real file');
     assert.ok(!js.includes("AG_PINNED=[") || js.includes("const AG_PINNED=['terminal','files','projects','calc','notes','calendar','monitor','music']"), 'Chat/Widgets are in the drawer list, not in the pinned Start tiles');

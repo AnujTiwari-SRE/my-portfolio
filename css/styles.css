@@ -620,6 +620,38 @@ body[data-vp="phone"] .code-toolbar .code-tb,body[data-vp="cover"] .code-toolbar
 /* Open Source: the PR table (402px) overflows the body and the Status column
    is cut off. Let the table scroll horizontally inside the window. */
 body[data-vp="phone"] #os-table,body[data-vp="cover"] #os-table{display:block;overflow-x:auto}
+/* 5 phone items (user, 2026-12-08): no menu bar on mobile (the bottom bar is
+   search-only), a compact direct-typing terminal, and a Files command row
+   that does not hide its leading controls. Every rule is scoped to phone
+   AND cover, so tablet/fold/laptop/desktop are untouched. */
+/* Item 1: the bottom bar holds no app icons — hide the drawer button and the
+   pinned-apps strip; the search takes the full width (on cover the label
+   shows again now that there is room for it). */
+body[data-vp="phone"] #ph-drawer,body[data-vp="cover"] #ph-drawer{display:none}
+body[data-vp="phone"] #ph-dock-apps,body[data-vp="cover"] #ph-dock-apps{display:none}
+/* (The #ph-search / #ph-search-txt rules live after the cover rules
+   below — a same-specificity cover rule would otherwise win on cover.) */
+/* Items 3+4: the phone home terminal card is a compact direct-typing prompt
+   (no info dump). The card no longer carries the .ph-term class — Project Hub
+   owns the .ph-term/.ph-term-in selectors — so its input cannot be clobbered
+   by the Integrated Build Terminal. */
+body[data-vp="phone"] #ph-term,body[data-vp="cover"] #ph-term{background:#0f1117;cursor:pointer;font-family:'Adwaita Mono',ui-monospace,monospace}
+body[data-vp="phone"] .ph-home-term-line,body[data-vp="cover"] .ph-home-term-line{display:flex;align-items:center;gap:8px}
+body[data-vp="phone"] .ph-home-term-prompt,body[data-vp="cover"] .ph-home-term-prompt{color:#4ade80;font-size:12.5px;white-space:nowrap;flex:none}
+body[data-vp="phone"] .ph-home-term-in,body[data-vp="cover"] .ph-home-term-in{flex:1;min-width:0;background:transparent;border:0;outline:none;color:#e5e7eb;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+body[data-vp="phone"] .ph-home-term-in::placeholder,body[data-vp="cover"] .ph-home-term-in::placeholder{color:rgba(255,255,255,.4)}
+/* Item 5: Files — the command row is right-aligned (justify-content:flex-end
+   from the desktop rule), so in the one-line scrolling row the leading
+   controls (Sort, up, Hidden, New Folder) sat off-screen left at negative x.
+   Left-align it so the row scrolls from the first control; stop the Sort
+   select from shrinking to 18px (and from filling the row — the global
+   input,select,textarea width:100% rule makes it 332px wide once it
+   cannot shrink, so width:auto sizes it to its content); cap the sidebar
+   lower so the grid gets more room (25dvh instead of 30dvh). */
+body[data-vp="phone"] .fe-cmdbar,body[data-vp="cover"] .fe-cmdbar{justify-content:flex-start}
+body[data-vp="phone"] .fe-cmdbar select,body[data-vp="cover"] .fe-cmdbar select{flex:none;width:auto}
+body[data-vp="phone"] .fe-cmdsp,body[data-vp="cover"] .fe-cmdsp{flex:none}
+body[data-vp="phone"] .file-layout .sidebar,body[data-vp="cover"] .file-layout .sidebar{max-height:25dvh}
 /* dual-screen foldables: windows never straddle the centre crease */
 @media (horizontal-viewport-segments: 2){.window{max-width:calc(50vw - 24px)}}
 body[data-dual="1"] .window{max-width:calc(50vw - 24px)}
@@ -797,6 +829,13 @@ body[data-vp="cover"] .ph-app .aero-ico,body[data-vp="cover"] .ph-app .aero-ico 
 #ph-dock-apps .dock-item .ico .aero-ico,#ph-dock-apps .dock-avatar{width:34px;height:34px;border-radius:9px}
 body[data-vp="cover"] #ph-search-txt{display:none}
 body[data-vp="cover"] #ph-search{flex:0 0 auto;padding:10px}
+/* 5 phone items (user, 2026-12-08): no menu bar on mobile — the bottom bar
+   is search-only, so the search takes the full width on phone AND cover.
+   These rules sit after the cover rules above (same specificity), or the
+   cover flex:0 0 auto / display:none would win and the search would stay
+   a 37px icon on cover. */
+body[data-vp="phone"] #ph-search,body[data-vp="cover"] #ph-search{flex:1 1 auto}
+body[data-vp="phone"] #ph-search-txt,body[data-vp="cover"] #ph-search-txt{display:inline}
 body[data-vp="cover"] .notif-card,body[data-vp="phone"] .notif-card{padding:8px 10px}
 body[data-vp="cover"] .notif-title,body[data-vp="phone"] .notif-title{margin-top:2px}
 /* 4+6. software keyboard open: hide the dock so the terminal input is visible */
