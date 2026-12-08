@@ -2598,6 +2598,18 @@ function previewDrive(win){
 /* One shared context menu element for Files (demo: one menu, outside click /
    Escape closes it, positioned inside the viewport). */
 let feCtxEl=null, feCtxInit=false;
+/* Long-press menu (user, 2026-12-08): a touch long-press fires contextmenu
+   (the menu opens) and the finger lift-off then fires a click. That lift-off
+   click must not close the menu just opened, and must not fire a menu item
+   either — the menu opens at the finger, and near the bottom/right edge it is
+   clamped up/left, so the lift-off click can land ON a menu item (e.g. Move
+   to Trash) and trigger it. feLastTouchAt records the last touchstart on the
+   Files content; feMenuFromTouch is set when a contextmenu follows a recent
+   touch; both the menu-item click handler and the document click closer
+   ignore the first click within 500ms of such an open, then clear the flag
+   so the next tap (a real item tap or a dismiss) works. Desktop right-click
+   never sets the flag, so it is completely unaffected. */
+let feLastTouchAt=0, feMenuFromTouch=false, feMenuOpenedAt=0;
 function feMenu(win, path, x, y, items){
   if(!feCtxEl){
     feCtxEl=document.createElement('div');
@@ -2607,15 +2619,16 @@ function feMenu(win, path, x, y, items){
   }
   if(!feCtxInit){
     feCtxInit=true;
-    document.addEventListener('click', e=>{ if(feCtxEl && feCtxEl.style.display==='block' && !feCtxEl.contains(e.target)) feHideMenu(); });
+    document.addEventListener('click', e=>{ if(feCtxEl && feCtxEl.style.display==='block' && !feCtxEl.contains(e.target)){ if(feMenuFromTouch && Date.now()-feMenuOpenedAt<500) feMenuFromTouch=false; else feHideMenu(); } });
     document.addEventListener('keydown', e=>{ if(e.key==='Escape') feHideMenu(); });
   }
+  feMenuOpenedAt=Date.now();
   feCtxEl.innerHTML=items.map((it,i)=>it?'<div class="fe-cm-item'+(it.danger?' danger':'')+'" data-mi="'+i+'">'+esc(it.label)+'</div>':'<hr>').join('');
   feCtxEl.style.display='block';
   const w=feCtxEl.offsetWidth, h=feCtxEl.offsetHeight;
   feCtxEl.style.left=Math.max(8, Math.min(x, innerWidth-w-8))+'px';
   feCtxEl.style.top=Math.max(8, Math.min(y, innerHeight-h-8))+'px';
-  feCtxEl.onclick=(e)=>{ const d=e.target.closest('[data-mi]'); if(d){ const it=items[+d.dataset.mi]; feHideMenu(); if(it&&it.fn) it.fn(); } };
+  feCtxEl.onclick=(e)=>{ if(feMenuFromTouch && Date.now()-feMenuOpenedAt<500){ feMenuFromTouch=false; return; } const d=e.target.closest('[data-mi]'); if(d){ const it=items[+d.dataset.mi]; feHideMenu(); if(it&&it.fn) it.fn(); } };
 }
 function feHideMenu(){ if(feCtxEl) feCtxEl.style.display='none'; }
 function feOpenEntry(win, path, en){
@@ -3016,8 +3029,10 @@ function renderFilesBody(win, path){
       feStatus(win);
     }
   });
+  content.addEventListener('touchstart', ()=>{ feLastTouchAt=Date.now(); }, {passive:true});
   content.addEventListener('contextmenu', e=>{
     e.preventDefault();
+    feMenuFromTouch=Date.now()-feLastTouchAt<2000;
     const it=e.target.closest('.file-item');
     if(it){
       const en=win._feItems[+it.dataset.i];

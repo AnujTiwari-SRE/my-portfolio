@@ -540,6 +540,20 @@ body[data-vp="cover"] .term-chips,body[data-vp="phone"] .term-chips{display:flex
 /* phone: multi-pane views stack vertically */
 body[data-vp="phone"] .file-layout{flex-direction:column}
 body[data-vp="phone"] .sidebar{width:100%;border-right:0;border-bottom:1px solid var(--border)}
+/* Files phone/cover layout (user, 2026-12-08): the sidebar is 704px tall (17
+   buttons) with flex-shrink:0, so in the column layout it pushed .file-main
+   to 51px and .fe-content to 0 height — no files visible on phone. Cap the
+   sidebar so it scrolls internally and the file grid gets the rest. Cover
+   gets the column layout too (its 230px row sidebar left only 56px for files). */
+body[data-vp="cover"] .file-layout{flex-direction:column}
+body[data-vp="cover"] .sidebar{width:100%;border-right:0;border-bottom:1px solid var(--border)}
+body[data-vp="phone"] .file-layout .sidebar,body[data-vp="cover"] .file-layout .sidebar{flex:0 1 auto;min-height:0;max-height:30dvh;overflow-y:auto}
+body[data-vp="phone"] .file-main,body[data-vp="cover"] .file-main{min-height:0}
+/* Cover/phone cmdbar: 6 buttons wrapped into 5 rows (150px) in the narrow
+   width, starving .fe-content to 48px. Keep one scrollable row instead. */
+body[data-vp="phone"] .fe-cmdbar,body[data-vp="cover"] .fe-cmdbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+body[data-vp="phone"] .fe-cmdbar::-webkit-scrollbar,body[data-vp="cover"] .fe-cmdbar::-webkit-scrollbar{display:none}
+body[data-vp="phone"] .fe-cmdbar .btn,body[data-vp="cover"] .fe-cmdbar .btn{flex:none}
 /* dual-screen foldables: windows never straddle the centre crease */
 @media (horizontal-viewport-segments: 2){.window{max-width:calc(50vw - 24px)}}
 body[data-dual="1"] .window{max-width:calc(50vw - 24px)}

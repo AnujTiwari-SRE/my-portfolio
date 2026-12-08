@@ -3443,6 +3443,15 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(js.includes("data-trash=\"1\""), 'the sidebar Trash entry exists and shows its count');
       assert.ok(js.includes("class=\"sb-count\""), 'the sidebar Trash count badge exists');
     });
+    test('long-press menu on phone (user, 2026-12-08): lift-off click must not close the menu', ()=>{
+      assert.ok(js.includes("content.addEventListener('touchstart', ()=>{ feLastTouchAt=Date.now(); }, {passive:true});"), 'Files content records touchstart time');
+      assert.ok(js.includes('feMenuFromTouch=Date.now()-feLastTouchAt<2000;'), 'a contextmenu after a recent touch is marked as a long-press open');
+      assert.ok(js.includes('let feLastTouchAt=0, feMenuFromTouch=false, feMenuOpenedAt=0;'), 'long-press state exists');
+      assert.ok(js.includes('feMenuOpenedAt=Date.now();'), 'feMenu records the open time');
+      assert.ok(js.includes('if(feMenuFromTouch && Date.now()-feMenuOpenedAt<500) feMenuFromTouch=false; else feHideMenu();'), 'the click closer ignores the first outside click within 500ms of a long-press open, then clears the flag so the next tap dismisses');
+      assert.ok(js.includes("feCtxEl.onclick=(e)=>{ if(feMenuFromTouch && Date.now()-feMenuOpenedAt<500){ feMenuFromTouch=false; return; }"), 'the menu-item click handler also ignores the first click within 500ms of a long-press open (the clamped menu can put the lift-off click on an item, e.g. Move to Trash)');
+      assert.ok(js.includes("if(feCtxEl && feCtxEl.style.display==='block' && !feCtxEl.contains(e.target))"), 'the contains check runs first, so a tap inside the menu never consumes the one suppression');
+    });
     test('multi-select: shift-click range + ctrl/cmd-click toggle, status bar shows the count', ()=>{
       assert.ok(js.includes('e.shiftKey && win._feLast>=0'), 'shift-click range select exists');
       assert.ok(js.includes('e.ctrlKey||e.metaKey'), 'ctrl/cmd-click toggle exists');
