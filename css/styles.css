@@ -2972,3 +2972,113 @@ body[data-vp="phone"] .window .cam-body,body[data-vp="cover"] .window .cam-body{
   .pho-shell *{animation-duration:.01ms!important;transition-duration:.01ms!important;animation-iteration-count:1!important}
 }
 /* ====== End App 02 — Photos refactor ====== */
+/* ====== App 03 — Clock refactor (harness v10, Ciago dark look kept) (user, 2026-12-09) ====== */
+/* Tokens mirror the ph14 Camera / ph15 Photos ladders (--cam-*, --pho-*); the
+   light ladder is Clock-scoped (.clk-shell[data-theme="light"]). The ph13
+   polish block above is untouched. Container queries adapt the shell to the
+   OS window width (390px phone vs 360px cover); viewport rules stay as the
+   outer layer. The [hidden] guard at the end of this block is what hides
+   panes/empty states/error cards — no display is set on .clk-pane, and no
+   !important is used anywhere in this block. */
+.clk-shell{
+  --clk-bg:transparent; --clk-surface:rgba(20,21,28,.92); --clk-card:#14151c;
+  --clk-fg:#ececea; --clk-muted:#9a9aa3; --clk-border:rgba(255,255,255,.14);
+  --clk-border-strong:rgba(255,255,255,.28); --clk-primary:#22d3ee;
+  --clk-primary-subtle:rgba(34,211,238,.18); --clk-primary-border:rgba(34,211,238,.5);
+  --clk-primary-text:#67e8f9; --clk-ring:#22d3ee; --clk-danger:#ef4444;
+  --clk-danger-subtle:rgba(239,68,68,.12); --clk-danger-border:rgba(239,68,68,.45);
+  --clk-danger-text:#fca5a5; --clk-success-subtle:rgba(34,197,94,.12);
+  --clk-radius:12px; --clk-radius-sm:8px;
+  flex:1;min-height:0;position:relative;display:flex;flex-direction:column;
+  container-type:inline-size;background:var(--clk-bg);color:var(--clk-fg);
+  font-variant-numeric:tabular-nums;color-scheme:dark;
+}
+.clk-shell[data-theme="light"]{
+  --clk-bg:#f4f4f5; --clk-surface:#ffffff; --clk-card:#ffffff;
+  --clk-fg:#18181b; --clk-muted:#71717a; --clk-border:#e4e4e7;
+  --clk-border-strong:#d4d4d8; --clk-primary-text:#0e7490;
+  --clk-danger-subtle:rgba(220,38,38,.08); --clk-danger-border:rgba(220,38,38,.35);
+  --clk-danger-text:#b91c1c; --clk-success-subtle:rgba(22,163,74,.08);
+  color-scheme:light;
+}
+.clk-shell .clk-head{display:flex;align-items:flex-start;gap:8px;padding:12px 12px 0;flex:none}
+.clk-shell .clk-tabs{flex:1;min-width:0;display:flex;gap:2px;padding:2px;background:var(--clk-surface);border:1px solid var(--clk-border);border-radius:12px;flex-wrap:wrap}
+.clk-shell .clk-tabs .btn{flex:1 1 auto;min-width:0;min-height:40px;padding:0 10px;border:0;background:transparent;color:var(--clk-muted);border-radius:8px;font-size:13px;white-space:nowrap;transition:background-color .15s ease,color .15s ease}
+.clk-shell .clk-tabs .btn:hover{color:var(--clk-fg)}
+.clk-shell .clk-tabs .btn.on{background:var(--clk-primary-subtle);color:var(--clk-primary-text);border-color:transparent}
+.clk-tab-count{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:999px;background:var(--clk-primary-subtle);color:var(--clk-primary-text);font-size:11px;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+.clk-icon-btn{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border:1px solid var(--clk-border);background:var(--clk-card);color:var(--clk-muted);border-radius:10px;cursor:pointer;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+.clk-icon-btn:hover{color:var(--clk-fg);border-color:var(--clk-border-strong)}
+.clk-icon-btn svg{width:18px;height:18px}
+.clk-shell .clk-pane{flex:1;min-height:0;overflow-y:auto;padding:16px 12px 20px}
+.clk-hero{text-align:center;padding:12px 8px 20px;border-bottom:1px solid var(--clk-border);margin-bottom:12px}
+.clk-hero-label{display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--clk-muted)}
+.clk-hero-time{font-size:56px;font-weight:600;letter-spacing:-.03em;line-height:1.08;font-variant-numeric:tabular-nums}
+.clk-hero-date{display:block;font-size:14px;color:var(--clk-muted);margin-top:4px}
+.clk-cities{display:flex;flex-direction:column;gap:8px}
+.clk-city{display:flex;align-items:center;gap:12px;min-width:0;padding:12px;border:1px solid var(--clk-border);border-radius:12px;background:var(--clk-card)}
+.clk-city-name{flex:1;min-width:0;font-size:15px;font-weight:600;letter-spacing:-.01em;display:flex;flex-direction:column;gap:2px}
+.clk-city-name small{font-size:12px;font-weight:400;color:var(--clk-muted)}
+.clk-city-off{flex:none;font-size:12px;color:var(--clk-muted);border:1px solid var(--clk-border);border-radius:999px;padding:2px 8px;font-variant-numeric:tabular-nums}
+.clk-city b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+@container (min-width:340px){
+  .clk-hero-time{font-size:64px}
+  .clk-cities{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .clk-city{flex-direction:column;align-items:flex-start;gap:6px}
+  .clk-city b{font-size:22px}
+}
+.clk-skel{display:flex;flex-direction:column;gap:8px}
+.clk-skel-hero{height:124px;border-radius:12px;background:var(--clk-muted);opacity:.18;animation:clk-skel-pulse 1.2s ease-in-out infinite}
+.clk-skel-row{height:56px;border-radius:12px;background:var(--clk-muted);opacity:.18;animation:clk-skel-pulse 1.2s ease-in-out infinite}
+@keyframes clk-skel-pulse{0%,100%{opacity:.12}50%{opacity:.3}}
+.clk-shell .clk-laps{list-style:none;margin:12px 0 0;padding:0}
+.clk-lap-row{display:flex;align-items:baseline;gap:12px;padding:10px 4px;border-bottom:1px solid var(--clk-border)}
+.clk-lap-n{flex:1;min-width:0;font-size:14px;color:var(--clk-muted)}
+.clk-lap-row b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.clk-lap-split{font-size:14px;color:var(--clk-muted);font-variant-numeric:tabular-nums}
+.clk-ring-wrap{position:relative;width:180px;height:180px;margin:8px auto 4px;flex:none}
+.clk-ring{width:100%;height:100%;display:block;transform:rotate(-90deg)}
+.clk-ring-bg{fill:none;stroke:var(--clk-border);stroke-width:8}
+.clk-ring-fg{fill:none;stroke:var(--clk-primary);stroke-width:8;stroke-linecap:round;stroke-dasharray:552.92;transition:stroke-dashoffset 1s linear}
+.clk-ring-centre{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
+.clk-shell .clk-ring-centre .clk-big{font-size:40px;padding:0}
+.clk-ring-sub{font-size:13px;color:var(--clk-muted)}
+@container (min-width:340px){
+  .clk-ring-wrap{width:200px;height:200px}
+  .clk-shell .clk-ring-centre .clk-big{font-size:44px}
+}
+.clk-presets{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:12px 0 4px}
+.clk-preset{min-height:40px;padding:0 14px;border:1px solid var(--clk-border);background:var(--clk-card);color:var(--clk-muted);border-radius:999px;font:inherit;font-size:13px;cursor:pointer;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+.clk-preset:hover{color:var(--clk-fg);border-color:var(--clk-border-strong)}
+.clk-preset.on{background:var(--clk-primary-subtle);border-color:var(--clk-primary-border);color:var(--clk-primary-text)}
+.clk-shell input[type="time"],.clk-shell input[type="text"],.clk-shell input[type="number"]{background:var(--clk-card);border:1px solid var(--clk-border);border-radius:10px;color:var(--clk-fg);font-size:16px;min-height:40px;padding:0 10px}
+.clk-shell input::placeholder{color:var(--clk-muted)}
+.clk-shell .clk-al-form{justify-content:flex-start;align-items:center}
+.clk-shell .clk-al-form input[type="time"]{flex:none;width:110px}
+.clk-shell .clk-al-form input[type="text"]{flex:1;min-width:0}
+.clk-shell .clk-al-form .btn{flex:none;min-height:40px}
+.clk-shell .clk-al-card{align-items:center;padding:12px 4px}
+.clk-al-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.clk-al-main b{font-size:20px}
+.clk-al-label{font-size:14px;color:var(--clk-fg);overflow-wrap:anywhere}
+.clk-al-daily{align-self:flex-start;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--clk-muted);border:1px solid var(--clk-border);border-radius:999px;padding:2px 8px;margin-top:2px}
+.clk-al-actions{flex:none;display:flex;align-items:center;gap:8px}
+.clk-switch{flex:none;display:flex;align-items:center;justify-content:center;width:52px;min-height:40px;padding:0;border:0;background:transparent;cursor:pointer}
+.clk-switch-track{position:relative;display:block;width:48px;height:28px;border-radius:999px;background:var(--clk-border);border:1px solid var(--clk-border-strong);transition:background-color .15s ease}
+.clk-switch-track i{position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:var(--clk-card);border:1px solid var(--clk-border-strong);transition:transform .15s ease}
+.clk-switch.on .clk-switch-track{background:var(--clk-primary);border-color:var(--clk-primary)}
+.clk-switch.on .clk-switch-track i{transform:translateX(20px)}
+.clk-shell .clk-del-arm{border-color:var(--clk-danger-border);color:var(--clk-danger-text);background:var(--clk-danger-subtle)}
+.clk-err{display:flex;align-items:center;gap:12px;margin:12px 0;padding:12px 14px;border:1px solid var(--clk-danger-border);border-left:3px solid var(--clk-danger);border-radius:12px;background:var(--clk-danger-subtle);color:var(--clk-danger-text)}
+.clk-err p{margin:0;flex:1;min-width:0;font-size:14px}
+.clk-err .btn{flex:none}
+.clk-shell .clk-empty{padding:40px 20px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
+.clk-empty-disc{width:44px;height:44px;border-radius:50%;border:1px solid var(--clk-border);background:var(--clk-surface);display:flex;align-items:center;justify-content:center;color:var(--clk-muted);flex:none}
+.clk-empty-disc svg{width:20px;height:20px}
+.clk-empty h3{font-size:15px;font-weight:600;margin:0;letter-spacing:-.01em}
+.clk-empty p{margin:0;font-size:14px;color:var(--clk-muted);max-width:32ch}
+.clk-shell .clk-empty .btn{min-height:40px}
+.clk-shell .clk-icon-btn:focus-visible,.clk-shell .clk-preset:focus-visible,.clk-shell .clk-switch:focus-visible,.clk-shell .clk-empty .btn:focus-visible{outline:2px solid var(--clk-ring);outline-offset:2px}
+.clk-shell [hidden]{display:none}
+/* ====== End App 03 — Clock refactor ====== */
+

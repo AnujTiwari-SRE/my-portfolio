@@ -5457,6 +5457,24 @@ function openPhotos(){
   themeBtn.onclick=()=>applyTheme(shell.dataset.theme==='light'?'dark':'light');
   render();
 }
+/* Clock helpers (ph16): real timezone offsets, computed live from the
+   device clock — never hardcoded. Extracted top-level so tests can call
+   them directly. */
+function clkOffsetMin(tz, d){
+  try{
+    const fmt=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    const parts={};
+    fmt.formatToParts(d).forEach(p=>{ parts[p.type]=p.value; });
+    const asUTC=Date.UTC(+parts.year, +parts.month-1, +parts.day, +parts.hour, +parts.minute, +parts.second);
+    return Math.round((asUTC-d.getTime())/60000) || 0;
+  }catch(e){ return 0; }
+}
+function clkFmtOffset(min){
+  const sign=min<0?'\u2212':'+';
+  const abs=Math.abs(min);
+  return sign+Math.floor(abs/60)+':'+String(abs%60).padStart(2,'0');
+}
+
 /* ---------- Clock (PHONE ONLY, user, 2026-12-08): world clock, stopwatch,
    timer, alarms. Real time, works offline. Alarms ring only while Ciago OS
    is open in this tab — a web page cannot set system alarms, and the UI
@@ -5478,80 +5496,203 @@ function openClock(){
   if(!phoneIsSmall()){ toast('Clock is available on phones.'); return; }
   const win=openWindow('clock','Clock','');
   const b=win.querySelector('.win-body'); b.classList.add('clk-body');
-  b.innerHTML='<div class="clk-tabs"><button class="btn small on" data-tab="world">World Clock</button>'
-    +'<button class="btn small" data-tab="stop">Stopwatch</button>'
-    +'<button class="btn small" data-tab="timer">Timer</button>'
-    +'<button class="btn small" data-tab="alarms">Alarms</button></div>'
-    +'<div class="clk-pane" id="clk-world"></div>'
-    +'<div class="clk-pane" id="clk-stop" style="display:none"><div class="clk-big" id="clk-sw">00:00.00</div>'
+  b.innerHTML='<div class="clk-shell" data-theme="dark">'
+    +'<div class="clk-head"><div class="clk-tabs" role="tablist" aria-label="Clock views">'
+    +'<button class="btn small on" data-tab="world" role="tab" aria-selected="true">World Clock</button>'
+    +'<button class="btn small" data-tab="stop" role="tab" aria-selected="false">Stopwatch</button>'
+    +'<button class="btn small" data-tab="timer" role="tab" aria-selected="false">Timer</button>'
+    +'<button class="btn small" data-tab="alarms" role="tab" aria-selected="false">Alarms<span class="clk-tab-count" id="clk-al-count" hidden></span></button>'
+    +'</div><button class="clk-icon-btn" id="clk-theme" title="Switch theme" aria-label="Switch to light mode">'+icon('sun')+'</button></div>'
+    +'<div class="clk-pane" id="clk-world"><div class="clk-skel" aria-hidden="true"><div class="clk-skel-hero"></div><div class="clk-skel-row"></div><div class="clk-skel-row"></div><div class="clk-skel-row"></div><div class="clk-skel-row"></div><div class="clk-skel-row"></div><div class="clk-skel-row"></div></div></div>'
+    +'<div class="clk-pane" id="clk-stop" hidden><div class="clk-big" id="clk-sw">00:00.00</div>'
     +'<div class="clk-row"><button class="btn" id="clk-sw-go">Start</button><button class="btn" id="clk-sw-lap">Lap</button><button class="btn" id="clk-sw-reset">Reset</button></div>'
+    +'<div class="clk-empty" id="clk-laps-empty"><span class="clk-empty-disc">'+icon('clock')+'</span><h3>No laps yet</h3><p>Tap Lap while the stopwatch is running to record a split.</p><button class="btn" id="clk-laps-start">Start stopwatch</button></div>'
     +'<ol class="clk-laps" id="clk-laps"></ol></div>'
-    +'<div class="clk-pane" id="clk-timer" style="display:none"><div class="clk-big" id="clk-tm">05:00</div>'
+    +'<div class="clk-pane" id="clk-timer" hidden><div class="clk-ring-wrap"><svg class="clk-ring" viewBox="0 0 200 200" aria-hidden="true"><circle class="clk-ring-bg" cx="100" cy="100" r="88"/><circle class="clk-ring-fg" id="clk-ring-fg" cx="100" cy="100" r="88"/></svg><div class="clk-ring-centre"><div class="clk-big" id="clk-tm">05:00</div><div class="clk-ring-sub" id="clk-tm-sub">5:00 set</div></div></div>'
+    +'<div class="clk-presets" role="group" aria-label="Timer presets"><button class="clk-preset" data-preset="60">1 min</button><button class="clk-preset on" data-preset="300">5 min</button><button class="clk-preset" data-preset="600">10 min</button><button class="clk-preset" data-preset="900">15 min</button></div>'
     +'<div class="clk-row"><label>Minutes <input id="clk-tm-min" type="number" min="0" max="599" value="5"></label>'
     +'<label>Seconds <input id="clk-tm-sec" type="number" min="0" max="59" value="0"></label></div>'
     +'<div class="clk-row"><button class="btn" id="clk-tm-go">Start</button><button class="btn" id="clk-tm-reset">Reset</button></div>'
+    +'<div class="clk-err" id="clk-tm-err" hidden><p>Set a time first — choose a duration above.</p><button class="btn small" id="clk-tm-err-set">Set 5:00</button></div>'
     +'<p class="muted">Alerts (toast + vibration where supported) when the countdown ends, while Ciago OS is open.</p></div>'
-    +'<div class="clk-pane" id="clk-alarms" style="display:none"><div class="clk-row"><input id="clk-al-time" type="time" value="07:00" aria-label="Alarm time"><input id="clk-al-label" type="text" placeholder="Label (optional)" maxlength="40" aria-label="Alarm label (optional)"><button class="btn" id="clk-al-add">Add</button></div>'
+    +'<div class="clk-pane" id="clk-alarms" hidden><div class="clk-row clk-al-form"><input id="clk-al-time" type="time" value="07:00" aria-label="Alarm time"><input id="clk-al-label" type="text" placeholder="Label (optional)" maxlength="40" aria-label="Alarm label (optional)"><button class="btn" id="clk-al-add">Add</button><button class="btn ghost" id="clk-al-cancel" hidden>Cancel</button></div>'
+    +'<div class="clk-err" id="clk-al-err" hidden><p>Could not save the alarm — storage may be full.</p><button class="btn small" id="clk-al-retry">Retry saving</button></div>'
     +'<div id="clk-al-list"></div>'
-    +'<p class="muted">Alarms alert (toast + vibration where supported) only while Ciago OS is open in this tab — a web page cannot set system alarms.</p></div>';
+    +'<p class="muted">Alarms alert (toast + vibration where supported) only while Ciago OS is open in this tab — a web page cannot set system alarms.</p></div>'
+    +'</div>';
+  const shell=b.querySelector('.clk-shell');
+  /* Clock-scoped theme (same pattern as Camera/Photos): dark default, the
+     choice persists per app and only affects Clock. */
+  const CLOCK_THEME_KEY='ciago_clock_theme';
+  const themeBtn=b.querySelector('#clk-theme');
+  const applyTheme=()=>{
+    let t='dark';
+    try{ t=localStorage.getItem(CLOCK_THEME_KEY)||'dark'; }catch(e){ /* storage unavailable: dark stays */ }
+    shell.dataset.theme=(t==='light')?'light':'dark';
+    if(themeBtn){ themeBtn.innerHTML=icon(shell.dataset.theme==='light'?'moon':'sun'); themeBtn.setAttribute('aria-label', shell.dataset.theme==='light'?'Switch to dark mode':'Switch to light mode'); themeBtn.title=shell.dataset.theme==='light'?'Switch to dark mode':'Switch to light mode'; }
+  };
+  themeBtn.onclick=()=>{
+    const next=shell.dataset.theme==='light'?'dark':'light';
+    try{ localStorage.setItem(CLOCK_THEME_KEY, next); }catch(e){ /* the theme still switches for this session */ }
+    applyTheme();
+  };
+  applyTheme();
   const zones=[['Local',undefined],['Kolkata','Asia/Kolkata'],['UTC','UTC'],['London','Europe/London'],['New York','America/New_York'],['Tokyo','Asia/Tokyo'],['Sydney','Australia/Sydney']];
   const worldEl=b.querySelector('#clk-world');
+  const deviceTz=(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(e){ return ''; } })();
   const renderWorld=()=>{
     const now=new Date();
-    worldEl.innerHTML=zones.map(([label,tz])=>{
-      const t=new Intl.DateTimeFormat('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZone:tz}).format(now);
-      const d=new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:tz}).format(now);
-      return '<div class="clk-zone"><span>'+esc(label)+'<br><small class="muted">'+esc(d)+'</small></span><b>'+esc(t)+'</b></div>';
+    const localOff=clkOffsetMin(undefined, now);
+    const timeFmt=(tz)=>new Intl.DateTimeFormat('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,hourCycle:'h23',timeZone:tz}).format(now);
+    const dateFmt=(tz)=>new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:tz}).format(now);
+    const hero='<div class="clk-hero"><span class="clk-hero-label">Local'+(deviceTz?' · '+esc(deviceTz):'')+'</span><div class="clk-hero-time">'+esc(timeFmt(undefined))+'</div><span class="clk-hero-date">'+esc(dateFmt(undefined))+'</span></div>';
+    const cities=zones.slice(1).map(([label,tz])=>{
+      const rel=clkOffsetMin(tz, now)-localOff;
+      return '<div class="clk-city"><span class="clk-city-name">'+esc(label)+'<small class="muted">'+esc(dateFmt(tz))+'</small></span><span class="clk-city-off" title="Hours from local time">'+esc(clkFmtOffset(rel))+'</span><b>'+esc(timeFmt(tz))+'</b></div>';
     }).join('');
+    worldEl.innerHTML=hero+'<div class="clk-cities">'+cities+'</div>';
   };
   b.querySelectorAll('.clk-tabs .btn').forEach(x=>x.onclick=()=>{
-    b.querySelectorAll('.clk-tabs .btn').forEach(y=>y.classList.toggle('on', y===x));
-    b.querySelectorAll('.clk-pane').forEach(p=>{ p.style.display=(p.id==='clk-'+x.dataset.tab)?'':'none'; });
+    b.querySelectorAll('.clk-tabs .btn').forEach(y=>{ const on=y===x; y.classList.toggle('on', on); y.setAttribute('aria-selected', String(on)); });
+    b.querySelectorAll('.clk-pane').forEach(p=>{ p.hidden=(p.id!=='clk-'+x.dataset.tab); });
   });
   /* Stopwatch */
-  let swBase=0, swAcc=0, swRun=false, swInt=null;
+  let swBase=0, swAcc=0, swRun=false, swInt=null, swLaps=[];
   const swEl=b.querySelector('#clk-sw'), swGo=b.querySelector('#clk-sw-go');
   const swFmt=ms=>{ const cs=Math.floor(ms/10)%100, s=Math.floor(ms/1000)%60, m=Math.floor(ms/60000); return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(cs).padStart(2,'0'); };
   const swShow=()=>{ swEl.textContent=swFmt(swAcc+(swRun?performance.now()-swBase:0)); };
-  swGo.onclick=()=>{
-    if(swRun){ swAcc+=performance.now()-swBase; swRun=false; clearInterval(swInt); swInt=null; swGo.textContent='Start'; }
-    else{ swBase=performance.now(); swRun=true; swGo.textContent='Pause'; if(!swInt) swInt=setInterval(swShow, 50); }
-    swShow();
+  const swStart=()=>{
+    if(swRun) return;
+    swBase=performance.now(); swRun=true; swGo.textContent='Pause'; if(!swInt) swInt=setInterval(swShow, 50); swShow();
+  };
+  const swPause=()=>{
+    if(!swRun) return;
+    swAcc+=performance.now()-swBase; swRun=false; clearInterval(swInt); swInt=null; swGo.textContent='Start'; swShow();
+  };
+  swGo.onclick=()=>{ if(swRun) swPause(); else swStart(); };
+  const renderLaps=()=>{
+    const ol=b.querySelector('#clk-laps'), empty=b.querySelector('#clk-laps-empty');
+    if(!swLaps.length){ ol.innerHTML=''; if(empty) empty.hidden=false; return; }
+    if(empty) empty.hidden=true;
+    ol.innerHTML=swLaps.map((l,i)=>{
+      const prev=i+1<swLaps.length?swLaps[i+1].ms:0;
+      return '<li class="clk-lap-row"><span class="clk-lap-n">Lap '+l.n+'</span><b>'+swFmt(l.ms)+'</b><span class="clk-lap-split">+'+swFmt(l.ms-prev)+'</span></li>';
+    }).join('');
   };
   b.querySelector('#clk-sw-lap').onclick=()=>{
     if(!swRun && swAcc===0) return;
-    const laps=b.querySelector('#clk-laps');
-    const li=document.createElement('li'); li.textContent=swEl.textContent;
-    laps.prepend(li);
-    while(laps.children.length>10) laps.removeChild(laps.lastChild);
+    const ms=Math.round(swAcc+(swRun?performance.now()-swBase:0));
+    const n=swLaps.length?Math.max.apply(null, swLaps.map(x=>x.n))+1:1;
+    swLaps.unshift({n, ms});
+    while(swLaps.length>10) swLaps.pop();
+    renderLaps();
   };
-  b.querySelector('#clk-sw-reset').onclick=()=>{ swAcc=0; swRun=false; if(swInt){ clearInterval(swInt); swInt=null; } swGo.textContent='Start'; b.querySelector('#clk-laps').innerHTML=''; swShow(); };
+  b.querySelector('#clk-sw-reset').onclick=()=>{ swAcc=0; swRun=false; if(swInt){ clearInterval(swInt); swInt=null; } swGo.textContent='Start'; swLaps=[]; renderLaps(); swShow(); };
+  b.querySelector('#clk-laps-start').onclick=()=>{ swStart(); };
+  renderLaps();
   /* Timer */
   let tmLeft=0, tmTotal=300, tmRun=false;
   const tmEl=b.querySelector('#clk-tm'), tmGo=b.querySelector('#clk-tm-go');
   const tmFmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
-  const tmShow=()=>{ tmEl.textContent=tmFmt(tmLeft); };
+  const ringFg=b.querySelector('#clk-ring-fg'), ringSub=b.querySelector('#clk-tm-sub'), tmErr=b.querySelector('#clk-tm-err');
+  const CLK_RING_C=2*Math.PI*88;
+  if(ringFg) ringFg.style.strokeDasharray=CLK_RING_C.toFixed(2);
+  const tmShow=()=>{
+    tmEl.textContent=tmFmt(tmLeft);
+    if(ringFg) ringFg.style.strokeDashoffset=(CLK_RING_C*(1-(tmTotal>0?tmLeft/tmTotal:0))).toFixed(2);
+    if(ringSub) ringSub.textContent=tmRun?'Running':(tmLeft>0&&tmLeft<tmTotal?'Paused · '+tmFmt(tmLeft)+' left':tmFmt(tmTotal)+' set');
+  };
+  const tmSet=(total)=>{
+    tmRun=false; tmGo.textContent='Start'; tmTotal=total; tmLeft=total;
+    if(tmErr) tmErr.hidden=true;
+    tmShow();
+  };
+  const tmReadInputs=()=>{ const m=Math.max(0,Math.min(599,parseInt(b.querySelector('#clk-tm-min').value,10)||0)); const s=Math.max(0,Math.min(59,parseInt(b.querySelector('#clk-tm-sec').value,10)||0)); return m*60+s; };
+  const tmClearPreset=()=>{ b.querySelectorAll('.clk-preset').forEach(q=>q.classList.remove('on')); };
+  b.querySelectorAll('.clk-preset').forEach(p=>p.onclick=()=>{
+    const total=parseInt(p.dataset.preset,10)||0;
+    b.querySelector('#clk-tm-min').value=Math.floor(total/60);
+    b.querySelector('#clk-tm-sec').value=total%60;
+    b.querySelectorAll('.clk-preset').forEach(q=>q.classList.toggle('on', q===p));
+    tmSet(total);
+  });
+  /* Inputs set the pending duration only while the timer is at rest, so
+     editing them can never clobber a paused countdown (the old code read
+     them at Start time only). */
+  const tmApplyInputs=()=>{ if(!tmRun && (tmLeft===0 || tmLeft===tmTotal)){ tmSet(tmReadInputs()); tmClearPreset(); } };
+  b.querySelector('#clk-tm-min').addEventListener('change', tmApplyInputs);
+  b.querySelector('#clk-tm-sec').addEventListener('change', tmApplyInputs);
   tmGo.onclick=()=>{
-    if(tmRun){ tmRun=false; tmGo.textContent='Resume'; return; }
-    if(tmLeft<=0){ const m=Math.max(0,Math.min(599,parseInt(b.querySelector('#clk-tm-min').value,10)||0)); const s=Math.max(0,Math.min(59,parseInt(b.querySelector('#clk-tm-sec').value,10)||0)); tmTotal=m*60+s; if(tmTotal<=0){ toast('Set a time first.'); return; } tmLeft=tmTotal; }
+    if(tmRun){ tmRun=false; tmGo.textContent='Resume'; tmShow(); return; }
+    if(tmLeft<=0){ const total=tmReadInputs(); if(total<=0){ if(tmErr) tmErr.hidden=false; toast('Set a time first.'); return; } tmTotal=total; tmLeft=tmTotal; }
+    if(tmErr) tmErr.hidden=true;
     tmRun=true; tmGo.textContent='Pause'; tmShow();
   };
-  b.querySelector('#clk-tm-reset').onclick=()=>{ tmRun=false; tmLeft=0; tmGo.textContent='Start'; tmShow(); };
+  b.querySelector('#clk-tm-reset').onclick=()=>{ tmRun=false; tmLeft=0; tmGo.textContent='Start'; if(tmErr) tmErr.hidden=true; tmShow(); };
+  b.querySelector('#clk-tm-err-set').onclick=()=>{ const p=b.querySelector('[data-preset="300"]'); if(p) p.click(); };
+  tmShow();
   /* Alarms */
   const alList=b.querySelector('#clk-al-list');
+  const alCount=b.querySelector('#clk-al-count');
+  const alErr=b.querySelector('#clk-al-err');
+  let editingId=null, armingDel=null, pendingAlarm=null;
   const renderAlarms=()=>{
     const a=loadAlarms();
-    alList.innerHTML=a.length?a.map(x=>'<div class="clk-zone"><span><b>'+esc(x.time)+'</b> '+esc(x.label||'Alarm')+'</span><span><button class="btn small" data-al-tog="'+x.id+'">'+(x.on?'On':'Off')+'</button> <button class="btn small" data-al-del="'+x.id+'">Delete</button></span></div>').join('')
-      :'<p class="muted">No alarms yet.</p>';
+    if(alCount){ alCount.hidden=a.length===0; alCount.textContent=String(a.length); }
+    if(!a.length){
+      alList.innerHTML='<div class="clk-empty"><span class="clk-empty-disc">'+icon('bell')+'</span><h3>No alarms yet</h3><p>Alarms ring (toast + vibration) only while Ciago OS is open in this tab.</p><button class="btn" id="clk-al-first">Add your first alarm</button></div>';
+      const first=b.querySelector('#clk-al-first');
+      if(first) first.onclick=()=>{ const t=b.querySelector('#clk-al-time'); if(t) t.focus(); };
+      return;
+    }
+    alList.innerHTML=a.map(x=>'<div class="clk-zone clk-al-card"><span class="clk-al-main"><b>'+esc(x.time)+'</b><span class="clk-al-label">'+esc(x.label||'Alarm')+'</span><span class="clk-al-daily" title="Rings every day at this time while Ciago OS is open">Daily</span></span><span class="clk-al-actions"><button class="clk-switch'+(x.on?' on':'')+'" role="switch" aria-checked="'+(x.on?'true':'false')+'" data-al-tog="'+x.id+'" aria-label="Alarm '+esc(x.time)+' '+(x.on?'on':'off')+'"><span class="clk-switch-track"><i></i></span></button> <button class="btn small" data-al-edit="'+x.id+'">Edit</button> <button class="btn small'+(armingDel===x.id?' clk-del-arm':'')+'" data-al-del="'+x.id+'">'+(armingDel===x.id?'Sure?':'Delete')+'</button></span></div>').join('');
     alList.querySelectorAll('[data-al-tog]').forEach(y=>y.onclick=()=>{ const l=loadAlarms(); const it=l.find(z=>z.id===y.dataset.alTog); if(it){ it.on=!it.on; saveAlarms(l); renderAlarms(); } });
-    alList.querySelectorAll('[data-al-del]').forEach(y=>y.onclick=()=>{ saveAlarms(loadAlarms().filter(z=>z.id!==y.dataset.alDel)); renderAlarms(); });
+    alList.querySelectorAll('[data-al-edit]').forEach(y=>y.onclick=()=>{
+      const it=loadAlarms().find(z=>z.id===y.dataset.alEdit); if(!it) return;
+      editingId=it.id;
+      b.querySelector('#clk-al-time').value=it.time;
+      b.querySelector('#clk-al-label').value=it.label||'';
+      b.querySelector('#clk-al-add').textContent='Save';
+      b.querySelector('#clk-al-cancel').hidden=false;
+      b.querySelector('#clk-al-label').focus();
+    });
+    alList.querySelectorAll('[data-al-del]').forEach(y=>y.onclick=()=>{
+      if(armingDel!==y.dataset.alDel){ armingDel=y.dataset.alDel; renderAlarms(); return; }
+      armingDel=null;
+      saveAlarms(loadAlarms().filter(z=>z.id!==y.dataset.alDel));
+      if(editingId===y.dataset.alDel){ editingId=null; resetAlForm(); }
+      renderAlarms();
+    });
+  };
+  const resetAlForm=()=>{
+    editingId=null;
+    b.querySelector('#clk-al-time').value='07:00';
+    b.querySelector('#clk-al-label').value='';
+    b.querySelector('#clk-al-add').textContent='Add';
+    b.querySelector('#clk-al-cancel').hidden=true;
+  };
+  /* Save, then verify the alarm really persisted — storage can be full,
+     and the old code only toasted. A failed save shows the inline error
+     card with Retry instead of silently losing the alarm. */
+  const alSave=(alarm)=>{
+    const list=loadAlarms();
+    if(editingId){ const it=list.find(z=>z.id===editingId); if(it){ it.time=alarm.time; it.label=alarm.label; } else { list.push(alarm); } }
+    else list.push(alarm);
+    saveAlarms(list);
+    const ok=loadAlarms().some(z=>z.id===alarm.id);
+    if(!ok){ pendingAlarm=alarm; if(alErr) alErr.hidden=false; return false; }
+    pendingAlarm=null; if(alErr) alErr.hidden=true;
+    return true;
   };
   b.querySelector('#clk-al-add').onclick=()=>{
     const t=b.querySelector('#clk-al-time').value||'07:00';
     const label=b.querySelector('#clk-al-label').value.trim();
-    const a=loadAlarms(); a.push({id:'al-'+Date.now(), time:t, label, on:true}); saveAlarms(a);
-    b.querySelector('#clk-al-label').value=''; renderAlarms();
+    const prev=editingId?loadAlarms().find(z=>z.id===editingId):null;
+    const alarm=editingId?{id:editingId, time:t, label, on:prev?prev.on:true}:{id:'al-'+Date.now(), time:t, label, on:true};
+    if(alSave(alarm)){ resetAlForm(); renderAlarms(); }
   };
+  b.querySelector('#clk-al-cancel').onclick=()=>{ resetAlForm(); };
+  b.querySelector('#clk-al-retry').onclick=()=>{ if(pendingAlarm && alSave(pendingAlarm)){ resetAlForm(); renderAlarms(); } };
   renderAlarms();
   /* One 1s tick drives the world clock, the timer countdown and the
      alarms; it also stops everything (including the stopwatch interval)
@@ -5569,7 +5710,10 @@ function openClock(){
       if(hit){ alFired=key; clockAlert(); toast('Alarm: '+(hit.label||hit.time)); }
     }
   }, 1000);
-  renderWorld();
+  /* First paint shows the geometry-matched skeleton; the live clock
+     replaces it once the app has initialised (~200ms). The 1s tick
+     renders it too, so the skeleton can never stick. */
+  setTimeout(()=>{ if(b.isConnected) renderWorld(); }, 200);
 }
 
 /* ---------- Stocks (user, 2026-12-09): live quotes, real data only ----------

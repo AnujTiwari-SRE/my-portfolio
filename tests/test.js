@@ -7116,3 +7116,148 @@ describe('ph15 — App 02 Photos refactor (harness v10, Ciago dark look kept) (u
     assert.ok(js.includes("const CAMERA_KEY='ciago_photos_captures'"), 'the shared store key is untouched');
   });
 });
+
+describe('ph16 — App 03 Clock refactor (harness v10, Ciago dark look kept) (user, 2026-12-09)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const clk = css.slice(css.indexOf('/* ====== App 03'));
+  const clkStripped = clk.replace(/\/\*[\s\S]*?\*\//g, '');
+  const clkJs = js.slice(js.indexOf('function openClock(){'), js.indexOf('/* ---------- Stocks'));
+
+  test('1. container wrapper + Clock-scoped theme, dark default', () => {
+    assert.ok(js.includes('<div class="clk-shell" data-theme="dark">'), 'the Clock window renders a .clk-shell with a dark default');
+    assert.ok(clk.includes('.clk-shell{'), 'the shell rule exists');
+    assert.ok(clk.includes('container-type:inline-size'), 'the shell is a container, so the layout follows the OS window width');
+    assert.ok(clk.includes('@container (min-width:340px){'), 'the phone-vs-cover container breakpoint exists');
+    assert.ok(js.includes("const CLOCK_THEME_KEY='ciago_clock_theme'"), 'the theme lives in its own Clock-scoped key');
+    assert.ok(js.includes("localStorage.getItem(CLOCK_THEME_KEY)||'dark'"), 'dark is the default when nothing is stored');
+    assert.ok(js.includes("shell.dataset.theme=(t==='light')?'light':'dark'"), 'the toggle switches the data-theme attribute');
+    assert.ok(clk.includes('.clk-shell[data-theme="light"]'), 'the light ladder is Clock-scoped');
+    assert.ok(js.includes("icon(shell.dataset.theme==='light'?'moon':'sun')"), 'the toggle swaps the sun/moon glyph');
+  });
+
+  test('2. segmented control: the four existing views, restyled, keyboard honest', () => {
+    assert.ok(js.includes('<div class="clk-tabs" role="tablist" aria-label="Clock views">'), 'the tabs are a labelled tablist');
+    for (const t of ['data-tab="world"', 'data-tab="stop"', 'data-tab="timer"', 'data-tab="alarms"']) assert.ok(js.includes(t), 'tab ' + t);
+    assert.ok(js.includes('role="tab" aria-selected="true"'), 'tabs carry role=tab with aria-selected');
+    assert.ok(js.includes("y.setAttribute('aria-selected', String(on))"), 'switching updates aria-selected');
+    assert.ok(js.includes("p.hidden=(p.id!=='clk-'+x.dataset.tab)"), 'switching shows exactly one pane');
+    assert.ok(js.includes('id="clk-al-count"'), 'the Alarms tab carries a real count badge');
+    assert.ok(clk.includes('.clk-shell .clk-tabs{'), 'the segmented shell exists');
+    assert.ok(clk.includes('.clk-shell .clk-tabs .btn.on{background:var(--clk-primary-subtle)'), 'the active segment uses the cyan tint');
+  });
+
+  test('3. hero local time + city grid with live offsets (functional)', () => {
+    const fns = ['clkOffsetMin', 'clkFmtOffset'].map((name) => {
+      const m = js.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\n\\}'));
+      assert.ok(m, name + ' is extractable from js/app.js');
+      return m[0];
+    });
+    const run = new Function(fns.join('\n') + '\nreturn {clkOffsetMin, clkFmtOffset};');
+    const { clkOffsetMin, clkFmtOffset } = run();
+    const now = new Date();
+    assert.equal(clkOffsetMin('UTC', now), 0, 'UTC is always +0');
+    assert.equal(clkOffsetMin('Asia/Kolkata', now), 330, 'Kolkata is UTC+5:30');
+    assert.equal(clkOffsetMin('America/New_York', now) - clkOffsetMin('UTC', now), clkOffsetMin('America/New_York', now), 'offsets are relative to UTC');
+    assert.equal(clkFmtOffset(330), '+5:30');
+    assert.equal(clkFmtOffset(-300), '\u22125:00');
+    assert.equal(clkFmtOffset(0), '+0:00');
+    assert.equal(clkFmtOffset(45), '+0:45');
+    assert.ok(js.includes("const zones=[['Local',undefined],['Kolkata','Asia/Kolkata'],['UTC','UTC'],['London','Europe/London'],['New York','America/New_York'],['Tokyo','Asia/Tokyo'],['Sydney','Australia/Sydney']]"), 'the city list is the real seven zones, unchanged');
+    assert.ok(js.includes('class="clk-hero"') && js.includes('clk-hero-time') && js.includes('clk-hero-date'), 'the hero shows the local time and date');
+    assert.ok(js.includes("Intl.DateTimeFormat().resolvedOptions().timeZone"), 'the hero names the real device timezone');
+    assert.ok(js.includes('class="clk-city"') && js.includes('clk-city-off'), 'each city row shows its live time and its offset from local');
+    assert.ok(js.includes("clkOffsetMin(tz, now)-localOff"), 'the offset is computed live, never hardcoded');
+    assert.ok(js.includes("hourCycle:'h23'"), 'midnight formats as 00, not 24');
+  });
+
+  test('4. alarms: Switch, edit, two-tap delete, Daily, honest note, persistence', () => {
+    assert.ok(js.includes('role="switch"'), 'the enable control is a real Switch');
+    assert.ok(js.includes("aria-checked=\"'+(x.on?'true':'false')+'\""), 'the Switch carries its real state');
+    assert.ok(js.includes("it.on=!it.on; saveAlarms(l); renderAlarms();"), 'toggling writes the real store');
+    assert.ok(js.includes('data-al-edit='), 'each alarm card has an Edit button');
+    assert.ok(js.includes("b.querySelector('#clk-al-add').textContent='Save'"), 'editing turns Add into Save');
+    assert.ok(js.includes("id=\"clk-al-cancel\""), 'editing offers a Cancel');
+    assert.ok(js.includes("if(it){ it.time=alarm.time; it.label=alarm.label; }"), 'saving an edit updates the alarm in place and keeps its on/off state');
+    assert.ok(js.includes("armingDel!==y.dataset.alDel"), 'Delete is two-tap: first tap arms, second deletes');
+    assert.ok(js.includes("'>Sure?</button>") || js.includes("?'Sure?':'Delete'"), 'the armed Delete reads Sure?');
+    assert.ok(js.includes('>Daily<'), 'the card says Daily — the alarm fires every day at that time, which is what the tick does');
+    assert.ok(js.includes('only while Ciago OS is open in this tab'), 'the honest alarms-only-while-open note is kept');
+    assert.ok(js.includes("alCount.hidden=a.length===0"), 'the tab count badge hides when there are no alarms');
+    assert.ok(js.includes("loadAlarms().some(z=>z.id===alarm.id)"), 'a save is verified by re-reading the store');
+    assert.ok(js.includes('id="clk-al-err"') && js.includes('id="clk-al-retry"'), 'a failed save shows the inline error card with Retry');
+  });
+
+  test('5. stopwatch: real laps with number, cumulative and split; empty state', () => {
+    assert.ok(js.includes('let swBase=0, swAcc=0, swRun=false, swInt=null, swLaps=[];'), 'laps live in a real array');
+    assert.ok(js.includes("swLaps.unshift({n, ms})"), 'a lap records its number and measured milliseconds');
+    assert.ok(js.includes('while(swLaps.length>10) swLaps.pop();'), 'laps are still capped at 10, newest first');
+    assert.ok(js.includes("const prev=i+1<swLaps.length?swLaps[i+1].ms:0;"), 'the split is the real delta from the previous lap');
+    assert.ok(js.includes("class=\"clk-lap-row\""), 'each lap renders as a row');
+    assert.ok(js.includes("'+swFmt(l.ms)+'") && js.includes("'+swFmt(l.ms-prev)+'"), 'rows show the cumulative time and the split');
+    assert.ok(js.includes('id="clk-laps-empty"') && js.includes('No laps yet') && js.includes('id="clk-laps-start"'), 'the laps empty state has a CTA that starts the stopwatch');
+    assert.ok(js.includes("if(!swRun && swAcc===0) return;"), 'Lap is still a no-op when the stopwatch never ran');
+    assert.ok(js.includes("swLaps=[]; renderLaps();"), 'Reset still clears the laps');
+  });
+
+  test('6. timer: real progress ring, presets, zero-duration error with recovery', () => {
+    assert.ok(js.includes('id="clk-ring-fg"'), 'the ring exists');
+    assert.ok(js.includes('const CLK_RING_C=2*Math.PI*88;'), 'the ring circumference comes from its real radius');
+    assert.ok(js.includes("ringFg.style.strokeDashoffset=(CLK_RING_C*(1-(tmTotal>0?tmLeft/tmTotal:0))).toFixed(2)"), 'the ring shows the actual remaining fraction');
+    assert.ok(clk.includes('.clk-ring-fg{') && clk.includes('stroke-dasharray:552.92'), 'the ring geometry is in the CSS too');
+    for (const p of ['data-preset="60"', 'data-preset="300"', 'data-preset="600"', 'data-preset="900"']) assert.ok(js.includes(p), 'preset ' + p);
+    assert.ok(js.includes("tmSet(total)"), 'a preset sets the real timer');
+    assert.ok(js.includes("if(!tmRun && (tmLeft===0 || tmLeft===tmTotal)){ tmSet(tmReadInputs()); tmClearPreset(); }"), 'editing the inputs at rest re-sets the timer, but never clobbers a paused countdown');
+    assert.ok(js.includes("if(tmErr) tmErr.hidden=false; toast('Set a time first.');"), 'starting with no duration shows the inline error and the toast');
+    assert.ok(js.includes('id="clk-tm-err-set"'), 'the error offers a recovery that sets 5:00');
+    assert.ok(js.includes("tmTotal=300"), 'the default is still 5:00');
+  });
+
+  test('7. phone-only refusal and registration are intact', () => {
+    assert.ok(js.includes("if(!phoneIsSmall()){ toast('Clock is available on phones.'); return; }"), 'opening Clock off-phone still refuses with the toast');
+    assert.ok(js.includes("['Clock','clock','clock']"), 'Clock is appended to the phone grid/drawer');
+    assert.ok(js.includes("drawerApps.filter(a=>a[1]!=='clock')"), 'the desktop drawer still filters Clock out');
+    assert.ok(!js.includes("AG_APPS.push(['Clock'") && !/AG_APPS\s*=\s*\[[^\]]*'clock'/.test(js), 'Clock is still NOT in AG_APPS');
+    assert.ok(js.includes("if(id==='clock') return openClock();"), 'the route still opens Clock');
+  });
+
+  test('8. the preserved Clock logic is intact', () => {
+    assert.ok(js.includes("const CLOCK_ALARMS_KEY='ciago_alarms';"), 'the alarms store key is untouched');
+    assert.ok(js.includes('function loadAlarms(){'), 'loadAlarms is untouched');
+    assert.ok(js.includes('function saveAlarms(a){'), 'saveAlarms is untouched');
+    assert.ok(js.includes('function clockAlert(){'), 'clockAlert is untouched');
+    assert.ok(js.includes('navigator.vibrate([200, 100, 200, 100, 400])'), 'the alert is still vibration only');
+    assert.ok(!/AudioContext|webkitAudioContext/.test(clkJs), 'no audio-context references (Repair 29 pin)');
+    assert.ok(js.includes("const tick=setInterval(()=>{"), 'the single 1s tick still drives world clock, timer and alarms');
+    assert.ok(js.includes("if(!b.isConnected){ clearInterval(tick);"), 'the tick still stops everything when the window closes');
+    assert.ok(js.includes("const hit=loadAlarms().find(a=>a.on && a.time===hm);"), 'alarms still match by enabled + HH:MM');
+    assert.ok(js.includes("alFired=key; clockAlert(); toast('Alarm: '+(hit.label||hit.time));"), 'a firing alarm still vibrates and toasts once per minute');
+    assert.ok(js.includes("if(tmLeft===0){ tmRun=false; tmGo.textContent='Start'; clockAlert(); toast('Timer finished.'); }"), 'the timer still alerts on finish');
+  });
+
+  test('9. the five states are all present', () => {
+    assert.ok(js.includes('class="clk-skel"') && clk.includes('.clk-skel-hero') && clk.includes('@keyframes clk-skel-pulse'), 'loading: geometry-matched skeleton (hero + 6 rows) with a pulse');
+    assert.ok(js.includes('class="clk-empty"') && js.includes('No alarms yet') && js.includes('Add your first alarm'), 'empty: alarms state with icon, explanation and CTA');
+    assert.ok(js.includes('No laps yet') && js.includes('Start stopwatch'), 'empty: laps state with CTA');
+    assert.ok(js.includes('class="clk-err"') && js.includes('Could not save the alarm'), 'error: alarm save failure with Retry');
+    assert.ok(js.includes('Set a time first'), 'error: timer zero-duration with recovery');
+    assert.ok(js.includes("localStorage.getItem(CLOCK_THEME_KEY)"), 'theme: a Clock-scoped toggle, dark by default');
+  });
+
+  test('10. no blur, no all-property transitions, no raw selects, no viewport units, zero !important in the new Clock block', () => {
+    assert.ok(!clkStripped.includes('backdrop-filter'), 'no backdrop-filter blur anywhere in the new block');
+    assert.ok(!clkStripped.includes('transition:all') && !/transition:[^;]*\ball\b/.test(clkStripped), 'no all-property transitions');
+    assert.ok(!/(?<!\w)([0-9.]+)(vh|vw|dvh|dvw|svh|lvw)/.test(clkStripped), 'no viewport-height/width units in the new block');
+    assert.ok(!/<select/.test(clkJs), 'no native <select> in the Clock code');
+    const important = (clkStripped.match(/!important/g) || []).length;
+    assert.equal(important, 0, 'the new Clock block uses zero !important (the ph15 count to EOF stays at 4), got ' + important);
+  });
+
+  test('11. only Ciago-palette + light-mode hex values in the new Clock block', () => {
+    const hexes = new Set(clkStripped.match(/#[0-9a-fA-F]{3,6}/g) || []);
+    const allowed = new Set(['#14151c', '#ececea', '#9a9aa3', '#22d3ee', '#67e8f9', '#ef4444', '#fca5a5', '#f43f5e', '#f4f4f5', '#ffffff', '#18181b', '#71717a', '#e4e4e7', '#d4d4d8', '#0e7490', '#b91c1c', '#fff']);
+    const bad = [...hexes].filter((h) => !allowed.has(h.toLowerCase()));
+    assert.deepEqual(bad, [], 'unexpected hex values in the new Clock block: ' + bad.join(' '));
+    assert.ok(clkStripped.includes('--clk-primary:#22d3ee'), 'the primary token is Ciago cyan');
+  });
+});
