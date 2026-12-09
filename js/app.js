@@ -6871,15 +6871,35 @@ function dcFmtBytes(n){
   if(n>=1048576) return (n/1048576).toFixed(0)+' MB';
   return Math.round(n/1024)+' KB';
 }
+/* Open windows, live from the OS registry: title from the window's
+   title bar, state from its live DOM state. No resource numbers exist
+   per window — titles and states are all that is real. */
+function dcWindowList(){
+  const out=[];
+  for(const id in windows){
+    const el=windows[id]; if(!el||el.classList.contains('closing')) continue;
+    const t=el.querySelector('.win-title-text');
+    const title=t?t.textContent.trim():id;
+    const state=el.style.display==='none'?'Minimized':el.classList.contains('max')?'Maximized':'Open';
+    out.push({id:id, title:title, state:state});
+  }
+  return out;
+}
 function openDeviceCare(){
   const win=openWindow('devicecare','Device Care','');
   const b=win.querySelector('.win-body'); b.classList.add('dc-body');
-  b.innerHTML='<div class="dc-score" id="dc-score"><b>Checking your device\u2026</b></div>'
+  const DC_THEME_KEY='ciago_device_care_theme';
+  const dcTheme=localStorage.getItem(DC_THEME_KEY)||'dark';
+  b.innerHTML='<div class="dc-shell" data-theme="'+dcTheme+'"><div class="dc-score" id="dc-score" aria-live="polite"><b>Checking your device\u2026</b></div>'
     +'<div class="dc-grid" id="dc-grid"></div>'
+    +'<div class="dc-wins" id="dc-wins"><div class="dc-wins-h"><h3>Open windows</h3><span class="dc-wins-count" id="dc-wins-count"></span></div><div class="dc-wins-list" id="dc-wins-list" role="list"></div></div>'
+    +'<div class="dc-err" id="dc-err" hidden><p id="dc-err-p"></p><button class="btn small" id="dc-err-retry">Try again</button></div>'
     +'<button class="btn" id="dc-opt">Optimize now</button>'
     +'<p class="muted dc-note">Optimize re-checks your device and reports the current numbers. It does not delete files, close apps, or free memory.</p>'
-    +'<p class="muted dc-updated" id="dc-updated"></p>';
+    +'<p class="muted dc-updated" id="dc-updated" aria-live="polite"></p></div>';
   const grid=b.querySelector('#dc-grid'), score=b.querySelector('#dc-score'), updated=b.querySelector('#dc-updated');
+  const winsList=b.querySelector('#dc-wins-list'), winsCount=b.querySelector('#dc-wins-count');
+  const errEl=b.querySelector('#dc-err'), errP=b.querySelector('#dc-err-p');
   const card=(label, value, sub, pct)=>'<div class="dc-card"><span class="dc-label">'+label+'</span><b class="dc-val">'+value+'</b><span class="muted dc-sub">'+sub+'</span>'+(pct!=null?'<span class="dc-bar"><i style="width:'+Math.min(100,Math.max(0,pct))+'%"></i></span>':'')+'</div>';
   const measure=async()=>{
     const out={};
@@ -6898,6 +6918,7 @@ function openDeviceCare(){
     out.memory=(window.performance && performance.memory)?{used:performance.memory.usedJSHeapSize, limit:performance.memory.jsHeapSizeLimit}:null;
     out.cores=(typeof navigator.hardwareConcurrency==='number')?navigator.hardwareConcurrency:null;
     out.windows=Object.keys(windows).length;
+    out.windowList=dcWindowList();
     return out;
   };
   const render=(m)=>{
@@ -6912,12 +6933,18 @@ function openDeviceCare(){
       :card('Processor','\u2014','Core count is not available in this browser.'));
     cards.push(card('Open windows', String(m.windows), 'Ciago OS windows open right now'));
     grid.innerHTML=cards.join('');
+    const wl=m.windowList||[];
+    winsCount.textContent=wl.length+' open';
+    winsList.innerHTML=wl.map(w=>'<button class="dc-win-row" data-win="'+esc(w.id)+'" role="listitem"><span class="dc-win-t">'+esc(w.title)+'</span><span class="dc-win-pill">'+w.state+'</span></button>').join('');
     const parts=[];
     if(m.battery) parts.push('Battery '+m.battery.level+'%'+(m.battery.charging?' (charging)':''));
     if(m.storage&&m.storage.quota) parts.push('Storage '+Math.round(100*m.storage.used/m.storage.quota)+'% used');
     if(m.memory) parts.push('Memory '+dcFmtBytes(m.memory.used)+' used');
     parts.push(m.cores!=null?m.cores+' cores':'cores unknown');
+    const warn=(m.battery&&m.battery.level<20)||(m.storage&&m.storage.quota&&m.storage.used/m.storage.quota>0.9);
     score.innerHTML='<b>'+(m.battery&&m.battery.level<20?'Battery is low \u2014 plug in.':m.storage&&m.storage.quota&&m.storage.used/m.storage.quota>0.9?'Storage is almost full.':'Your device looks healthy.')+'</b><span class="muted">'+esc(parts.join(' \u00b7 '))+'</span>';
+    score.classList.toggle('dc-warn', !!warn);
+    score.classList.toggle('dc-ok', !warn);
   };
   const run=async(label)=>{
     const opt=b.querySelector('#dc-opt');
@@ -6925,12 +6952,27 @@ function openDeviceCare(){
        button shows it is measuring, then returns. Nothing is faked. */
     opt.disabled=true; opt.textContent='Checking\u2026';
     score.innerHTML='<b>Checking your device\u2026</b>';
-    const m=await measure();
+    score.classList.remove('dc-warn','dc-ok');
+    errEl.hidden=true;
+    grid.innerHTML='<div class="dc-card dc-skel" aria-hidden="true"><span class="dc-skel-bar dc-skel-label"></span><span class="dc-skel-bar dc-skel-val"></span><span class="dc-skel-bar dc-skel-sub"></span></div>'.repeat(5);
+    let m;
+    try{ m=await measure(); }catch(e){
+      if(!b.isConnected) return;
+      errP.textContent='Couldn\u2019t read this device\u2019s numbers \u2014 try again.';
+      errEl.hidden=false;
+      opt.disabled=false; opt.textContent='Optimize now';
+      return;
+    }
     if(!b.isConnected) return;
     render(m);
     opt.disabled=false; opt.textContent='Optimize now';
     updated.textContent=(label||'Checked')+' '+new Date().toLocaleTimeString()+' \u2014 nothing was deleted.';
   };
+  winsList.onclick=(e)=>{
+    const row=e.target.closest('.dc-win-row'); if(!row) return;
+    focusWin(row.dataset.win);
+  };
+  b.querySelector('#dc-err-retry').onclick=()=>run('Checked');
   b.querySelector('#dc-opt').onclick=()=>run('Optimized');
   run('Checked');
 }

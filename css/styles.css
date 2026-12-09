@@ -2776,6 +2776,74 @@ body[data-vp="phone"] .pho-grid,body[data-vp="cover"] .pho-grid{grid-template-co
 .dc-body .btn{margin:0 12px;flex:none}
 .dc-note,.dc-updated{padding:10px 12px 0;margin:0;font-size:12px}
 .dc-updated{padding-bottom:12px}
+/* ====== App 09 Device Care refactor (harness v10, user, 2026-12-09).
+   Active Blueprints: 00 + 01 + 15 + 24 + 25 + 26 + 32. Ciago dark look kept; no
+   Tailwind, no light default, no blur, no all-property transitions, no
+   raw selects, no viewport-height units. Semantic Device Care tokens only
+   (the Ciago palette as variables); the light ladder is
+   Device-Care-scoped (.dc-shell[data-theme="light"]). The ph13 polish block
+   is untouched. Logic preserved verbatim: dcFmtBytes / measure (Battery,
+   Storage, Memory, cores, open windows) / render / run (Optimize
+   re-measures, deletes nothing). No health score, cache, threat,
+   temperature, or per-app resource number exists in the real data — none
+   was invented. The open-windows table reads the live windows registry
+   (real titles + states); no such table existed before, only a count. */
+/* Tokens. */
+.dc-shell{--dc-bg:transparent;--dc-text:#ececea;--dc-muted:#9a9aa3;--dc-card:#14151c;--dc-border:rgba(255,255,255,.08);--dc-border-strong:rgba(255,255,255,.25);--dc-good:#22c55e;--dc-good-tint:rgba(34,197,94,.12);--dc-good-border:rgba(34,197,94,.35);--dc-warn:#f59e0b;--dc-warn-tint:rgba(245,158,11,.12);--dc-warn-border:rgba(245,158,11,.4);--dc-bar-track:rgba(255,255,255,.1);container-type:inline-size;background:var(--dc-bg);display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;padding:12px;color:var(--dc-text)}
+.dc-shell[data-theme="light"]{--dc-bg:#f4f4f5;--dc-text:#18181b;--dc-muted:#52525b;--dc-card:#ffffff;--dc-border:rgba(0,0,0,.12);--dc-border-strong:rgba(0,0,0,.3);--dc-good:#15803d;--dc-good-tint:rgba(34,197,94,.14);--dc-good-border:rgba(34,197,94,.4);--dc-warn:#b45309;--dc-warn-tint:rgba(245,158,11,.14);--dc-warn-border:rgba(245,158,11,.45);--dc-bar-track:rgba(0,0,0,.1)}
+/* Health summary card: the score headline + the real measured parts. */
+.dc-shell .dc-score{padding:12px;margin:0;flex:none;background:var(--dc-card);border:1px solid var(--dc-border);border-radius:12px}
+.dc-shell .dc-score b{display:block;font-size:16px;font-weight:600;letter-spacing:-.015em}
+.dc-shell .dc-score span{display:block;margin-top:4px;font-size:13px;line-height:1.5;color:var(--dc-muted)}
+.dc-shell .dc-score.dc-ok{background:var(--dc-good-tint);border-color:var(--dc-good-border);border-left:3px solid var(--dc-good)}
+.dc-shell .dc-score.dc-warn{background:var(--dc-warn-tint);border-color:var(--dc-warn-border);border-left:3px solid var(--dc-warn)}
+/* Subsystem bento: 1 col narrow, 2 at 560px, 3 at 900px (container). */
+.dc-shell .dc-grid{padding:0;gap:8px;grid-template-columns:1fr}
+.dc-shell .dc-card{background:var(--dc-card);border:1px solid var(--dc-border);border-radius:12px;padding:12px}
+.dc-shell .dc-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dc-muted)}
+.dc-shell .dc-val{font-size:26px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.dc-shell .dc-sub{font-size:12px;color:var(--dc-muted)}
+.dc-shell .dc-bar{background:var(--dc-bar-track)}
+@container (max-width:420px){
+  .dc-shell .dc-val{font-size:24px}
+  .dc-shell .dc-wins-list{max-height:160px}
+}
+@container (min-width:560px){
+  .dc-shell .dc-grid{grid-template-columns:repeat(2,1fr)}
+}
+@container (min-width:900px){
+  .dc-shell .dc-grid{grid-template-columns:repeat(3,1fr)}
+  .dc-shell .dc-wins-list{max-height:220px}
+}
+/* Open windows: real titles + states from the live registry. */
+.dc-shell .dc-wins{flex:none;min-width:0}
+.dc-shell .dc-wins-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:0 2px}
+.dc-shell .dc-wins-h h3{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.dc-shell .dc-wins-count{font-size:12px;color:var(--dc-muted);font-variant-numeric:tabular-nums}
+.dc-shell .dc-wins-list{display:flex;flex-direction:column;gap:6px;max-height:180px;overflow-y:auto;margin-top:8px;min-height:0}
+.dc-shell .dc-win-row{display:flex;align-items:center;gap:8px;min-height:40px;padding:8px 12px;background:var(--dc-card);border:1px solid var(--dc-border);border-radius:10px;color:var(--dc-text);cursor:pointer;text-align:left;width:100%}
+.dc-shell .dc-win-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.dc-shell .dc-win-pill{flex:none;font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px;border:1px solid var(--dc-border);color:var(--dc-muted);font-variant-numeric:tabular-nums}
+.dc-shell .dc-win-row:hover{border-color:var(--dc-border-strong)}
+.dc-shell .dc-win-row:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}
+/* Tinted error + Retry, only when measure itself throws. */
+.dc-shell .dc-err{padding:12px;margin:0;flex:none;font-size:13px;line-height:1.5;color:#fca5a5;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.45);border-left:3px solid #ef4444;border-radius:12px}
+.dc-shell .dc-err p{margin:0}
+.dc-shell .dc-err .btn{margin:8px 0 0;min-height:40px}
+.dc-shell[data-theme="light"] .dc-err{color:#991b1b}
+/* Geometry-matched loading skeleton: same card geometry, opacity pulse. */
+.dc-shell .dc-skel{pointer-events:none}
+.dc-shell .dc-skel-bar{display:block;border-radius:4px;background:rgba(255,255,255,.1);animation:dc-skel-pulse 1.2s ease infinite}
+.dc-shell .dc-skel-label{width:55%;height:12px}
+.dc-shell .dc-skel-val{width:65%;height:26px}
+.dc-shell .dc-skel-sub{width:80%;height:12px}
+@keyframes dc-skel-pulse{from{opacity:.55}to{opacity:1}}
+.dc-shell[data-theme="light"] .dc-skel-bar{background:rgba(0,0,0,.1)}
+/* Optimize button + honest notes. */
+.dc-shell #dc-opt{margin:0;min-height:40px;flex:none}
+.dc-shell .btn:disabled{opacity:.45;cursor:default}
+.dc-shell .dc-note,.dc-shell .dc-updated{padding:0;margin:0;flex:none;font-size:12px;line-height:1.5;color:var(--dc-muted)}
+.dc-shell .dc-updated{font-variant-numeric:tabular-nums}
 .mail-body{align-items:center;justify-content:center;text-align:center;padding:24px}
 .mail-connect{max-width:420px;display:flex;flex-direction:column;align-items:center;gap:10px}
 .mail-ico{width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,#60a5fa,#1e40af);display:flex;align-items:center;justify-content:center}

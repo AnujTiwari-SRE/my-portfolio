@@ -8009,3 +8009,119 @@ describe('ph23 — Queens feature build: Undo, Erase, Auto-X, Hint, timer, New p
     assert.ok(qn.includes('.qn-shell .qn-tools .btn{min-height:40px'), 'tool buttons are 40px touch targets');
   });
 });
+
+describe('ph24 — App 09 Device Care refactor (harness v10, Ciago dark look kept) (user, 2026-12-09)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const dc = css.slice(css.indexOf('/* ====== App 09 Device Care refactor'), css.indexOf('.mail-body{align-items:center'));
+  const dcStripped = dc.replace(/\/\*[\s\S]*?\*\//g, '');
+  const dcJs = js.slice(js.indexOf('/* ---------- Device Care'), js.indexOf('/* ---------- Mail'));
+
+  test('1. container wrapper + Device-Care-scoped theme, dark default, NO visible theme switcher', () => {
+    assert.ok(dcJs.includes('<div class="dc-shell" data-theme="'), 'the Device Care window renders a .dc-shell with a data-theme attribute');
+    assert.ok(dc.includes('.dc-shell{'), 'the shell rule exists');
+    assert.ok(dc.includes('container-type:inline-size'), 'the shell is a container, so the layout follows the OS window width');
+    assert.ok(dcJs.includes("const DC_THEME_KEY='ciago_device_care_theme'"), 'the theme lives in its own Device-Care-scoped key');
+    assert.ok(dcJs.includes("localStorage.getItem(DC_THEME_KEY)||'dark'"), 'dark is the default when nothing is stored');
+    assert.ok(dc.includes('.dc-shell[data-theme="light"]'), 'the light ladder is Device-Care-scoped (settable programmatically)');
+    assert.ok(!dcJs.includes('dc-theme-btn') && !dcJs.includes('id="dc-theme"'), 'there is NO visible theme switcher button in the Device Care UI (user, 2026-12-09 13:33 IST)');
+  });
+
+  test('2. health card: score headline logic verbatim, warn/ok tint, aria-live', () => {
+    assert.ok(dcJs.includes('id="dc-score" aria-live="polite"'), 'the score headline announces changes to screen readers');
+    assert.ok(dcJs.includes('Battery is low') && dcJs.includes('Storage is almost full.') && dcJs.includes('Your device looks healthy.'), 'the three score headlines are verbatim');
+    assert.ok(dcJs.includes("score.classList.toggle('dc-warn'") && dcJs.includes("score.classList.toggle('dc-ok'"), 'the score card carries a warn/ok tint class from the same conditions as the headline');
+    assert.ok(dc.includes('.dc-shell .dc-score.dc-ok{') && dc.includes('border-left:3px solid var(--dc-good)'), 'the healthy score is a green tint with a 3px accent bar, never a solid flood');
+    assert.ok(dc.includes('.dc-shell .dc-score.dc-warn{') && dc.includes('border-left:3px solid var(--dc-warn)'), 'the warning score is an amber tint with a 3px accent bar');
+    assert.ok(dc.includes('.dc-shell .dc-score{') && dc.includes('.dc-shell .dc-score b{'), 'the score renders as a health card, not bare text');
+  });
+
+  test('3. bento cards: five real cards, each with its real source, honest dash notes', () => {
+    assert.ok(dcJs.includes('navigator.getBattery'), 'Battery comes from navigator.getBattery()');
+    assert.ok(dcJs.includes('navigator.storage') && dcJs.includes('storage.estimate'), 'Storage comes from navigator.storage.estimate()');
+    assert.ok(dcJs.includes('performance.memory'), 'Memory comes from performance.memory (Chrome/Edge only)');
+    assert.ok(dcJs.includes('navigator.hardwareConcurrency'), 'Processor comes from navigator.hardwareConcurrency');
+    assert.ok(dcJs.includes('Object.keys(windows).length'), 'Open windows counts the real OS window registry');
+    assert.ok(dcJs.includes("card('Battery'") && dcJs.includes("card('Storage'") && dcJs.includes("card('Memory (JS heap)'") && dcJs.includes("card('Processor'") && dcJs.includes("card('Open windows'"), 'the five cards are Battery, Storage, Memory, Processor, Open windows');
+    assert.ok(dcJs.includes('Battery status is not available in this browser.'), 'a missing Battery API shows an honest dash with a note');
+    assert.ok(dcJs.includes('Storage estimate is not available in this browser.'), 'a missing Storage API shows an honest dash with a note');
+    assert.ok(dcJs.includes('JS heap size is only exposed by Chrome and Edge.'), 'a missing Memory API shows an honest dash with a note');
+    assert.ok(dcJs.includes('Core count is not available in this browser.'), 'a missing core count shows an honest dash with a note');
+    assert.ok(dc.includes('.dc-shell .dc-val{') && dc.includes('font-size:26px') && dc.includes('font-variant-numeric:tabular-nums'), 'card values are 26px semibold tabular figures (Blueprint 24)');
+    assert.ok(dc.includes('.dc-shell .dc-label{') && dc.includes('text-transform:uppercase'), 'card labels are 11px uppercase micro-labels');
+  });
+
+  test('4. open-windows table: real titles + states from the live registry, row focuses the window', () => {
+    assert.ok(dcJs.includes('function dcWindowList(){'), 'the window list is built by a helper over the live windows registry');
+    assert.ok(dcJs.includes("el.querySelector('.win-title-text')"), 'each row title comes from the window title bar');
+    assert.ok(dcJs.includes("'Minimized'") && dcJs.includes("'Maximized'") && dcJs.includes("'Open'"), 'each row state is Minimized, Maximized, or Open from the live DOM state');
+    assert.ok(dcJs.includes('out.windowList=dcWindowList();'), 'measure() returns the live window list with the count');
+    assert.ok(dcJs.includes('<h3>Open windows</h3>'), 'the table has a real section heading');
+    assert.ok(dcJs.includes("winsCount.textContent=wl.length+' open'"), 'the table header shows the real open count');
+    assert.ok(dcJs.includes('dc-win-row') && dcJs.includes('dc-win-t') && dcJs.includes('dc-win-pill'), 'each row carries only a title and a state pill — no per-app resource columns exist');
+    assert.ok(dcJs.includes('focusWin(row.dataset.win)'), 'tapping a row focuses that real window');
+    assert.ok(dc.includes('.dc-shell .dc-win-row{') && dc.includes('min-height:40px'), 'rows are 40px touch targets');
+    assert.ok(dc.includes('.dc-shell .dc-win-row:focus-visible{'), 'rows keep a visible focus ring');
+  });
+
+  test('5. Optimize: re-measures and reports, honest busy state, deletes nothing', () => {
+    assert.ok(dcJs.includes("b.querySelector('#dc-opt').onclick=()=>run('Optimized');"), 'Optimize runs the re-measure');
+    assert.ok(dcJs.includes("opt.disabled=true; opt.textContent='Checking"), 'Optimize shows an honest busy state while measuring');
+    assert.ok(dcJs.includes("opt.disabled=false; opt.textContent='Optimize now'"), 'Optimize returns to its idle label after measuring');
+    assert.ok(dcJs.includes('nothing was deleted.'), 'the result line says nothing was deleted');
+    assert.ok(dcJs.includes('It does not delete files, close apps, or free memory.'), 'the note states plainly that Optimize deletes nothing');
+    assert.ok(!dcJs.includes('freed') && !dcJs.includes('cleaned up'), 'Device Care never claims to free memory or clean anything');
+  });
+
+  test('6. loading skeleton: five geometry-matched cards while measuring', () => {
+    assert.ok(dcJs.includes('dc-skel') && dcJs.includes('.repeat(5)'), 'measuring shows five skeleton cards, one per real card');
+    assert.ok(dc.includes('.dc-shell .dc-skel-bar{'), 'skeleton bars exist');
+    assert.ok(dc.includes('.dc-shell .dc-skel-label{width:55%;height:12px}'), 'the skeleton label bar matches the 11px label geometry');
+    assert.ok(dc.includes('.dc-shell .dc-skel-val{width:65%;height:26px}'), 'the skeleton value bar matches the 26px figure geometry');
+    assert.ok(dc.includes('.dc-shell .dc-skel-sub{width:80%;height:12px}'), 'the skeleton sub bar matches the 12px sub geometry');
+    assert.ok(dc.includes('@keyframes dc-skel-pulse{from{opacity:.55}to{opacity:1}}'), 'the skeleton pulse is opacity-only (no layout keyframes)');
+  });
+
+  test('7. error + Retry: measure failure shows an honest tinted error with Retry', () => {
+    assert.ok(dcJs.includes('try{ m=await measure(); }catch(e){'), 'the measure call is wrapped so a throw is caught');
+    assert.ok(dcJs.includes("errP.textContent='Couldn"), 'the error message is honest about what failed');
+    assert.ok(dcJs.includes("b.querySelector('#dc-err-retry').onclick=()=>run('Checked');"), 'Retry re-runs the check');
+    assert.ok(dc.includes('.dc-shell .dc-err{') && dc.includes('border-left:3px solid #ef4444'), 'the error is a tinted surface with a 3px accent bar, never a solid flood');
+  });
+
+  test('8. no invented numbers: no health score, cache, threat, temperature, or per-app resources', () => {
+    const forbidden = ['Health score', 'health %', 'threat', 'temperature', 'cache', 'junk', 'Cleaned', 'freed', 'force-stop', 'Force stop', 'reclaimable', 'per-app'];
+    for (const w of forbidden) {
+      assert.ok(!dcJs.includes(w), 'the Device Care code must not contain ' + w);
+      assert.ok(!dcStripped.includes(w), 'the Device Care CSS must not contain ' + w);
+    }
+    assert.ok(!dcJs.includes('score:') && !dcJs.includes('healthScore'), 'no computed health score exists');
+  });
+
+  test('9. 5 states, honestly: Live + Hover/Focus/Active real; per-card dash states; table empty does not apply', () => {
+    assert.ok(dcJs.includes("grid.innerHTML=cards.join('');"), 'Live: the bento renders the real measured cards');
+    assert.ok(dc.includes('.dc-shell .dc-win-row:hover{'), 'Hover: rows firm their border');
+    assert.ok(dc.includes('.dc-shell .dc-win-row:focus-visible{'), 'Focus: rows keep the shared cyan focus-visible ring');
+    assert.ok(css.includes('.dc-body .btn:active'), 'Active: buttons press in on tap (ph13)');
+    assert.ok(!dcJs.includes('dc-empty'), 'Empty: no table empty state — Device Care itself is always an open window, so the table can never be empty while the app is open');
+    assert.ok(dcJs.includes('id="dc-err" hidden'), 'Error: the error box starts hidden and only appears when measure throws');
+  });
+
+  test('10. bans: no backdrop-filter, no transition-all, no native select, no 100vh, zero !important, no theme button', () => {
+    assert.ok(!dcStripped.includes('backdrop-filter'), 'no backdrop-filter blur in the Device Care block');
+    assert.ok(!dcStripped.includes('transition-all'), 'no transition-all in the Device Care block');
+    assert.ok(!/<select/.test(dcJs), 'no native <select> anywhere in the Device Care code');
+    assert.ok(!/100vh/.test(dc), 'no 100vh in the Device Care block');
+    const important = (dcStripped.match(/!important/g) || []).length;
+    assert.strictEqual(important, 0, 'the Device Care block uses zero !important, got ' + important);
+    const hexes = new Set(dcStripped.match(/#[0-9a-fA-F]{3,6}/g) || []);
+    const allowed = new Set(['#14151c', '#ececea', '#9a9aa3', '#22c55e', '#ef4444', '#18181b', '#52525b', '#15803d', '#f4f4f5', '#22d3ee', '#f59e0b', '#b45309', '#ffffff', '#fca5a5', '#991b1b']);
+    const bad = [...hexes].filter((h) => !allowed.has(h.toLowerCase()));
+    assert.deepStrictEqual(bad, [], 'unexpected hex values in the Device Care block: ' + bad.join(' '));
+    assert.ok(!dcJs.includes('dc-theme-btn') && !dcJs.includes('id="dc-theme"'), 'still no visible theme switcher button');
+    assert.ok(css.includes('@media (prefers-reduced-motion:reduce)') && css.includes('.yt-body *,.qn-body *,.dc-body *,.mail-body *{animation-duration:.01ms'), 'reduced motion clamps the Device Care animations via the shared ph13 rule');
+    assert.ok(dc.includes('#dc-opt{margin:0;min-height:40px'), 'the Optimize button is a 40px touch target');
+    assert.ok(dc.includes('@container (min-width:560px)') && dc.includes('.dc-shell .dc-grid{grid-template-columns:repeat(2,1fr)}'), 'wide containers lay the bento out in 2 columns');
+    assert.ok(dc.includes('@container (min-width:900px)') && dc.includes('.dc-shell .dc-grid{grid-template-columns:repeat(3,1fr)}'), 'very wide containers lay the bento out in 3 columns');
+  });
+});
