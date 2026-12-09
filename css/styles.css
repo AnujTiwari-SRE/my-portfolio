@@ -2546,8 +2546,6 @@ body[data-vp="phone"] .ag-az-list,body[data-vp="cover"] .ag-az-list{max-height:3
 .stk-row:hover{border-color:rgba(34,211,238,.4)}
 .stk-sym{font-weight:600;min-width:64px;flex:none}
 .stk-sym small{display:block;font-weight:400;color:#9a9aa3;font-size:12px}
-.stk-spark-wrap{flex:1;min-width:0;height:26px}
-.stk-spark{width:100%;height:26px}
 .stk-px{text-align:right;flex:none;min-width:96px}
 .stk-px b{display:block;font-variant-numeric:tabular-nums}
 .stk-px i{font-style:normal;font-size:12px}
@@ -3143,7 +3141,6 @@ body[data-vp="phone"] .window .cam-body,body[data-vp="cover"] .window .cam-body{
 .stk-shell .stk-row.stk-err-row{background:var(--stk-down-subtle);border-color:var(--stk-down-border);border-left:3px solid var(--stk-down)}
 .stk-shell .stk-row.stk-err-row .stk-err{color:var(--stk-down-text)}
 .stk-shell .stk-sym{flex:0 1 auto;color:var(--stk-fg);min-width:0}
-.stk-shell .stk-spark-wrap{min-width:48px}
 .stk-shell .stk-sym small{color:var(--stk-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stk-shell .stk-px b{color:var(--stk-fg)}
 .stk-shell .stk-px .up{color:var(--stk-up-text)}
@@ -3152,7 +3149,6 @@ body[data-vp="phone"] .window .cam-body,body[data-vp="cover"] .window .cam-body{
 .stk-shell .stk-x:hover{background:rgba(255,255,255,.08);color:var(--stk-fg)}
 .stk-sk-bar{display:block;height:14px;border-radius:4px;background:var(--stk-skel);animation:stk-pulse 1.2s ease-in-out infinite}
 .stk-sk-sm{width:70%;height:11px;margin-top:6px}
-.stk-sk-line{display:block;height:26px;border-radius:4px;background:var(--stk-skel);animation:stk-pulse 1.2s ease-in-out infinite}
 @keyframes stk-pulse{0%,100%{opacity:.55}50%{opacity:1}}
 .stk-empty3,.stk-d-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:48px 24px}
 .stk-disc{width:44px;height:44px;border-radius:50%;border:1px solid var(--stk-border);background:var(--stk-surface);display:flex;align-items:center;justify-content:center;color:var(--stk-muted);flex:none}
@@ -3164,18 +3160,11 @@ body[data-vp="phone"] .window .cam-body,body[data-vp="cover"] .window .cam-body{
 .stk-shell .stk-d-price{font-size:22px;font-weight:600;margin:0 0 12px;color:var(--stk-fg)}
 .stk-shell .stk-d-price .up{color:var(--stk-up-text)}
 .stk-shell .stk-d-price .down{color:var(--stk-down-text)}
-.stk-range{display:flex;gap:2px;padding:2px;background:var(--stk-card);border:1px solid var(--stk-border);border-radius:10px;width:max-content;max-width:100%;margin-bottom:12px}
-.stk-range-btn{min-height:36px;padding:0 14px;border:0;background:transparent;color:var(--stk-muted);font:inherit;font-size:13px;border-radius:8px;cursor:pointer;transition:background-color .15s ease,color .15s ease}
-.stk-range-btn:hover{color:var(--stk-fg)}
-.stk-range-btn.on{background:var(--stk-primary-subtle);color:var(--stk-primary-text)}
 .stk-chart{position:relative;height:180px;border:1px solid var(--stk-border);border-radius:var(--stk-radius);background:var(--stk-card);overflow:hidden;margin-bottom:12px;outline:none}
 .stk-chart:focus-visible{outline:2px solid var(--stk-ring);outline-offset:2px}
-.stk-chart-plot,.stk-chart-plot svg{width:100%;height:100%;display:block}
+.stk-chart iframe{width:100%;height:100%;border:0;display:block}
 .stk-chart-skel{width:100%;height:100%;background:var(--stk-skel);animation:stk-pulse 1.2s ease-in-out infinite}
 .stk-chart-err{padding:16px;font-size:13px;color:var(--stk-muted)}
-.stk-xline{position:absolute;top:0;bottom:0;width:1px;background:var(--stk-primary);pointer-events:none}
-.stk-xdot{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--stk-primary);border:2px solid var(--stk-card);transform:translate(-50%,-50%);pointer-events:none}
-.stk-xtip{position:absolute;top:8px;transform:translateX(-50%);padding:5px 9px;border:1px solid var(--stk-border-strong);border-radius:8px;background:var(--stk-surface);color:var(--stk-fg);font-size:12px;white-space:nowrap;pointer-events:none}
 .stk-metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .stk-metric{display:flex;flex-direction:column;gap:2px;padding:12px;border:1px solid var(--stk-border);border-radius:var(--stk-radius);background:var(--stk-card);min-width:0}
 .stk-m-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--stk-muted)}
@@ -3193,9 +3182,6 @@ body[data-vp="phone"] .window .cam-body,body[data-vp="cover"] .window .cam-body{
 }
 @media (prefers-reduced-motion:reduce){
   .stk-shell *{animation-duration:.01ms;transition-duration:.01ms;animation-iteration-count:1}
-}
-@container (max-width:320px){
-  .stk-shell .stk-spark-wrap{display:none}
 }
 
 /* ====== App 05 — Translate refactor (harness v10, Ciago dark look kept) (user, 2026-12-09) ====== */

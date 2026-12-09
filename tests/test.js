@@ -6616,13 +6616,14 @@ describe('ph11 — chat column on mobile + Camera first-frame fix + Stocks, Tran
     assert.ok(js.includes("if(retry) retry.onclick=()=>{ retry.style.display='none'; start(); };"), 'Retry re-runs start()');
   });
 
-  test('3. Stocks: real quotes from TradingView, charts from Yahoo — never a fake number', () => {
+  test('3. Stocks: real quotes and metrics from TradingView, chart from the TradingView widget — never a fake number', () => {
     assert.ok(js.includes('https://scanner.tradingview.com/symbol?symbol='), 'the quote source is the TradingView scanner, direct browser fetch');
-    assert.ok(js.includes('https://api.allorigins.win/raw?url=') && js.includes('query1.finance.yahoo.com/v8/finance/chart/'), 'the chart source is Yahoo Finance v8 through the allorigins CORS proxy');
+    assert.ok(js.includes('https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js'), 'the chart is the TradingView Advanced Real-Time Chart widget, no proxy');
+    assert.ok(!js.includes('allorigins') && !js.includes('query1.finance.yahoo.com') && !js.includes('yahooChart'), 'no Yahoo / allorigins chart code remains anywhere in the app');
     assert.ok(js.includes("const STOCKS_KEY='ciago_stocks_tickers';"), 'the ticker list persists in localStorage');
     assert.ok(js.includes("Could not load — tap to retry"), 'a failed quote shows an honest per-ticker error, never a fake price');
     assert.ok(js.includes("if(typeof d.close!=='number') throw new Error('no price in the response');"), 'a quote without a price is an error, not a zero');
-    assert.ok(js.includes("function stkSpark(") && js.includes("function openStocks("), 'sparkline + open function exist');
+    assert.ok(js.includes("function openStocks("), 'open function exists');
     assert.ok(js.includes("Updated ") && js.includes("Tap a row for the chart"), 'the last-updated time and the chart hint are shown');
     assert.ok(css.includes('.stk-row') && css.includes('.stk-detail'), 'Stocks has its styles');
   });
@@ -7292,9 +7293,9 @@ describe('ph17 — App 04 Stocks refactor (harness v10, Ciago dark look kept) (u
     assert.ok(js.includes('class="stk-main"') && js.includes('class="stk-list-col"') && js.includes('class="stk-detail-col"'), 'the shell has a list column and a detail column');
   });
 
-  test('3. watchlist rows carry the real quote, sparkline, and change', () => {
+  test('3. watchlist rows carry the real quote and change (no sparkline)', () => {
     assert.ok(js.includes("'<div class=\"stk-row'+sel+'\""), 'rows are .stk-row with a .sel highlight for the selected ticker');
-    assert.ok(js.includes("stkSpark(sp.closes, sp.closes[sp.closes.length-1]>=sp.closes[0]"), 'each row draws the real sparkline from the Yahoo closes');
+    assert.ok(!stkJs.includes('stk-spark-wrap') && !js.includes('function stkSpark('), 'there is NO sparkline: the only keyless time-series sources (a proxied chart API, the UDF demo feed) are dead, so rows show price + change with no sparkline rather than a fetch that always fails');
     assert.ok(js.includes("t.tv===selected?' sel':''"), 'the selected row is marked');
     assert.ok(js.includes("'<span class=\"stk-px\">'") || stkJs.includes('stk-px'), 'the price block exists');
     assert.ok(js.includes("'<b>'+stkFmt(q.close, curOf(t))+'</b>'+fmtChg(q, curOf(t))"), 'the price is the real TradingView close with the real change');
@@ -7318,47 +7319,36 @@ describe('ph17 — App 04 Stocks refactor (harness v10, Ciago dark look kept) (u
     assert.ok(js.includes("tickers=tickers.filter(t=>t.tv!==del.dataset.del); saveTickers(tickers);"), 'removing a ticker saves the list');
     assert.ok(js.includes("Use a TradingView symbol like NASDAQ:AMZN or NSE:HDFCBANK."), 'an invalid symbol gets the honest format hint');
     assert.ok(js.includes(" is already in your list."), 'a duplicate symbol is refused with a toast');
-    assert.ok(js.includes("const yh=ex==='NSE'?sym+'.NS':ex==='BSE'?sym+'.BO':sym;"), 'NSE/BSE symbols map to the .NS/.BO Yahoo suffix');
+    assert.ok(!stkJs.includes("const yh=") && js.includes("const t={tv:ex+':'+sym, label:sym, sym};"), 'an added ticker keeps the TradingView symbol as-is — there is no Yahoo suffix any more');
   });
 
-  test('6. chart tabs re-fetch the real Yahoo chart per range', () => {
-    assert.ok(js.includes("const STK_RANGES=[['1D','1d','15m'],['1W','5d','1d'],['1M','1mo','1d']]"), 'the tabs are 1D / 1W / 1M with real Yahoo range+interval pairs');
-    assert.ok(js.includes('async function yahooChart(yh, range, interval){'), 'yahooChart takes a range and an interval');
-    assert.ok(js.includes("range=range||'5d'; interval=interval||'1d';"), 'the old 5d/1d call is the default, so sparklines are unchanged');
-    assert.ok(js.includes("const key=t.tv+'|'+range;"), 'detail charts are cached per ticker+range');
-    assert.ok(js.includes("if(!ch&&range==='1W'&&sparks[t.tv]) ch=sparks[t.tv];"), 'the 1W tab reuses the sparkline data instead of refetching');
-    assert.ok(js.includes('class="stk-range-btn') && js.includes("range=btn.dataset.range; renderDetail(t);"), 'switching a tab re-renders the detail for the new range');
-    assert.ok(js.includes('role="group" aria-label="Chart range"'), 'the tabs are a labelled group');
+  test('6. detail chart is the TradingView widget, symbol switches with the ticker', () => {
+    assert.ok(js.includes("const TV_WIDGET_URL='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';"), 'the widget script URL is the TradingView embed');
+    assert.ok(js.includes("sc.textContent=JSON.stringify({autosize:true, symbol:t.tv, interval:'D', timezone:'Asia/Kolkata'"), 'the widget config carries the selected ticker symbol, Asia/Kolkata timezone, daily interval');
+    assert.ok(js.includes("theme:shell.dataset.theme==='light'?'light':'dark'"), 'the widget theme follows the Stocks shell theme (dark default)');
+    assert.ok(js.includes('allow_symbol_change:false'), 'the watchlist controls the symbol, not the widget search');
+    assert.ok(js.includes('class="stk-chart tradingview-widget-container" id="stk-widget"'), 'the widget box carries the tradingview-widget-container class so the loader puts its iframe there');
+    assert.ok(!js.includes('STK_RANGES') && !js.includes('stk-range-btn') && !js.includes('async function yahooChart'), 'the custom 1D/1W/1M tabs and yahooChart are gone');
+    assert.ok(js.includes('const seq=++widgetSeq;') && js.includes('seq!==widgetSeq'), 'a stale widget load (ticker switched mid-load) does nothing');
+    assert.ok(js.includes("box.querySelector('iframe')"), 'success is proven by the widget iframe appearing in the box');
   });
 
-  test('7. crosshair shows the real price and the real time at the point', () => {
-    const fns = ['stkChartLabel', 'stkChartSVG'].map((name) => {
-      const m = js.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\n\\}'));
-      assert.ok(m, name + ' is extractable from js/app.js');
-      return m[0];
-    });
-    const run = new Function(fns.join('\n') + '\nreturn {stkChartLabel, stkChartSVG};');
-    const { stkChartLabel, stkChartSVG } = run();
-    assert.match(stkChartLabel(1700000000, true), /^\d{2}:\d{2}$/, 'intraday labels are HH:MM');
-    assert.match(stkChartLabel(1700000000, false), /^[A-Z][a-z]{2} \d{1,2}$/, 'multi-day labels are MMM D');
-    const ch = { closes: [100, 102, 101, 105, 104], times: [1700000000, 1700086400, 1700172800, 1700259200, 1700345600] };
-    const svg = stkChartSVG(ch, true, 640, 180);
-    assert.equal(svg.match(/points="([^"]+)"/)[1].split(' ').length, 5, 'the polyline has one point per close');
-    assert.ok(svg.includes('stroke="#22c55e"'), 'an up chart draws in the up green');
-    assert.ok(stkChartSVG(ch, false, 640, 180).includes('stroke="#ef4444"'), 'a down chart draws in the down red');
-    assert.ok(svg.includes(stkChartLabel(1700000000, false)) && svg.includes(stkChartLabel(1700345600, false)), 'the first and last real dates label the axis');
-    assert.ok(svg.includes('stroke-dasharray="3 4"'), 'the gridlines are dashed horizontals only');
-    assert.ok(js.includes("box.addEventListener('pointermove'"), 'hovering the chart moves the crosshair');
-    assert.ok(js.includes("if(e.key==='ArrowRight'){ setX(") && js.includes("else if(e.key==='ArrowLeft'){ setX("), 'arrow keys step the crosshair point');
-    assert.ok(js.includes("tip.textContent=stkFmt(ch.closes[i], curOf(t))+' · '+stkChartLabel(ch.times[i], intra);"), 'the tooltip shows the real price and the real time');
-    assert.ok(js.includes('tabindex="0" role="img" aria-label='), 'the chart is focusable with a dynamic aria summary');
-    assert.ok(js.includes('chart, ') && js.includes("points, '"), 'the aria summary states the point count and the trend');
+  test('7. widget load states: skeleton while loading, honest error + Retry on failure', () => {
+    assert.ok(js.includes("box.innerHTML='<div class=\"stk-chart-skel\" aria-hidden=\"true\"></div>';"), 'a geometry-matched skeleton shows while the widget script loads');
+    assert.ok(js.includes("box.innerHTML='<p class=\"stk-chart-err\">Chart unavailable — the TradingView chart could not be loaded."), 'a failed widget is the honest error, never a fake chart');
+    assert.ok(js.includes('id="stk-d-retry">Retry') && js.includes('rb.onclick=()=>loadWidget(t);'), 'Retry re-injects the widget for the same ticker');
+    assert.ok(js.includes('sc.onerror=fail;'), 'a script load error fails honestly');
+    assert.ok(js.includes('setTimeout(()=>{ if(!done) fail(); }, 12000);'), 'a hung load fails honestly after 12s instead of spinning forever');
+    assert.ok(!js.includes('stkChartSVG') && !js.includes('stkChartLabel') && !js.includes("box.addEventListener('pointermove'"), 'the custom SVG chart, its labels and the custom crosshair are gone — the widget has its own');
+    assert.ok(js.includes("const sk=box.querySelector('.stk-chart-skel'); if(sk) sk.remove();"), 'the skeleton is removed once the widget iframe appears');
   });
 
   test('8. metrics bento is real fields only, — for anything missing', () => {
-    assert.ok(js.includes("prevClose:(typeof m.chartPreviousClose==='number'?m.chartPreviousClose:null)"), 'previous close comes from the real Yahoo meta field chartPreviousClose');
-    assert.ok(js.includes("const day=(ch&&ch.dayLow!=null&&ch.dayHigh!=null)?stkFmt(ch.dayLow,cur)+' – '+stkFmt(ch.dayHigh,cur):'\\u2014';"), 'day range is the real Yahoo day low/high, — when missing');
-    assert.ok(js.includes("const wk=(ch&&ch.low52!=null&&ch.high52!=null)?stkFmt(ch.low52,cur)+' – '+stkFmt(ch.high52,cur):'\\u2014';"), '52-week range is the real Yahoo 52-week low/high, — when missing');
+    assert.ok(js.includes("fields=close,change,change_abs,description,name,high,low,price_52_week_high,price_52_week_low,open"), 'the scanner fetch asks for the metrics fields (high, low, 52-week high/low, open)');
+    assert.ok(js.includes("const prev=(q&&q.close!=null&&q.changeAbs!=null)?stkFmt(q.close-q.changeAbs,cur):'\\u2014';"), 'previous close is computed as close - change_abs (the scanner returns previous_close: null)');
+    assert.ok(js.includes("const day=(q&&q.low!=null&&q.high!=null)?stkFmt(q.low,cur)+' – '+stkFmt(q.high,cur):'\\u2014';"), 'day range is the real scanner day low/high, — when missing');
+    assert.ok(js.includes("const wk=(q&&q.low52!=null&&q.high52!=null)?stkFmt(q.low52,cur)+' – '+stkFmt(q.high52,cur):'\\u2014';"), '52-week range is the real scanner 52-week low/high, — when missing');
+    assert.ok(!js.includes('chartPreviousClose') && !js.includes('regularMarketDayHigh'), 'no Yahoo chart-meta field is read any more');
     assert.ok(js.includes("metric('Day range', day, '')+metric('52-week range', wk, '')+metric('Previous close', prev, '')+metric('Change today', chg, chgAbs, dir)"), 'the bento is exactly day range, 52-week, previous close, change');
     assert.ok(stk.includes('.stk-metrics{display:grid;grid-template-columns:repeat(2,1fr)'), 'the bento is a 2-column grid, 4 columns at wide containers');
     assert.ok(stk.includes('.stk-m-label{font-size:11px;font-weight:600;text-transform:uppercase'), 'metric labels are 11px uppercase micro-labels');
@@ -7388,17 +7378,18 @@ describe('ph17 — App 04 Stocks refactor (harness v10, Ciago dark look kept) (u
     assert.ok(js.includes('class="stk-empty3"') && js.includes('No tickers yet') && js.includes('Your watchlist is empty'), 'empty: no tickers shows the 3-part empty state with a CTA');
     assert.ok(js.includes('class="stk-d-empty"') && js.includes('Select a ticker'), 'empty: the detail pane has its own 3-part empty state at wide widths');
     assert.ok(js.includes('stk-err-row') && js.includes('Could not load — tap to retry'), 'error: a failed quote is a tinted row with the honest message and tap-to-retry');
-    assert.ok(js.includes('class="stk-chart-err"') && js.includes('Chart unavailable — the Yahoo chart could not be loaded') && js.includes('id="stk-d-retry"'), 'error: a failed chart is a tinted surface with Retry');
+    assert.ok(js.includes('class="stk-chart-err"') && js.includes('Chart unavailable — the TradingView chart could not be loaded') && js.includes('id="stk-d-retry"'), 'error: a failed chart is a tinted surface with Retry');
     assert.ok(!stkJs.includes('No news') && !stkJs.includes('news'), 'there is NO news section — none was invented');
     assert.ok(stk.includes('@media (prefers-reduced-motion:reduce)') && stk.includes('.stk-shell *{animation-duration:.01ms'), 'reduced motion clamps the new animations inside the Stocks shell');
   });
 
   test('11. the preserved Stocks logic is intact', () => {
     assert.ok(js.includes('https://scanner.tradingview.com/symbol?symbol='), 'the quote source is still the TradingView scanner, direct browser fetch');
-    assert.ok(js.includes('https://api.allorigins.win/raw?url=') && js.includes('query1.finance.yahoo.com/v8/finance/chart/'), 'the chart source is still Yahoo Finance v8 through the allorigins CORS proxy');
+    assert.ok(js.includes('https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js'), 'the chart source is still the TradingView widget');
+    assert.ok(!js.includes('allorigins') && !js.includes('query1.finance.yahoo.com'), 'no Yahoo / allorigins reference remains');
     assert.ok(js.includes("const STOCKS_KEY='ciago_stocks_tickers';"), 'the ticker list still persists in localStorage');
     assert.ok(js.includes("if(typeof d.close!=='number') throw new Error('no price in the response');"), 'a quote without a price is still an error, not a zero');
-    assert.ok(js.includes("function stkSpark(") && js.includes('function openStocks('), 'sparkline + open function still exist');
+    assert.ok(js.includes('function openStocks('), 'open function still exists');
     assert.ok(js.includes("Updated ") && js.includes('Tap a row for the chart'), 'the last-updated time and the chart hint are still shown');
     assert.ok(css.includes('.stk-row') && css.includes('.stk-detail'), 'Stocks still has its styles');
     assert.ok(js.includes("const STOCKS_DEFAULT=[") && js.includes("tv:'NASDAQ:AAPL'") && js.includes("tv:'NSE:RELIANCE'"), 'the default tickers are unchanged');
@@ -7537,5 +7528,56 @@ describe('ph18 — App 05 Translate refactor (harness v10, Ciago dark look kept)
     const bad = [...hexes].filter((h) => !allowed.has(h.toLowerCase()));
     assert.deepEqual(bad, [], 'unexpected hex values in the new Translate block: ' + bad.join(' '));
     assert.ok(trnStripped.includes('--trn-primary:#22d3ee'), 'the primary token is Ciago cyan');
+  });
+});
+
+describe('ph19 — Stocks chart fix: Yahoo/allorigins chart replaced by the TradingView widget (user, 2026-12-09)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const stk = css.slice(css.indexOf('/* ====== App 04'), css.indexOf('/* ====== App 05'));
+  const stkStripped = stk.replace(/\/\*[\s\S]*?\*\//g, '');
+  const stkJs = js.slice(js.indexOf('function openStocks(){'), js.indexOf('/* ---------- Translate'));
+  const os = readJson('data/ciago-os.json');
+
+  test('1. no Yahoo / allorigins / sparkline / custom-chart code remains anywhere', () => {
+    for (const bad of ['yahooChart', 'allorigins', 'query1.finance.yahoo.com', 'Yahoo', 'stkSpark', 'STK_RANGES', 'stkChartSVG', 'stkChartLabel', 'chartPreviousClose', 'regularMarketDayHigh', 'stk-spark-wrap', 'stk-range-btn', 'stk-xline', 'stk-xdot', 'stk-xtip']) {
+      assert.ok(!js.includes(bad), 'js/app.js must not contain ' + bad);
+    }
+    for (const bad of ['stk-spark', 'stk-range', 'stk-xline', 'stk-xdot', 'stk-xtip', 'stk-chart-plot']) {
+      assert.ok(!stk.includes(bad), 'the Stocks CSS block must not contain ' + bad);
+    }
+    assert.ok(!JSON.stringify(os).includes('Yahoo'), 'the app guide no longer mentions Yahoo');
+    const st = os.apps.find((a) => a.id === 'stocks');
+    assert.ok(st && st.what.includes('TradingView chart'), 'the guide says the chart is a TradingView chart');
+  });
+
+  test('2. the widget is injected per ticker and re-injected on every detail render', () => {
+    assert.ok(js.includes("const loadWidget=t=>{"), 'loadWidget exists');
+    assert.ok(js.includes('loadWidget(t);') && stkJs.includes('loadWidget(t);'), 'renderDetail injects the widget for the selected ticker');
+    assert.ok(js.includes("sc.src=TV_WIDGET_URL; sc.async=true; sc.type='text/javascript';"), 'the widget script is created dynamically with the embed URL');
+    assert.ok(js.includes("sc.textContent=JSON.stringify({autosize:true, symbol:t.tv"), 'the config travels as the script tag text content, which the loader reads via document.currentScript');
+    assert.ok(js.includes("box.appendChild(sc);"), 'the script is appended to the widget box, so the loader puts its iframe there');
+    assert.ok(js.includes("const seq=++widgetSeq;") && js.includes('let selected=null, loading=true, widgetSeq=0;'), 'each load gets a fresh sequence number');
+  });
+
+  test('3. metrics follow the selected ticker and refresh with the quotes', () => {
+    assert.ok(js.includes("const m=detail.querySelector('#stk-metrics'); if(m) m.innerHTML=metricsHTML(t);"), 'the detail head re-renders the metrics from the quote alone, no chart data');
+    assert.ok(js.includes("if(selected){ const t=tickers.find(x=>x.tv===selected); if(t) renderDetailHead(t);"), 'refresh re-renders the selected ticker metrics when new quotes arrive');
+    assert.ok(js.includes("const num=v=>typeof v==='number'?v:null;"), 'scanner fields are numbers or null, never coerced from strings');
+    assert.ok(js.includes("high:num(d.high), low:num(d.low), high52:num(d.price_52_week_high), low52:num(d.price_52_week_low), open:num(d.open)"), 'tvQuote returns the metrics fields');
+  });
+
+  test('4. the Yahoo suffix is gone from defaults and from added tickers', () => {
+    assert.ok(!js.includes("yh:'") && !js.includes('const yh='), 'no yh field exists anywhere in the Stocks code');
+    assert.ok(js.includes("tv:'NASDAQ:AAPL', label:'Apple', sym:'AAPL'"), 'the default tickers keep tv/label/sym only');
+    assert.ok(js.includes("tv:'NSE:RELIANCE', label:'Reliance Industries', sym:'RELIANCE'"), 'NSE defaults keep the TradingView symbol as-is');
+  });
+
+  test('5. the widget box keeps the old chart geometry and the iframe fills it', () => {
+    assert.ok(stk.includes('.stk-chart{position:relative;height:180px;'), 'the narrow chart box is still 180px tall');
+    assert.ok(stk.includes('.stk-shell .stk-chart{height:220px}'), 'the wide chart box is still 220px tall');
+    assert.ok(stk.includes('.stk-chart iframe{width:100%;height:100%;border:0;display:block}'), 'the injected iframe fills the box');
+    assert.ok(stk.includes('.stk-chart-skel{width:100%;height:100%'), 'the skeleton still fills the box while loading');
+    assert.ok(!stkStripped.includes('backdrop-filter'), 'no backdrop-filter blur in the Stocks block');
   });
 });
