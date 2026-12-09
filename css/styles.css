@@ -3285,3 +3285,118 @@ body[data-vp="phone"] .window .cam-body,body[data-vp="cover"] .window .cam-body{
   .trn-shell .trn-dd-btn{font-size:14px}
   .trn-shell .trn-dd-search{font-size:14px}
 }
+
+/* ====== App 06 — Social refactor (harness v10, Ciago dark look kept) (user, 2026-12-09) ====== */
+/* Tokens mirror the ph17 Stocks / ph18 Translate ladders (--stk-*, --trn-*); the
+   light ladder is Social-scoped (.soc-shell[data-theme="light"]) and settable only
+   programmatically — there is NO visible theme switcher button in this UI. */
+.soc-shell{
+  --soc-bg:transparent; --soc-surface:rgba(20,21,28,.92); --soc-card:#14151c;
+  --soc-fg:#ececea; --soc-muted:#9a9aa3; --soc-border:rgba(255,255,255,.14);
+  --soc-border-strong:rgba(255,255,255,.28); --soc-primary:#22d3ee;
+  --soc-primary-subtle:rgba(34,211,238,.18); --soc-primary-border:rgba(34,211,238,.5);
+  --soc-primary-text:#67e8f9; --soc-ring:#22d3ee; --soc-danger:#ef4444;
+  --soc-danger-subtle:rgba(239,68,68,.12); --soc-danger-border:rgba(239,68,68,.45);
+  --soc-danger-text:#fca5a5; --soc-skel:rgba(255,255,255,.08);
+  --soc-radius:12px; --soc-radius-sm:8px;
+  position:relative;display:flex;flex-direction:column;height:100%;min-height:0;
+  container-type:inline-size;background:var(--soc-bg);color:var(--soc-fg);
+  font-variant-numeric:tabular-nums;
+}
+.soc-shell[data-theme="light"]{
+  --soc-bg:#f4f4f5; --soc-surface:#ffffff; --soc-card:#ffffff;
+  --soc-fg:#18181b; --soc-muted:#71717a; --soc-border:#e4e4e7;
+  --soc-border-strong:#d4d4d8; --soc-primary-text:#0e7490;
+  --soc-danger:#b91c1c; --soc-danger-subtle:rgba(220,38,38,.08); --soc-danger-border:rgba(220,38,38,.35);
+  --soc-danger-text:#7f1d1d; --soc-skel:rgba(0,0,0,.08);
+}
+/* Shell layout: main column + bottom tab bar on narrow containers; the
+   composer stays pinned above the scrolling view, never inside it. */
+.soc-shell .soc-main{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.soc-shell .soc-center{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;padding:12px 16px 16px}
+.soc-shell .soc-view-wrap{flex:1;min-height:0;overflow-y:auto}
+.soc-shell .soc-view{min-height:0}
+.soc-shell .soc-rail-l,.soc-shell .soc-rail-r{display:none}
+/* Composer: same row as before, shell-scoped; textarea 16px on mobile. */
+.soc-shell .soc-composer{padding:0 0 10px}
+.soc-shell .soc-composer textarea{margin:0;background:var(--soc-card);border-color:var(--soc-border);border-radius:var(--soc-radius-sm);font-size:16px;outline:none}
+.soc-shell .soc-composer textarea:focus{border-color:var(--soc-primary-border);box-shadow:0 0 0 2px var(--soc-primary-subtle)}
+.soc-shell .soc-composer textarea::placeholder{color:var(--soc-muted)}
+.soc-shell #soc-post{min-height:40px;flex:none}
+.soc-shell[data-view="profile"] .soc-composer{display:none}
+/* Privacy note: verbatim, always visible in the center column. */
+.soc-shell .soc-privacy{padding:0 0 12px;display:flex;gap:6px;align-items:flex-start}
+.soc-shell .soc-privacy svg{flex:none;width:14px;height:14px;margin-top:1px}
+/* Feed inside the shell: the view wrap scrolls, the feed itself does not. */
+.soc-shell .soc-feed{flex:none;overflow:visible;padding:0}
+.soc-shell .soc-post{background:var(--soc-card);border-color:var(--soc-border);border-radius:var(--soc-radius)}
+.soc-shell .soc-post:hover{border-color:var(--soc-border-strong)}
+.soc-shell .soc-post-head span{font-variant-numeric:tabular-nums}
+.soc-shell .soc-post .btn{min-height:40px}
+.soc-shell .soc-like.soc-liked{background:var(--soc-primary-subtle);color:var(--soc-primary-text);border-color:var(--soc-primary-border)}
+.soc-shell .soc-del.soc-armed{background:var(--soc-danger-subtle);color:var(--soc-danger-text);border-color:var(--soc-danger-border)}
+.soc-shell .soc-editbox textarea{background:var(--soc-card);border-color:var(--soc-border);border-radius:var(--soc-radius-sm);font-size:16px}
+/* Left rail: profile card + nav (wide containers only). */
+.soc-shell .soc-rail-l .soc-profile{flex-direction:column;align-items:flex-start;gap:10px;background:var(--soc-card);border:1px solid var(--soc-border);border-radius:var(--soc-radius);padding:14px;margin-bottom:12px}
+.soc-shell .soc-rail-l .soc-profile img{width:56px;height:56px}
+.soc-shell .soc-rail-l .soc-profile b{font-size:15px;font-weight:600}
+.soc-shell .soc-rail-l .soc-profile span{font-size:12px;word-break:break-word}
+.soc-shell .soc-nav{display:flex;flex-direction:column;gap:4px}
+.soc-shell .soc-nav-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 12px;background:none;border:0;border-radius:var(--soc-radius-sm);color:var(--soc-fg);font:inherit;font-size:14px;font-weight:500;cursor:pointer;text-align:left}
+.soc-shell .soc-nav-btn svg{flex:none;width:18px;height:18px}
+.soc-shell .soc-nav-btn:hover{background:var(--soc-primary-subtle)}
+.soc-shell .soc-nav-btn.soc-on{background:var(--soc-primary-subtle);color:var(--soc-primary-text);box-shadow:inset 2px 0 0 var(--soc-primary)}
+.soc-shell .soc-nav-btn:focus-visible{outline:2px solid var(--soc-ring);outline-offset:2px}
+/* Right rail: real local stats only — post count, total likes, liked posts. */
+.soc-shell .soc-rail-h{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--soc-muted);margin:0 0 10px}
+.soc-shell .soc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.soc-shell .soc-stat{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--soc-card);border:1px solid var(--soc-border);border-radius:var(--soc-radius-sm);padding:10px 4px}
+.soc-shell .soc-stat b{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.soc-shell .soc-stat span{font-size:11px;color:var(--soc-muted)}
+.soc-shell .soc-rail-note{font-size:12px;margin:10px 0 0}
+.soc-shell #soc-stats-profile{margin-bottom:12px}
+/* Profile view: large profile card above the same stats and posts. */
+.soc-shell .soc-profile-lg{flex-direction:column;align-items:flex-start;gap:12px;background:var(--soc-card);border:1px solid var(--soc-border);border-radius:var(--soc-radius);padding:16px;margin-bottom:12px}
+.soc-shell .soc-profile-lg img{width:72px;height:72px}
+.soc-shell .soc-profile-lg b{font-size:18px;font-weight:600;letter-spacing:-.02em}
+.soc-shell .soc-profile-lg span{font-size:13px;word-break:break-word}
+/* Bottom tab bar (narrow containers only): Feed / Profile, real content only. */
+.soc-shell .soc-tabs{display:flex;flex:none;gap:8px;border-top:1px solid var(--soc-border);background:var(--soc-surface);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.soc-shell .soc-tab{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;background:none;border:0;border-radius:var(--soc-radius-sm);color:var(--soc-muted);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.soc-shell .soc-tab svg{flex:none;width:18px;height:18px}
+.soc-shell .soc-tab.soc-on{background:var(--soc-primary-subtle);color:var(--soc-primary-text)}
+.soc-shell .soc-tab:focus-visible{outline:2px solid var(--soc-ring);outline-offset:2px}
+/* 3-part empty state (Blueprint 25): icon disc + explanation + one CTA. */
+.soc-empty3{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:180px;padding:24px 12px;text-align:center}
+.soc-empty3 .soc-disc{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--soc-border);border-radius:50%;background:var(--soc-surface);color:var(--soc-muted)}
+.soc-empty3 .soc-disc svg{width:22px;height:22px}
+.soc-empty3 h3{font-size:14px;font-weight:600;margin:4px 0 0}
+.soc-empty3 p{font-size:13px;color:var(--soc-muted);max-width:280px;margin:0}
+.soc-empty3 .soc-empty-cta{margin-top:8px;min-height:40px}
+/* Geometry-matched loading skeleton: same box as a post. */
+.soc-skel-post{display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--soc-card);border:1px solid var(--soc-border);border-radius:var(--soc-radius)}
+.soc-skel-row{display:flex;gap:8px;align-items:center}
+.soc-skel-ava{flex:none;width:40px;height:40px;border-radius:50%;background:var(--soc-skel)}
+.soc-skel-line{height:14px;border-radius:6px;background:var(--soc-skel);animation:soc-skel-pulse 1.2s ease-in-out infinite}
+.soc-skel-short{width:60%}
+/* Tinted error surface (Blueprint 25): destructive tint + 3px accent bar. */
+.soc-shell .soc-err-box{display:flex;align-items:flex-start;gap:10px;padding:12px;margin-bottom:12px;border:1px solid var(--soc-danger-border);border-left:3px solid var(--soc-danger);border-radius:var(--soc-radius-sm);background:var(--soc-danger-subtle)}
+.soc-shell .soc-err-box>div{flex:1;min-width:0}
+.soc-shell .soc-err-box b{font-size:14px;font-weight:600;color:var(--soc-danger-text)}
+.soc-shell .soc-err-box p{font-size:13px;color:var(--soc-muted);margin:4px 0 0}
+.soc-shell .soc-retry{flex:none;min-height:40px}
+@keyframes soc-skel-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.soc-shell *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* Mid containers: roomier padding, 14px composer text. */
+@container (min-width:640px){
+  .soc-shell .soc-center{padding:16px 20px 20px}
+  .soc-shell .soc-composer textarea{font-size:14px}
+  .soc-shell .soc-editbox textarea{font-size:14px}
+}
+/* Wide containers: 3-column shell — left rail + feed + right rail. */
+@container (min-width:960px){
+  .soc-shell .soc-main{display:grid;grid-template-columns:220px minmax(0,1fr) 280px;gap:16px}
+  .soc-shell .soc-rail-l{display:block;min-height:0;overflow-y:auto}
+  .soc-shell .soc-rail-r{display:block;min-height:0;overflow-y:auto;padding:16px 16px 16px 0}
+  .soc-shell .soc-tabs{display:none}
+}

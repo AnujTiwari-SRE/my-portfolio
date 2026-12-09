@@ -6643,7 +6643,7 @@ describe('ph11 — chat column on mobile + Camera first-frame fix + Stocks, Tran
     assert.ok(js.includes("const SOCIAL_KEY='ciago_social_posts';"), 'posts persist in localStorage under their own key');
     assert.ok(js.includes('function loadPosts(') && js.includes('function savePosts('), 'the post store helpers exist');
     assert.ok(js.includes("Your posts stay in this browser — they are never published."), 'the privacy note is in the UI');
-    assert.ok(js.includes('No posts yet — write your first post.'), 'the feed starts empty — no invented posts');
+    assert.ok(js.includes('<h3>No posts yet</h3>') && js.includes('Your feed is empty'), 'the feed starts empty — no invented posts (ph20 3-part empty state)');
     assert.ok(js.includes('function openSocial(') && js.includes('src="assets/MyPic.jpeg"'), 'the profile header uses the user\'s own photo');
     assert.ok(js.includes("data-like=") && js.includes("data-edit=") && js.includes("data-del="), 'like, edit and delete are wired');
     assert.ok(js.includes("Confirm delete?"), 'delete is a two-tap confirm, not an accidental tap');
@@ -7413,7 +7413,7 @@ describe('ph17 — App 04 Stocks refactor (harness v10, Ciago dark look kept) (u
 describe('ph18 — App 05 Translate refactor (harness v10, Ciago dark look kept) (user, 2026-12-09)', () => {
   const js = read('js/app.js');
   const css = read('css/styles.css');
-  const trn = css.slice(css.indexOf('/* ====== App 05'));
+  const trn = css.slice(css.indexOf('/* ====== App 05'), css.indexOf('/* ====== App 06'));
   const trnStripped = trn.replace(/\/\*[\s\S]*?\*\//g, '');
   const trnJs = js.slice(js.indexOf('/* ---------- Translate'), js.indexOf('/* ---------- Social'));
 
@@ -7579,5 +7579,92 @@ describe('ph19 — Stocks chart fix: Yahoo/allorigins chart replaced by the Trad
     assert.ok(stk.includes('.stk-chart iframe{width:100%;height:100%;border:0;display:block}'), 'the injected iframe fills the box');
     assert.ok(stk.includes('.stk-chart-skel{width:100%;height:100%'), 'the skeleton still fills the box while loading');
     assert.ok(!stkStripped.includes('backdrop-filter'), 'no backdrop-filter blur in the Stocks block');
+  });
+});
+
+describe('ph20 — App 06 Social refactor (harness v10, Ciago dark look kept) (user, 2026-12-09)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const soc = css.slice(css.indexOf('/* ====== App 06'));
+  const socStripped = soc.replace(/\/\*[\s\S]*?\*\//g, '');
+  const socJs = js.slice(js.indexOf('/* ---------- Social'), js.indexOf('/* ---------- YouTube'));
+
+  test('1. container wrapper + Social-scoped theme, dark default, NO visible theme switcher', () => {
+    assert.ok(js.includes('<div class="soc-shell" data-theme="dark"'), 'the Social window renders a .soc-shell with a dark default');
+    assert.ok(soc.includes('.soc-shell{'), 'the shell rule exists');
+    assert.ok(soc.includes('container-type:inline-size'), 'the shell is a container, so the layout follows the OS window width');
+    assert.ok(js.includes("const SOCIAL_THEME_KEY='ciago_social_theme'"), 'the theme lives in its own Social-scoped key');
+    assert.ok(js.includes("localStorage.getItem(SOCIAL_THEME_KEY)||'dark'"), 'dark is the default when nothing is stored');
+    assert.ok(js.includes("shell.dataset.theme=(theme==='light')?'light':'dark'"), 'the stored theme is applied to the data-theme attribute');
+    assert.ok(soc.includes('.soc-shell[data-theme="light"]'), 'the light ladder is Social-scoped (settable programmatically)');
+    assert.ok(!socJs.includes('soc-theme-btn') && !js.includes('id="soc-theme"'), 'there is NO visible theme switcher button in the Social UI (user, 2026-12-09 13:33 IST)');
+  });
+
+  test('2. 3-column shell at wide containers, bottom tab bar below it', () => {
+    assert.ok(soc.includes('@container (min-width:960px){'), 'the 3-column shell opens at the 960px container breakpoint');
+    assert.ok(soc.includes('.soc-shell .soc-main{display:grid;grid-template-columns:220px minmax(0,1fr) 280px'), 'wide containers lay out left rail + feed + right rail');
+    assert.ok(soc.includes('.soc-shell .soc-rail-l{display:block') && soc.includes('.soc-shell .soc-rail-r{display:block'), 'both rails show at wide containers');
+    assert.ok(soc.includes('.soc-shell .soc-tabs{display:none}'), 'the bottom tab bar hides at wide containers');
+    assert.ok(soc.includes('.soc-shell .soc-tabs{display:flex'), 'narrow containers get the bottom tab bar');
+    assert.ok(soc.includes('.soc-shell .soc-rail-l,.soc-shell .soc-rail-r{display:none}'), 'the rails hide below the wide breakpoint');
+    assert.ok(socJs.includes('role="tablist"') && socJs.includes('aria-selected'), 'the nav and tab bar carry the tablist contract');
+  });
+
+  test('3. nav navigates ONLY to real content: Feed and Profile', () => {
+    assert.ok(socJs.includes("data-view=\"feed\"") && socJs.includes("data-view=\"profile\""), 'the only two views are Feed and Profile');
+    assert.ok(!/data-view=\"notifications|messages|bookmarks|trending|explore/.test(socJs), 'no tabs for notifications, messages, bookmarks, trending, or explore — nothing invented');
+    assert.ok(socJs.includes('function setView') || socJs.includes('const setView'), 'a view switcher exists');
+    assert.ok(socJs.includes("shell.dataset.view=v"), 'the active view lives on the shell data-view attribute');
+    assert.ok(soc.includes('.soc-shell[data-view="profile"] .soc-composer{display:none}'), 'the composer lives in Feed only');
+  });
+
+  test('4. logic preserved verbatim: localStorage only, profile, CRUD + like, two-tap Delete', () => {
+    assert.ok(js.includes("const SOCIAL_KEY='ciago_social_posts';"), 'posts persist in localStorage under their own key');
+    assert.ok(socJs.includes('function loadPosts()') && socJs.includes('function savePosts('), 'the load/save helpers are unchanged');
+    assert.ok(socJs.includes('src="assets/MyPic.jpeg"') && socJs.includes('Anuj Kumar Tiwari') && socJs.includes('Software Engineer — Linux, SQL, Bash, SRE and Backend Systems'), 'the profile uses the real photo, name, and resume headline');
+    assert.ok(socJs.includes("id:'p-'+Date.now(), ts:Date.now(), text, likes:0, liked:false"), 'the post shape is unchanged');
+    assert.ok(socJs.includes("toast('Write something first.');") && socJs.includes("toast('Posted — only you can see it.');"), 'the create toasts are verbatim');
+    assert.ok(socJs.includes("p.liked=!p.liked; p.likes=Math.max(0,(p.likes||0)+(p.liked?1:-1))"), 'the like toggle is verbatim');
+    assert.ok(socJs.includes("toast('A post cannot be empty.');") && socJs.includes("toast('Post updated.');"), 'the edit toasts are verbatim');
+    assert.ok(socJs.includes("del.textContent='Confirm delete?'") && socJs.includes("toast('Post deleted.');"), 'the two-tap Delete is verbatim');
+    assert.ok(socJs.includes('Your posts stay in this browser — they are never published.'), 'the privacy note is verbatim');
+    assert.ok(!/fetch\(|XMLHttpRequest|navigator\.sendBeacon/.test(socJs), 'no network call anywhere in the Social code — posts never leave the browser');
+  });
+
+  test('5. right rail is real local stats only — no invented discovery content', () => {
+    assert.ok(socJs.includes('const statsHTML=') && socJs.includes("posts.reduce((s,p)=>s+(p.likes||0),0)"), 'the stats are computed live from localStorage posts');
+    assert.ok(socJs.includes("posts.length+'</b><span>Posts</span>"), 'the post count is the real stored count');
+    assert.ok(socJs.includes('Total likes') && socJs.includes('Liked'), 'the rail shows total likes and liked posts, both real');
+    assert.ok(!/trending|who-to-follow|Who to follow|repost|Repost|bookmark/i.test(soc), 'no trending topics, who-to-follow, reposts, or bookmarks anywhere in the Social CSS');
+    assert.ok(!/trending|who-to-follow|Who to follow|repost|Repost|bookmark/i.test(socJs), 'no trending topics, who-to-follow, reposts, or bookmarks anywhere in the Social code');
+    assert.ok(socJs.includes('Counts come only from the posts stored in this browser.'), 'the rail says plainly where its numbers come from');
+  });
+
+  test('6. 5 states: skeleton, 3-part empty state, tinted error + Retry', () => {
+    assert.ok(socJs.includes('const skelHTML=') && socJs.includes('soc-skel-post'), 'a geometry-matched skeleton exists');
+    assert.ok(socJs.includes("aria-busy=\"true\"") && socJs.includes("setAttribute('aria-busy','false')"), 'the skeleton carries aria-busy until the real content lands');
+    assert.ok(socJs.includes('soc-empty3') && socJs.includes('No posts yet') && socJs.includes('Write your first post'), 'the 3-part empty state has the disc, the explanation, and the CTA');
+    assert.ok(socJs.includes('soc-empty-cta') && socJs.includes("setView('feed'); inEl.focus();"), 'the empty-state CTA switches to Feed and focuses the composer');
+    assert.ok(socJs.includes('soc-err-box') && socJs.includes('Could not save posts — storage may be full.') && socJs.includes('Your text is safe — nothing was deleted.'), 'a failed save shows the honest tinted error with the data-safety line');
+    assert.ok(socJs.includes('soc-retry') && socJs.includes('showSaveErr'), 'the error carries a Retry that re-attempts the same save');
+    assert.ok(soc.includes('.soc-err-box{') && soc.includes('border-left:3px solid var(--soc-danger)'), 'the error is a destructive tint with a 3px accent bar');
+  });
+
+  test('7. composer + post anatomy: 16px mobile text, 40px touch targets, tabular counts', () => {
+    assert.ok(soc.includes('.soc-shell .soc-composer textarea{') && soc.includes('font-size:16px'), 'the composer textarea is 16px on mobile (no Safari zoom)');
+    assert.ok(soc.includes('.soc-shell #soc-post{min-height:40px'), 'the Post button is a 40px touch target');
+    assert.ok(soc.includes('.soc-shell .soc-post .btn{min-height:40px}'), 'the post action buttons are 40px touch targets');
+    assert.ok(soc.includes('.soc-shell .soc-tab{') && soc.includes('min-height:40px'), 'the bottom tab bar buttons are 40px touch targets');
+    assert.ok(soc.includes('.soc-shell .soc-stat b{') && soc.includes('font-variant-numeric:tabular-nums'), 'the stat counts render in tabular figures');
+    assert.ok(soc.includes('.soc-shell .soc-post-head span{font-variant-numeric:tabular-nums}'), 'the post timestamps render in tabular figures');
+  });
+
+  test('8. bans: no backdrop-filter, no transition-all, no native select, no 100vh, no solid status flood', () => {
+    assert.ok(!socStripped.includes('backdrop-filter'), 'no backdrop-filter blur in the Social block');
+    assert.ok(!socStripped.includes('transition-all'), 'no transition-all in the Social block');
+    assert.ok(!/<select/.test(socJs), 'no native <select> anywhere in the Social code');
+    assert.ok(!/100vh/.test(soc), 'no 100vh in the Social block');
+    assert.ok(!socStripped.includes('background:#ef4444') && !socStripped.includes('background:var(--soc-danger);'), 'no solid danger flood — the error is a 12% tint');
+    assert.ok(soc.includes('@media (prefers-reduced-motion:reduce)') && soc.includes('.soc-shell *{animation-duration:.01ms'), 'reduced motion clamps the new animations inside the Social shell');
   });
 });

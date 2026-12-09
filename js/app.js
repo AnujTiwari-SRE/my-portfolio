@@ -6194,43 +6194,106 @@ function openTranslate(){
    No posts are invented: the feed starts empty. */
 const SOCIAL_KEY='ciago_social_posts';
 function loadPosts(){ try{ const p=JSON.parse(localStorage.getItem(SOCIAL_KEY)||'[]'); return Array.isArray(p)?p:[]; }catch(e){ return []; } }
-function savePosts(list){ try{ localStorage.setItem(SOCIAL_KEY, JSON.stringify(list)); return true; }catch(e){ toast('Could not save posts — storage may be full.'); return false; } }
+function savePosts(list){ try{ localStorage.setItem(SOCIAL_KEY, JSON.stringify(list)); return true; }catch(e){ return false; } }
+/* Social theme (harness v10 refactor, user 2026-12-09 13:33 IST): the theme
+   lives in its own Social-scoped key and on the shell's data-theme
+   attribute, dark by default — but there is NO visible theme switcher in
+   this UI; the theme can only be set programmatically. */
+const SOCIAL_THEME_KEY='ciago_social_theme';
 function openSocial(){
   const win=openWindow('social','Social','');
   const b=win.querySelector('.win-body'); b.classList.add('soc-body');
-  b.innerHTML='<div class="soc-profile"><img src="assets/MyPic.jpeg" alt="Anuj Kumar Tiwari"><div><b>Anuj Kumar Tiwari</b><span class="muted">Software Engineer — Linux, SQL, Bash, SRE and Backend Systems</span></div></div>'
-    +'<p class="muted soc-privacy">Your posts stay in this browser — they are never published.</p>'
+  const theme=localStorage.getItem(SOCIAL_THEME_KEY)||'dark';
+  b.innerHTML='<div class="soc-shell" data-theme="dark" data-view="feed">'
+    +'<div class="soc-main">'
+    +'<aside class="soc-rail-l" aria-label="Social navigation"><div class="soc-profile"><img src="assets/MyPic.jpeg" alt="Anuj Kumar Tiwari"><div><b>Anuj Kumar Tiwari</b><span class="muted">Software Engineer — Linux, SQL, Bash, SRE and Backend Systems</span></div></div>'
+    +'<nav class="soc-nav" role="tablist" aria-label="Social sections"><button class="soc-nav-btn soc-on" data-view="feed" role="tab" aria-selected="true">'+icon('home')+'<span>Feed</span></button><button class="soc-nav-btn" data-view="profile" role="tab" aria-selected="false">'+icon('social')+'<span>Profile</span></button></nav></aside>'
+    +'<div class="soc-center">'
     +'<div class="soc-composer"><textarea id="soc-in" placeholder="Write a post\u2026" aria-label="Write a post" rows="3"></textarea><button class="btn" id="soc-post">Post</button></div>'
-    +'<div class="soc-feed" id="soc-feed"></div>';
-  const inEl=b.querySelector('#soc-in'), feed=b.querySelector('#soc-feed');
-  let posts=loadPosts();
+    +'<p class="muted soc-privacy">'+icon('info')+'<span>Your posts stay in this browser — they are never published.</span></p>'
+    +'<div class="soc-err" id="soc-err" role="alert" hidden></div>'
+    +'<div class="soc-view-wrap" id="soc-view-wrap">'
+    +'<div class="soc-view" id="soc-view-feed"><div class="soc-feed" id="soc-feed" aria-busy="true"></div></div>'
+    +'<div class="soc-view" id="soc-view-profile" hidden><div class="soc-profile soc-profile-lg"><img src="assets/MyPic.jpeg" alt="Anuj Kumar Tiwari"><div><b>Anuj Kumar Tiwari</b><span class="muted">Software Engineer — Linux, SQL, Bash, SRE and Backend Systems</span></div></div><div class="soc-stats" id="soc-stats-profile"></div><div class="soc-feed" id="soc-feed-profile" aria-busy="true"></div></div>'
+    +'</div></div>'
+    +'<aside class="soc-rail-r" aria-label="Your activity"><h2 class="soc-rail-h">Your activity</h2><div class="soc-stats" id="soc-stats"></div><p class="muted soc-rail-note">Counts come only from the posts stored in this browser.</p></aside>'
+    +'</div>'
+    +'<nav class="soc-tabs" role="tablist" aria-label="Social sections"><button class="soc-tab soc-on" data-view="feed" role="tab" aria-selected="true">'+icon('home')+'<span>Feed</span></button><button class="soc-tab" data-view="profile" role="tab" aria-selected="false">'+icon('social')+'<span>Profile</span></button></nav></div>';
+  const shell=b.querySelector('.soc-shell');
+  shell.dataset.theme=(theme==='light')?'light':'dark';
+  const inEl=b.querySelector('#soc-in'), feed=b.querySelector('#soc-feed'), feedP=b.querySelector('#soc-feed-profile'), errEl=b.querySelector('#soc-err');
+  const statsEl=b.querySelector('#soc-stats'), statsP=b.querySelector('#soc-stats-profile');
+  let posts=loadPosts(), view='feed', loading=true;
+  /* Real local stats only, recomputed from localStorage on every render:
+     post count, total likes, liked posts. Nothing is invented. */
+  const statsHTML=()=>{
+    const likes=posts.reduce((s,p)=>s+(p.likes||0),0), liked=posts.filter(p=>p.liked).length;
+    return '<div class="soc-stat"><b>'+posts.length+'</b><span>Posts</span></div><div class="soc-stat"><b>'+likes+'</b><span>Total likes</span></div><div class="soc-stat"><b>'+liked+'</b><span>Liked</span></div>';
+  };
+  /* Post anatomy, verbatim from before the refactor (same classes, same
+     data attributes, same Like/Edit/Delete + hidden editbox). */
+  const postHTML=p=>'<article class="soc-post" data-id="'+esc(p.id)+'">'
+    +'<div class="soc-post-head"><img src="assets/MyPic.jpeg" alt=""><b>Anuj Kumar Tiwari</b><span class="muted">'+esc(new Date(p.ts).toLocaleString())+'</span></div>'
+    +'<p class="soc-text">'+esc(p.text)+'</p>'
+    +'<div class="soc-actions"><button class="btn small soc-like'+(p.liked?' soc-liked':'')+'" data-like="'+esc(p.id)+'">'+(p.liked?'Liked':'Like')+' \u00b7 '+(p.likes||0)+'</button>'
+    +'<button class="btn small soc-edit" data-edit="'+esc(p.id)+'">Edit</button>'
+    +'<button class="btn small soc-del" data-del="'+esc(p.id)+'">Delete</button></div>'
+    +'<div class="soc-editbox" style="display:none"><textarea aria-label="Edit post">'+esc(p.text)+'</textarea><button class="btn small soc-save" data-save="'+esc(p.id)+'">Save</button> <button class="btn small soc-cancel">Cancel</button></div>'
+    +'</article>';
+  /* 3-part empty state (Blueprint 25): icon disc + explanation + one CTA. */
+  const emptyHTML='<div class="soc-empty3"><div class="soc-disc" aria-hidden="true">'+icon('social')+'</div><h3>No posts yet</h3><p>Your feed is empty — posts you write stay in this browser and are never published.</p><button class="btn soc-empty-cta">Write your first post</button></div>';
+  /* Geometry-matched loading skeleton: same box as a post. */
+  const skelHTML='<div class="soc-skel-post" aria-hidden="true"><div class="soc-skel-row"><span class="soc-skel-ava"></span><span class="soc-skel-line" style="width:38%"></span></div><span class="soc-skel-line"></span><span class="soc-skel-line soc-skel-short"></span></div>';
+  const renderFeedEl=el=>{
+    if(loading){ el.innerHTML=skelHTML+skelHTML+skelHTML; return; }
+    if(!posts.length){ el.innerHTML=emptyHTML; return; }
+    el.innerHTML=posts.slice().sort((a,c)=>c.ts-a.ts).map(postHTML).join('');
+  };
   const render=()=>{
-    if(!posts.length){ feed.innerHTML='<p class="muted soc-empty">No posts yet — write your first post.</p>'; return; }
-    feed.innerHTML=posts.slice().sort((a,c)=>c.ts-a.ts).map(p=>
-      '<article class="soc-post" data-id="'+esc(p.id)+'">'
-      +'<div class="soc-post-head"><img src="assets/MyPic.jpeg" alt=""><b>Anuj Kumar Tiwari</b><span class="muted">'+esc(new Date(p.ts).toLocaleString())+'</span></div>'
-      +'<p class="soc-text">'+esc(p.text)+'</p>'
-      +'<div class="soc-actions"><button class="btn small soc-like" data-like="'+esc(p.id)+'">'+(p.liked?'Liked':'Like')+' \u00b7 '+(p.likes||0)+'</button>'
-      +'<button class="btn small soc-edit" data-edit="'+esc(p.id)+'">Edit</button>'
-      +'<button class="btn small soc-del" data-del="'+esc(p.id)+'">Delete</button></div>'
-      +'<div class="soc-editbox" style="display:none"><textarea aria-label="Edit post">'+esc(p.text)+'</textarea><button class="btn small soc-save" data-save="'+esc(p.id)+'">Save</button> <button class="btn small soc-cancel">Cancel</button></div>'
-      +'</article>').join('');
+    statsEl.innerHTML=statsHTML(); statsP.innerHTML=statsHTML();
+    renderFeedEl(feed); renderFeedEl(feedP);
+  };
+  const setView=v=>{
+    view=v; shell.dataset.view=v;
+    b.querySelectorAll('[data-view]').forEach(btn=>{ const on=btn.dataset.view===v; btn.classList.toggle('soc-on',on); btn.setAttribute('aria-selected',on?'true':'false'); });
+    b.querySelector('#soc-view-feed').hidden=(v!=='feed');
+    b.querySelector('#soc-view-profile').hidden=(v!=='profile');
+    render();
+  };
+  /* Tinted error + Retry (Blueprint 25): a failed save shows the banner
+     (the old toast wording, restyled) and Retry re-attempts the same save.
+     Nothing is lost — the text stays where the user typed it. */
+  const showSaveErr=retry=>{
+    errEl.hidden=false;
+    errEl.innerHTML='<div class="soc-err-box"><div><b>Could not save posts — storage may be full.</b><p>Your text is safe — nothing was deleted.</p></div><button class="btn small soc-retry">Retry</button></div>';
+    errEl.querySelector('.soc-retry').onclick=()=>{ errEl.hidden=true; errEl.innerHTML=''; retry(); };
+  };
+  const saveOrErr=onOk=>{
+    if(savePosts(posts)){ onOk(); return; }
+    const retry=()=>{ if(savePosts(posts)){ errEl.hidden=true; errEl.innerHTML=''; onOk(); } else showSaveErr(retry); };
+    showSaveErr(retry);
   };
   b.querySelector('#soc-post').onclick=()=>{
     const text=inEl.value.trim();
     if(!text){ toast('Write something first.'); return; }
     posts.unshift({id:'p-'+Date.now(), ts:Date.now(), text, likes:0, liked:false});
-    if(savePosts(posts)){ inEl.value=''; render(); const first=feed.querySelector('.soc-post'); if(first) first.classList.add('soc-post-new'); toast('Posted — only you can see it.'); }
+    saveOrErr(()=>{ inEl.value=''; render(); const first=feed.querySelector('.soc-post'); if(first) first.classList.add('soc-post-new'); toast('Posted — only you can see it.'); });
   };
-  feed.addEventListener('click', e=>{
+  /* One delegated handler for both feeds, the nav, the tabs and the
+     empty-state CTA — the same Like/Edit/Delete logic as before. */
+  b.addEventListener('click', e=>{
+    const nav=e.target.closest('.soc-nav-btn, .soc-tab');
+    if(nav){ setView(nav.dataset.view); return; }
+    const cta=e.target.closest('.soc-empty-cta');
+    if(cta){ setView('feed'); inEl.focus(); return; }
     const like=e.target.closest('[data-like]'), edit=e.target.closest('[data-edit]'), del=e.target.closest('[data-del]'), save=e.target.closest('[data-save]'), cancel=e.target.closest('.soc-cancel');
     if(like){
       const p=posts.find(x=>x.id===like.dataset.like); if(!p) return;
       p.liked=!p.liked; p.likes=Math.max(0,(p.likes||0)+(p.liked?1:-1));
-      savePosts(posts); render();
-      /* Like pop (harness v10 polish): the fresh button pops once. */
-      const btn=feed.querySelector('[data-id="'+p.id+'"] [data-like]');
-      if(btn) btn.classList.add('soc-like-pop');
+      saveOrErr(()=>{ render();
+        /* Like pop (harness v10 polish): the fresh button pops once. */
+        const btn=b.querySelector('[data-id="'+p.id+'"] [data-like]');
+        if(btn) btn.classList.add('soc-like-pop'); });
       return;
     }
     if(edit){
@@ -6243,17 +6306,21 @@ function openSocial(){
       const p=posts.find(x=>x.id===save.dataset.save); if(!p) return;
       const text=save.closest('.soc-post').querySelector('.soc-editbox textarea').value.trim();
       if(!text){ toast('A post cannot be empty.'); return; }
-      p.text=text; savePosts(posts); render(); const art=feed.querySelector('[data-id="'+p.id+'"]'); if(art) art.classList.add('soc-post-new'); toast('Post updated.'); return;
+      p.text=text;
+      saveOrErr(()=>{ render(); const art=b.querySelector('[data-id="'+p.id+'"]'); if(art) art.classList.add('soc-post-new'); toast('Post updated.'); });
+      return;
     }
     if(del){
-      if(del.dataset.armed){ posts=posts.filter(x=>x.id!==del.dataset.del); savePosts(posts); render(); toast('Post deleted.'); }
-      else { del.dataset.armed='1'; del.textContent='Confirm delete?'; setTimeout(()=>{ if(del.isConnected){ delete del.dataset.armed; del.textContent='Delete'; } }, 3000); }
+      if(del.dataset.armed){ posts=posts.filter(x=>x.id!==del.dataset.del); saveOrErr(()=>{ render(); toast('Post deleted.'); }); }
+      else { del.dataset.armed='1'; del.textContent='Confirm delete?'; del.classList.add('soc-armed'); setTimeout(()=>{ if(del.isConnected){ delete del.dataset.armed; del.textContent='Delete'; del.classList.remove('soc-armed'); } }, 3000); }
       return;
     }
   });
   render();
+  /* The skeleton is the loading state: posts read synchronously from
+     localStorage, so it resolves after one short beat (~200ms). */
+  setTimeout(()=>{ if(!b.isConnected) return; loading=false; feed.setAttribute('aria-busy','false'); feedP.setAttribute('aria-busy','false'); render(); }, 200);
 }
-
 /* ---------- YouTube (user, 2026-12-09): search + visible playback.
    Reuses the Music app's YT_API_KEY (referrer-restricted to this site)
    and the IFrame API loader (ytLoadApi). Unlike Music's hidden 0x0
