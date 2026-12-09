@@ -2598,22 +2598,101 @@ body[data-vp="phone"] .pho-grid,body[data-vp="cover"] .pho-grid{grid-template-co
 
 /* YouTube / Queens / Device Care / Mail (user, 2026-12-09) — iOS/S24 on phone, sleek Ciago UI elsewhere. No backdrop blur (lag-free). */
 .yt-body,.qn-body,.dc-body,.mail-body{display:flex;flex-direction:column;min-height:0}
-.yt-player-wrap{flex:none;padding:12px 12px 0}
-.yt-player{aspect-ratio:16/9;width:100%;background:#000;border-radius:12px;overflow:hidden}
-.yt-player #yt-view{width:100%;height:100%}
-.yt-player iframe{width:100%;height:100%;border:0;display:block}
-.yt-now{margin:8px 2px 0;font-size:13px}
-.yt-search{display:flex;gap:8px;padding:12px;flex:none}
-.yt-search input{flex:1;min-width:0;background:#14151c;border:1px solid rgba(255,255,255,.14);color:#ececea;border-radius:8px;padding:8px 10px;font:inherit}
-.yt-chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 10px;flex:none}
-.yt-list{flex:1;overflow-y:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:8px;align-content:start;min-height:0}
-.yt-row{display:flex;align-items:center;gap:10px;background:#14151c;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:8px;cursor:pointer;color:inherit;font:inherit;text-align:left}
-.yt-row:hover{border-color:rgba(34,211,238,.4)}
-.yt-row img{width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;flex:none;background:#000}
-.yt-row-t{display:flex;flex-direction:column;gap:2px;min-width:0}
-.yt-row-t b{font-size:13px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.yt-row-t i{font-style:normal;font-size:12px;color:#9a9aa3}
-.yt-empty{padding:12px 0}
+/* ====== App 07 YT refactor (harness v10, Ciago dark look kept) ======
+   Shell: header search + chips, then a scrolling main column with the
+   theater player on top and the video grid / Up next below. The theme
+   lives in its own YT-scoped key and on the shell's data-theme attribute,
+   dark by default — but there is NO visible theme switcher in this UI;
+   the theme can only be set programmatically. */
+.yt-shell{
+  --yt-bg:transparent; --yt-surface:rgba(20,21,28,.92); --yt-card:#14151c;
+  --yt-fg:#ececea; --yt-muted:#9a9aa3; --yt-border:rgba(255,255,255,.14);
+  --yt-border-strong:rgba(255,255,255,.28); --yt-primary:#22d3ee;
+  --yt-primary-subtle:rgba(34,211,238,.18); --yt-primary-border:rgba(34,211,238,.5);
+  --yt-primary-text:#67e8f9; --yt-ring:#22d3ee; --yt-danger:#ef4444;
+  --yt-danger-subtle:rgba(239,68,68,.12); --yt-danger-border:rgba(239,68,68,.45);
+  --yt-danger-text:#fca5a5; --yt-skel:rgba(255,255,255,.08);
+  --yt-player-bg:#000;
+  --yt-radius:12px; --yt-radius-sm:8px;
+  position:relative;display:flex;flex-direction:column;height:100%;min-height:0;
+  container-type:inline-size;background:var(--yt-bg);color:var(--yt-fg);
+  font-variant-numeric:tabular-nums;
+}
+.yt-shell[data-theme="light"]{
+  --yt-bg:#f4f4f5; --yt-surface:#ffffff; --yt-card:#ffffff;
+  --yt-fg:#18181b; --yt-muted:#71717a; --yt-border:#e4e4e7;
+  --yt-border-strong:#d4d4d8; --yt-primary-text:#0e7490;
+  --yt-danger:#b91c1c; --yt-danger-subtle:rgba(220,38,38,.08); --yt-danger-border:rgba(220,38,38,.35);
+  --yt-danger-text:#7f1d1d; --yt-skel:rgba(0,0,0,.08);
+  --yt-player-bg:#000;
+}
+/* Header: search is the app's primary control, chips below it. */
+.yt-shell .yt-head{flex:none;padding:12px 12px 0}
+.yt-shell .yt-search{display:flex;align-items:center;gap:8px}
+.yt-shell .yt-search-ic{display:flex;flex:none;color:var(--yt-muted)}
+.yt-shell .yt-search-ic svg{width:16px;height:16px}
+.yt-shell .yt-search input{flex:1;min-width:0;min-height:40px;padding:0 12px;background:var(--yt-card);border:1px solid var(--yt-border);border-radius:10px;color:var(--yt-fg);font:inherit;font-size:16px;outline:none}
+.yt-shell .yt-search input:focus{border-color:var(--yt-primary-border);box-shadow:0 0 0 2px var(--yt-primary-subtle)}
+.yt-shell .yt-search input::placeholder{color:var(--yt-muted)}
+.yt-shell .yt-kbd{flex:none;padding:3px 7px;border:1px solid var(--yt-border);border-bottom-width:2px;border-radius:6px;background:var(--yt-card);color:var(--yt-muted);font:600 11px/1.4 ui-monospace,monospace}
+.yt-shell .yt-search .btn{min-height:40px;flex:none}
+.yt-shell .yt-chips{display:flex;gap:6px;flex-wrap:wrap;padding:10px 0 12px}
+.yt-shell .yt-chips .btn{min-height:40px}
+/* Main: one scrolling column — theater player on top, grid / Up next below. */
+.yt-shell .yt-main{flex:1;min-height:0;overflow-y:auto;padding:0 12px 16px}
+.yt-shell .yt-player-wrap{display:none;flex:none;padding:2px 0 0}
+.yt-shell.yt-theater .yt-player-wrap{display:block}
+.yt-shell .yt-player{position:relative;aspect-ratio:16/9;width:100%;background:var(--yt-player-bg);border-radius:var(--yt-radius);overflow:hidden}
+.yt-shell .yt-player #yt-view{width:100%;height:100%}
+.yt-shell .yt-player iframe{width:100%;height:100%;border:0;display:block}
+.yt-shell .yt-player-err{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center;background:var(--yt-danger-subtle);border-left:3px solid var(--yt-danger)}
+.yt-shell .yt-player-err[hidden]{display:none}
+.yt-shell .yt-err{font-size:13px;color:var(--yt-danger-text)}
+.yt-shell .yt-now{margin:10px 2px 0;font-size:13px;color:var(--yt-muted)}
+.yt-shell.yt-theater .yt-now{font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--yt-fg)}
+/* Video grid: cards (thumb on top, text below); 1 col narrow, 2-3 wide. */
+.yt-shell .yt-list{display:grid;grid-template-columns:1fr;gap:12px;align-content:start;padding-top:12px}
+.yt-shell .yt-row{display:flex;flex-direction:column;gap:0;min-width:0;background:var(--yt-card);border:1px solid var(--yt-border);border-radius:var(--yt-radius);padding:0;cursor:pointer;color:inherit;font:inherit;text-align:left;overflow:hidden;transition:transform .15s ease,border-color .15s ease,background-color .15s ease}
+.yt-shell .yt-row:hover{border-color:var(--yt-primary-border)}
+.yt-shell .yt-row:active{transform:scale(.99)}
+.yt-shell .yt-row img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:var(--yt-player-bg)}
+.yt-shell .yt-row-t{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 12px 12px}
+.yt-shell .yt-row-t b{font-size:14px;font-weight:600;line-height:1.35;letter-spacing:-.01em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.yt-shell .yt-row-t i{font-style:normal;font-size:12px;color:var(--yt-muted);font-variant-numeric:tabular-nums}
+.yt-shell .yt-upnext-h{grid-column:1/-1;margin:4px 0 0;font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--yt-fg)}
+.yt-shell .yt-empty{padding:12px 0;color:var(--yt-muted)}
+/* 3-part empty state: disc + heading + explanation + one CTA. */
+.yt-shell .yt-empty3{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:48px 24px;grid-column:1/-1}
+.yt-shell .yt-disc{width:44px;height:44px;border-radius:50%;border:1px solid var(--yt-border);background:var(--yt-surface);display:flex;align-items:center;justify-content:center;color:var(--yt-muted);flex:none}
+.yt-shell .yt-disc svg{width:20px;height:20px}
+.yt-shell .yt-empty3 h3{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.yt-shell .yt-empty3 p{margin:0;font-size:14px;color:var(--yt-muted);max-width:340px}
+.yt-shell .yt-empty3 .btn{min-height:40px}
+/* Tinted error + Retry: destructive tint, 3px left accent, no solid flood. */
+.yt-shell .yt-err-box{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px 16px;background:var(--yt-danger-subtle);border:1px solid var(--yt-danger-border);border-left:3px solid var(--yt-danger);border-radius:var(--yt-radius);grid-column:1/-1}
+.yt-shell .yt-err-box .yt-err{font-size:14px;color:var(--yt-danger-text)}
+.yt-shell .yt-err-box .btn{min-height:40px}
+/* Searching: status line + geometry-matched skeleton cards. */
+.yt-shell .yt-loading{grid-column:1/-1}
+.yt-shell .yt-status{margin:0 0 12px;font-size:13px;color:var(--yt-muted)}
+.yt-shell .yt-skel{display:grid;grid-template-columns:1fr;gap:12px}
+.yt-shell .yt-sk-card{display:flex;flex-direction:column;gap:0;background:var(--yt-card);border:1px solid var(--yt-border);border-radius:var(--yt-radius);overflow:hidden}
+.yt-shell .yt-sk-card i{display:block;aspect-ratio:16/9;background:var(--yt-skel);animation:yt-pulse 1.2s ease-in-out infinite}
+.yt-shell .yt-sk-card b{display:block;height:14px;margin:12px 12px 6px;border-radius:4px;background:var(--yt-skel);animation:yt-pulse 1.2s ease-in-out infinite}
+.yt-shell .yt-sk-card span{display:block;height:11px;width:60%;margin:0 12px 12px;border-radius:4px;background:var(--yt-skel);animation:yt-pulse 1.2s ease-in-out infinite}
+@keyframes yt-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+/* Container breakpoints: the grid follows the OS window width. */
+@container (max-width:420px){
+  .yt-shell .yt-kbd{display:none}
+}
+@container (min-width:560px){
+  .yt-shell .yt-list,.yt-shell .yt-skel{grid-template-columns:repeat(2,1fr)}
+}
+@container (min-width:900px){
+  .yt-shell .yt-list,.yt-shell .yt-skel{grid-template-columns:repeat(3,1fr)}
+  .yt-shell.yt-theater .yt-player{max-width:900px;margin:0 auto}
+  .yt-shell.yt-theater .yt-now{max-width:900px;margin-left:auto;margin-right:auto}
+}
 .qn-rules{padding:12px 12px 0;margin:0;font-size:13px}
 .qn-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px;flex:none}
 .qn-puzzles{display:flex;gap:6px;flex-wrap:wrap}
@@ -2642,7 +2721,6 @@ body[data-vp="phone"] .pho-grid,body[data-vp="cover"] .pho-grid{grid-template-co
 .mail-ico .ic{width:30px;height:30px;color:#fff}
 .mail-connect h3{margin:4px 0 0;font-size:18px}
 .mail-connect p{margin:0;font-size:14px;line-height:1.5}
-body[data-vp="phone"] .yt-row img,body[data-vp="cover"] .yt-row img{width:80px}
 body[data-vp="phone"] .qn-grid,body[data-vp="cover"] .qn-grid{max-width:none}
 
 /* Harness v10 polish (user, 2026-12-09): black translucent background +

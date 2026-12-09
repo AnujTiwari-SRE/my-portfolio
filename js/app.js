@@ -6341,6 +6341,11 @@ async function ytSearchVideos(q){
   const d=await r.json();
   return (d.items||[]).filter(it=>it.id && it.id.videoId).map(it=>({videoId:it.id.videoId, title:it.snippet.title, channel:it.snippet.channelTitle, thumb:((it.snippet.thumbnails.medium||it.snippet.thumbnails.default)||{}).url||'', published:(it.snippet.publishedAt||'').slice(0,10)}));
 }
+/* ytViewWhenReady: polls for window.YT.Player (the IFrame API script sets
+   it). On timeout the load has failed, so the shared ytApiLoading guard is
+   released — otherwise a Retry could never re-fetch the script (the guard
+   would make ytLoadApi() return early forever) and the player error's Retry
+   button would be dead. */
 function ytViewWhenReady(cb){
   if(window.YT && window.YT.Player){ cb(); return; }
   ytLoadApi();
@@ -6348,58 +6353,105 @@ function ytViewWhenReady(cb){
   const iv=setInterval(()=>{
     tries++;
     if(window.YT && window.YT.Player){ clearInterval(iv); cb(); }
-    else if(tries>50){ clearInterval(iv); cb(new Error('player unavailable')); }
+    else if(tries>50){ clearInterval(iv); ytApiLoading=false; cb(new Error('player unavailable')); }
   }, 200);
 }
+/* YT theme (harness v10 refactor, user 2026-12-09 13:33 IST): the theme
+   lives in its own YT-scoped key and on the shell's data-theme attribute,
+   dark by default — but there is NO visible theme switcher in this UI;
+   the theme can only be set programmatically. */
+const YT_THEME_KEY='ciago_yt_theme';
 function openYouTube(){
   const win=openWindow('yt','YouTube','');
   const b=win.querySelector('.win-body'); b.classList.add('yt-body');
-  b.innerHTML='<div class="yt-player-wrap" id="yt-player-wrap"><div class="yt-player"><div id="yt-view"></div></div><p class="muted yt-now" id="yt-now">Search for a video to play it here.</p></div>'
-    +'<div class="yt-search"><input id="yt-q" type="search" placeholder="Search YouTube\u2026" aria-label="Search YouTube"><button class="btn" id="yt-go">Search</button></div>'
-    +'<div class="yt-chips"><button class="btn small" data-q="lofi beats">Lo-fi beats</button><button class="btn small" data-q="Arijit Singh">Arijit Singh</button><button class="btn small" data-q="cricket highlights">Cricket highlights</button><button class="btn small" data-q="Blender tutorial">Blender tutorial</button></div>'
-    +'<div class="yt-list" id="yt-list"><p class="muted yt-empty">No search yet \u2014 try one of the suggestions above, or type your own.</p></div>';
+  const theme=localStorage.getItem(YT_THEME_KEY)||'dark';
+  b.innerHTML='<div class="yt-shell" data-theme="dark">'
+    +'<header class="yt-head"><div class="yt-search"><span class="yt-search-ic" aria-hidden="true">'+icon('search')+'</span><input id="yt-q" type="search" placeholder="Search YouTube\u2026" aria-label="Search YouTube" autocomplete="off" spellcheck="false"><kbd class="yt-kbd">Enter</kbd><button class="btn" id="yt-go">Search</button></div>'
+    +'<div class="yt-chips" role="group" aria-label="Suggestions"><button class="btn small" data-q="lofi beats">Lo-fi beats</button><button class="btn small" data-q="Arijit Singh">Arijit Singh</button><button class="btn small" data-q="cricket highlights">Cricket highlights</button><button class="btn small" data-q="Blender tutorial">Blender tutorial</button></div></header>'
+    +'<div class="yt-main"><section class="yt-player-wrap" id="yt-player-wrap"><div class="yt-player"><div id="yt-view"></div><div class="yt-player-err" id="yt-player-err" hidden><span class="yt-err">The YouTube player could not be loaded \u2014 check your connection and try again.</span><button class="btn small" id="yt-p-retry">Retry</button></div></div><p class="muted yt-now" id="yt-now">Search for a video to play it here.</p></section>'
+    +'<div class="yt-list" id="yt-list" role="list" aria-label="Videos"></div></div></div>';
+  const shell=b.querySelector('.yt-shell');
+  shell.dataset.theme=(theme==='light')?'light':'dark';
   const listEl=b.querySelector('#yt-list'), nowEl=b.querySelector('#yt-now'), host=b.querySelector('#yt-player-wrap');
+  const errEl=b.querySelector('#yt-player-err'), qInput=b.querySelector('#yt-q');
+  let playingVid=null, lastQ='';
   /* Stop the visible player when the window closes (DOM watch, like Camera). */
   const watch=setInterval(()=>{ if(!host.isConnected){ try{ if(ytViewPlayer) ytViewPlayer.destroy(); }catch(e){} ytViewPlayer=null; clearInterval(watch); } }, 1000);
+  const cardHTML=(v,i)=>'<button class="yt-row" data-i="'+i+'" aria-label="Play '+esc(v.title)+'"><img src="'+esc(v.thumb)+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'"><span class="yt-row-t"><b>'+esc(v.title)+'</b><i>'+esc(v.channel)+(v.published?' \u00b7 '+esc(v.published):'')+'</i></span></button>';
+  /* 3-part empty state: disc + heading + explanation + one recovery CTA. */
+  const emptyNoSearch=()=>{
+    listEl.setAttribute('aria-busy','false');
+    listEl.innerHTML='<div class="yt-empty3"><div class="yt-disc" aria-hidden="true">'+icon('yt')+'</div><h3>No search yet</h3><p>Try one of the suggestions above, or type your own.</p><button class="btn" id="yt-empty-cta">Try Lo-fi beats</button></div>';
+    const c=listEl.querySelector('#yt-empty-cta'); if(c) c.onclick=()=>{ qInput.value='lofi beats'; doSearch('lofi beats'); };
+  };
+  const emptyNoVideos=()=>{
+    listEl.setAttribute('aria-busy','false');
+    listEl.innerHTML='<div class="yt-empty3"><div class="yt-disc" aria-hidden="true">'+icon('yt')+'</div><h3>No videos found</h3><p>Try another search.</p><button class="btn" id="yt-empty-cta">Try another search</button></div>';
+    const c=listEl.querySelector('#yt-empty-cta'); if(c) c.onclick=()=>{ qInput.focus(); qInput.select(); };
+  };
+  /* Tinted error + Retry for search failures; the Retry re-runs the same search. */
+  const showListErr=(msg)=>{
+    listEl.setAttribute('aria-busy','false');
+    listEl.innerHTML='<div class="yt-err-box"><span class="yt-err">'+msg+'</span><button class="btn small" id="yt-retry">Retry</button></div>';
+    const rb=listEl.querySelector('#yt-retry'); if(rb) rb.onclick=()=>doSearch(lastQ);
+  };
+  /* Tinted player error + Retry; the Retry re-plays the same video. */
+  const showPlayerErr=()=>{
+    errEl.hidden=false;
+    const rb=errEl.querySelector('#yt-p-retry'); if(rb) rb.onclick=()=>{ if(playingVid) playVid(playingVid); };
+  };
+  const render=(items)=>{
+    listEl.setAttribute('aria-busy','false');
+    if(!items.length){ emptyNoVideos(); return; }
+    listEl._items=items;
+    if(playingVid){
+      const others=items.map((v,i)=>({v,i})).filter(x=>x.v.videoId!==playingVid.videoId);
+      listEl.innerHTML='<h3 class="yt-upnext-h">Up next</h3>'+others.map(x=>cardHTML(x.v,x.i)).join('')
+        +(others.length?'':'<p class="muted yt-empty">That was the only result \u2014 search for more videos.</p>');
+    }else{
+      listEl.innerHTML=items.map((v,i)=>cardHTML(v,i)).join('');
+    }
+  };
   const playVid=(v)=>{
     if(ytPlaying()) ytPause(); /* never two audios at once */
-    nowEl.textContent=v.title+' \u2014 '+v.channel;
+    playingVid=v;
+    nowEl.textContent=v.title+' \u2014 '+v.channel+(v.published?' \u00b7 '+v.published:'');
+    shell.classList.add('yt-theater');
+    errEl.hidden=true;
     /* Player reveal (harness v10 polish): the player settles on every play. */
     host.classList.remove('yt-playing'); void host.offsetWidth; host.classList.add('yt-playing');
+    if(listEl._items) render(listEl._items);
     ytViewWhenReady((err)=>{
-      if(err || !host.isConnected){ nowEl.textContent='The YouTube player could not be loaded \u2014 check your connection and try again.'; return; }
+      if(err || !host.isConnected){ showPlayerErr(); return; }
       try{
         if(ytViewPlayer){ ytViewPlayer.loadVideoById(v.videoId); }
         else{ ytViewPlayer=new YT.Player('yt-view',{width:'100%',height:'100%',videoId:v.videoId,playerVars:{playsinline:1,rel:0}}); }
-      }catch(e){ nowEl.textContent='The YouTube player could not be loaded \u2014 check your connection and try again.'; }
+      }catch(e){ showPlayerErr(); }
     });
-  };
-  const render=(items)=>{
-    if(!items.length){ listEl.innerHTML='<p class="muted yt-empty">No videos found \u2014 try another search.</p>'; return; }
-    listEl.innerHTML=items.map((v,i)=>'<button class="yt-row" data-i="'+i+'" aria-label="Play '+esc(v.title)+'"><img src="'+esc(v.thumb)+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'"><span class="yt-row-t"><b>'+esc(v.title)+'</b><i>'+esc(v.channel)+(v.published?' \u00b7 '+esc(v.published):'')+'</i></span></button>').join('');
-    listEl._items=items;
   };
   const doSearch=async(q)=>{
     q=(q||'').trim();
     if(!q){ listEl.innerHTML='<p class="muted yt-empty">Type something to search for first.</p>'; return; }
     if(!YT_API_KEY){ listEl.innerHTML='<p class="muted yt-empty">YouTube search needs the API key \u2014 it is not set.</p>'; return; }
-    listEl.innerHTML='<p class="muted yt-empty">Searching YouTube\u2026</p>';
+    lastQ=q;
+    listEl.setAttribute('aria-busy','true');
+    listEl.innerHTML='<div class="yt-loading"><p class="muted yt-status">Searching YouTube\u2026</p><div class="yt-skel" aria-hidden="true">'+('<div class="yt-sk-card"><i></i><b></b><span></span></div>').repeat(6)+'</div></div>';
     try{
       const items=await ytSearchVideos(q);
       if(!b.isConnected) return;
       render(items);
     }catch(e){
       if(!b.isConnected) return;
-      if(e && e.message==='quota') listEl.innerHTML='<p class="muted yt-empty">YouTube\u2019s free daily search limit is reached for this network \u2014 try again tomorrow (about 100 searches a day).</p>';
-      else listEl.innerHTML='<p class="muted yt-empty">Could not reach YouTube \u2014 check your connection and try again.</p>';
+      if(e && e.message==='quota') showListErr('YouTube\u2019s free daily search limit is reached for this network \u2014 try again tomorrow (about 100 searches a day).');
+      else showListErr('Could not reach YouTube \u2014 check your connection and try again.');
     }
   };
   b.querySelector('#yt-go').onclick=()=>doSearch(b.querySelector('#yt-q').value);
   b.querySelector('#yt-q').addEventListener('keydown',e=>{ if(e.key==='Enter') doSearch(e.target.value); });
   b.querySelectorAll('.yt-chips [data-q]').forEach(ch=>ch.onclick=()=>{ b.querySelector('#yt-q').value=ch.dataset.q; doSearch(ch.dataset.q); });
   listEl.addEventListener('click',e=>{ const row=e.target.closest('.yt-row'); if(!row||!listEl._items) return; playVid(listEl._items[+row.dataset.i]); });
+  emptyNoSearch();
 }
-
 /* ---------- Queens (user, 2026-12-09): the LinkedIn-style grid puzzle.
    One queen per row, column and region; no two queens touch, even
    diagonally. Tap a cell to place/remove a queen; X mode marks a cell

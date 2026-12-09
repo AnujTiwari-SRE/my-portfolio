@@ -6700,7 +6700,7 @@ describe('ph12 — chat greeting column + YouTube, Queens, Device Care, Mail + i
     assert.ok(js.includes("free daily search limit is reached for this network"), 'the quota message is honest about the ~100 searches/day free limit');
     assert.ok(js.includes('Could not reach YouTube'), 'a failed search shows an honest error');
     assert.ok(js.includes("new YT.Player('yt-view'"), 'playback uses a real IFrame player');
-    assert.ok(css.includes('.yt-player{aspect-ratio:16/9'), 'the player is a visible 16:9 box, not Music\'s hidden 0x0 player');
+    assert.ok(css.includes('.yt-shell .yt-player{position:relative;aspect-ratio:16/9'), 'the player is a visible 16:9 box, not Music\'s hidden 0x0 player (ph21 shell)');
     assert.ok(js.includes('if(ytPlaying()) ytPause();'), 'playing a video pauses Music first — two audios never overlap');
     assert.ok(js.includes('ytViewPlayer.destroy()'), 'the visible player is destroyed when the window closes, so audio never keeps playing');
     assert.ok(css.includes('.yt-row') && css.includes('.yt-list'), 'YouTube has its styles');
@@ -7666,5 +7666,122 @@ describe('ph20 — App 06 Social refactor (harness v10, Ciago dark look kept) (u
     assert.ok(!/100vh/.test(soc), 'no 100vh in the Social block');
     assert.ok(!socStripped.includes('background:#ef4444') && !socStripped.includes('background:var(--soc-danger);'), 'no solid danger flood — the error is a 12% tint');
     assert.ok(soc.includes('@media (prefers-reduced-motion:reduce)') && soc.includes('.soc-shell *{animation-duration:.01ms'), 'reduced motion clamps the new animations inside the Social shell');
+  });
+});
+
+describe('ph21 — App 07 YT refactor (harness v10, Ciago dark look kept) (user, 2026-12-09)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const yt = css.slice(css.indexOf('/* ====== App 07 YT refactor'), css.indexOf('.qn-rules{'));
+  const ytStripped = yt.replace(/\/\*[\s\S]*?\*\//g, '');
+  const ytJs = js.slice(js.indexOf('/* ---------- YouTube'), js.indexOf('/* ---------- Queens'));
+
+  test('1. container wrapper + YT-scoped theme, dark default, NO visible theme switcher', () => {
+    assert.ok(js.includes('<div class="yt-shell" data-theme="dark"'), 'the YT window renders a .yt-shell with a dark default');
+    assert.ok(yt.includes('.yt-shell{'), 'the shell rule exists');
+    assert.ok(yt.includes('container-type:inline-size'), 'the shell is a container, so the layout follows the OS window width');
+    assert.ok(js.includes("const YT_THEME_KEY='ciago_yt_theme'"), 'the theme lives in its own YT-scoped key');
+    assert.ok(js.includes("localStorage.getItem(YT_THEME_KEY)||'dark'"), 'dark is the default when nothing is stored');
+    assert.ok(js.includes("shell.dataset.theme=(theme==='light')?'light':'dark'"), 'the stored theme is applied to the data-theme attribute');
+    assert.ok(yt.includes('.yt-shell[data-theme="light"]'), 'the light ladder is YT-scoped (settable programmatically)');
+    assert.ok(!ytJs.includes('yt-theme-btn') && !js.includes('id="yt-theme"'), 'there is NO visible theme switcher button in the YT UI (user, 2026-12-09 13:33 IST)');
+  });
+
+  test('2. header search + 4 real chips: the search is the app header, chips run real searches', () => {
+    assert.ok(ytJs.includes('<header class="yt-head">'), 'the search lives in a header at the top of the shell');
+    assert.ok(ytJs.includes('id="yt-q"') && ytJs.includes('placeholder="Search YouTube'), 'the search input is the header control');
+    assert.ok(ytJs.includes('<kbd class="yt-kbd">Enter</kbd>'), 'an Enter-to-search hint sits beside the input');
+    assert.ok(ytJs.includes('id="yt-go"') && ytJs.includes('>Search</button>'), 'a Search button runs the search');
+    assert.ok(ytJs.includes("b.querySelector('#yt-q').addEventListener('keydown'"), 'Enter in the input searches');
+    for (const q of ['lofi beats', 'Arijit Singh', 'cricket highlights', 'Blender tutorial']) {
+      assert.ok(ytJs.includes('data-q="' + q + '"'), 'the "' + q + '" chip exists');
+    }
+    assert.ok(ytJs.includes("ch.dataset.q; doSearch(ch.dataset.q);"), 'every chip sets the query and runs a real search');
+    assert.ok(yt.includes('.yt-shell .yt-search input{') && yt.includes('font-size:16px'), 'the search input is 16px on mobile (no Safari zoom)');
+  });
+
+  test('3. video grid: cards with 16:9 thumbs, 2-line titles, channel + published, 1/2/3 cols by container', () => {
+    assert.ok(ytJs.includes('const cardHTML='), 'results render through one card builder');
+    assert.ok(ytJs.includes('class="yt-row"') && ytJs.includes('aria-label="Play '), 'each card is a button that plays its video');
+    assert.ok(/loading=\\?"lazy\\?"/.test(ytJs), 'thumbnails are lazy-loaded');
+    assert.ok(/this\.style\.visibility=\\?'hidden\\?'/.test(ytJs), 'a thumbnail that fails to load hides instead of showing a broken image');
+    assert.ok(yt.includes('.yt-shell .yt-list{display:grid;grid-template-columns:1fr'), 'the list is a grid, 1 column narrow');
+    assert.ok(yt.includes('@container (min-width:560px)') && yt.includes('grid-template-columns:repeat(2,1fr)'), '2 columns at 560px container width');
+    assert.ok(yt.includes('@container (min-width:900px)') && yt.includes('grid-template-columns:repeat(3,1fr)'), '3 columns at 900px container width');
+    assert.ok(yt.includes('.yt-shell .yt-row img{width:100%;aspect-ratio:16/9'), 'card thumbs are full-width 16:9');
+    assert.ok(yt.includes('-webkit-line-clamp:2'), 'card titles clamp to 2 lines');
+    assert.ok(ytJs.includes("v.published?' \\u00b7 '+esc(v.published):''"), 'cards show channel + published date, never invented fields');
+  });
+
+  test('4. watch theater: player on top, now-line with title/channel/published, Up next is the other real results', () => {
+    assert.ok(ytJs.includes("shell.classList.add('yt-theater')"), 'playing a video switches the shell to theater mode');
+    assert.ok(yt.includes('.yt-shell.yt-theater .yt-player-wrap{display:block}'), 'the theater shows the player; browse mode hides the empty player');
+    assert.ok(ytJs.includes("nowEl.textContent=v.title+' \\u2014 '+v.channel+(v.published?' \\u00b7 '+v.published:'')"), 'the now-line carries title + channel + published date');
+    assert.ok(ytJs.includes("'<h3 class=\"yt-upnext-h\">Up next</h3>'"), 'the theater has an Up next heading');
+    assert.ok(ytJs.includes('filter(x=>x.v.videoId!==playingVid.videoId)'), 'Up next is the other items from the same search — the playing video is excluded, nothing invented');
+    assert.ok(ytJs.includes('if(listEl._items) render(listEl._items);'), 'playing re-renders the list as Up next from the same items');
+    assert.ok(ytJs.includes("new YT.Player('yt-view'"), 'the theater reuses the same IFrame player target');
+    assert.ok(ytJs.includes('if(ytViewPlayer){ ytViewPlayer.loadVideoById(v.videoId); }'), 'tapping another result reuses the player');
+    assert.ok(ytJs.includes('if(ytPlaying()) ytPause();'), 'playing a video pauses Music first — two audios never overlap');
+    assert.ok(ytJs.includes('ytViewPlayer.destroy()'), 'the visible player is destroyed when the window closes, so audio never keeps playing');
+  });
+
+  test('5. logic preserved: real Data API search, the real video shape, every honest message verbatim, no invented fields', () => {
+    const yts = js.match(/async function ytSearchVideos\(q\)\{[\s\S]*?\n\}/);
+    assert.ok(yts, 'ytSearchVideos exists');
+    assert.ok(yts[0].includes('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=12&q='), 'search is the YouTube Data API v3, same key as Music (no new key)');
+    assert.ok(yts[0].includes("videoId:it.id.videoId, title:it.snippet.title, channel:it.snippet.channelTitle"), 'the video shape is videoId/title/channel from the snippet');
+    assert.ok(yts[0].includes("published:(it.snippet.publishedAt||'').slice(0,10)"), 'published is the real publishedAt date, YYYY-MM-DD');
+    assert.ok(!yts[0].includes('description') && !yts[0].includes('viewCount') && !yts[0].includes('duration') && !yts[0].includes('likeCount'), 'no description, view count, duration, or like count is fetched or shown');
+    assert.ok(ytJs.includes("throw new Error('no key')") || js.includes("throw new Error('no key')"), 'a missing key is an error, never fake results');
+    assert.ok(js.includes("det.reason==='quotaExceeded'") && js.includes("throw new Error('quota')"), 'an exhausted quota is a quota error, never fake results');
+    assert.ok(js.includes('AbortSignal.timeout(10000)'), 'the search times out after 10s instead of hanging');
+    assert.ok(ytJs.includes('No search yet') && ytJs.includes('Try one of the suggestions above, or type your own.'), 'the no-search-yet message is verbatim');
+    assert.ok(ytJs.includes('No videos found') && ytJs.includes('Try another search.'), 'the no-videos-found message is verbatim');
+    assert.ok(ytJs.includes('Type something to search for first.'), 'the empty-query message is verbatim');
+    assert.ok(ytJs.includes('YouTube search needs the API key'), 'the no-key message is verbatim');
+    assert.ok(ytJs.includes('free daily search limit is reached for this network'), 'the quota message is honest about the ~100 searches/day free limit');
+    assert.ok(ytJs.includes('Could not reach YouTube'), 'a failed search shows an honest error');
+    assert.ok(ytJs.includes('The YouTube player could not be loaded'), 'the player-load failure message is verbatim');
+    assert.ok(ytJs.includes("playerVars:{playsinline:1,rel:0}"), 'the player keeps playsinline + no related videos');
+  });
+
+  test('6. 5 states: skeleton, 3-part empty states, tinted errors + Retry (search and player)', () => {
+    assert.ok(ytJs.includes('yt-skel') && ytJs.includes('yt-sk-card'), 'a geometry-matched skeleton exists for the grid');
+    assert.ok(ytJs.includes("listEl.setAttribute('aria-busy','true')") && ytJs.includes("setAttribute('aria-busy','false')"), 'the skeleton carries aria-busy until the real content lands');
+    assert.ok(ytJs.includes('Searching YouTube'), 'the loading state keeps the Searching text');
+    assert.ok(ytJs.includes('yt-empty3') && ytJs.includes('yt-disc'), 'the empty states use the 3-part disc + heading + explanation anatomy');
+    assert.ok(ytJs.includes('Try Lo-fi beats') && ytJs.includes("qInput.value='lofi beats'; doSearch('lofi beats');"), 'the no-search-yet CTA runs a real suggestion search');
+    assert.ok(ytJs.includes('Try another search') && ytJs.includes('qInput.focus(); qInput.select();'), 'the no-videos-found CTA focuses the search so the user can retry differently');
+    assert.ok(ytJs.includes('yt-err-box') && ytJs.includes('id="yt-retry"'), 'search failures render a tinted error box with a Retry');
+    assert.ok(ytJs.includes('showListErr') && ytJs.includes('rb.onclick=()=>doSearch(lastQ);'), 'the search Retry re-runs the same search');
+    assert.ok(yt.includes('.yt-shell .yt-err-box{') && yt.includes('border-left:3px solid var(--yt-danger)'), 'the error is a destructive tint with a 3px accent bar');
+    assert.ok(ytJs.includes('yt-player-err') && ytJs.includes('id="yt-p-retry"'), 'a player-load failure renders a tinted error inside the player box with a Retry');
+    assert.ok(ytJs.includes("if(playingVid) playVid(playingVid);"), 'the player Retry re-plays the same video');
+    assert.ok(ytJs.includes('ytApiLoading=false'), 'on a player-load timeout the shared ytApiLoading guard is released, so the player Retry re-fetches the IFrame API script instead of polling a dead load forever');
+  });
+
+  test('7. touch targets 40px, tabular dates, min-w-0 on truncated flex children', () => {
+    assert.ok(yt.includes('.yt-shell .yt-search .btn{min-height:40px'), 'the Search button is a 40px touch target');
+    assert.ok(yt.includes('.yt-shell .yt-chips .btn{min-height:40px}'), 'the suggestion chips are 40px touch targets');
+    assert.ok(yt.includes('.yt-shell .yt-empty3 .btn{min-height:40px}'), 'the empty-state CTA is a 40px touch target');
+    assert.ok(yt.includes('.yt-shell .yt-err-box .btn{min-height:40px}'), 'the error Retry is a 40px touch target');
+    assert.ok(yt.includes('.yt-shell .yt-row-t i{') && yt.includes('font-variant-numeric:tabular-nums'), 'the channel + published line renders in tabular figures');
+    assert.ok(yt.includes('.yt-shell .yt-row-t{display:flex;flex-direction:column;gap:2px;min-width:0'), 'the truncated card text has min-w-0');
+  });
+
+  test('8. bans: no backdrop-filter, no transition-all, no native select, no 100vh, no solid danger flood, zero !important', () => {
+    assert.ok(!ytStripped.includes('backdrop-filter'), 'no backdrop-filter blur in the YT block');
+    assert.ok(!ytStripped.includes('transition-all'), 'no transition-all in the YT block');
+    assert.ok(!/<select/.test(ytJs), 'no native <select> anywhere in the YT code');
+    assert.ok(!/100vh/.test(yt), 'no 100vh in the YT block');
+    assert.ok(!ytStripped.includes('background:#ef4444') && !ytStripped.includes('background:var(--yt-danger);'), 'no solid danger flood — the errors are 12% tints');
+    const important = (ytStripped.match(/!important/g) || []).length;
+    assert.strictEqual(important, 0, 'the YT block uses zero !important (the YouTube player fills #yt-view and does not resize its container the way the TradingView widget did), got ' + important);
+    const hexes = new Set(ytStripped.match(/#[0-9a-fA-F]{3,6}/g) || []);
+    const allowed = new Set(['#14151c', '#ececea', '#9a9aa3', '#22d3ee', '#67e8f9', '#fca5a5', '#000', '#18181b', '#71717a', '#0e7490', '#7f1d1d', '#f4f4f5', '#ffffff', '#ef4444', '#e4e4e7', '#d4d4d8', '#b91c1c']);
+    const bad = [...hexes].filter((h) => !allowed.has(h.toLowerCase()));
+    assert.deepStrictEqual(bad, [], 'unexpected hex values in the YT block: ' + bad.join(' '));
+    assert.ok(css.includes('@media (prefers-reduced-motion:reduce)') && css.includes('.yt-body *,.qn-body *,.dc-body *,.mail-body *{animation-duration:.01ms'), 'reduced motion clamps the YT animations via the shared ph13 rule');
   });
 });
