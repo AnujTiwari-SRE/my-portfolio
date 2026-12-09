@@ -6487,13 +6487,15 @@ function queensSolve(regions, limit){
 function openQueens(){
   const win=openWindow('queens','Queens','');
   const b=win.querySelector('.win-body'); b.classList.add('qn-body');
-  b.innerHTML='<p class="muted qn-rules">One queen per row, column and region. Queens must not touch \u2014 not even diagonally. Tap a cell to place a queen; X marks a cell as blocked.</p>'
+  const QN_THEME_KEY='ciago_queens_theme';
+  const qnTheme=localStorage.getItem(QN_THEME_KEY)||'dark';
+  b.innerHTML='<div class="qn-shell" data-theme="'+qnTheme+'"><p class="muted qn-rules">One queen per row, column and region. Queens must not touch \u2014 not even diagonally. Tap a cell to place a queen; X marks a cell as blocked.</p>'
     +'<div class="qn-bar"><div class="qn-puzzles" role="group" aria-label="Puzzle">'+QUEENS_PUZZLES.map((p,i)=>'<button class="btn small" data-p="'+i+'">'+esc(p.name)+' '+p.n+'\u00d7'+p.n+'</button>').join('')+'</div>'
     +'<div class="qn-modes" role="group" aria-label="Place mode"><button class="btn small on" data-mode="q" aria-label="Place queens">Queen</button><button class="btn small" data-mode="x" aria-label="Mark blocked cells">X</button></div>'
     +'<button class="btn small" id="qn-clear">Clear</button></div>'
-    +'<div class="qn-status" id="qn-status"></div>'
+    +'<div class="qn-status" id="qn-status" aria-live="polite"></div>'
     +'<div class="qn-grid" id="qn-grid"></div>'
-    +'<p class="qn-win" id="qn-win" style="display:none"></p>';
+    +'<p class="qn-win" id="qn-win" role="status" style="display:none"></p></div>';
   const grid=b.querySelector('#qn-grid'), status=b.querySelector('#qn-status'), winEl=b.querySelector('#qn-win');
   let pi=0, mode='q', queens=new Set(), marks=new Set();
   const key=(r,c)=>r+','+c;

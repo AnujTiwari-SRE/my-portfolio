@@ -2693,16 +2693,49 @@ body[data-vp="phone"] .pho-grid,body[data-vp="cover"] .pho-grid{grid-template-co
   .yt-shell.yt-theater .yt-player{max-width:900px;margin:0 auto}
   .yt-shell.yt-theater .yt-now{max-width:900px;margin-left:auto;margin-right:auto}
 }
-.qn-rules{padding:12px 12px 0;margin:0;font-size:13px}
-.qn-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px;flex:none}
-.qn-puzzles{display:flex;gap:6px;flex-wrap:wrap}
-.qn-modes{display:flex;gap:6px}
-.qn-status{padding:0 12px 8px;font-size:13px;color:#9a9aa3;flex:none}
+/* ====== App 08 Queens refactor (harness v10, user, 2026-12-09).
+   Active Blueprints: 00 + 09 + 25 + 26 + 32. Ciago dark look kept; no
+   Tailwind, no light default, no blur, no all-property transitions, no
+   raw selects, no viewport-height units. Semantic Queens tokens only
+   (the Ciago palette as variables); the light ladder is
+   Queens-scoped (.qn-shell[data-theme="light"]). The ph13 polish block
+   is untouched — including the .qn-puzzles/.qn-modes .btn.on treatment
+   (user decision pending) and the cell press/pop/win animations.
+   Logic preserved verbatim: QUEENS_PUZZLES / QUEENS_SOLUTIONS /
+   queensSolve / 3-state cells / Queen-X modes / Clear / live conflict
+   validation / win banner + Next puzzle. No Undo/Erase/Auto-X/Hint,
+   timer, New puzzle button, How-to-play dialog, drag painting, or
+   keyboard play exists in the real code — none was invented here. */
+/* Tokens. */
+.qn-shell{--qn-bg:transparent;--qn-text:#ececea;--qn-muted:#9a9aa3;--qn-card:rgba(255,255,255,.04);--qn-border:rgba(255,255,255,.08);--qn-good:#22c55e;--qn-good-tint:rgba(34,197,94,.12);--qn-good-border:rgba(34,197,94,.35);--qn-board:#14151c;--qn-cell-text:#ececea;--qn-hover-ring:rgba(255,255,255,.4);container-type:inline-size;background:var(--qn-bg);display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;color:var(--qn-text)}
+.qn-shell[data-theme="light"]{--qn-bg:#f4f4f5;--qn-text:#18181b;--qn-muted:#52525b;--qn-card:rgba(0,0,0,.04);--qn-border:rgba(0,0,0,.12);--qn-good:#15803d;--qn-good-tint:rgba(34,197,94,.14);--qn-good-border:rgba(34,197,94,.4);--qn-board:#e4e4e7;--qn-cell-text:#18181b;--qn-hover-ring:rgba(0,0,0,.25)}
+/* How to play (the rules paragraph, verbatim text) as a HUD card. */
+.qn-shell .qn-rules{padding:12px;margin:0;font-size:13px;line-height:1.55;color:var(--qn-muted);background:var(--qn-card);border:1px solid var(--qn-border);border-radius:12px}
+/* HUD bar: difficulty pills + Queen/X mode + Clear. */
+.qn-shell .qn-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:none;min-width:0}
+.qn-shell .qn-puzzles{display:flex;gap:6px;flex-wrap:wrap;min-width:0}
+.qn-shell .qn-modes{display:flex;gap:6px;min-width:0}
+.qn-shell .qn-bar .btn{min-height:40px}
+.qn-shell .qn-status{font-size:13px;color:var(--qn-muted);flex:none;min-width:0;font-variant-numeric:tabular-nums}
 .qn-grid{display:grid;gap:3px;padding:8px 12px 12px;flex:none;width:100%;max-width:480px;margin:0 auto;background:#14151c;border-radius:10px}
 .qn-cell{aspect-ratio:1;border:0;border-radius:6px;cursor:pointer;color:#ececea;font-size:18px;display:flex;align-items:center;justify-content:center;padding:0;min-width:0}
 .qn-cell .ic{width:70%;height:70%}
 .qn-cell.qn-bad{outline:2px solid #ef4444;outline-offset:-2px}
-.qn-win{padding:0 12px 12px;margin:0;font-size:14px;color:#22c55e}
+.qn-shell .qn-cell:hover:not(.qn-bad){outline:1px solid var(--qn-hover-ring);outline-offset:-1px}
+/* Win banner: success tint + 3px left accent, verbatim message. */
+.qn-shell .qn-win{padding:12px;margin:0;font-size:14px;line-height:1.5;color:var(--qn-good);background:var(--qn-good-tint);border:1px solid var(--qn-good-border);border-left:3px solid var(--qn-good);border-radius:12px}
+.qn-shell .qn-win .btn{min-height:40px;margin-left:8px}
+/* Light ladder: the board stays opaque, the cells stay readable. */
+.qn-shell[data-theme="light"] .qn-grid{background:var(--qn-board)}
+.qn-shell[data-theme="light"] .qn-cell{color:var(--qn-cell-text)}
+@container (max-width:420px){
+  .qn-shell .qn-grid{gap:2px;padding:6px}
+  .qn-shell .qn-rules{font-size:12px}
+}
+@container (min-width:560px){
+  .qn-shell .qn-bar{flex-wrap:nowrap;justify-content:space-between}
+  .qn-shell .qn-grid{max-width:480px}
+}
 .dc-score{padding:12px 12px 4px;flex:none}
 .dc-score b{display:block;font-size:16px}
 .dc-grid{flex:1;overflow-y:auto;padding:8px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;align-content:start;min-height:0}

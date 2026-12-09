@@ -7672,7 +7672,7 @@ describe('ph20 — App 06 Social refactor (harness v10, Ciago dark look kept) (u
 describe('ph21 — App 07 YT refactor (harness v10, Ciago dark look kept) (user, 2026-12-09)', () => {
   const js = read('js/app.js');
   const css = read('css/styles.css');
-  const yt = css.slice(css.indexOf('/* ====== App 07 YT refactor'), css.indexOf('.qn-rules{'));
+  const yt = css.slice(css.indexOf('/* ====== App 07 YT refactor'), css.indexOf('/* ====== App 08 Queens refactor'));
   const ytStripped = yt.replace(/\/\*[\s\S]*?\*\//g, '');
   const ytJs = js.slice(js.indexOf('/* ---------- YouTube'), js.indexOf('/* ---------- Queens'));
 
@@ -7783,5 +7783,89 @@ describe('ph21 — App 07 YT refactor (harness v10, Ciago dark look kept) (user,
     const bad = [...hexes].filter((h) => !allowed.has(h.toLowerCase()));
     assert.deepStrictEqual(bad, [], 'unexpected hex values in the YT block: ' + bad.join(' '));
     assert.ok(css.includes('@media (prefers-reduced-motion:reduce)') && css.includes('.yt-body *,.qn-body *,.dc-body *,.mail-body *{animation-duration:.01ms'), 'reduced motion clamps the YT animations via the shared ph13 rule');
+  });
+});
+
+describe('ph22 — App 08 Queens refactor (harness v10, Ciago dark look kept) (user, 2026-12-09)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const qn = css.slice(css.indexOf('/* ====== App 08 Queens refactor'), css.indexOf('.dc-score{'));
+  const qnStripped = qn.replace(/\/\*[\s\S]*?\*\//g, '');
+  const qnJs = js.slice(js.indexOf('/* ---------- Queens'), js.indexOf('/* ---------- Device Care'));
+
+  test('1. container wrapper + Queens-scoped theme, dark default, NO visible theme switcher', () => {
+    assert.ok(qnJs.includes('<div class="qn-shell" data-theme="'), 'the Queens window renders a .qn-shell with a data-theme attribute');
+    assert.ok(qn.includes('.qn-shell{'), 'the shell rule exists');
+    assert.ok(qn.includes('container-type:inline-size'), 'the shell is a container, so the layout follows the OS window width');
+    assert.ok(qnJs.includes("const QN_THEME_KEY='ciago_queens_theme'"), 'the theme lives in its own Queens-scoped key');
+    assert.ok(qnJs.includes("localStorage.getItem(QN_THEME_KEY)||'dark'"), 'dark is the default when nothing is stored');
+    assert.ok(qn.includes('.qn-shell[data-theme="light"]'), 'the light ladder is Queens-scoped (settable programmatically)');
+    assert.ok(!qnJs.includes('qn-theme-btn') && !qnJs.includes('id="qn-theme"'), 'there is NO visible theme switcher button in the Queens UI (user, 2026-12-09 13:33 IST)');
+  });
+
+  test('2. HUD: rules verbatim as How to play, real difficulty pills, Queen/X modes, Clear, live status', () => {
+    assert.ok(qnJs.includes('One queen per row, column and region. Queens must not touch'), 'the rules text is the How-to-play content, verbatim');
+    assert.ok(js.includes("{name:'Easy', n:6"), 'Easy is a real 6x6 puzzle');
+    assert.ok(js.includes("{name:'Medium', n:7"), 'Medium is a real 7x7 puzzle');
+    assert.ok(js.includes("{name:'Hard', n:8"), 'Hard is a real 8x8 puzzle');
+    assert.ok(qnJs.includes('role="group" aria-label="Puzzle"'), 'the difficulty pills are a labelled group, not a native select');
+    assert.ok(qnJs.includes('data-mode="q"') && qnJs.includes('data-mode="x"'), 'Queen and X place modes exist');
+    assert.ok(qnJs.includes("mode=x.dataset.mode"), 'tapping a mode button switches the place mode');
+    assert.ok(qnJs.includes('id="qn-clear"'), 'the Clear button exists');
+    assert.ok(qnJs.includes('id="qn-status" aria-live="polite"'), 'the status line announces count/conflict changes to screen readers');
+    assert.ok(qnJs.includes("status.textContent='Queens: '"), 'the status shows the real placed count and conflict count');
+    assert.ok(qn.includes('.qn-shell .qn-bar .btn{min-height:40px'), 'HUD buttons are 40px touch targets');
+    assert.ok(qn.includes('.qn-shell .qn-status{') && qn.includes('font-variant-numeric:tabular-nums'), 'the status count renders in tabular figures');
+  });
+
+  test('3. board: square, opaque, region colours, conflict outline, container queries', () => {
+    assert.ok(css.includes('.qn-grid{display:grid;gap:3px;padding:8px 12px 12px;flex:none;width:100%;max-width:480px;margin:0 auto;background:#14151c;border-radius:10px}'), 'the Queens grid keeps its opaque #14151c backing (ph12 readability fix, verbatim rule)');
+    assert.ok(qn.includes('.qn-cell{aspect-ratio:1'), 'cells are square by aspect-ratio');
+    assert.ok(qnJs.includes('QUEENS_COLORS[reg]'), 'each cell background is its real region colour');
+    assert.ok(qn.includes('.qn-cell.qn-bad{outline:2px solid #ef4444'), 'cells in conflict carry the red outline');
+    const cellBg = qnStripped.split('\n').filter(l => l.includes('.qn-cell') && l.includes('background'));
+    assert.strictEqual(cellBg.length, 0, 'no rule sets a background on a Queens cell — the region colours stay inline over the opaque backing, got ' + cellBg.length);
+    assert.ok(qn.includes('@container (max-width:420px)') && qn.includes('.qn-shell .qn-grid{gap:2px;padding:6px}'), 'narrow containers tighten the board instead of clipping it');
+    assert.ok(qn.includes('@container (min-width:560px)') && qn.includes('.qn-shell .qn-bar{flex-wrap:nowrap;justify-content:space-between}'), 'wide containers lay the HUD out in one row');
+    assert.ok(qn.includes('.qn-shell[data-theme="light"] .qn-grid{background:var(--qn-board)}'), 'light mode keeps an opaque board backing');
+    assert.ok(qn.includes('.qn-shell[data-theme="light"] .qn-cell{color:var(--qn-cell-text)}'), 'light mode keeps the queen glyph dark-on-light');
+  });
+
+  test('4. logic preserved: 3-state cells, live conflicts, win verbatim + Next puzzle, .on treatment unchanged', () => {
+    assert.ok(qnJs.includes('queens.add(k)') && qnJs.includes('queens.delete(k)'), 'Queen mode places and removes a queen');
+    assert.ok(qnJs.includes('marks.add(k)') && qnJs.includes('marks.delete(k)'), 'X mode marks and unmarks a blocked cell');
+    assert.ok(qnJs.includes('reg[r1][c1]===reg[r2][c2]'), 'conflicts are validated live on row, column, region and diagonal');
+    assert.ok(qnJs.includes("return queens.size===p.n && conflicts().size===0"), 'winning needs all queens placed with zero conflicts');
+    assert.ok(qnJs.includes('You solved it') && qnJs.includes('queens placed correctly'), 'the win message is verbatim');
+    assert.ok(qnJs.includes('id="qn-next"') && qnJs.includes('Next puzzle'), 'the win banner carries a working Next puzzle action');
+    assert.ok(qnJs.includes("grid.classList.toggle('qn-won', won)"), 'the win celebration class still lands on the grid');
+    assert.ok(qnJs.includes('id="qn-win" role="status"'), 'the win banner is a live status region');
+    assert.ok(qnJs.includes('load(0);'), 'Easy loads on open — a puzzle is always loaded, so no empty state exists');
+    assert.ok(css.includes('.pho-tabs .btn.on,.clk-tabs .btn.on,.qn-puzzles .btn.on,.qn-modes .btn.on{background:rgba(34,211,238,.18)'), 'the selected puzzle/mode treatment is unchanged (user decision pending)');
+    assert.ok(!qnJs.includes('Undo') && !qnJs.includes('Hint'), 'no Undo/Hint was invented: neither exists in the real Queens code, and this refactor adds no game features');
+  });
+
+  test('5. 5 states, honestly: Live + Hover/Focus/Active real; skeleton/empty/error do not apply', () => {
+    assert.ok(qnJs.includes("grid.style.gridTemplateColumns='repeat('+p.n+',1fr)'"), 'Live: the board renders with the real grid size');
+    assert.ok(qn.includes('.qn-shell .qn-cell:hover:not(.qn-bad){outline:1px solid var(--qn-hover-ring)'), 'Hover: cells lift their outline without masking the conflict outline');
+    assert.ok(css.includes('.qn-cell:focus-visible'), 'Focus: cells keep the shared cyan focus-visible ring');
+    assert.ok(css.includes('.qn-cell:active{transform:scale(.92)}'), 'Active: cells press in on tap (ph13)');
+    assert.ok(!qnJs.includes('fetch(') && !qnJs.includes('setTimeout'), 'Loading: no skeleton — puzzle load is synchronous and instant, there is no wait to skeletonise');
+    assert.ok(qnJs.includes('const load=(i)=>{'), 'Empty: no empty state — load() always renders a puzzle on open and on every difficulty switch');
+    assert.ok(qn.includes('.qn-shell .qn-win{') && qn.includes('border-left:3px solid var(--qn-good)') && qn.includes('background:var(--qn-good-tint)'), 'the win banner is a success tint with a 3px accent bar, never a solid flood');
+  });
+
+  test('6. bans: no backdrop-filter, no transition-all, no native select, no 100vh, zero !important', () => {
+    assert.ok(!qnStripped.includes('backdrop-filter'), 'no backdrop-filter blur in the Queens block');
+    assert.ok(!qnStripped.includes('transition-all'), 'no transition-all in the Queens block');
+    assert.ok(!/<select/.test(qnJs), 'no native <select> anywhere in the Queens code');
+    assert.ok(!/100vh/.test(qn), 'no 100vh in the Queens block');
+    const important = (qnStripped.match(/!important/g) || []).length;
+    assert.strictEqual(important, 0, 'the Queens block uses zero !important, got ' + important);
+    const hexes = new Set(qnStripped.match(/#[0-9a-fA-F]{3,6}/g) || []);
+    const allowed = new Set(['#14151c', '#ececea', '#9a9aa3', '#22c55e', '#ef4444', '#18181b', '#52525b', '#15803d', '#e4e4e7', '#f4f4f5']);
+    const bad = [...hexes].filter((h) => !allowed.has(h.toLowerCase()));
+    assert.deepStrictEqual(bad, [], 'unexpected hex values in the Queens block: ' + bad.join(' '));
+    assert.ok(css.includes('@media (prefers-reduced-motion:reduce)') && css.includes('.yt-body *,.qn-body *,.dc-body *,.mail-body *{animation-duration:.01ms'), 'reduced motion clamps the Queens animations via the shared ph13 rule');
   });
 });
