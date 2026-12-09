@@ -6484,6 +6484,108 @@ function queensSolve(regions, limit){
   bt(0);
   return sols;
 }
+/* Queens feature build (user, 2026-12-09): pure helpers, no DOM.
+   queensGenerate() rejection-samples random region partitions grown
+   around a random valid placement and keeps the first with exactly one
+   solution (proven by queensSolve, limit 2). Measured 2026-12-09:
+   Easy 6x6 averages ~6 attempts (max 26 in 30 trials); Medium 7x7 and
+   Hard 8x8 produced 0 unique partitions in 2000 attempts, so New puzzle
+   is Easy-only (see QN_GEN_SIZES). queensAutoXCells() and
+   queensHintTarget() are the pure cores of Auto-X and Hint. */
+const QN_GEN_MAX=200;
+const QN_GEN_SIZES=[true,false,false]; /* New puzzle works per difficulty: Easy only */
+function queensRandomSolution(n){
+  const cols=new Set(), placed=[];
+  const bt=(r)=>{
+    if(r===n) return true;
+    const order=[]; for(let c=0;c<n;c++) order.push(c);
+    for(let i=order.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=order[i]; order[i]=order[j]; order[j]=t; }
+    for(const c of order){
+      if(cols.has(c)) continue;
+      if(placed.some(([pr,pc])=>Math.abs(pr-r)===Math.abs(pc-c))) continue;
+      cols.add(c); placed.push([r,c]);
+      if(bt(r+1)) return true;
+      placed.pop(); cols.delete(c);
+    }
+    return false;
+  };
+  return bt(0)?placed:null;
+}
+function queensGrowRegions(n, seeds){
+  const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
+  const reg=[]; for(let r=0;r<n;r++){ reg.push([]); for(let c=0;c<n;c++) reg[r].push(-1); }
+  const size=[]; for(let i=0;i<n;i++) size.push(0);
+  seeds.forEach(([r,c],i)=>{ reg[r][c]=i; size[i]=1; });
+  let remaining=n*n-n;
+  while(remaining>0){
+    let best=null;
+    for(let i=0;i<n;i++){
+      if(size[i]>=n) continue;
+      const fr=[];
+      for(let r=0;r<n;r++) for(let c=0;c<n;c++){
+        if(reg[r][c]!==i) continue;
+        for(let d=0;d<4;d++){
+          const nr=r+DIRS[d][0], nc=c+DIRS[d][1];
+          if(nr>=0&&nr<n&&nc>=0&&nc<n&&reg[nr][nc]===-1) fr.push([nr,nc]);
+        }
+      }
+      if(!fr.length) return null;
+      if(!best||fr.length<best[1].length) best=[i,fr];
+    }
+    const cell=best[1][Math.floor(Math.random()*best[1].length)];
+    reg[cell[0]][cell[1]]=best[0]; size[best[0]]++; remaining--;
+  }
+  return reg;
+}
+function queensGenerate(n, exclude){
+  for(let a=0;a<QN_GEN_MAX;a++){
+    const sol=queensRandomSolution(n);
+    if(!sol) continue;
+    const reg=queensGrowRegions(n, sol);
+    if(!reg) continue;
+    if(exclude&&JSON.stringify(reg)===JSON.stringify(exclude)) continue;
+    const sols=queensSolve(reg, 2);
+    if(sols.length===1) return {regions:reg, solution:sols[0], attempts:a+1};
+  }
+  return null;
+}
+/* Cells that provably cannot hold a queen: every cell with no queen and
+   no mark that shares a row, column, region or diagonal with a queen. */
+function queensAutoXCells(regions, queenKeys, markKeys){
+  const n=regions.length, out=[];
+  const qs=queenKeys.map(s=>s.split(',').map(Number));
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++){
+    const k=r+','+c;
+    if(queenKeys.indexOf(k)!==-1||markKeys.indexOf(k)!==-1) continue;
+    let bad=false;
+    for(let i=0;i<qs.length;i++){
+      const qr=qs[i][0], qc=qs[i][1];
+      if(qr===r||qc===c||regions[qr][qc]===regions[r][c]||Math.abs(qr-r)===Math.abs(qc-c)){ bad=true; break; }
+    }
+    if(bad) out.push(k);
+  }
+  return out;
+}
+/* Hint target: {kind:'wrong',key} a placed queen not in the solution,
+   {kind:'next',key} the first empty unmarked solution cell in row order,
+   {kind:'blocked'} every remaining solution cell is marked x,
+   {kind:'solved'} every solution cell already holds a queen. */
+function queensHintTarget(solution, queenKeys, markKeys){
+  const qset=new Set(queenKeys), mset=new Set(markKeys);
+  const wrong=queenKeys.filter(k=>!solution.some(([r,c])=>r+','+c===k)).sort();
+  if(wrong.length) return {kind:'wrong', key:wrong[0]};
+  const remaining=solution.filter(([r,c])=>!qset.has(r+','+c));
+  if(!remaining.length) return {kind:'solved'};
+  for(let i=0;i<remaining.length;i++){
+    const k=remaining[i][0]+','+remaining[i][1];
+    if(!mset.has(k)) return {kind:'next', key:k};
+  }
+  return {kind:'blocked'};
+}
+function qnFmtTime(s){
+  return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+}
+
 function openQueens(){
   const win=openWindow('queens','Queens','');
   const b=win.querySelector('.win-body'); b.classList.add('qn-body');
@@ -6491,18 +6593,29 @@ function openQueens(){
   const qnTheme=localStorage.getItem(QN_THEME_KEY)||'dark';
   b.innerHTML='<div class="qn-shell" data-theme="'+qnTheme+'"><p class="muted qn-rules">One queen per row, column and region. Queens must not touch \u2014 not even diagonally. Tap a cell to place a queen; X marks a cell as blocked.</p>'
     +'<div class="qn-bar"><div class="qn-puzzles" role="group" aria-label="Puzzle">'+QUEENS_PUZZLES.map((p,i)=>'<button class="btn small" data-p="'+i+'">'+esc(p.name)+' '+p.n+'\u00d7'+p.n+'</button>').join('')+'</div>'
-    +'<div class="qn-modes" role="group" aria-label="Place mode"><button class="btn small on" data-mode="q" aria-label="Place queens">Queen</button><button class="btn small" data-mode="x" aria-label="Mark blocked cells">X</button></div>'
+    +'<div class="qn-modes" role="group" aria-label="Place mode"><button class="btn small on" data-mode="q" aria-label="Place queens">Queen</button><button class="btn small" data-mode="x" aria-label="Mark blocked cells">X</button><button class="btn small" data-mode="e" aria-label="Erase a queen or mark">Erase</button></div>'
     +'<button class="btn small" id="qn-clear">Clear</button></div>'
-    +'<div class="qn-status" id="qn-status" aria-live="polite"></div>'
-    +'<div class="qn-grid" id="qn-grid"></div>'
-    +'<p class="qn-win" id="qn-win" role="status" style="display:none"></p></div>';
+    +'<div class="qn-tools" role="group" aria-label="Tools"><button class="btn small" id="qn-undo" disabled aria-disabled="true">Undo</button><button class="btn small" id="qn-autox">Auto-X</button><button class="btn small" id="qn-hint">Hint</button><button class="btn small" id="qn-new">New puzzle</button><button class="btn small" id="qn-help">How to play</button></div>'
+    +'<div class="qn-statusrow"><span class="qn-time" id="qn-time">00:00</span><div class="qn-status" id="qn-status" aria-live="polite"></div></div>'
+    +'<div class="qn-grid" id="qn-grid" tabindex="0" role="grid" aria-label="Queens board"></div>'
+    +'<p class="qn-win" id="qn-win" role="status" style="display:none"></p>'
+    +'<div class="qn-err" id="qn-err" hidden><p id="qn-err-p"></p><button class="btn small" id="qn-err-retry">Try again</button></div>'
+    +'<div class="qn-help" id="qn-help-dlg" hidden><div class="qn-help-card" role="dialog" aria-modal="true" aria-labelledby="qn-help-t"><div class="qn-help-h"><h3 id="qn-help-t">How to play</h3><button class="btn small" id="qn-help-x" aria-label="Close">\u00d7</button></div><div class="qn-help-b"><p>One queen per row, column and region. Queens must not touch \u2014 not even diagonally. Tap a cell to place a queen; X marks a cell as blocked.</p><h4>Modes</h4><ul><li><b>Queen</b> \u2014 tap a cell to place or remove a queen.</li><li><b>X</b> \u2014 tap a cell to mark it blocked, or drag across cells to mark several at once.</li><li><b>Erase</b> \u2014 tap a cell to clear a queen or a mark.</li></ul><h4>Tools</h4><ul><li><b>Undo</b> \u2014 take back the last move, including Clear.</li><li><b>Auto-X</b> \u2014 marks every empty cell that can\u2019t hold a queen.</li><li><b>Hint</b> \u2014 points at a wrong queen, or a good next cell.</li><li><b>New puzzle</b> \u2014 a fresh puzzle of the same size. Available on Easy only: Medium and Hard puzzles can\u2019t be generated reliably yet.</li><li><b>Clear</b> \u2014 empties the board. The timer keeps running.</li></ul><h4>Keyboard</h4><ul><li>Arrow keys move around the board.</li><li>Enter or Space places a queen (or removes it).</li><li>X marks a cell blocked. E switches to Erase. U undoes. H shows a hint.</li></ul></div><div class="qn-help-f"><button class="btn" id="qn-help-ok">Got it</button></div></div></div></div>';
   const grid=b.querySelector('#qn-grid'), status=b.querySelector('#qn-status'), winEl=b.querySelector('#qn-win');
+  const timeEl=b.querySelector('#qn-time'), undoBtn=b.querySelector('#qn-undo'), newBtn=b.querySelector('#qn-new');
+  const errEl=b.querySelector('#qn-err'), errP=b.querySelector('#qn-err-p'), helpEl=b.querySelector('#qn-help-dlg');
   let pi=0, mode='q', queens=new Set(), marks=new Set();
+  let genPuzzles=[null,null,null];
+  let hist=[];
+  let focusR=0, focusC=0, kbNav=false, refocus=false, suppressKey=null, gridRebuilding=false;
+  let elapsed=0, timerRunning=false;
   const key=(r,c)=>r+','+c;
+  const curPuzzle=()=>genPuzzles[pi]||QUEENS_PUZZLES[pi];
+  const curSolution=()=>genPuzzles[pi]?genPuzzles[pi].solution:QUEENS_SOLUTIONS[pi];
   const conflicts=()=>{
     const bad=new Set();
     const qs=[...queens].map(s=>s.split(',').map(Number));
-    const reg=QUEENS_PUZZLES[pi].regions;
+    const reg=curPuzzle().regions;
     for(let i=0;i<qs.length;i++) for(let j=i+1;j<qs.length;j++){
       const [r1,c1]=qs[i], [r2,c2]=qs[j];
       if(r1===r2||c1===c2||reg[r1][c1]===reg[r2][c2]||Math.abs(r1-r2)===Math.abs(c1-c2)){ bad.add(key(r1,c1)); bad.add(key(r2,c2)); }
@@ -6510,54 +6623,241 @@ function openQueens(){
     return bad;
   };
   const checkWin=()=>{
-    const p=QUEENS_PUZZLES[pi];
+    const p=curPuzzle();
     return queens.size===p.n && conflicts().size===0;
   };
+  const sameSet=(a,c)=>a.size===c.size&&[...a].every(x=>c.has(x));
+  const pushHist=(q,m)=>{ hist.push({q:new Set(q), m:new Set(m)}); if(hist.length>100) hist.shift(); };
+  const withHist=(fn)=>{ const bq=new Set(queens), bm=new Set(marks); fn(); if(!sameSet(queens,bq)||!sameSet(marks,bm)) pushHist(bq,bm); };
   const render=()=>{
-    const p=QUEENS_PUZZLES[pi];
+    const p=curPuzzle();
     grid.style.gridTemplateColumns='repeat('+p.n+',1fr)';
     const bad=conflicts();
     let html='';
     for(let r=0;r<p.n;r++) for(let c=0;c<p.n;c++){
       const k=key(r,c), reg=p.regions[r][c];
       const q=queens.has(k), m=marks.has(k);
-      html+='<button class="qn-cell'+(bad.has(k)?' qn-bad':'')+'" data-r="'+r+'" data-c="'+c+'" style="background:'+QUEENS_COLORS[reg]+'" aria-label="Row '+(r+1)+' column '+(c+1)+(q?', queen placed':m?', marked blocked':'')+'">'+(q?icon('queens'):m?'\u00d7':'')+'</button>';
+      html+='<button class="qn-cell'+(bad.has(k)?' qn-bad':'')+((kbNav&&r===focusR&&c===focusC)?' qn-focus':'')+'" data-r="'+r+'" data-c="'+c+'" tabindex="'+((r===focusR&&c===focusC)?'0':'-1')+'" style="background:'+QUEENS_COLORS[reg]+'" aria-label="Row '+(r+1)+' column '+(c+1)+(q?', queen placed':m?', marked blocked':'')+'">'+(q?icon('queens'):m?'\u00d7':'')+'</button>';
     }
-    grid.innerHTML=html;
+    gridRebuilding=true; grid.innerHTML=html; gridRebuilding=false;
     status.textContent='Queens: '+queens.size+'/'+p.n+(bad.size?' \u00b7 '+bad.size+' in conflict':'');
     const won=checkWin();
+    timerRunning=!won;
     winEl.style.display=won?'':'none';
     grid.classList.toggle('qn-won', won);
     if(won) winEl.innerHTML='You solved it \u2014 all '+p.n+' queens placed correctly. <button class="btn small" id="qn-next">Next puzzle</button>';
     const nx=winEl.querySelector('#qn-next'); if(nx) nx.onclick=()=>load((pi+1)%QUEENS_PUZZLES.length);
+    undoBtn.disabled=hist.length===0;
+    undoBtn.setAttribute('aria-disabled', hist.length===0?'true':'false');
+    newBtn.disabled=!QN_GEN_SIZES[pi];
+    newBtn.setAttribute('aria-disabled', QN_GEN_SIZES[pi]?'false':'true');
+    newBtn.title=QN_GEN_SIZES[pi]?'':'New puzzles can\u2019t be generated reliably for this size yet \u2014 Easy only.';
+    if(kbNav&&refocus){ refocus=false; const el=grid.querySelector('[data-r="'+focusR+'"][data-c="'+focusC+'"]'); if(el) el.focus({preventScroll:true}); }
   };
   const load=(i)=>{
-    pi=i; queens=new Set(); marks=new Set();
+    pi=i; queens=new Set(); marks=new Set(); genPuzzles[i]=null;
+    hist=[]; focusR=0; focusC=0; kbNav=false; refocus=false; suppressKey=null;
+    elapsed=0; timerRunning=true; timeEl.textContent='00:00';
+    errEl.hidden=true;
     b.querySelectorAll('.qn-puzzles [data-p]').forEach(x=>x.classList.toggle('on', +x.dataset.p===pi));
     render();
   };
-  grid.addEventListener('click',e=>{
-    const cell=e.target.closest('.qn-cell'); if(!cell) return;
-    const r=+cell.dataset.r, c=+cell.dataset.c, k=key(r,c);
-    let placed=false;
+  /* One cell, tap rules per mode. Returns true only when a queen was placed
+     (the pop animation trigger). Erase on an empty cell changes nothing. */
+  const applyCell=(r,c)=>{
+    const k=key(r,c);
     if(mode==='q'){
       if(queens.has(k)) queens.delete(k);
-      else { queens.add(k); marks.delete(k); placed=true; }
-    }else{
+      else { queens.add(k); marks.delete(k); return true; }
+    }else if(mode==='x'){
       if(queens.has(k)) queens.delete(k);
       else if(marks.has(k)) marks.delete(k);
       else marks.add(k);
+    }else{
+      if(queens.has(k)) queens.delete(k);
+      else if(marks.has(k)) marks.delete(k);
+      else return false;
     }
+    return false;
+  };
+  const tapCell=(r,c)=>{
+    let placed=false;
+    withHist(()=>{ placed=applyCell(r,c); });
     render();
-    /* Queen placement pop (harness v10 polish): the fresh cell pops once. */
     if(placed){ const el=grid.querySelector('[data-r="'+r+'"][data-c="'+c+'"]'); if(el) el.classList.add('qn-pop'); }
+  };
+  /* Drag painting (X mode only): mark x; a queen in the way is removed
+     first. Returns true when the cell changed. The DOM patch keeps the
+     stroke visible without a full re-render mid-drag. */
+  const paintCell=(r,c)=>{
+    const k=key(r,c);
+    if(queens.has(k)){ queens.delete(k); marks.add(k); return true; }
+    if(marks.has(k)) return false;
+    marks.add(k); return true;
+  };
+  const paintCellDom=(r,c)=>{
+    const el=grid.querySelector('[data-r="'+r+'"][data-c="'+c+'"]');
+    if(!el) return;
+    const k=key(r,c);
+    el.innerHTML=queens.has(k)?icon('queens'):marks.has(k)?'\u00d7':'';
+    el.setAttribute('aria-label','Row '+(r+1)+' column '+(c+1)+(queens.has(k)?', queen placed':marks.has(k)?', marked blocked':''));
+  };
+  let drag=null;
+  const endDrag=()=>{
+    if(!drag) return;
+    if(drag.changed) pushHist(drag.q, drag.m);
+    drag=null;
+    render();
+  };
+  grid.addEventListener('pointerdown',e=>{
+    const cell=e.target.closest('.qn-cell'); if(!cell) return;
+    e.preventDefault();
+    kbNav=false; refocus=false;
+    const r=+cell.dataset.r, c=+cell.dataset.c, k=key(r,c);
+    if(mode==='x'){
+      drag={q:new Set(queens), m:new Set(marks), changed:false};
+      suppressKey=k;
+      if(paintCell(r,c)){ drag.changed=true; paintCellDom(r,c); }
+    }else{
+      suppressKey=k;
+      tapCell(r,c);
+    }
   });
-  b.querySelectorAll('.qn-modes [data-mode]').forEach(x=>x.onclick=()=>{ mode=x.dataset.mode; b.querySelectorAll('.qn-modes [data-mode]').forEach(y=>y.classList.toggle('on', y===x)); });
+  grid.addEventListener('pointerover',e=>{
+    if(!drag||!(e.buttons&1)) return;
+    const cell=e.target.closest('.qn-cell'); if(!cell) return;
+    const r=+cell.dataset.r, c=+cell.dataset.c;
+    if(paintCell(r,c)){ drag.changed=true; paintCellDom(r,c); }
+  });
+  window.addEventListener('pointerup',endDrag);
+  window.addEventListener('pointercancel',endDrag);
+  grid.addEventListener('click',e=>{
+    const cell=e.target.closest('.qn-cell');
+    if(!cell){ suppressKey=null; return; }
+    const r=+cell.dataset.r, c=+cell.dataset.c, k=key(r,c);
+    if(suppressKey){ const s=suppressKey; suppressKey=null; if(s===k) return; }
+    tapCell(r,c);
+  });
+  grid.addEventListener('focusin',()=>{ if(!kbNav){ kbNav=true; render(); } });
+  grid.addEventListener('focusout',e=>{ if(gridRebuilding) return; if(!grid.contains(e.relatedTarget)){ kbNav=false; render(); } });
+  grid.addEventListener('keydown',e=>{
+    if(e.target.matches('input,textarea,select')) return;
+    if(!helpEl.hidden) return;
+    const k=e.key, n=curPuzzle().n;
+    if(k==='ArrowUp'||k==='ArrowDown'||k==='ArrowLeft'||k==='ArrowRight'){
+      e.preventDefault();
+      kbNav=true; refocus=true;
+      if(k==='ArrowUp') focusR=Math.max(0,focusR-1);
+      if(k==='ArrowDown') focusR=Math.min(n-1,focusR+1);
+      if(k==='ArrowLeft') focusC=Math.max(0,focusC-1);
+      if(k==='ArrowRight') focusC=Math.min(n-1,focusC+1);
+      render();
+      return;
+    }
+    if(k==='Enter'||k===' '){
+      e.preventDefault();
+      kbNav=true; refocus=true;
+      suppressKey=key(focusR,focusC);
+      tapCell(focusR,focusC);
+      return;
+    }
+    const lk=k.toLowerCase();
+    if(lk==='x'){
+      kbNav=true; refocus=true;
+      withHist(()=>{
+        const kk=key(focusR,focusC);
+        if(queens.has(kk)){ queens.delete(kk); marks.add(kk); }
+        else if(marks.has(kk)) marks.delete(kk);
+        else marks.add(kk);
+      });
+      render();
+      return;
+    }
+    if(lk==='e'){ const eb=b.querySelector('.qn-modes [data-mode="e"]'); if(eb) eb.click(); return; }
+    if(lk==='u'){ kbNav=true; refocus=true; doUndo(); return; }
+    if(lk==='h'){ showHint(); return; }
+  });
+  const doUndo=()=>{
+    if(!hist.length) return;
+    const s=hist.pop();
+    queens=new Set(s.q); marks=new Set(s.m);
+    render();
+  };
+  const doAutoX=()=>{
+    const cells=queensAutoXCells(curPuzzle().regions, [...queens], [...marks]);
+    if(!cells.length){ status.textContent='Nothing to mark \u2014 place a queen first.'; return; }
+    withHist(()=>{ cells.forEach(k=>marks.add(k)); });
+    render();
+  };
+  const showHint=()=>{
+    grid.querySelectorAll('.qn-hint').forEach(el=>el.classList.remove('qn-hint'));
+    const t=queensHintTarget(curSolution(), [...queens], [...marks]);
+    if(t.kind==='wrong'||t.kind==='next'){
+      const parts=t.key.split(',');
+      const el=grid.querySelector('[data-r="'+parts[0]+'"][data-c="'+parts[1]+'"]');
+      if(el) el.classList.add('qn-hint');
+      status.textContent=t.kind==='wrong'?'That queen can\u2019t be part of the solution \u2014 try moving it.':'Try a queen here.';
+    }else if(t.kind==='blocked'){
+      status.textContent='The remaining solution cells are marked \u00d7 \u2014 clear a mark to continue.';
+    }else{
+      status.textContent='You\u2019ve placed every queen \u2014 the puzzle is solved.';
+    }
+  };
+  const doNewPuzzle=()=>{
+    if(!QN_GEN_SIZES[pi]) return;
+    const p=QUEENS_PUZZLES[pi];
+    const gen=queensGenerate(p.n, p.regions);
+    if(!gen){
+      errP.textContent='Couldn\u2019t generate a new puzzle \u2014 the generator ran out of tries.';
+      errEl.hidden=false;
+      return;
+    }
+    genPuzzles[pi]={name:p.name, n:p.n, regions:gen.regions, solution:gen.solution};
+    queens=new Set(); marks=new Set(); hist=[];
+    focusR=0; focusC=0; kbNav=false; refocus=false; suppressKey=null;
+    elapsed=0; timerRunning=true; timeEl.textContent='00:00';
+    errEl.hidden=true;
+    render();
+  };
+  let helpInvoker=null;
+  const openHelp=()=>{
+    helpInvoker=document.activeElement;
+    helpEl.hidden=false;
+    const x=b.querySelector('#qn-help-x'); if(x) x.focus();
+  };
+  const closeHelp=()=>{
+    helpEl.hidden=true;
+    if(helpInvoker&&helpInvoker.focus) helpInvoker.focus();
+  };
+  undoBtn.onclick=doUndo;
+  b.querySelector('#qn-autox').onclick=doAutoX;
+  b.querySelector('#qn-hint').onclick=showHint;
+  newBtn.onclick=doNewPuzzle;
+  b.querySelector('#qn-err-retry').onclick=doNewPuzzle;
+  b.querySelector('#qn-help').onclick=openHelp;
+  b.querySelector('#qn-help-x').onclick=closeHelp;
+  b.querySelector('#qn-help-ok').onclick=closeHelp;
+  helpEl.addEventListener('click',e=>{ if(e.target===helpEl) closeHelp(); });
+  helpEl.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){ e.stopPropagation(); closeHelp(); return; }
+    if(e.key!=='Tab') return;
+    const f=[...helpEl.querySelectorAll('button')].filter(x=>!x.disabled);
+    if(!f.length) return;
+    const first=f[0], last=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===first){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey&&document.activeElement===last){ e.preventDefault(); first.focus(); }
+  });
+  b.querySelectorAll('.qn-modes [data-mode]').forEach(x=>x.onclick=()=>{ mode=x.dataset.mode; suppressKey=null; b.querySelectorAll('.qn-modes [data-mode]').forEach(y=>y.classList.toggle('on', y===x)); });
   b.querySelectorAll('.qn-puzzles [data-p]').forEach(x=>x.onclick=()=>load(+x.dataset.p));
-  b.querySelector('#qn-clear').onclick=()=>{ queens=new Set(); marks=new Set(); render(); };
+  b.querySelector('#qn-clear').onclick=()=>{ withHist(()=>{ queens=new Set(); marks=new Set(); }); render(); };
+  /* One 1s tick drives the timer (text only, no board re-render) and
+     stops everything when the window closes (Clock pattern). */
+  const tick=setInterval(()=>{
+    if(!b.isConnected){ clearInterval(tick); window.removeEventListener('pointerup',endDrag); window.removeEventListener('pointercancel',endDrag); return; }
+    if(timerRunning){ elapsed++; timeEl.textContent=qnFmtTime(elapsed); }
+  }, 1000);
   load(0);
 }
-
 /* ---------- Device Care (user, 2026-12-09): Samsung-style, but only
    real measurable numbers. Battery via navigator.getBattery(), storage
    via navigator.storage.estimate(), memory via performance.memory

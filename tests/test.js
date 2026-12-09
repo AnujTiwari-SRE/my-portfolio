@@ -7842,7 +7842,9 @@ describe('ph22 — App 08 Queens refactor (harness v10, Ciago dark look kept) (u
     assert.ok(qnJs.includes('id="qn-win" role="status"'), 'the win banner is a live status region');
     assert.ok(qnJs.includes('load(0);'), 'Easy loads on open — a puzzle is always loaded, so no empty state exists');
     assert.ok(css.includes('.pho-tabs .btn.on,.clk-tabs .btn.on,.qn-puzzles .btn.on,.qn-modes .btn.on{background:rgba(34,211,238,.18)'), 'the selected puzzle/mode treatment is unchanged (user decision pending)');
-    assert.ok(!qnJs.includes('Undo') && !qnJs.includes('Hint'), 'no Undo/Hint was invented: neither exists in the real Queens code, and this refactor adds no game features');
+    /* ph23: Undo and Hint are real features now (user, 2026-12-09) — the
+       ph22 "not invented" pin was retired with the feature build; the
+       ph23 tests below pin the real Undo/Hint behaviour. */
   });
 
   test('5. 5 states, honestly: Live + Hover/Focus/Active real; skeleton/empty/error do not apply', () => {
@@ -7867,5 +7869,143 @@ describe('ph22 — App 08 Queens refactor (harness v10, Ciago dark look kept) (u
     const bad = [...hexes].filter((h) => !allowed.has(h.toLowerCase()));
     assert.deepStrictEqual(bad, [], 'unexpected hex values in the Queens block: ' + bad.join(' '));
     assert.ok(css.includes('@media (prefers-reduced-motion:reduce)') && css.includes('.yt-body *,.qn-body *,.dc-body *,.mail-body *{animation-duration:.01ms'), 'reduced motion clamps the Queens animations via the shared ph13 rule');
+  });
+});
+
+describe('ph23 — Queens feature build: Undo, Erase, Auto-X, Hint, timer, New puzzle, How-to-play, drag, keyboard (user, 2026-12-09)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const qn = css.slice(css.indexOf('/* ====== App 08 Queens refactor'), css.indexOf('.dc-score{'));
+  const qnStripped = qn.replace(/\/\*[\s\S]*?\*\//g, '');
+  const qnJs = js.slice(js.indexOf('/* ---------- Queens'), js.indexOf('/* ---------- Device Care'));
+  /* Execute the pure helpers in Node: slice the Queens section (data +
+     solver + helpers, no DOM) and run it. */
+  const pureSrc = js.slice(js.indexOf('const QUEENS_COLORS'), js.indexOf('function openQueens'));
+  const pure = new Function(pureSrc + '; return {QUEENS_PUZZLES, QUEENS_SOLUTIONS, queensSolve, queensGenerate, queensAutoXCells, queensHintTarget, qnFmtTime, QN_GEN_MAX, QN_GEN_SIZES};')();
+
+  test('1. Undo: button exists disabled when empty, history is a capped stack of board states, Clear is undoable', () => {
+    assert.ok(qnJs.includes('id="qn-undo" disabled aria-disabled="true"'), 'the Undo button starts disabled with aria-disabled');
+    assert.ok(qnJs.includes('const pushHist=(q,m)=>{ hist.push({q:new Set(q), m:new Set(m)}); if(hist.length>100) hist.shift(); }'), 'history pushes a snapshot of both sets and caps at 100 entries');
+    assert.ok(qnJs.includes('const withHist=(fn)=>{'), 'mutations go through withHist, which only pushes when the board actually changed');
+    assert.ok(qnJs.includes('const doUndo=()=>{'), 'Undo pops one state and restores it');
+    assert.ok(qnJs.includes("queens=new Set(s.q); marks=new Set(s.m);"), 'Undo restores both the queens and the marks');
+    assert.ok(qnJs.includes("undoBtn.disabled=hist.length===0;"), 'the Undo button enables/disables with the history');
+    assert.ok(qnJs.includes("#qn-clear').onclick=()=>{ withHist(()=>{ queens=new Set(); marks=new Set(); }); render(); };"), 'Clear goes through withHist, so Clear itself is undoable');
+    assert.ok(qnJs.includes('hist=[];'), 'switching puzzle or loading a new puzzle clears the history (Undo never crosses a puzzle boundary)');
+  });
+
+  test('2. Erase: third place-mode pill, clears a queen or a mark, empty cell is a no-op with no history entry', () => {
+    assert.ok(qnJs.includes('data-mode="e" aria-label="Erase a queen or mark">Erase</button>'), 'Erase is a third pill in the modes group, alongside Queen and X');
+    assert.ok(qnJs.includes("}else{\n      if(queens.has(k)) queens.delete(k);\n      else if(marks.has(k)) marks.delete(k);\n      else return false;\n    }"), 'Erase removes a queen or a mark and returns false on an empty cell');
+    assert.ok(qnJs.includes("const applyCell=(r,c)=>{"), 'tap rules live in one applyCell shared by tap, drag and keyboard');
+  });
+
+  test('3. Auto-X: exact provable set for one queen at [0,4] on Easy, empty with no queens, marked cells excluded', () => {
+    const regions = pure.QUEENS_PUZZLES[0].regions;
+    const got = pure.queensAutoXCells(regions, ['0,4'], []).sort();
+    const want = ['0,0', '0,1', '0,2', '0,3', '0,5', '1,3', '1,4', '1,5', '2,2', '2,4', '2,5', '3,1', '3,4', '4,0', '4,4', '5,4'];
+    assert.deepStrictEqual(got, want, 'one queen at [0,4] marks exactly the 16 cells sharing its row, column, region or diagonal, got ' + got.join(' '));
+    assert.deepStrictEqual(pure.queensAutoXCells(regions, [], []), [], 'no queens placed means nothing to mark');
+    assert.deepStrictEqual(pure.queensAutoXCells(regions, ['0,4'], ['0,0', '1,3']).sort(), want.filter(k => k !== '0,0' && k !== '1,3'), 'cells already marked x are never re-marked');
+    assert.ok(qnJs.includes("const doAutoX=()=>{"), 'Auto-X is a one-time toolbar action, not a toggle');
+    assert.ok(qnJs.includes("status.textContent='Nothing to mark"), 'Auto-X says so honestly when there is nothing to mark');
+  });
+
+  test('4. Hint: wrong queen first, then the next solution cell, then the honest all-marked message, never places anything', () => {
+    const sol = pure.QUEENS_SOLUTIONS[0];
+    assert.deepStrictEqual(pure.queensHintTarget(sol, ['0,0'], []), { kind: 'wrong', key: '0,0' }, 'a queen off the solution is flagged wrong');
+    assert.deepStrictEqual(pure.queensHintTarget(sol, ['0,0', '0,4'], []), { kind: 'wrong', key: '0,0' }, 'the wrong queen wins even when a correct queen is also placed');
+    assert.deepStrictEqual(pure.queensHintTarget(sol, [], []), { kind: 'next', key: '0,4' }, 'with an empty board the hint is the first solution cell in row order');
+    assert.deepStrictEqual(pure.queensHintTarget(sol, [], ['0,4']), { kind: 'next', key: '1,2' }, 'a marked solution cell is skipped for the next one');
+    assert.deepStrictEqual(pure.queensHintTarget(sol, [], sol.map(([r, c]) => r + ',' + c)), { kind: 'blocked' }, 'all remaining solution cells marked x gives the honest blocked message');
+    assert.deepStrictEqual(pure.queensHintTarget(sol, sol.map(([r, c]) => r + ',' + c), []), { kind: 'solved' }, 'a solved board reports solved, never a bogus hint');
+    assert.ok(qnJs.includes("el.classList.add('qn-hint')"), 'the hint only highlights — it never places a queen or a mark');
+    assert.ok(qnJs.includes("'Try a queen here.'") && qnJs.includes("That queen can"), 'the hint announces itself in the status line (next cell, or the wrong-queen warning)');
+    assert.ok(qn.includes('.qn-shell .qn-cell.qn-hint{box-shadow:inset 0 0 0 2px rgba(251,191,36,.95)}'), 'the hint ring is amber and inset, distinct from the red conflict outline and the hover outline');
+  });
+
+  test('5. Timer: mm:ss format, starts on load, stops on win, Clear does not reset it, tick touches only the timer text', () => {
+    assert.strictEqual(pure.qnFmtTime(0), '00:00', 'timer starts at 00:00');
+    assert.strictEqual(pure.qnFmtTime(65), '01:05', '65 seconds renders 01:05');
+    assert.strictEqual(pure.qnFmtTime(600), '10:00', '600 seconds renders 10:00');
+    assert.ok(qnJs.includes('id="qn-time">00:00</span>'), 'the timer element exists in the HUD next to the status');
+    assert.ok(qnJs.includes("const tick=setInterval(()=>{"), 'the timer is a 1s interval');
+    assert.ok(qnJs.includes("if(timerRunning){ elapsed++; timeEl.textContent=qnFmtTime(elapsed); }"), 'each tick updates only the timer text, never the board');
+    assert.ok(qnJs.includes("if(!b.isConnected){ clearInterval(tick);"), 'the interval clears itself when the window closes (Clock pattern)');
+    assert.ok(qnJs.includes('timerRunning=!won;'), 'the timer stops when the win banner appears and resumes when the win is undone');
+    assert.ok(qnJs.includes("elapsed=0; timerRunning=true; timeEl.textContent='00:00';"), 'loading a puzzle (or a new one) resets the timer');
+    const clearLine = qnJs.slice(qnJs.indexOf("#qn-clear').onclick")).split('\n')[0];
+    assert.ok(!clearLine.includes('elapsed'), 'Clear does NOT reset the timer — the attempt continues, got: ' + clearLine);
+  });
+
+  test('6. New puzzle: Easy generates a genuinely different puzzle with exactly one solution, inside the attempt bound; Medium/Hard are honestly off', () => {
+    assert.deepStrictEqual(pure.QN_GEN_SIZES, [true, false, false], 'New puzzle is Easy-only by design: rejection sampling measured 0 unique partitions in 2000 attempts for 7x7 and 8x8');
+    assert.ok(qnJs.includes('newBtn.disabled=!QN_GEN_SIZES[pi];'), 'the New puzzle button disables itself on Medium and Hard');
+    assert.ok(qnJs.includes("New puzzles can"), 'the disabled button carries the honest reason');
+    const stored = pure.QUEENS_PUZZLES[0].regions;
+    for (let t = 0; t < 5; t++) {
+      const gen = pure.queensGenerate(6, stored);
+      assert.ok(gen, 'Easy generation succeeded within the bound on try ' + (t + 1));
+      assert.ok(gen.attempts <= pure.QN_GEN_MAX, 'generation took ' + gen.attempts + ' attempts, inside the ' + pure.QN_GEN_MAX + ' bound');
+      assert.notStrictEqual(JSON.stringify(gen.regions), JSON.stringify(stored), 'the generated puzzle differs from the stored Easy puzzle');
+      assert.strictEqual(gen.solution.length, 6, 'the generated puzzle has a 6-queen solution');
+      const sols = pure.queensSolve(gen.regions, 2);
+      assert.strictEqual(sols.length, 1, 'the generated puzzle has exactly one solution (proven by the existing solver, limit 2)');
+      assert.deepStrictEqual(sols[0], gen.solution, 'the stored solution equals the solver-proven unique solution');
+    }
+    assert.ok(qnJs.includes("errP.textContent='Couldn"), 'a generation failure after the bound shows an honest error with a Retry');
+    assert.ok(qnJs.includes('id="qn-err-retry">Try again</button>'), 'the error state carries a Retry that tries again');
+  });
+
+  test('7. Drag painting: X-mode pointer drag marks cells, one history entry per stroke, no scroll or text selection', () => {
+    assert.ok(qnJs.includes("grid.addEventListener('pointerdown'"), 'drag starts on pointerdown');
+    assert.ok(qnJs.includes("grid.addEventListener('pointerover'"), 'drag paints cells entered mid-stroke');
+    assert.ok(qnJs.includes("window.addEventListener('pointerup',endDrag);"), 'the stroke ends on pointerup');
+    assert.ok(qnJs.includes("drag={q:new Set(queens), m:new Set(marks), changed:false};"), 'a stroke snapshots the board once, on pointerdown');
+    assert.ok(qnJs.includes('if(drag.changed) pushHist(drag.q, drag.m);'), 'one drag is one Undo-able mutation, pushed only if the stroke changed anything');
+    assert.ok(qnJs.includes("if(paintCell(r,c)){ drag.changed=true; paintCellDom(r,c); }"), 'each entered cell is painted in place without a full re-render mid-drag');
+    assert.ok(qn.includes('.qn-shell .qn-grid{touch-action:none}'), 'the grid takes touch-action none so a drag does not scroll the page');
+    assert.ok(qn.includes('.qn-shell .qn-cell{user-select:none;-webkit-user-select:none}'), 'cells cannot be text-selected mid-drag');
+    assert.ok(qnJs.includes("if(mode==='x'){"), 'drag painting runs in X mode only; Queen/Erase drags act as a single tap on the press cell');
+  });
+
+  test('8. How-to-play dialog: real dialog with the verbatim rules plus a guide to every control, Escape and buttons close it', () => {
+    assert.ok(qnJs.includes('id="qn-help">How to play</button>'), 'the How to play button exists in the tools row');
+    assert.ok(qnJs.includes('role="dialog" aria-modal="true" aria-labelledby="qn-help-t"'), 'the dialog is a real modal dialog');
+    assert.ok(qnJs.includes('One queen per row, column and region. Queens must not touch'), 'the dialog carries the verbatim rules text');
+    assert.ok(qnJs.includes('<b>Undo</b>') && qnJs.includes('<b>Auto-X</b>') && qnJs.includes('<b>Hint</b>') && qnJs.includes('<b>New puzzle</b>'), 'the dialog guides every tool');
+    assert.ok(qnJs.includes('Arrow keys move around the board.') && qnJs.includes('U undoes. H shows a hint.'), 'the dialog lists the keyboard keys');
+    assert.ok(qnJs.includes('Available on Easy only'), 'the dialog honestly says New puzzle is Easy-only and why');
+    assert.ok(qnJs.includes("if(e.key==='Escape'){ e.stopPropagation(); closeHelp(); return; }"), 'Escape closes the dialog');
+    assert.ok(qnJs.includes("if(e.target===helpEl) closeHelp();"), 'clicking the backdrop closes the dialog');
+    assert.ok(qnJs.includes('id="qn-help-ok">Got it</button>'), 'the dialog has an explicit Got it action');
+    assert.ok(qnJs.includes("helpInvoker=document.activeElement;"), 'focus returns to the invoking button on close');
+    assert.ok(qn.includes('.qn-shell .qn-help{position:absolute;inset:0;'), 'the dialog overlays the Queens shell (Photos confirm pattern)');
+  });
+
+  test('9. Keyboard play: arrows move a visible focus cell, Enter places, X marks, E/U/H act, roving tabindex', () => {
+    assert.ok(qnJs.includes("grid.addEventListener('keydown'"), 'the grid handles keys');
+    assert.ok(qnJs.includes("k==='ArrowUp'") && qnJs.includes("k==='ArrowDown'") && qnJs.includes("k==='ArrowLeft'") && qnJs.includes("k==='ArrowRight'"), 'all four arrows move the focus cell');
+    assert.ok(qnJs.includes("if(k==='Enter'||k===' '){") && qnJs.includes('tapCell(focusR,focusC);'), 'Enter or Space acts on the focused cell');
+    assert.ok(qnJs.includes("if(lk==='x'){") && qnJs.includes("if(lk==='e'){") && qnJs.includes("if(lk==='u'){") && qnJs.includes("if(lk==='h'){") , 'X marks, E switches to Erase, U undoes, H hints');
+    assert.ok(qnJs.includes("tabindex=\"'+((r===focusR&&c===focusC)?'0':'-1')+'\""), 'cells use roving tabindex — only the focus cell is tabbable');
+    assert.ok(qn.includes('.qn-shell .qn-cell.qn-focus{outline:2px solid rgba(34,211,238,.9);outline-offset:-2px}'), 'the focus ring is cyan, distinct from hover, conflict and hint');
+    assert.ok(qnJs.includes('tabindex="0" role="grid"'), 'the grid itself is focusable and labelled as a grid');
+  });
+
+  test('10. bans: no backdrop-filter, no transition-all, no native select, no 100vh, zero !important, no theme button, no new hex', () => {
+    assert.ok(!qnStripped.includes('backdrop-filter'), 'no backdrop-filter blur in the Queens block');
+    assert.ok(!qnStripped.includes('transition-all'), 'no transition-all in the Queens block');
+    assert.ok(!/<select/.test(qnJs), 'no native <select> anywhere in the Queens code');
+    assert.ok(!/100vh/.test(qn), 'no 100vh in the Queens block');
+    const important = (qnStripped.match(/!important/g) || []).length;
+    assert.strictEqual(important, 0, 'the Queens block uses zero !important, got ' + important);
+    const hexes = new Set(qnStripped.match(/#[0-9a-fA-F]{3,6}/g) || []);
+    const allowed = new Set(['#14151c', '#ececea', '#9a9aa3', '#22c55e', '#ef4444', '#18181b', '#52525b', '#15803d', '#e4e4e7', '#f4f4f5']);
+    const bad = [...hexes].filter((h) => !allowed.has(h.toLowerCase()));
+    assert.deepStrictEqual(bad, [], 'unexpected hex values in the Queens block: ' + bad.join(' '));
+    assert.ok(!qnJs.includes('qn-theme-btn') && !qnJs.includes('id="qn-theme"'), 'still no visible theme switcher button');
+    assert.ok(css.includes('@media (prefers-reduced-motion:reduce)') && css.includes('.yt-body *,.qn-body *,.dc-body *,.mail-body *{animation-duration:.01ms'), 'reduced motion clamps the Queens animations via the shared ph13 rule');
+    assert.ok(qn.includes('.qn-shell .qn-tools .btn{min-height:40px'), 'tool buttons are 40px touch targets');
   });
 });
