@@ -3197,3 +3197,105 @@ body[data-vp="phone"] .window .cam-body,body[data-vp="cover"] .window .cam-body{
 @container (max-width:320px){
   .stk-shell .stk-spark-wrap{display:none}
 }
+
+/* ====== App 05 — Translate refactor (harness v10, Ciago dark look kept) (user, 2026-12-09) ====== */
+/* Tokens mirror the ph17 Stocks ladder (--stk-*); the light ladder is
+   Translate-scoped (.trn-shell[data-theme="light"]) and settable only
+   programmatically — there is NO visible theme switcher button in this UI.
+   Container queries adapt the shell to the OS window width; viewport rules
+   stay as the outer layer. The old .trn-* base rules above still apply;
+   the shell-scoped rules below win on specificity where they overlap. */
+.trn-shell{
+  --trn-bg:transparent; --trn-surface:rgba(20,21,28,.92); --trn-card:#14151c;
+  --trn-fg:#ececea; --trn-muted:#9a9aa3; --trn-border:rgba(255,255,255,.14);
+  --trn-border-strong:rgba(255,255,255,.28); --trn-primary:#22d3ee;
+  --trn-primary-subtle:rgba(34,211,238,.18); --trn-primary-border:rgba(34,211,238,.5);
+  --trn-primary-text:#67e8f9; --trn-ring:#22d3ee; --trn-danger:#ef4444;
+  --trn-danger-subtle:rgba(239,68,68,.12); --trn-danger-border:rgba(239,68,68,.45);
+  --trn-danger-text:#fca5a5; --trn-skel:rgba(255,255,255,.08);
+  --trn-radius:12px; --trn-radius-sm:8px;
+  position:relative;display:flex;flex-direction:column;height:100%;min-height:0;
+  container-type:inline-size;background:var(--trn-bg);color:var(--trn-fg);
+  font-variant-numeric:tabular-nums;
+}
+.trn-shell[data-theme="light"]{
+  --trn-bg:#f4f4f5; --trn-surface:#ffffff; --trn-card:#ffffff;
+  --trn-fg:#18181b; --trn-muted:#71717a; --trn-border:#e4e4e7;
+  --trn-border-strong:#d4d4d8; --trn-primary-text:#0e7490;
+  --trn-danger:#b91c1c; --trn-danger-subtle:rgba(220,38,38,.08); --trn-danger-border:rgba(220,38,38,.35);
+  --trn-danger-text:#7f1d1d; --trn-skel:rgba(0,0,0,.08);
+}
+/* Language control bar: From/To groups + the swap button, bottom-aligned. */
+.trn-shell .trn-row{display:flex;align-items:flex-end;gap:8px;padding:12px 16px 4px;flex:none;flex-wrap:nowrap}
+.trn-lang{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.trn-lang-label{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--trn-muted)}
+/* Custom language dropdown (Blueprint 13): trigger + panel + options. */
+.trn-dd{position:relative;min-width:0}
+.trn-dd-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:40px;padding:0 12px;background:var(--trn-card);border:1px solid var(--trn-border);border-radius:var(--trn-radius-sm);color:var(--trn-fg);font:inherit;font-size:16px;cursor:pointer;text-align:left}
+.trn-dd-btn:hover{border-color:var(--trn-border-strong)}
+.trn-dd-btn:focus-visible{outline:2px solid var(--trn-ring);outline-offset:2px}
+.trn-dd-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trn-dd-chev{flex:none;color:var(--trn-muted);font-size:12px;transition:transform 150ms cubic-bezier(.2,0,0,1)}
+.trn-dd.trn-open .trn-dd-chev{transform:rotate(180deg)}
+.trn-dd-panel{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:60;display:flex;flex-direction:column;max-height:280px;padding:6px;background:var(--trn-surface);border:1px solid var(--trn-border);border-radius:var(--trn-radius);box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.trn-dd-panel[hidden]{display:none}
+.trn-dd-flip .trn-dd-panel{top:auto;bottom:calc(100% + 6px)}
+.trn-dd-search{flex:none;min-height:40px;padding:0 10px;margin-bottom:6px;background:var(--trn-card);border:1px solid var(--trn-border);border-radius:var(--trn-radius-sm);color:var(--trn-fg);font:inherit;font-size:16px;outline:none}
+.trn-dd-search:focus{border-color:var(--trn-primary-border)}
+.trn-dd-search::placeholder{color:var(--trn-muted)}
+.trn-dd-list{overflow-y:auto;min-height:0}
+.trn-dd-opt{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 10px;background:none;border:0;border-radius:6px;color:var(--trn-fg);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.trn-dd-opt.trn-active{background:var(--trn-primary-subtle)}
+.trn-dd-opt[aria-selected="true"]{color:var(--trn-primary-text)}
+.trn-dd-check{flex:none;width:16px;text-align:center;color:var(--trn-primary-text);font-size:13px}
+.trn-dd-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trn-dd-hint{flex:none;margin:6px 4px 2px;font-size:11px;color:var(--trn-muted)}
+.trn-dd-nomatch{padding:10px;font-size:13px}
+/* Swap button: the glyph rotates 180deg on every swap. */
+.trn-swap{flex:none;width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center}
+.trn-swap-ic{display:inline-block;font-size:18px;line-height:1;transition:transform 150ms cubic-bezier(.2,0,0,1)}
+.trn-swap.trn-swapped .trn-swap-ic{transform:rotate(180deg)}
+/* Dual panes: stacked below the container breakpoint, side by side above. */
+.trn-panes{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:12px 16px 16px;overflow-y:auto}
+.trn-pane{display:flex;flex-direction:column;gap:8px;min-height:0}
+.trn-pane-src{flex:none}
+.trn-pane-dst{flex:1;min-height:320px}
+.trn-pane-label{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--trn-muted)}
+.trn-shell .trn-pane-src textarea{margin:0;width:100%;min-height:96px;resize:none;background:var(--trn-card);border:1px solid var(--trn-border);border-radius:var(--trn-radius-sm);color:var(--trn-fg);padding:12px;font:inherit;font-size:16px;outline:none}
+.trn-shell .trn-pane-src textarea:focus{border-color:var(--trn-primary-border);box-shadow:0 0 0 2px var(--trn-primary-subtle)}
+.trn-shell .trn-pane-src textarea::placeholder{color:var(--trn-muted)}
+.trn-shell .trn-meta{padding:0}
+.trn-count{font-variant-numeric:tabular-nums}
+.trn-go{flex:none}
+.trn-go:disabled{opacity:.55;cursor:default}
+.trn-shell .trn-out{margin:0;flex:1;min-height:120px;background:var(--trn-card);border:1px solid var(--trn-border);border-radius:var(--trn-radius-sm)}
+.trn-shell .trn-out:has(.trn-empty){padding:0} /* the empty state carries its own padding; live text/skeleton/error keep the 12px pane padding */
+.trn-shell .trn-foot{padding:0}
+.trn-shell .trn-note{color:var(--trn-muted)}
+.trn-copied{color:var(--trn-primary-text)}
+/* 3-part empty state (Blueprint 25): icon disc + explanation + one CTA. */
+.trn-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:120px;padding:12px;text-align:center}
+.trn-empty-ic{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid var(--trn-border);border-radius:50%;background:var(--trn-surface);color:var(--trn-muted)}
+.trn-empty-ic svg{width:20px;height:20px}
+.trn-empty b{font-size:14px;font-weight:600}
+.trn-empty .muted{font-size:13px;max-width:280px}
+.trn-empty-cta{margin-top:4px}
+/* Geometry-matched loading skeleton: same box as the output pane. */
+.trn-skel{display:flex;flex-direction:column;gap:10px;padding:6px 0}
+.trn-skel-line{height:14px;border-radius:6px;background:var(--trn-skel);animation:trn-skel-pulse 1.2s ease-in-out infinite}
+.trn-skel-short{width:60%}
+@keyframes trn-skel-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+/* Tinted error surface (Blueprint 25): destructive tint + 3px accent bar. */
+.trn-err-box{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--trn-danger-border);border-left:3px solid var(--trn-danger);border-radius:var(--trn-radius-sm);background:var(--trn-danger-subtle)}
+.trn-shell .trn-err-box .trn-err{color:var(--trn-danger-text)}
+.trn-retry{flex:none}
+/* Wide containers: panes side by side, each filling the shell height. */
+@container (min-width:720px){
+  .trn-shell .trn-panes{flex-direction:row;overflow:visible}
+  .trn-shell .trn-pane{flex:1;min-width:0}
+  .trn-shell .trn-pane-dst{min-height:0}
+  .trn-shell .trn-pane-src textarea{flex:1;min-height:0;font-size:14px}
+  .trn-shell .trn-out{flex:1;min-height:0}
+  .trn-shell .trn-dd-btn{font-size:14px}
+  .trn-shell .trn-dd-search{font-size:14px}
+}

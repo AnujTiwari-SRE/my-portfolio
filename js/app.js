@@ -6080,50 +6080,192 @@ async function trnTranslate(q, src, dst){
   if(txt.indexOf('MYMEMORY WARNING')===0) throw new Error('quota');
   return txt;
 }
+/* Translate theme (harness v10 refactor, user 2026-12-09 13:33 IST): the theme
+   lives in its own Translate-scoped key and on the shell's data-theme
+   attribute, dark by default — but there is NO visible theme switcher in
+   this UI; the theme can only be set programmatically. */
+const TRN_THEME_KEY='ciago_translate_theme';
+/* Language dropdown (harness v10 refactor): an accessible custom listbox
+   built on the Project Hub .ph-dd pattern (Blueprint 13) — trigger button
+   with aria-haspopup/aria-expanded, a panel with a search input and
+   role="option" rows, full keyboard support (ArrowDown/Up, Home/End,
+   Enter/Space commit, Escape dismiss), type-ahead via the search input,
+   outside-click dismiss, and a flip when there is no room below.
+   options: [[value,label],...]; onPick(v) fires on commit (optional). */
+function trnDropdown(parent, id, label, options, value, onPick){
+  parent.innerHTML='<button type="button" class="trn-dd-btn" id="'+id+'-btn" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="'+id+'-list" aria-label="'+esc(label)+'"><span class="trn-dd-label" id="'+id+'-label">'+esc((options.find(o=>o[0]===value)||['',label])[1])+'</span><span class="trn-dd-chev" aria-hidden="true">\u25be</span></button>'
+    +'<div class="trn-dd-panel" id="'+id+'-panel" hidden><input class="trn-dd-search" id="'+id+'-search" placeholder="Search languages\u2026" aria-label="Search languages" autocomplete="off" spellcheck="false"><div class="trn-dd-list" id="'+id+'-list" role="listbox" aria-label="'+esc(label)+'"></div><p class="trn-dd-hint">\u2191\u2193 navigate · Enter select · Esc close</p></div>';
+  const btn=parent.querySelector('#'+id+'-btn'), panel=parent.querySelector('#'+id+'-panel'),
+    search=parent.querySelector('#'+id+'-search'), listEl=parent.querySelector('#'+id+'-list'),
+    labelEl=parent.querySelector('#'+id+'-label');
+  let cur=value, active=-1;
+  const visibleOpts=()=>[...listEl.querySelectorAll('.trn-dd-opt')].filter(o=>o.style.display!=='none');
+  const applyVal=(v)=>{
+    cur=v;
+    labelEl.textContent=(options.find(o=>o[0]===v)||['',label])[1];
+    listEl.querySelectorAll('.trn-dd-opt').forEach(o=>{
+      const on=o.dataset.v===v;
+      o.setAttribute('aria-selected', on?'true':'false');
+      o.querySelector('.trn-dd-check').textContent=on?'\u2713':'';
+    });
+  };
+  const renderList=()=>{
+    listEl.innerHTML=options.map(([v,n])=>'<button type="button" class="trn-dd-opt" role="option" id="'+id+'-opt-'+esc(v)+'" data-v="'+esc(v)+'" aria-selected="'+(v===cur?'true':'false')+'"><span class="trn-dd-check">'+(v===cur?'\u2713':'')+'</span><span class="trn-dd-name">'+esc(n)+'</span></button>').join('');
+    listEl.querySelectorAll('.trn-dd-opt').forEach(o=>{
+      o.onclick=()=>commit(o.dataset.v);
+      o.onmouseenter=()=>setActive(visibleOpts().indexOf(o));
+    });
+  };
+  const setActive=(i)=>{
+    const opts=visibleOpts();
+    if(i<0 || !opts.length){ active=-1; opts.forEach(o=>o.classList.remove('trn-active')); search.removeAttribute('aria-activedescendant'); return; }
+    active=((i%opts.length)+opts.length)%opts.length;
+    opts.forEach((o,j)=>o.classList.toggle('trn-active', j===active));
+    search.setAttribute('aria-activedescendant', opts[active].id);
+    opts[active].scrollIntoView({block:'nearest'});
+  };
+  const setOpen=(open, refocus)=>{
+    panel.hidden=!open;
+    btn.setAttribute('aria-expanded', open?'true':'false');
+    parent.classList.toggle('trn-open', open);
+    if(open){
+      const r=btn.getBoundingClientRect();
+      parent.classList.toggle('trn-dd-flip', (window.innerHeight-r.bottom)<280);
+      search.value='';
+      listEl.querySelectorAll('.trn-dd-opt').forEach(o=>{ o.style.display=''; });
+      const nm=listEl.querySelector('.trn-dd-nomatch'); if(nm) nm.remove();
+      setActive(-1); search.focus();
+    } else if(refocus){ btn.focus(); }
+  };
+  const commit=(v)=>{
+    applyVal(v); setOpen(false, false); btn.focus();
+    if(onPick) onPick(v);
+  };
+  btn.onclick=()=>setOpen(panel.hidden, false);
+  btn.addEventListener('keydown', e=>{
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'||e.key==='Enter'||e.key===' '){ e.preventDefault(); if(panel.hidden) setOpen(true, false); }
+  });
+  search.addEventListener('input', ()=>{
+    const f=search.value.toLowerCase();
+    listEl.querySelectorAll('.trn-dd-opt').forEach(o=>{ o.style.display=(!f||o.textContent.toLowerCase().includes(f))?'':'none'; });
+    setActive(-1);
+    const any=visibleOpts().length>0;
+    let nm=listEl.querySelector('.trn-dd-nomatch');
+    if(!any && !nm){ nm=document.createElement('p'); nm.className='trn-dd-nomatch muted'; nm.textContent='No languages match — clear the search.'; listEl.appendChild(nm); }
+    if(any && nm) nm.remove();
+  });
+  search.addEventListener('keydown', e=>{
+    const opts=visibleOpts();
+    if(e.key==='ArrowDown'){ e.preventDefault(); setActive(active+1); }
+    else if(e.key==='ArrowUp'){ e.preventDefault(); setActive(active<=0?opts.length-1:active-1); }
+    else if(e.key==='Home'){ e.preventDefault(); setActive(0); }
+    else if(e.key==='End'){ e.preventDefault(); setActive(opts.length-1); }
+    else if(e.key==='Enter'){ e.preventDefault(); const t=opts[active]||opts[0]; if(t) commit(t.dataset.v); }
+    else if(e.key==='Escape'){ e.preventDefault(); setOpen(false, true); }
+  });
+  if(!window._trnDd){
+    window._trnDd=true;
+    document.addEventListener('click', e=>{
+      if(e.target.closest('.trn-dd')) return;
+      document.querySelectorAll('.trn-dd-panel:not([hidden])').forEach(p=>{
+        p.hidden=true;
+        const b2=p.parentElement.querySelector('.trn-dd-btn'); if(b2) b2.setAttribute('aria-expanded','false');
+        p.parentElement.classList.remove('trn-open','trn-dd-flip');
+      });
+    });
+  }
+  renderList();
+  return {get:()=>cur, set:(v)=>{ if(options.some(o=>o[0]===v)) applyVal(v); }, close:()=>setOpen(false, false)};
+}
 function openTranslate(){
   const win=openWindow('translate','Translate','');
   const b=win.querySelector('.win-body'); b.classList.add('trn-body');
-  const srcOpts=TRN_LANGS.map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('');
-  const dstOpts=TRN_LANGS.filter(([v])=>v!=='auto').map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('');
-  b.innerHTML='<div class="trn-row"><label for="trn-src">From</label><select id="trn-src" aria-label="Source language">'+srcOpts+'</select>'
-    +'<button class="btn small" id="trn-swap" title="Swap languages" aria-label="Swap languages">\u21c4</button>'
-    +'<label for="trn-dst">To</label><select id="trn-dst" aria-label="Target language">'+dstOpts+'</select></div>'
+  const theme=localStorage.getItem(TRN_THEME_KEY)||'dark';
+  b.innerHTML='<div class="trn-shell" data-theme="dark">'
+    +'<div class="trn-row trn-langbar"><div class="trn-lang"><span class="trn-lang-label">From</span><div class="trn-dd" id="trn-src-dd"></div></div>'
+    +'<button class="btn small trn-swap" id="trn-swap" title="Swap languages" aria-label="Swap languages"><span class="trn-swap-ic" aria-hidden="true">\u21c4</span></button>'
+    +'<div class="trn-lang"><span class="trn-lang-label">To</span><div class="trn-dd" id="trn-dst-dd"></div></div></div>'
+    +'<div class="trn-panes">'
+    +'<div class="trn-pane trn-pane-src"><label class="trn-pane-label" for="trn-in">Source text</label>'
     +'<textarea id="trn-in" placeholder="Type text to translate\u2026" aria-label="Text to translate" rows="4"></textarea>'
-    +'<div class="trn-meta"><span class="muted" id="trn-count">0 / 500 bytes</span><button class="btn" id="trn-go">Translate</button></div>'
-    +'<div class="trn-out" id="trn-out" aria-live="polite"><span class="muted">Your translation will appear here.</span></div>'
-    +'<div class="trn-foot"><button class="btn small" id="trn-copy">Copy translation</button><span class="muted trn-note">Translated with MyMemory — free, no key. 500 bytes per request.</span></div>';
-  const srcEl=b.querySelector('#trn-src'), dstEl=b.querySelector('#trn-dst'), inEl=b.querySelector('#trn-in'), outEl=b.querySelector('#trn-out'), countEl=b.querySelector('#trn-count');
+    +'<div class="trn-meta"><span class="muted trn-count" id="trn-count">0 / 500 bytes</span><button class="btn trn-go" id="trn-go">Translate</button></div></div>'
+    +'<div class="trn-pane trn-pane-dst"><label class="trn-pane-label">Translation</label>'
+    +'<div class="trn-out" id="trn-out" aria-live="polite"></div>'
+    +'<div class="trn-foot"><button class="btn small" id="trn-copy">Copy translation</button><span class="muted trn-note">Translated with MyMemory — free, no key. 500 bytes per request.</span></div></div>'
+    +'</div></div>';
+  const shell=b.querySelector('.trn-shell');
+  shell.dataset.theme=(theme==='light')?'light':'dark';
+  const inEl=b.querySelector('#trn-in'), outEl=b.querySelector('#trn-out'), countEl=b.querySelector('#trn-count'),
+    goBtn=b.querySelector('#trn-go'), copyBtn=b.querySelector('#trn-copy'), swapBtn=b.querySelector('#trn-swap');
   /* Output reveal (harness v10 polish): pop the output on every update. */
   const popOut=()=>{ outEl.classList.remove('trn-pop'); void outEl.offsetWidth; outEl.classList.add('trn-pop'); };
-  srcEl.value='en'; dstEl.value='es';
+  const srcDd=trnDropdown(b.querySelector('#trn-src-dd'), 'trn-src', 'Source language', TRN_LANGS, 'en');
+  const dstDd=trnDropdown(b.querySelector('#trn-dst-dd'), 'trn-dst', 'Target language', TRN_LANGS.filter(([v])=>v!=='auto'), 'es');
   const updateCount=()=>{ const n=trnBytes(inEl.value); countEl.textContent=n+' / 500 bytes'; countEl.style.color=n>TRN_LIMIT?'#ef4444':''; };
   inEl.addEventListener('input', updateCount); updateCount();
-  b.querySelector('#trn-swap').onclick=()=>{
-    const s=srcEl.value, d=dstEl.value;
-    if(s==='auto'){ srcEl.value=d; dstEl.value='en'; }
-    else { srcEl.value=d; dstEl.value=s; }
+  /* 3-part empty state (Blueprint 25): icon disc + what is missing and why
+     + one recovery CTA that focuses the source textarea. */
+  const renderEmpty=()=>{
+    outEl.innerHTML='<div class="trn-empty"><span class="trn-empty-ic" aria-hidden="true">'+icon('translate')+'</span><b>No translation yet</b><span class="muted">Type text above, pick two languages, then tap Translate.</span><button class="btn small trn-empty-cta" id="trn-empty-cta">Start typing</button></div>';
+    outEl.querySelector('#trn-empty-cta').onclick=()=>inEl.focus();
   };
-  b.querySelector('#trn-go').onclick=async()=>{
-    const q=inEl.value.trim();
+  renderEmpty();
+  /* Geometry-matched loading skeleton while a translation is in flight. */
+  const renderSkel=()=>{
+    outEl.setAttribute('aria-busy','true');
+    outEl.innerHTML='<div class="trn-skel" aria-label="Translating"><span class="trn-skel-line"></span><span class="trn-skel-line"></span><span class="trn-skel-line trn-skel-short"></span></div>';
+  };
+  /* Tinted error surface (Blueprint 25): destructive tint + 3px left accent
+     bar + the honest message; Retry only for errors a retry can fix
+     (network/quota), never for input errors. */
+  const renderErr=(msg, retry)=>{
+    outEl.removeAttribute('aria-busy');
+    outEl.innerHTML='<div class="trn-err-box"><span class="trn-err">'+esc(msg)+'</span>'+(retry?'<button class="btn small trn-retry" id="trn-retry">Retry</button>':'')+'</div>';
+    if(retry) outEl.querySelector('#trn-retry').onclick=()=>doTranslate(true);
+  };
+  let lastQ=null, inFlight=false, copyTimer=null;
+  const doTranslate=async(isRetry)=>{
+    if(inFlight) return;
+    const q=isRetry?lastQ:inEl.value.trim();
     if(!q){ toast('Type some text first.'); return; }
-    if(trnBytes(q)>TRN_LIMIT){ outEl.innerHTML='<span class="trn-err">That text is over the 500-byte limit — shorten it and try again.</span>'; popOut(); return; }
-    if(srcEl.value===dstEl.value){ outEl.innerHTML='<span class="trn-err">Pick two different languages.</span>'; popOut(); return; }
-    outEl.innerHTML='<span class="muted">Translating\u2026</span>'; popOut();
+    if(trnBytes(q)>TRN_LIMIT){ renderErr('That text is over the 500-byte limit — shorten it and try again.', false); popOut(); return; }
+    if(srcDd.get()===dstDd.get()){ renderErr('Pick two different languages.', false); popOut(); return; }
+    lastQ=q;
+    inFlight=true; goBtn.disabled=true; goBtn.textContent='Translating\u2026';
+    renderSkel(); popOut();
     try{
-      const txt=await trnTranslate(q, srcEl.value, dstEl.value);
+      const txt=await trnTranslate(q, srcDd.get(), dstDd.get());
+      outEl.removeAttribute('aria-busy');
       outEl.textContent=txt; popOut();
     }catch(e){
       const msg=e.message==='quota'?'MyMemory\u2019s free daily limit is reached for this network — try again tomorrow.':'Translation failed ('+(e.message||'unknown error')+') — try again.';
-      outEl.innerHTML='<span class="trn-err">'+esc(msg)+'</span>'; popOut();
-    }
+      renderErr(msg, true); popOut();
+    }finally{ inFlight=false; goBtn.disabled=false; goBtn.textContent='Translate'; }
   };
-  b.querySelector('#trn-copy').onclick=async()=>{
+  goBtn.onclick=()=>doTranslate(false);
+  swapBtn.onclick=()=>{
+    const s=srcDd.get(), d=dstDd.get();
+    if(s==='auto'){ srcDd.set(d); dstDd.set('en'); }
+    else { srcDd.set(d); dstDd.set(s); }
+    /* The swap swaps the languages AND the texts — but only when the
+       output holds a real translation, never an error or empty state. */
+    if(outEl.textContent.trim() && !outEl.querySelector('.muted,.trn-err')){
+      const t=inEl.value; inEl.value=outEl.textContent; outEl.textContent=t; updateCount(); popOut();
+    }
+    swapBtn.classList.toggle('trn-swapped');
+  };
+  const copyDone=()=>{
+    toast('Copied.');
+    copyBtn.textContent='Copied \u2713'; copyBtn.classList.add('trn-copied');
+    clearTimeout(copyTimer); copyTimer=setTimeout(()=>{ copyBtn.textContent='Copy translation'; copyBtn.classList.remove('trn-copied'); }, 1500);
+  };
+  copyBtn.onclick=async()=>{
     const txt=outEl.textContent;
     if(!txt||outEl.querySelector('.muted,.trn-err')){ toast('Nothing to copy yet.'); return; }
-    try{ await navigator.clipboard.writeText(txt); toast('Copied.'); }
+    try{ await navigator.clipboard.writeText(txt); copyDone(); }
     catch(e){
       const ta=document.createElement('textarea'); ta.value=txt; b.appendChild(ta); ta.select();
-      try{ document.execCommand('copy'); toast('Copied.'); }catch(e2){ toast('Copy failed — select the text manually.'); }
+      try{ document.execCommand('copy'); copyDone(); }catch(e2){ toast('Copy failed — select the text manually.'); }
       ta.remove();
     }
   };

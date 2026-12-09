@@ -6991,7 +6991,7 @@ describe('ph14 — App 01 Camera refactor (harness v10, Ciago dark look kept) (u
 describe('ph15 — App 02 Photos refactor (harness v10, Ciago dark look kept) (user, 2026-12-09)', () => {
   const js = read('js/app.js');
   const css = read('css/styles.css');
-  const pho = css.slice(css.indexOf('/* ====== App 02'));
+  const pho = css.slice(css.indexOf('/* ====== App 02'), css.indexOf('/* ====== App 03'));
   const phoStripped = pho.replace(/\/\*[\s\S]*?\*\//g, '');
   const phoJs = js.slice(js.indexOf('function openPhotos(){'), js.indexOf('/* ---------- Clock'));
 
@@ -7121,7 +7121,7 @@ describe('ph15 — App 02 Photos refactor (harness v10, Ciago dark look kept) (u
 describe('ph16 — App 03 Clock refactor (harness v10, Ciago dark look kept) (user, 2026-12-09)', () => {
   const js = read('js/app.js');
   const css = read('css/styles.css');
-  const clk = css.slice(css.indexOf('/* ====== App 03'));
+  const clk = css.slice(css.indexOf('/* ====== App 03'), css.indexOf('/* ====== App 04'));
   const clkStripped = clk.replace(/\/\*[\s\S]*?\*\//g, '');
   const clkJs = js.slice(js.indexOf('function openClock(){'), js.indexOf('/* ---------- Stocks'));
 
@@ -7267,7 +7267,7 @@ describe('ph16 — App 03 Clock refactor (harness v10, Ciago dark look kept) (us
 describe('ph17 — App 04 Stocks refactor (harness v10, Ciago dark look kept) (user, 2026-12-09)', () => {
   const js = read('js/app.js');
   const css = read('css/styles.css');
-  const stk = css.slice(css.indexOf('/* ====== App 04'));
+  const stk = css.slice(css.indexOf('/* ====== App 04'), css.indexOf('/* ====== App 05'));
   const stkStripped = stk.replace(/\/\*[\s\S]*?\*\//g, '');
   const stkJs = js.slice(js.indexOf('function openStocks(){'), js.indexOf('/* ---------- Translate'));
 
@@ -7416,5 +7416,126 @@ describe('ph17 — App 04 Stocks refactor (harness v10, Ciago dark look kept) (u
     const bad = [...hexes].filter((h) => !allowed.has(h.toLowerCase()));
     assert.deepEqual(bad, [], 'unexpected hex values in the new Stocks block: ' + bad.join(' '));
     assert.ok(stkStripped.includes('--stk-primary:#22d3ee'), 'the primary token is Ciago cyan');
+  });
+});
+
+describe('ph18 — App 05 Translate refactor (harness v10, Ciago dark look kept) (user, 2026-12-09)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const trn = css.slice(css.indexOf('/* ====== App 05'));
+  const trnStripped = trn.replace(/\/\*[\s\S]*?\*\//g, '');
+  const trnJs = js.slice(js.indexOf('/* ---------- Translate'), js.indexOf('/* ---------- Social'));
+
+  test('1. container wrapper + Translate-scoped theme, dark default, NO visible theme switcher', () => {
+    assert.ok(js.includes('<div class="trn-shell" data-theme="dark">'), 'the Translate window renders a .trn-shell with a dark default');
+    assert.ok(trn.includes('.trn-shell{'), 'the shell rule exists');
+    assert.ok(trn.includes('container-type:inline-size'), 'the shell is a container, so the layout follows the OS window width');
+    assert.ok(js.includes("const TRN_THEME_KEY='ciago_translate_theme'"), 'the theme lives in its own Translate-scoped key');
+    assert.ok(js.includes("localStorage.getItem(TRN_THEME_KEY)||'dark'"), 'dark is the default when nothing is stored');
+    assert.ok(js.includes("shell.dataset.theme=(theme==='light')?'light':'dark'"), 'the stored theme is applied to the data-theme attribute');
+    assert.ok(trn.includes('.trn-shell[data-theme="light"]'), 'the light ladder is Translate-scoped (settable programmatically)');
+    assert.ok(!js.includes('id="trn-theme"') && !trnJs.includes('trn-theme-btn'), 'there is NO visible theme switcher button in the Translate UI (user, 2026-12-09 13:33 IST)');
+  });
+
+  test('2. language control bar: custom ARIA dropdowns, zero native select, swap rotates', () => {
+    assert.ok(!/<select/.test(trnJs), 'no native <select> anywhere in the Translate code');
+    assert.ok(js.includes('function trnDropdown('), 'the dropdown helper exists');
+    assert.ok(js.includes('role="combobox"') && js.includes('aria-haspopup="listbox"') && js.includes('role="listbox"') && js.includes('role="option"'), 'the dropdowns carry the full Blueprint 13 ARIA contract');
+    assert.ok(js.includes("trnDropdown(b.querySelector('#trn-src-dd')") && js.includes("trnDropdown(b.querySelector('#trn-dst-dd')"), 'both language pickers are custom dropdowns');
+    assert.ok(js.includes("TRN_LANGS.filter(([v])=>v!=='auto')"), 'the target picker excludes Auto-detect, the source picker keeps it');
+    assert.ok(js.includes("aria-activedescendant") && js.includes("aria-expanded"), 'the keyboard engine manages the active descendant and the expanded state');
+    assert.ok(js.includes("trn-dd-flip"), 'the panel flips upward when there is no room below');
+    assert.ok(js.includes('id="trn-swap"') && js.includes("swapBtn.classList.toggle('trn-swapped')"), 'the swap button exists and rotates on every swap');
+    assert.ok(js.includes("class=\"trn-lang-label\">From") && js.includes("class=\"trn-lang-label\">To"), 'the bar keeps visible From / To labels');
+  });
+
+  test('3. dual panes: stacked below the 720px container breakpoint, side by side at/above it', () => {
+    assert.ok(trn.includes('@container (min-width:720px){'), 'the side-by-side split opens at the 720px container breakpoint');
+    assert.ok(trn.includes('.trn-shell .trn-panes{flex-direction:row'), 'wide containers lay the panes side by side');
+    assert.ok(trn.includes('.trn-panes{flex:1;min-height:0;display:flex;flex-direction:column'), 'narrow containers stack the panes');
+    assert.ok(trn.includes('.trn-shell .trn-pane-src textarea{flex:1;min-height:0'), 'the source textarea fills its pane at wide containers');
+    assert.ok(trn.includes('.trn-shell .trn-out{flex:1;min-height:0}'), 'the output pane fills its pane at wide containers');
+    assert.ok(trn.includes('font-size:16px') && trn.includes('.trn-shell .trn-pane-src textarea{flex:1;min-height:0;font-size:14px}'), 'the source textarea is 16px on mobile (no Safari zoom) and 14px at wide containers');
+  });
+
+  test('4. 500-byte limit: TextEncoder counter, over-limit error, count is tabular-nums', () => {
+    assert.ok(js.includes('const TRN_LIMIT=500;'), 'the 500-byte MyMemory limit is unchanged');
+    assert.ok(js.includes('function trnBytes(s){ try{ return new TextEncoder().encode(s).length;'), 'the byte count is computed with TextEncoder');
+    assert.ok(js.includes("countEl.textContent=n+' / 500 bytes'"), 'the live counter shows the real byte count against the limit');
+    assert.ok(js.includes("That text is over the 500-byte limit"), 'an over-limit text shows the honest error, not a silent truncation');
+    assert.ok(js.includes("countEl.style.color=n>TRN_LIMIT?'#ef4444':''"), 'the counter turns red over the limit');
+    assert.ok(trn.includes('.trn-count{font-variant-numeric:tabular-nums}'), 'the counter renders in tabular figures');
+  });
+
+  test('5. Copy feedback: the button itself confirms the copy, nothing-to-copy path kept', () => {
+    assert.ok(js.includes("copyBtn.textContent='Copied \\u2713'"), 'the Copy button label changes to confirm the copy actually happened');
+    assert.ok(js.includes("copyBtn.classList.add('trn-copied')") && js.includes("copyBtn.classList.remove('trn-copied')"), 'the copied state is a class that reverts after 1.5s');
+    assert.ok(js.includes("toast('Copied.');"), 'the toast confirmation is kept alongside the button feedback');
+    assert.ok(js.includes("toast('Nothing to copy yet.');"), 'Copy with no translation still says so honestly');
+    assert.ok(js.includes("navigator.clipboard.writeText(txt)") && js.includes("document.execCommand('copy')"), 'the clipboard write keeps its execCommand fallback');
+  });
+
+  test('6. quota honesty: the warning is never a translation, the quota message is verbatim, Retry exists', () => {
+    assert.ok(js.includes("MyMemory\\u2019s free daily limit is reached for this network"), 'the quota message is verbatim');
+    assert.ok(js.includes("if(txt.indexOf('MYMEMORY WARNING')===0) throw new Error('quota');"), 'the quota warning is never shown as a translation');
+    assert.ok(js.includes("renderErr(msg, true)") && js.includes("id=\"trn-retry\">Retry"), 'network/quota errors render a Retry button');
+    assert.ok(js.includes("renderErr('That text is over the 500-byte limit") && js.includes("renderErr('Pick two different languages.'"), 'input errors render without a Retry (a retry cannot fix the input)');
+    assert.ok(js.includes("doTranslate(true)"), 'Retry re-runs the last translation with the same text and languages');
+  });
+
+  test('7. preserved logic: language lists, defaults, swap, translate flow, output reveal', () => {
+    assert.ok(js.includes("const TRN_LANGS=[['auto','Auto-detect'],['en','English'],['hi','Hindi'],['es','Spanish']"), 'the real language list is unchanged (16 entries, Auto-detect first)');
+    assert.ok(js.includes("trnDropdown(b.querySelector('#trn-src-dd'), 'trn-src', 'Source language', TRN_LANGS, 'en')"), 'the source picker defaults to English');
+    assert.ok(js.includes("trnDropdown(b.querySelector('#trn-dst-dd'), 'trn-dst', 'Target language', TRN_LANGS.filter(([v])=>v!=='auto'), 'es')"), 'the target picker defaults to Spanish');
+    assert.ok(js.includes("if(s==='auto'){ srcDd.set(d); dstDd.set('en'); }"), 'the swap keeps its Auto-detect handling');
+    assert.ok(js.includes("const txt=await trnTranslate(q, srcDd.get(), dstDd.get());"), 'the translate call uses the dropdown values');
+    assert.ok(js.includes("goBtn.disabled=true; goBtn.textContent='Translating\\u2026'"), 'the Translate button disables itself while a translation is in flight');
+    assert.ok(js.includes('popOut()') && js.includes("outEl.classList.add('trn-pop')"), 'the output reveal helper + trigger are kept');
+    assert.ok(js.includes("toast('Type some text first.');"), 'an empty Translate still says so honestly');
+  });
+
+  test('8. all 5 states: skeleton, 3-part empty state, tinted error surface', () => {
+    assert.ok(js.includes("renderSkel()") && js.includes('class="trn-skel"'), 'a geometry-matched skeleton shows while a translation is in flight');
+    assert.ok(js.includes('aria-busy') && js.includes("outEl.setAttribute('aria-busy','true')"), 'the skeleton region carries aria-busy');
+    assert.ok(js.includes('class="trn-empty"') && js.includes('No translation yet') && js.includes('id="trn-empty-cta"'), 'the empty state has the 3-part anatomy with a recovery CTA');
+    assert.ok(js.includes("outEl.querySelector('#trn-empty-cta').onclick=()=>inEl.focus();"), 'the empty-state CTA focuses the source textarea');
+    assert.ok(trn.includes('.trn-err-box{') && trn.includes('border-left:3px solid var(--trn-danger)'), 'the error surface is a destructive tint with a 3px left accent bar');
+    assert.ok(trn.includes('.trn-empty-ic{') && trn.includes('border-radius:50%'), 'the empty-state icon disc is a circle on the surface');
+  });
+
+  test('9. no history invented: no phrasebook, no history store, no fake entries', () => {
+    assert.ok(!trnJs.includes('ciago_translate_history') && !trnJs.includes('trnHistory'), 'no history store was added — the section is omitted, not faked');
+    assert.ok(!trnJs.includes('phrasebook') && !trnJs.includes('Phrasebook'), 'no phrasebook was invented');
+  });
+
+  test('11. narrow windows: the destination pane keeps 300px in the stacked layout so the whole 3-part empty state + CTA fits inside the output pane (no hidden inner scroll)', () => {
+    // Proven by the 360px OS-window probe: the output pane was allocated
+    // 132px while the empty state is ~190px tall, so the 'Start typing'
+    // CTA sat below the pane's bottom edge inside the pane's own
+    // overflow:auto. Round 2: the old base .trn-out also keeps padding:12px,
+    // so the empty state needed 172px + 24px of pane padding while the pane
+    // allocated 176-178px. The destination pane's stacked min-height (label
+    // 15 + gap 8 + ~200px output + gap 8 + 76px foot) plus the :has() rule
+    // below gives the output pane >=198px; the wide layout resets the
+    // min-height to 0 because flex:1 has room.
+    assert.ok(trn.includes('.trn-pane-dst{flex:1;min-height:320px}'), 'the stacked destination pane keeps a 320px minimum');
+    assert.ok(trn.includes('.trn-shell .trn-pane-dst{min-height:0}'), 'the >=720px container layout resets the destination pane minimum to 0');
+    assert.ok(trn.includes('.trn-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:120px;padding:12px;text-align:center}'), 'the empty state is compacted (6px gaps, 12px padding) so it fits with slack at 320px cover width too');
+    assert.ok(trn.includes('.trn-empty-ic{display:flex;align-items:center;justify-content:center;width:40px;height:40px;'), 'the empty-state icon disc is 40px');
+    assert.ok(trn.includes('.trn-shell .trn-out:has(.trn-empty){padding:0}'), 'the pane padding is dropped exactly when the empty state shows (it carries its own padding); live text, skeleton and error keep the 12px pane padding');
+  });
+
+  test('10. no blur, no all-property transitions, no raw selects, no viewport units, zero !important in the new Translate block', () => {
+    assert.ok(!trnStripped.includes('backdrop-filter'), 'no backdrop-filter blur anywhere in the new block');
+    assert.ok(!trnStripped.includes('transition:all') && !/transition:[^;]*\ball\b/.test(trnStripped), 'no all-property transitions');
+    assert.ok(!/(?<!\w)([0-9.]+)(vh|vw|dvh|dvw|svh|lvw)/.test(trnStripped), 'no viewport-height/width units in the new block');
+    assert.ok(!/<select/.test(trnJs), 'no native <select> in the Translate code');
+    const important = (trnStripped.match(/!important/g) || []).length;
+    assert.equal(important, 0, 'the new Translate block uses zero !important, got ' + important);
+    const hexes = new Set(trnStripped.match(/#[0-9a-fA-F]{3,6}/g) || []);
+    const allowed = new Set(['#14151c', '#ececea', '#9a9aa3', '#22d3ee', '#67e8f9', '#22c55e', '#15803d', '#ef4444', '#fca5a5', '#f43f5e', '#f4f4f5', '#ffffff', '#18181b', '#71717a', '#e4e4e7', '#d4d4d8', '#0e7490', '#b91c1c', '#7f1d1d', '#fff']);
+    const bad = [...hexes].filter((h) => !allowed.has(h.toLowerCase()));
+    assert.deepEqual(bad, [], 'unexpected hex values in the new Translate block: ' + bad.join(' '));
+    assert.ok(trnStripped.includes('--trn-primary:#22d3ee'), 'the primary token is Ciago cyan');
   });
 });
