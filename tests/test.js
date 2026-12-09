@@ -7089,7 +7089,8 @@ describe('ph15 — App 02 Photos refactor (harness v10, Ciago dark look kept) (u
 
   test('8. only Ciago-palette + light-mode + near-black neutral hex values in the new Photos block', () => {
     const hexes = new Set(phoStripped.match(/#[0-9a-fA-F]{3,6}/g) || []);
-    const allowed = new Set(['#14151c', '#ececea', '#9a9aa3', '#22d3ee', '#67e8f9', '#ef4444', '#fca5a5', '#f43f5e', '#f4f4f5', '#ffffff', '#18181b', '#71717a', '#e4e4e7', '#d4d4d8', '#0e7490', '#b91c1c', '#fff']);
+    // ph17: '#22c55e' is the pre-existing Stocks up-green (base CSS + stkSpark since ph11); '#15803d' is its light-mode text variant (contrast on white).
+    const allowed = new Set(['#14151c', '#ececea', '#9a9aa3', '#22d3ee', '#67e8f9', '#22c55e', '#15803d', '#ef4444', '#fca5a5', '#f43f5e', '#f4f4f5', '#ffffff', '#18181b', '#71717a', '#e4e4e7', '#d4d4d8', '#0e7490', '#b91c1c', '#fff']);
     const bad = [...hexes].filter((h) => !allowed.has(h.toLowerCase()));
     assert.deepEqual(bad, [], 'unexpected hex values in the new Photos block: ' + bad.join(' '));
     assert.ok(phoStripped.includes('--pho-primary:#22d3ee'), 'the primary token is Ciago cyan');
@@ -7255,9 +7256,165 @@ describe('ph16 — App 03 Clock refactor (harness v10, Ciago dark look kept) (us
 
   test('11. only Ciago-palette + light-mode hex values in the new Clock block', () => {
     const hexes = new Set(clkStripped.match(/#[0-9a-fA-F]{3,6}/g) || []);
-    const allowed = new Set(['#14151c', '#ececea', '#9a9aa3', '#22d3ee', '#67e8f9', '#ef4444', '#fca5a5', '#f43f5e', '#f4f4f5', '#ffffff', '#18181b', '#71717a', '#e4e4e7', '#d4d4d8', '#0e7490', '#b91c1c', '#fff']);
+    // ph17: '#22c55e' is the pre-existing Stocks up-green (base CSS + stkSpark since ph11); '#15803d' is its light-mode text variant (contrast on white).
+    const allowed = new Set(['#14151c', '#ececea', '#9a9aa3', '#22d3ee', '#67e8f9', '#22c55e', '#15803d', '#ef4444', '#fca5a5', '#f43f5e', '#f4f4f5', '#ffffff', '#18181b', '#71717a', '#e4e4e7', '#d4d4d8', '#0e7490', '#b91c1c', '#fff']);
     const bad = [...hexes].filter((h) => !allowed.has(h.toLowerCase()));
     assert.deepEqual(bad, [], 'unexpected hex values in the new Clock block: ' + bad.join(' '));
     assert.ok(clkStripped.includes('--clk-primary:#22d3ee'), 'the primary token is Ciago cyan');
+  });
+});
+
+describe('ph17 — App 04 Stocks refactor (harness v10, Ciago dark look kept) (user, 2026-12-09)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const stk = css.slice(css.indexOf('/* ====== App 04'));
+  const stkStripped = stk.replace(/\/\*[\s\S]*?\*\//g, '');
+  const stkJs = js.slice(js.indexOf('function openStocks(){'), js.indexOf('/* ---------- Translate'));
+
+  test('1. container wrapper + Stocks-scoped theme, dark default, NO visible theme switcher', () => {
+    assert.ok(js.includes('<div class="stk-shell" data-theme="dark">'), 'the Stocks window renders a .stk-shell with a dark default');
+    assert.ok(stk.includes('.stk-shell{'), 'the shell rule exists');
+    assert.ok(stk.includes('container-type:inline-size'), 'the shell is a container, so the layout follows the OS window width');
+    assert.ok(js.includes("const STOCKS_THEME_KEY='ciago_stocks_theme'"), 'the theme lives in its own Stocks-scoped key');
+    assert.ok(js.includes("localStorage.getItem(STOCKS_THEME_KEY)||'dark'"), 'dark is the default when nothing is stored');
+    assert.ok(js.includes("shell.dataset.theme=(theme==='light')?'light':'dark'"), 'the stored theme is applied to the data-theme attribute');
+    assert.ok(stk.includes('.stk-shell[data-theme="light"]'), 'the light ladder is Stocks-scoped (settable programmatically)');
+    assert.ok(!js.includes('id="stk-theme"') && !stkJs.includes('stk-theme-btn'), 'there is NO visible theme switcher button in the Stocks UI (user, 2026-12-09 13:33 IST)');
+  });
+
+  test('2. master-detail split at the 860px container breakpoint', () => {
+    assert.ok(stk.includes('@container (min-width:860px){'), 'the split opens at the 860px container breakpoint');
+    assert.ok(stk.includes('.stk-shell .stk-list-col{display:block;width:340px'), 'the watchlist becomes a fixed 340px column at wide containers');
+    assert.ok(stk.includes('.stk-shell .stk-detail-col{display:block;flex:1'), 'the detail column shows beside the list at wide containers');
+    assert.ok(stk.includes('.stk-shell .stk-back{display:none}'), 'the Back button hides at wide containers (both panes are visible)');
+    assert.ok(js.includes("shell.classList.add('stk-show-detail')") && js.includes("shell.classList.remove('stk-show-detail')"), 'narrow mode toggles the detail with the stk-show-detail class');
+    assert.ok(js.includes('const STK_WIDE=860') && js.includes('shell.clientWidth>=STK_WIDE'), 'the first ticker auto-opens in the detail pane only at wide widths');
+    assert.ok(js.includes('class="stk-main"') && js.includes('class="stk-list-col"') && js.includes('class="stk-detail-col"'), 'the shell has a list column and a detail column');
+  });
+
+  test('3. watchlist rows carry the real quote, sparkline, and change', () => {
+    assert.ok(js.includes("'<div class=\"stk-row'+sel+'\""), 'rows are .stk-row with a .sel highlight for the selected ticker');
+    assert.ok(js.includes("stkSpark(sp.closes, sp.closes[sp.closes.length-1]>=sp.closes[0]"), 'each row draws the real sparkline from the Yahoo closes');
+    assert.ok(js.includes("t.tv===selected?' sel':''"), 'the selected row is marked');
+    assert.ok(js.includes("'<span class=\"stk-px\">'") || stkJs.includes('stk-px'), 'the price block exists');
+    assert.ok(js.includes("'<b>'+stkFmt(q.close, curOf(t))+'</b>'+fmtChg(q, curOf(t))"), 'the price is the real TradingView close with the real change');
+    assert.ok(stk.includes('.stk-shell .stk-row.sel{background:var(--stk-primary-subtle)'), 'the selected row reads as selected');
+    assert.ok(stk.includes('.stk-shell .stk-x{min-width:40px;width:40px;height:40px'), 'the delete button is a 40px touch target');
+    assert.ok(js.includes('role="button" aria-label='), 'rows are keyboard-focusable buttons with labels');
+  });
+
+  test('4. Cmd+K / Ctrl+K focuses the ticker search, never the OS palette', () => {
+    assert.ok(js.includes("if(!window._stkKeys){") && js.includes("if(focusedWin!=='stocks') return;"), 'the Stocks shortcut is a once-registered listener that only fires while the Stocks window is focused');
+    assert.ok(js.includes("const inp=document.querySelector('#stk-add-in');"), 'the search input is looked up live, so a reopened Stocks window is the target');
+    assert.ok(js.includes('e.stopPropagation(); inp.focus(); inp.select();'), 'it stops propagation so the document-level Spotlight handler never fires, then focuses and selects the search');
+    assert.ok(js.includes('A document-capture listener'), 'the code records why capture (not window-level) is required');
+    assert.ok(js.includes('<kbd class="stk-kbd">Ctrl+K</kbd>'), 'the search box shows the Ctrl+K hint');
+    assert.ok(js.includes('placeholder="Add a symbol — e.g. NASDAQ:AMZN or NSE:HDFCBANK"'), 'the search placeholder shows the real symbol format');
+  });
+
+  test('5. add/remove persist in ciago_stocks_tickers', () => {
+    assert.ok(js.includes("const STOCKS_KEY='ciago_stocks_tickers';"), 'the ticker list persists in localStorage');
+    assert.ok(js.includes('tickers.push(t); saveTickers(tickers);'), 'adding a ticker saves it');
+    assert.ok(js.includes("tickers=tickers.filter(t=>t.tv!==del.dataset.del); saveTickers(tickers);"), 'removing a ticker saves the list');
+    assert.ok(js.includes("Use a TradingView symbol like NASDAQ:AMZN or NSE:HDFCBANK."), 'an invalid symbol gets the honest format hint');
+    assert.ok(js.includes(" is already in your list."), 'a duplicate symbol is refused with a toast');
+    assert.ok(js.includes("const yh=ex==='NSE'?sym+'.NS':ex==='BSE'?sym+'.BO':sym;"), 'NSE/BSE symbols map to the .NS/.BO Yahoo suffix');
+  });
+
+  test('6. chart tabs re-fetch the real Yahoo chart per range', () => {
+    assert.ok(js.includes("const STK_RANGES=[['1D','1d','15m'],['1W','5d','1d'],['1M','1mo','1d']]"), 'the tabs are 1D / 1W / 1M with real Yahoo range+interval pairs');
+    assert.ok(js.includes('async function yahooChart(yh, range, interval){'), 'yahooChart takes a range and an interval');
+    assert.ok(js.includes("range=range||'5d'; interval=interval||'1d';"), 'the old 5d/1d call is the default, so sparklines are unchanged');
+    assert.ok(js.includes("const key=t.tv+'|'+range;"), 'detail charts are cached per ticker+range');
+    assert.ok(js.includes("if(!ch&&range==='1W'&&sparks[t.tv]) ch=sparks[t.tv];"), 'the 1W tab reuses the sparkline data instead of refetching');
+    assert.ok(js.includes('class="stk-range-btn') && js.includes("range=btn.dataset.range; renderDetail(t);"), 'switching a tab re-renders the detail for the new range');
+    assert.ok(js.includes('role="group" aria-label="Chart range"'), 'the tabs are a labelled group');
+  });
+
+  test('7. crosshair shows the real price and the real time at the point', () => {
+    const fns = ['stkChartLabel', 'stkChartSVG'].map((name) => {
+      const m = js.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\n\\}'));
+      assert.ok(m, name + ' is extractable from js/app.js');
+      return m[0];
+    });
+    const run = new Function(fns.join('\n') + '\nreturn {stkChartLabel, stkChartSVG};');
+    const { stkChartLabel, stkChartSVG } = run();
+    assert.match(stkChartLabel(1700000000, true), /^\d{2}:\d{2}$/, 'intraday labels are HH:MM');
+    assert.match(stkChartLabel(1700000000, false), /^[A-Z][a-z]{2} \d{1,2}$/, 'multi-day labels are MMM D');
+    const ch = { closes: [100, 102, 101, 105, 104], times: [1700000000, 1700086400, 1700172800, 1700259200, 1700345600] };
+    const svg = stkChartSVG(ch, true, 640, 180);
+    assert.equal(svg.match(/points="([^"]+)"/)[1].split(' ').length, 5, 'the polyline has one point per close');
+    assert.ok(svg.includes('stroke="#22c55e"'), 'an up chart draws in the up green');
+    assert.ok(stkChartSVG(ch, false, 640, 180).includes('stroke="#ef4444"'), 'a down chart draws in the down red');
+    assert.ok(svg.includes(stkChartLabel(1700000000, false)) && svg.includes(stkChartLabel(1700345600, false)), 'the first and last real dates label the axis');
+    assert.ok(svg.includes('stroke-dasharray="3 4"'), 'the gridlines are dashed horizontals only');
+    assert.ok(js.includes("box.addEventListener('pointermove'"), 'hovering the chart moves the crosshair');
+    assert.ok(js.includes("if(e.key==='ArrowRight'){ setX(") && js.includes("else if(e.key==='ArrowLeft'){ setX("), 'arrow keys step the crosshair point');
+    assert.ok(js.includes("tip.textContent=stkFmt(ch.closes[i], curOf(t))+' · '+stkChartLabel(ch.times[i], intra);"), 'the tooltip shows the real price and the real time');
+    assert.ok(js.includes('tabindex="0" role="img" aria-label='), 'the chart is focusable with a dynamic aria summary');
+    assert.ok(js.includes('chart, ') && js.includes("points, '"), 'the aria summary states the point count and the trend');
+  });
+
+  test('8. metrics bento is real fields only, — for anything missing', () => {
+    assert.ok(js.includes("prevClose:(typeof m.chartPreviousClose==='number'?m.chartPreviousClose:null)"), 'previous close comes from the real Yahoo meta field chartPreviousClose');
+    assert.ok(js.includes("const day=(ch&&ch.dayLow!=null&&ch.dayHigh!=null)?stkFmt(ch.dayLow,cur)+' – '+stkFmt(ch.dayHigh,cur):'\\u2014';"), 'day range is the real Yahoo day low/high, — when missing');
+    assert.ok(js.includes("const wk=(ch&&ch.low52!=null&&ch.high52!=null)?stkFmt(ch.low52,cur)+' – '+stkFmt(ch.high52,cur):'\\u2014';"), '52-week range is the real Yahoo 52-week low/high, — when missing');
+    assert.ok(js.includes("metric('Day range', day, '')+metric('52-week range', wk, '')+metric('Previous close', prev, '')+metric('Change today', chg, chgAbs, dir)"), 'the bento is exactly day range, 52-week, previous close, change');
+    assert.ok(stk.includes('.stk-metrics{display:grid;grid-template-columns:repeat(2,1fr)'), 'the bento is a 2-column grid, 4 columns at wide containers');
+    assert.ok(stk.includes('.stk-m-label{font-size:11px;font-weight:600;text-transform:uppercase'), 'metric labels are 11px uppercase micro-labels');
+  });
+
+  test('9. market status is honestly computed from real session hours', () => {
+    const m = js.match(/function stkMarket\([\s\S]*?\n\}/);
+    const h = js.match(/const STK_EX_HOURS=\{[^;]*\};/);
+    assert.ok(m && h, 'stkMarket and its STK_EX_HOURS table are extractable from js/app.js');
+    const stkMarket = new Function(h[0] + '\n' + m[0] + '\nreturn stkMarket;')();
+    assert.equal(stkMarket('FAKE'), null, 'an unknown exchange has no status, never a guessed one');
+    assert.equal(stkMarket('NASDAQ').label, 'NASDAQ');
+    assert.equal(typeof stkMarket('NASDAQ').open, 'boolean', 'open is a real boolean');
+    assert.match(stkMarket('NASDAQ').time, /^\d{2}:\d{2}$/, 'the pill shows the real exchange local time');
+    const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    const parts = {}; fmt.formatToParts(new Date()).forEach((p) => { parts[p.type] = p.value; });
+    const mins = (+parts.hour) * 60 + (+parts.minute);
+    const expectedOpen = parts.weekday !== 'Sat' && parts.weekday !== 'Sun' && mins >= 570 && mins < 960;
+    assert.equal(stkMarket('NASDAQ').open, expectedOpen, 'NASDAQ open/closed follows the real 9:30–16:00 ET Mon–Fri session');
+    assert.equal(stkMarket('NASDAQ').time, parts.hour + ':' + parts.minute, 'the pill time matches the device clock in the exchange timezone');
+    assert.ok(js.includes('title="Session hours only — holidays not tracked"'), 'the UI admits holidays are not tracked');
+    assert.ok(js.includes("const STK_EX_HOURS={NASDAQ:{tz:'America/New_York',open:570,close:960"), 'NASDAQ hours are the real 9:30–16:00 ET session');
+  });
+
+  test('10. the five states are all present', () => {
+    assert.ok(js.includes('stk-skel') && stk.includes('@keyframes stk-pulse'), 'loading: geometry-matched skeleton rows and chart ghost with a pulse');
+    assert.ok(js.includes('class="stk-empty3"') && js.includes('No tickers yet') && js.includes('Your watchlist is empty'), 'empty: no tickers shows the 3-part empty state with a CTA');
+    assert.ok(js.includes('class="stk-d-empty"') && js.includes('Select a ticker'), 'empty: the detail pane has its own 3-part empty state at wide widths');
+    assert.ok(js.includes('stk-err-row') && js.includes('Could not load — tap to retry'), 'error: a failed quote is a tinted row with the honest message and tap-to-retry');
+    assert.ok(js.includes('class="stk-chart-err"') && js.includes('Chart unavailable — the Yahoo chart could not be loaded') && js.includes('id="stk-d-retry"'), 'error: a failed chart is a tinted surface with Retry');
+    assert.ok(!stkJs.includes('No news') && !stkJs.includes('news'), 'there is NO news section — none was invented');
+    assert.ok(stk.includes('@media (prefers-reduced-motion:reduce)') && stk.includes('.stk-shell *{animation-duration:.01ms'), 'reduced motion clamps the new animations inside the Stocks shell');
+  });
+
+  test('11. the preserved Stocks logic is intact', () => {
+    assert.ok(js.includes('https://scanner.tradingview.com/symbol?symbol='), 'the quote source is still the TradingView scanner, direct browser fetch');
+    assert.ok(js.includes('https://api.allorigins.win/raw?url=') && js.includes('query1.finance.yahoo.com/v8/finance/chart/'), 'the chart source is still Yahoo Finance v8 through the allorigins CORS proxy');
+    assert.ok(js.includes("const STOCKS_KEY='ciago_stocks_tickers';"), 'the ticker list still persists in localStorage');
+    assert.ok(js.includes("if(typeof d.close!=='number') throw new Error('no price in the response');"), 'a quote without a price is still an error, not a zero');
+    assert.ok(js.includes("function stkSpark(") && js.includes('function openStocks('), 'sparkline + open function still exist');
+    assert.ok(js.includes("Updated ") && js.includes('Tap a row for the chart'), 'the last-updated time and the chart hint are still shown');
+    assert.ok(css.includes('.stk-row') && css.includes('.stk-detail'), 'Stocks still has its styles');
+    assert.ok(js.includes("const STOCKS_DEFAULT=[") && js.includes("tv:'NASDAQ:AAPL'") && js.includes("tv:'NSE:RELIANCE'"), 'the default tickers are unchanged');
+  });
+
+  test('12. no blur, no all-property transitions, no raw selects, no viewport units, zero !important in the new Stocks block', () => {
+    assert.ok(!stkStripped.includes('backdrop-filter'), 'no backdrop-filter blur anywhere in the new block');
+    assert.ok(!stkStripped.includes('transition:all') && !/transition:[^;]*\ball\b/.test(stkStripped), 'no all-property transitions');
+    assert.ok(!/(?<!\w)([0-9.]+)(vh|vw|dvh|dvw|svh|lvw)/.test(stkStripped), 'no viewport-height/width units in the new block');
+    assert.ok(!/<select/.test(stkJs), 'no native <select> in the Stocks code');
+    const important = (stkStripped.match(/!important/g) || []).length;
+    assert.equal(important, 0, 'the new Stocks block uses zero !important, got ' + important);
+    const hexes = new Set(stkStripped.match(/#[0-9a-fA-F]{3,6}/g) || []);
+    const allowed = new Set(['#14151c', '#ececea', '#9a9aa3', '#22d3ee', '#67e8f9', '#22c55e', '#15803d', '#ef4444', '#fca5a5', '#f43f5e', '#f4f4f5', '#ffffff', '#18181b', '#71717a', '#e4e4e7', '#d4d4d8', '#0e7490', '#b91c1c', '#fff']);
+    const bad = [...hexes].filter((h) => !allowed.has(h.toLowerCase()));
+    assert.deepEqual(bad, [], 'unexpected hex values in the new Stocks block: ' + bad.join(' '));
+    assert.ok(stkStripped.includes('--stk-primary:#22d3ee'), 'the primary token is Ciago cyan');
   });
 });

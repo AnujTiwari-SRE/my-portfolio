@@ -5746,51 +5746,130 @@ async function tvQuote(tv){
   if(typeof d.close!=='number') throw new Error('no price in the response');
   return {close:d.close, change:typeof d.change==='number'?d.change:null, changeAbs:typeof d.change_abs==='number'?d.change_abs:null, name:d.description||d.name||tv};
 }
-async function yahooChart(yh){
-  const url='https://api.allorigins.win/raw?url='+encodeURIComponent('https://query1.finance.yahoo.com/v8/finance/chart/'+yh+'?range=5d&interval=1d');
+async function yahooChart(yh, range, interval){
+  range=range||'5d'; interval=interval||'1d';
+  const url='https://api.allorigins.win/raw?url='+encodeURIComponent('https://query1.finance.yahoo.com/v8/finance/chart/'+yh+'?range='+range+'&interval='+interval);
   const r=await fetch(url, {signal:AbortSignal.timeout(10000)});
   if(!r.ok) throw new Error('HTTP '+r.status);
   const d=await r.json();
   const res=d&&d.chart&&d.chart.result&&d.chart.result[0];
   if(!res||!res.timestamp||!res.indicators||!res.indicators.quote||!res.indicators.quote[0]) throw new Error('no history in the response');
-  const closes=res.indicators.quote[0].close.filter(c=>typeof c==='number');
-  if(closes.length<2) throw new Error('not enough history');
+  /* Pair closes with their timestamps (a null close drops its timestamp too)
+     so the detail crosshair can show the real price AND the real time. */
+  const qs=res.indicators.quote[0].close||[];
+  const pts=[];
+  for(let i=0;i<qs.length;i++){ if(typeof qs[i]==='number'&&typeof res.timestamp[i]==='number') pts.push({t:res.timestamp[i], c:qs[i]}); }
+  if(pts.length<2) throw new Error('not enough history');
   const m=res.meta||{};
-  return {closes, dayHigh:m.regularMarketDayHigh, dayLow:m.regularMarketDayLow, high52:m.fiftyTwoWeekHigh, low52:m.fiftyTwoWeekLow};
+  return {closes:pts.map(p=>p.c), times:pts.map(p=>p.t), dayHigh:m.regularMarketDayHigh, dayLow:m.regularMarketDayLow, high52:m.fiftyTwoWeekHigh, low52:m.fiftyTwoWeekLow, prevClose:(typeof m.chartPreviousClose==='number'?m.chartPreviousClose:null)};
 }
-function stkSpark(closes, up, w, h){
+function stkSpark(closes, up, w, h, upColor, downColor){
   w=w||72; h=h||26;
   const min=Math.min.apply(null,closes), max=Math.max.apply(null,closes), span=(max-min)||1;
   const pts=closes.map((c,i)=>((i/(closes.length-1))*w).toFixed(1)+','+(h-2-((c-min)/span)*(h-4)).toFixed(1)).join(' ');
-  return '<svg class="stk-spark" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pts+'" fill="none" stroke="'+(up?'#22c55e':'#ef4444')+'" stroke-width="1.5"/></svg>';
+  return '<svg class="stk-spark" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pts+'" fill="none" stroke="'+(up?(upColor||'#22c55e'):(downColor||'#ef4444'))+'" stroke-width="1.5"/></svg>';
 }
+
+/* Stocks theme (harness v10 refactor, user 2026-12-09 13:33 IST): the theme
+   lives in its own Stocks-scoped key and on the shell's data-theme
+   attribute, dark by default — but there is NO visible theme switcher in
+   this UI; the theme can only be set programmatically. */
+const STOCKS_THEME_KEY='ciago_stocks_theme';
+/* Chart ranges (harness v10 refactor): the tabs re-fetch the real Yahoo
+   chart for the range. 1W is the old 5d/1d chart, so it is the default. */
+const STK_RANGES=[['1D','1d','15m'],['1W','5d','1d'],['1M','1mo','1d']];
+const STK_WIDE=860; // container px where the watchlist/detail split opens
+/* Exchange session hours (harness v10 refactor): real regular-session
+   hours, checked against the device clock. Holidays are NOT tracked, so
+   the pill can read Open on a holiday — the UI says so in its title. */
+const STK_EX_HOURS={NASDAQ:{tz:'America/New_York',open:570,close:960,label:'NASDAQ'},NYSE:{tz:'America/New_York',open:570,close:960,label:'NYSE'},NSE:{tz:'Asia/Kolkata',open:555,close:930,label:'NSE'},BSE:{tz:'Asia/Kolkata',open:555,close:930,label:'BSE'}};
+function stkMarket(ex){
+  const h=STK_EX_HOURS[ex]; if(!h) return null;
+  try{
+    const fmt=new Intl.DateTimeFormat('en-US',{timeZone:h.tz,hourCycle:'h23',weekday:'short',hour:'2-digit',minute:'2-digit'});
+    const parts={}; fmt.formatToParts(new Date()).forEach(p=>{ parts[p.type]=p.value; });
+    const mins=(+parts.hour)*60+(+parts.minute);
+    const open=parts.weekday!=='Sat'&&parts.weekday!=='Sun'&&mins>=h.open&&mins<h.close;
+    return {ex, label:h.label, open, time:parts.hour+':'+parts.minute};
+  }catch(e){ return null; }
+}
+/* Detail-chart x label: times when the points span under a day (the 1D
+   intraday range), dates otherwise. Both come from the real timestamps. */
+function stkChartLabel(ts, intraday){
+  const d=new Date(ts*1000);
+  if(intraday) return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  return d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+}
+/* Detail chart (harness v10 refactor): the real closes as a polyline with
+   dashed horizontal gridlines and first/last time labels. The crosshair is
+   NOT in this string — it is a DOM overlay positioned by the caller, so it
+   survives chart re-renders. Colours come from the caller (theme-aware). */
+function stkChartSVG(ch, up, w, h, upColor, downColor){
+  w=w||640; h=h||180;
+  const closes=ch.closes, min=Math.min.apply(null,closes), max=Math.max.apply(null,closes), span=(max-min)||1;
+  const top=8, bot=h-20, ph=bot-top;
+  const x=i=>(i/(closes.length-1))*w, y=c=>top+(1-(c-min)/span)*ph;
+  const pts=closes.map((c,i)=>x(i).toFixed(1)+','+y(c).toFixed(1)).join(' ');
+  const grid=[0.25,0.5,0.75].map(f=>'<line x1="0" y1="'+(top+ph*f).toFixed(1)+'" x2="'+w+'" y2="'+(top+ph*f).toFixed(1)+'" stroke="rgba(128,128,128,.25)" stroke-dasharray="3 4"/>').join('');
+  const intra=(ch.times[ch.times.length-1]-ch.times[0])<86400;
+  const fl=stkChartLabel(ch.times[0], intra), ll=stkChartLabel(ch.times[ch.times.length-1], intra);
+  const labels='<text x="2" y="'+(h-5)+'" font-size="11" fill="rgba(128,128,128,.9)">'+fl+'</text><text x="'+(w-2)+'" y="'+(h-5)+'" font-size="11" text-anchor="end" fill="rgba(128,128,128,.9)">'+ll+'</text>';
+  return '<svg class="stk-chart-svg" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-hidden="true">'+grid+'<polyline points="'+pts+'" fill="none" stroke="'+(up?(upColor||'#22c55e'):(downColor||'#ef4444'))+'" stroke-width="1.5"/>'+labels+'</svg>';
+}
+
 function openStocks(){
   const win=openWindow('stocks','Stocks','');
   const b=win.querySelector('.win-body'); b.classList.add('stk-body');
-  b.innerHTML='<div class="stk-head"><span class="muted stk-src">Live quotes: TradingView · Charts: Yahoo Finance</span><button class="btn small" id="stk-refresh">Refresh</button></div>'
-    +'<div class="stk-add"><input id="stk-add-in" placeholder="Add a symbol — e.g. NASDAQ:AMZN or NSE:HDFCBANK" aria-label="Add a ticker symbol"><button class="btn small" id="stk-add-btn">Add</button></div>'
-    +'<div class="stk-list" id="stk-list"></div>'
-    +'<div class="stk-detail" id="stk-detail" style="display:none"></div>'
-    +'<p class="muted stk-updated" id="stk-updated"></p>';
-  const listEl=b.querySelector('#stk-list'), detail=b.querySelector('#stk-detail'), updated=b.querySelector('#stk-updated');
-  let tickers=loadTickers(), quotes={}, errors={}, sparks={};
+  const theme=localStorage.getItem(STOCKS_THEME_KEY)||'dark';
+  b.innerHTML='<div class="stk-shell" data-theme="dark">'
+    +'<div class="stk-top"><div class="stk-top-l"><span class="muted stk-src">Live quotes: TradingView · Charts: Yahoo Finance</span><span class="stk-mkt" id="stk-mkt" title="Session hours only — holidays not tracked"></span></div>'
+    +'<button class="btn small" id="stk-refresh">Refresh</button></div>'
+    +'<div class="stk-search"><span class="stk-search-ic" aria-hidden="true">'+icon('search')+'</span><input id="stk-add-in" placeholder="Add a symbol — e.g. NASDAQ:AMZN or NSE:HDFCBANK" aria-label="Add a ticker symbol" autocomplete="off" spellcheck="false"><kbd class="stk-kbd">Ctrl+K</kbd><button class="btn small" id="stk-add-btn">Add</button></div>'
+    +'<div class="stk-main"><div class="stk-list-col"><div class="stk-list" id="stk-list" role="list" aria-label="Watchlist" aria-busy="true"></div></div>'
+    +'<div class="stk-detail-col"><div class="stk-detail" id="stk-detail"></div></div></div>'
+    +'<p class="muted stk-updated" id="stk-updated"></p></div>';
+  const shell=b.querySelector('.stk-shell');
+  shell.dataset.theme=(theme==='light')?'light':'dark';
+  const listEl=b.querySelector('#stk-list'), detail=b.querySelector('#stk-detail'), updated=b.querySelector('#stk-updated'), mktEl=b.querySelector('#stk-mkt');
+  let tickers=loadTickers(), quotes={}, errors={}, sparks={}, charts={};
+  let selected=null, range='1W', loading=true, xIdx=null, curChart=null, curTicker=null;
   const curOf=t=>stkCurrency(t.tv);
+  const sparkCols=()=>shell.dataset.theme==='light'?['#15803d','#b91c1c']:['#22c55e','#ef4444'];
   const fmtChg=(q, cur)=>{
     if(q.change==null) return '<i class="muted">\u2014</i>';
     const abs=q.changeAbs==null?'':((q.changeAbs<0?'\u2212':'+')+stkFmt(Math.abs(q.changeAbs), cur)+' ');
     return '<i class="'+(q.change>=0?'up':'down')+'">'+abs+'('+stkSigned(q.change)+'%)</i>';
   };
-  const render=()=>{
-    if(!tickers.length){ listEl.innerHTML='<p class="muted stk-empty">No tickers — add one above.</p>'; return; }
-    listEl.innerHTML=tickers.map(t=>{
-      const q=quotes[t.tv], err=errors[t.tv], sp=sparks[t.tv];
-      const px=q?'<b>'+stkFmt(q.close, curOf(t))+'</b>'+fmtChg(q, curOf(t))
-        :err?'<span class="stk-err">Could not load — tap to retry</span>'
-        :'<span class="stk-err">Loading\u2026</span>';
-      const spark=sp?stkSpark(sp.closes, sp.closes[sp.closes.length-1]>=sp.closes[0]):'';
-      return '<div class="stk-row" data-tv="'+esc(t.tv)+'" tabindex="0" role="button" aria-label="'+esc(t.sym+' — '+t.label)+'"><span class="stk-sym">'+esc(t.sym)+'<small>'+esc(q?q.name:t.label)+'</small></span><span class="stk-spark-wrap">'+spark+'</span><span class="stk-px">'+px+'</span><button class="stk-x" data-del="'+esc(t.tv)+'" title="Remove '+esc(t.sym)+'" aria-label="Remove '+esc(t.sym)+'">\u00d7</button></div>';
+  /* Market status: one pill per exchange actually in the list, computed
+     honestly from the device clock and the real session hours. An exchange
+     the helper does not know shows —, never a guessed status. */
+  const renderMkt=()=>{
+    const exs=[]; tickers.forEach(t=>{ const ex=t.tv.split(':')[0]; if(exs.indexOf(ex)<0) exs.push(ex); });
+    mktEl.innerHTML=exs.map(ex=>{
+      const s=stkMarket(ex);
+      if(!s) return '<span class="stk-mkt-pill"><i class="stk-mkt-dot"></i>'+esc(ex)+' \u2014</span>';
+      return '<span class="stk-mkt-pill'+(s.open?' open':'')+'"><i class="stk-mkt-dot"></i>'+esc(s.label)+' \u00b7 '+(s.open?'Open':'Closed')+' \u00b7 '+esc(s.time)+'</span>';
     }).join('');
   };
+  const skelRow=()=>'<div class="stk-row stk-skel" aria-hidden="true"><span class="stk-sym"><i class="stk-sk-bar"></i><i class="stk-sk-bar stk-sk-sm"></i></span><span class="stk-spark-wrap"><i class="stk-sk-line"></i></span><span class="stk-px"><i class="stk-sk-bar"></i><i class="stk-sk-bar stk-sk-sm"></i></span></div>';
+  const renderList=()=>{
+    if(loading){ listEl.innerHTML=tickers.map(()=>skelRow()).join(''); return; }
+    if(!tickers.length){
+      listEl.innerHTML='<div class="stk-empty3"><div class="stk-disc" aria-hidden="true">'+icon('chart')+'</div><h3>No tickers yet</h3><p>Your watchlist is empty — add a symbol to start tracking live quotes.</p><button class="btn" id="stk-empty-add">Add a ticker</button></div>';
+      const btn=listEl.querySelector('#stk-empty-add'); if(btn) btn.onclick=()=>addIn.focus();
+      return;
+    }
+    listEl.innerHTML=tickers.map(t=>{
+      const q=quotes[t.tv], err=errors[t.tv], sp=sparks[t.tv];
+      const sel=t.tv===selected?' sel':'';
+      if(err) return '<div class="stk-row stk-err-row'+sel+'" data-tv="'+esc(t.tv)+'" tabindex="0" role="button" aria-label="'+esc(t.sym+' — '+t.label)+'"><span class="stk-sym">'+esc(t.sym)+'<small>'+esc(t.label)+'</small></span><span class="stk-px"><span class="stk-err">Could not load — tap to retry</span></span><button class="stk-x" data-del="'+esc(t.tv)+'" title="Remove '+esc(t.sym)+'" aria-label="Remove '+esc(t.sym)+'">\u00d7</button></div>';
+      const px=q?'<b>'+stkFmt(q.close, curOf(t))+'</b>'+fmtChg(q, curOf(t)):'<span class="stk-err">Loading\u2026</span>';
+      const cols=sparkCols();
+      const spark=sp?stkSpark(sp.closes, sp.closes[sp.closes.length-1]>=sp.closes[0], undefined, undefined, cols[0], cols[1]):'';
+      return '<div class="stk-row'+sel+'" data-tv="'+esc(t.tv)+'" tabindex="0" role="button" aria-label="'+esc(t.sym+' — '+(q?q.name:t.label))+'"><span class="stk-sym">'+esc(t.sym)+'<small>'+esc(q?q.name:t.label)+'</small></span><span class="stk-spark-wrap">'+spark+'</span><span class="stk-px">'+px+'</span><button class="stk-x" data-del="'+esc(t.tv)+'" title="Remove '+esc(t.sym)+'" aria-label="Remove '+esc(t.sym)+'">\u00d7</button></div>';
+    }).join('');
+  };
+  const render=()=>{ renderMkt(); renderList(); };
   const loadSparks=async()=>{
     for(const t of tickers){
       if(!b.isConnected) return;
@@ -5804,47 +5883,150 @@ function openStocks(){
     const results=await Promise.allSettled(tickers.map(t=>tvQuote(t.tv)));
     if(!b.isConnected) return;
     results.forEach((r,i)=>{ const tv=tickers[i].tv; if(r.status==='fulfilled'){ quotes[tv]=r.value; delete errors[tv]; } else { errors[tv]=r.reason; delete quotes[tv]; } });
+    loading=false; listEl.setAttribute('aria-busy','false');
     render();
     updated.textContent='Updated '+new Date().toLocaleTimeString()+' · Tap a row for the chart';
+    if(selected){ const t=tickers.find(x=>x.tv===selected); if(t) renderDetailHead(t); else { selected=null; curTicker=null; shell.classList.remove('stk-show-detail'); renderDetailEmpty(); } }
+    else if(tickers.length&&shell.clientWidth>=STK_WIDE){ showDetail(tickers[0]); }
     loadSparks();
   };
-  const showDetail=async(t)=>{
+  /* Metrics bento: only real fields. Day range, 52-week range and previous
+     close come from the Yahoo chart meta; change comes from the live quote.
+     Anything missing shows —, never a zero. */
+  const metric=(label, figure, sub, dir)=>'<div class="stk-metric'+(dir?' '+dir:'')+'"><span class="stk-m-label">'+label+'</span><b class="stk-m-fig">'+figure+'</b>'+(sub?'<span class="stk-m-sub">'+sub+'</span>':'')+'</div>';
+  const chartDataFor=t=>charts[t.tv+'|'+range]||(range==='1W'?sparks[t.tv]:null);
+  const metricsHTML=(t, ch)=>{
+    const cur=curOf(t);
+    const day=(ch&&ch.dayLow!=null&&ch.dayHigh!=null)?stkFmt(ch.dayLow,cur)+' – '+stkFmt(ch.dayHigh,cur):'\u2014';
+    const wk=(ch&&ch.low52!=null&&ch.high52!=null)?stkFmt(ch.low52,cur)+' – '+stkFmt(ch.high52,cur):'\u2014';
+    const prev=(ch&&ch.prevClose!=null)?stkFmt(ch.prevClose,cur):'\u2014';
     const q=quotes[t.tv];
-    listEl.style.display='none'; detail.style.display='block';
-    detail.innerHTML='<button class="btn small" id="stk-back">\u2190 Back</button>'
-      +'<h3 class="stk-d-title">'+esc(t.sym)+' — '+esc(q?q.name:t.label)+'</h3>'
-      +'<p class="stk-d-price">'+(q?stkFmt(q.close, curOf(t))+' '+fmtChg(q, curOf(t)):'Loading\u2026')+'</p>'
-      +'<div class="stk-d-chart" id="stk-d-chart"><p class="muted">Loading chart\u2026</p></div>'
-      +'<p class="muted stk-d-range" id="stk-d-range"></p>';
-    detail.querySelector('#stk-back').onclick=()=>{ detail.style.display='none'; listEl.style.display=''; };
+    const chg=q&&q.change!=null?stkSigned(q.change)+'%':'\u2014';
+    const chgAbs=q&&q.changeAbs!=null?((q.changeAbs<0?'\u2212':'+')+stkFmt(Math.abs(q.changeAbs),cur)):'';
+    const dir=q&&q.change!=null?(q.change>=0?'up':'down'):'';
+    return metric('Day range', day, '')+metric('52-week range', wk, '')+metric('Previous close', prev, '')+metric('Change today', chg, chgAbs, dir);
+  };
+  const renderDetailHead=t=>{
+    const p=detail.querySelector('#stk-d-price'); if(!p) return;
+    const q=quotes[t.tv];
+    p.innerHTML=q?stkFmt(q.close, curOf(t))+' '+fmtChg(q, curOf(t)):'Loading\u2026';
+    const ttl=detail.querySelector('.stk-d-title'); if(ttl) ttl.textContent=t.sym+' — '+(q?q.name:t.label);
+    const m=detail.querySelector('#stk-metrics'); if(m) m.innerHTML=metricsHTML(t, chartDataFor(t));
+  };
+  /* Crosshair: a DOM overlay on the chart box (line + dot + tooltip) that
+     survives chart re-renders. Pointer and arrow keys step the real points;
+     the tooltip shows the real price and the real time at that point. */
+  const chartYPct=(ch,i)=>{
+    const closes=ch.closes, min=Math.min.apply(null,closes), max=Math.max.apply(null,closes), span=(max-min)||1;
+    return (8+(1-(closes[i]-min)/span)*152)/180*100;
+  };
+  const clearX=()=>{
+    xIdx=null;
+    ['#stk-xline','#stk-xdot','#stk-xtip'].forEach(s=>{ const el=detail.querySelector(s); if(el) el.hidden=true; });
+  };
+  const setX=i=>{
+    const ch=curChart, t=curTicker; if(!ch||!t) return;
+    const box=detail.querySelector('#stk-chart'); if(!box) return;
+    const n=ch.closes.length; i=Math.max(0, Math.min(n-1, i)); xIdx=i;
+    const pct=(i/(n-1))*100;
+    const line=box.querySelector('#stk-xline'), dot=box.querySelector('#stk-xdot'), tip=box.querySelector('#stk-xtip');
+    if(!line||!dot||!tip) return;
+    line.hidden=false; dot.hidden=false; tip.hidden=false;
+    line.style.left=pct+'%'; dot.style.left=pct+'%'; dot.style.top=chartYPct(ch,i)+'%';
+    const intra=(ch.times[ch.times.length-1]-ch.times[0])<86400;
+    tip.textContent=stkFmt(ch.closes[i], curOf(t))+' · '+stkChartLabel(ch.times[i], intra);
+    tip.style.left=Math.max(8, Math.min(92, pct))+'%';
+  };
+  const wireChartBox=t=>{
+    const box=detail.querySelector('#stk-chart'); if(!box) return;
+    box.addEventListener('pointermove', e=>{
+      if(!curChart) return;
+      const r=box.getBoundingClientRect(); if(!r.width) return;
+      setX(Math.round(((e.clientX-r.left)/r.width)*(curChart.closes.length-1)));
+    });
+    box.addEventListener('pointerleave', clearX);
+    box.addEventListener('keydown', e=>{
+      if(!curChart) return;
+      if(e.key==='ArrowRight'){ setX((xIdx==null?-1:xIdx)+1); e.preventDefault(); }
+      else if(e.key==='ArrowLeft'){ setX((xIdx==null?curChart.closes.length:xIdx)-1); e.preventDefault(); }
+      else if(e.key==='Home'){ setX(0); e.preventDefault(); }
+      else if(e.key==='End'){ setX(curChart.closes.length-1); e.preventDefault(); }
+      else if(e.key==='Escape'){ clearX(); }
+    });
+  };
+  const renderChart=async t=>{
+    const plot=detail.querySelector('#stk-chart-plot'); if(!plot) return;
+    curChart=null; xIdx=null; clearX();
+    const box=detail.querySelector('#stk-chart');
+    plot.innerHTML='<div class="stk-chart-skel" aria-hidden="true"></div>';
+    if(box) box.setAttribute('aria-label', t.sym+' chart — loading');
     try{
-      const ch=sparks[t.tv]||await yahooChart(t.yh);
-      sparks[t.tv]=ch;
+      const key=t.tv+'|'+range;
+      let ch=charts[key];
+      if(!ch&&range==='1W'&&sparks[t.tv]) ch=sparks[t.tv];
+      if(!ch){
+        const rdef=STK_RANGES.find(r=>r[0]===range)||STK_RANGES[1];
+        ch=await yahooChart(t.yh, rdef[1], rdef[2]);
+        charts[key]=ch; if(range==='1W') sparks[t.tv]=ch;
+      }
+      if(!detail.isConnected||selected!==t.tv) return;
+      curChart=ch; curTicker=t;
       const up=ch.closes[ch.closes.length-1]>=ch.closes[0];
-      detail.querySelector('#stk-d-chart').innerHTML=stkSpark(ch.closes, up, 320, 120);
-      const r=[];
-      if(ch.dayLow!=null&&ch.dayHigh!=null) r.push('Day range: '+stkFmt(ch.dayLow, curOf(t))+' – '+stkFmt(ch.dayHigh, curOf(t)));
-      if(ch.low52!=null&&ch.high52!=null) r.push('52-week: '+stkFmt(ch.low52, curOf(t))+' – '+stkFmt(ch.high52, curOf(t)));
-      detail.querySelector('#stk-d-range').textContent=r.join(' · ');
-      render();
+      const cols=sparkCols();
+      plot.innerHTML=stkChartSVG(ch, up, 640, 180, cols[0], cols[1]);
+      const q=quotes[t.tv];
+      if(box) box.setAttribute('aria-label', t.sym+' chart, '+ch.closes.length+' points, '+(up?'up':'down')+(q&&q.change!=null?' '+stkSigned(q.change)+'%':'')+' over the range, latest '+stkFmt(ch.closes[ch.closes.length-1], curOf(t)));
+      renderDetailHead(t);
     }catch(e){
-      detail.querySelector('#stk-d-chart').innerHTML='<p class="muted">Chart unavailable — the Yahoo chart could not be loaded ('+esc(e.message||'error')+'). <button class="btn small" id="stk-d-retry">Retry</button></p>';
-      const rb=detail.querySelector('#stk-d-retry'); if(rb) rb.onclick=()=>showDetail(t);
+      if(!detail.isConnected||selected!==t.tv) return;
+      plot.innerHTML='<p class="stk-chart-err">Chart unavailable — the Yahoo chart could not be loaded ('+esc(e.message||'error')+'). <button class="btn small" id="stk-d-retry">Retry</button></p>';
+      const rb=plot.querySelector('#stk-d-retry'); if(rb) rb.onclick=()=>renderChart(t);
     }
   };
+  const renderDetail=t=>{
+    const q=quotes[t.tv];
+    detail.innerHTML='<button class="btn small stk-back" id="stk-back">\u2190 Back</button>'
+      +'<h3 class="stk-d-title">'+esc(t.sym)+' — '+esc(q?q.name:t.label)+'</h3>'
+      +'<p class="stk-d-price" id="stk-d-price">'+(q?stkFmt(q.close, curOf(t))+' '+fmtChg(q, curOf(t)):'Loading\u2026')+'</p>'
+      +'<div class="stk-range" role="group" aria-label="Chart range">'+STK_RANGES.map(([label])=>'<button class="stk-range-btn'+(label===range?' on':'')+'" data-range="'+label+'" aria-pressed="'+(label===range)+'">'+label+'</button>').join('')+'</div>'
+      +'<div class="stk-chart" id="stk-chart" tabindex="0" role="img" aria-label="'+esc(t.sym)+' chart — loading"><div class="stk-chart-plot" id="stk-chart-plot"></div><div class="stk-xline" id="stk-xline" hidden></div><div class="stk-xdot" id="stk-xdot" hidden></div><div class="stk-xtip" id="stk-xtip" hidden></div></div>'
+      +'<div class="stk-metrics" id="stk-metrics">'+metricsHTML(t, chartDataFor(t))+'</div>';
+    detail.querySelector('#stk-back').onclick=goBack;
+    detail.querySelectorAll('.stk-range-btn').forEach(btn=>{ btn.onclick=()=>{ if(range===btn.dataset.range) return; range=btn.dataset.range; renderDetail(t); }; });
+    wireChartBox(t);
+    renderChart(t);
+  };
+  const renderDetailEmpty=()=>{
+    if(!tickers.length){
+      detail.innerHTML='<div class="stk-d-empty"><div class="stk-disc" aria-hidden="true">'+icon('chart')+'</div><h3>No tickers yet</h3><p>Your watchlist is empty — add a symbol to start tracking live quotes.</p><button class="btn" id="stk-d-add">Add a ticker</button></div>';
+      const btn=detail.querySelector('#stk-d-add'); if(btn) btn.onclick=()=>addIn.focus();
+      return;
+    }
+    detail.innerHTML='<div class="stk-d-empty"><div class="stk-disc" aria-hidden="true">'+icon('chart')+'</div><h3>Select a ticker</h3><p>Tap a row in the watchlist to see its chart, day range, and 52-week range.</p><button class="btn" id="stk-d-pick">Show the first ticker</button></div>';
+    const btn=detail.querySelector('#stk-d-pick'); if(btn) btn.onclick=()=>{ const t=tickers[0]; if(t) showDetail(t); };
+  };
+  const showDetail=t=>{
+    selected=t.tv; curChart=null; curTicker=t; xIdx=null;
+    shell.classList.add('stk-show-detail');
+    renderDetail(t);
+    renderList();
+  };
+  const goBack=()=>{ selected=null; curChart=null; curTicker=null; xIdx=null; shell.classList.remove('stk-show-detail'); renderDetailEmpty(); renderList(); };
   listEl.addEventListener('click', e=>{
     const del=e.target.closest('[data-del]');
-    if(del){ e.stopPropagation(); tickers=tickers.filter(t=>t.tv!==del.dataset.del); saveTickers(tickers); render(); return; }
-    const row=e.target.closest('.stk-row'); if(!row) return;
+    if(del){ e.stopPropagation(); tickers=tickers.filter(t=>t.tv!==del.dataset.del); saveTickers(tickers); if(selected===del.dataset.del){ selected=null; curTicker=null; shell.classList.remove('stk-show-detail'); renderDetailEmpty(); } render(); return; }
+    const row=e.target.closest('.stk-row'); if(!row||row.classList.contains('stk-skel')) return;
     const t=tickers.find(x=>x.tv===row.dataset.tv); if(!t) return;
     if(errors[t.tv]){ delete errors[t.tv]; render(); tvQuote(t.tv).then(q=>{ quotes[t.tv]=q; render(); }).catch(er=>{ errors[t.tv]=er; render(); }); return; }
     showDetail(t);
   });
   listEl.addEventListener('keydown', e=>{
     if(e.key!=='Enter'&&e.key!==' ') return;
-    const row=e.target.closest('.stk-row'); if(!row) return;
+    const row=e.target.closest('.stk-row'); if(!row||row.classList.contains('stk-skel')) return;
     e.preventDefault();
-    const t=tickers.find(x=>x.tv===row.dataset.tv); if(t) showDetail(t);
+    const t=tickers.find(x=>x.tv===row.dataset.tv); if(!t) return;
+    if(errors[t.tv]){ delete errors[t.tv]; render(); tvQuote(t.tv).then(q=>{ quotes[t.tv]=q; render(); }).catch(er=>{ errors[t.tv]=er; render(); }); return; }
+    showDetail(t);
   });
   const addIn=b.querySelector('#stk-add-in');
   const add=async()=>{
@@ -5857,13 +6039,34 @@ function openStocks(){
     const yh=ex==='NSE'?sym+'.NS':ex==='BSE'?sym+'.BO':sym;
     const t={tv:ex+':'+sym, yh, label:sym, sym};
     tickers.push(t); saveTickers(tickers); addIn.value=''; render();
-    try{ quotes[t.tv]=await tvQuote(t.tv); render(); loadSparks(); }catch(e){ errors[t.tv]=e; render(); }
+    try{ quotes[t.tv]=await tvQuote(t.tv); render(); loadSparks(); if(!selected&&shell.clientWidth>=STK_WIDE) showDetail(t); }catch(e){ errors[t.tv]=e; render(); }
   };
   b.querySelector('#stk-add-btn').onclick=add;
   addIn.addEventListener('keydown', e=>{ if(e.key==='Enter') add(); });
   b.querySelector('#stk-refresh').onclick=refresh;
+  /* Cmd+K / Ctrl+K focuses the ticker search. A document-capture listener
+     is required, not a window-level one: when focus is on <body> — e.g.
+     right after the Back button is removed from the DOM — the keydown
+     never passes through the window element, so a window-level
+     stopPropagation() cannot block the document-level Spotlight handler
+     (line ~2165). Capture runs before that bubble-phase handler, and the
+     focusedWin guard keeps it scoped to the Stocks window, like the
+     Browser's Ctrl+L handler. Registered once per page load; the input is
+     looked up live so a reopened Stocks window is always the target. */
+  if(!window._stkKeys){
+    window._stkKeys=true;
+    document.addEventListener('keydown', e=>{
+      if(focusedWin!=='stocks') return;
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
+        const inp=document.querySelector('#stk-add-in'); if(!inp) return;
+        e.preventDefault(); e.stopPropagation(); inp.focus(); inp.select();
+      }
+    }, true);
+  }
+  renderDetailEmpty();
   render(); refresh();
 }
+
 
 /* ---------- Translate (user, 2026-12-09): real translation via MyMemory
    (free, no key, direct browser fetch). MyMemory allows 500 bytes per
