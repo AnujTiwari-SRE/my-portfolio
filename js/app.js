@@ -4660,24 +4660,94 @@ function saveCaptures(list){
   try{ localStorage.setItem(CAMERA_KEY, JSON.stringify(list.slice(0,24))); return true; }
   catch(e){ try{ localStorage.setItem(CAMERA_KEY, JSON.stringify(list.slice(0,12))); return true; }catch(e2){ return false; } }
 }
+/* Portrait crop math (pure): the largest centred rect of aspect ar
+   (width/height) inside a vw x vh frame. */
+function camCropRect(vw, vh, ar){
+  if(vw/ar<=vh){ const sw=vw, sh=vw/ar; return {sx:0, sy:Math.round((vh-sh)/2), sw:Math.round(sw), sh:Math.round(sh)}; }
+  const sh=vh, sw=vh*ar; return {sx:Math.round((vw-sw)/2), sy:0, sw:Math.round(sw), sh:Math.round(sh)};
+}
 function openCamera(){
   const win=openWindow('camera','Camera','');
   const b=win.querySelector('.win-body'); b.classList.add('cam-body');
-  b.innerHTML='<div class="cam-stage"><video id="cam-video" autoplay playsinline muted></video><div class="cam-flash" id="cam-flash"></div>'
-    +'<p class="cam-status" id="cam-status">Starting camera\u2026</p>'
-    +'<button class="btn cam-retry" id="cam-retry" style="display:none">Retry camera</button></div>'
-    +'<div class="cam-bar"><button class="btn" id="cam-flip" title="Switch camera" aria-label="Switch camera">'+icon('refresh')+'</button>'
+  b.innerHTML='<div class="cam-shell" data-theme="dark">'
+    +'<div class="cam-hud">'
+    +'<div class="cam-pill-group" role="group" aria-label="Flash mode"><button class="cam-pill on" data-flash="auto" aria-pressed="true">Auto</button><button class="cam-pill" data-flash="on" aria-pressed="false">On</button><button class="cam-pill" data-flash="off" aria-pressed="false">Off</button></div>'
+    +'<div class="cam-pill-group" role="group" aria-label="Aspect ratio"><button class="cam-pill on" data-aspect="fill" aria-pressed="true">Fill</button><button class="cam-pill" data-aspect="4:3" aria-pressed="false">4:3</button><button class="cam-pill" data-aspect="16:9" aria-pressed="false">16:9</button><button class="cam-pill" data-aspect="1:1" aria-pressed="false">1:1</button><button class="cam-pill" data-aspect="3:4" aria-pressed="false">3:4</button></div>'
+    +'<button class="cam-icon-btn" id="cam-grid" title="Rule-of-thirds grid" aria-label="Rule-of-thirds grid" aria-pressed="false">'+icon('grid')+'<span class="cam-hud-txt">Grid</span></button>'
+    +'<div class="cam-pill-group" role="group" aria-label="Self timer"><button class="cam-pill on" data-timer="0" aria-pressed="true">Off</button><button class="cam-pill" data-timer="3" aria-pressed="false">3s</button><button class="cam-pill" data-timer="10" aria-pressed="false">10s</button></div>'
+    +'<span class="cam-res" id="cam-res" title="Live stream resolution">\u2014</span>'
+    +'<button class="cam-icon-btn" id="cam-theme" title="Switch theme" aria-label="Switch to light mode">'+icon('sun')+'</button>'
+    +'<button class="cam-hud-btn" id="cam-stop" title="Stop camera">Stop</button></div>'
+    +'<div class="cam-main"><div class="cam-stage"><div class="cam-frame" id="cam-frame">'
+    +'<video id="cam-video" autoplay playsinline muted></video>'
+    +'<div class="cam-grid" id="cam-grid-ov" hidden></div>'
+    +'<div class="cam-brackets" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
+    +'<div class="cam-flash" id="cam-flash"></div>'
+    +'<div class="cam-count" id="cam-count" hidden>3</div>'
+    +'<div class="cam-rec" id="cam-rec" hidden><i></i><b>00:00</b></div>'
+    +'<div class="cam-skel" id="cam-skel"><div class="cam-skel-lens"></div><div class="cam-skel-bar"></div></div>'
+    +'<div class="cam-demo" id="cam-demo" hidden><div class="cam-demo-scene"></div><span class="cam-demo-badge">Demo lens</span><p class="cam-demo-text">Simulated viewfinder \u2014 no real camera is running.</p><button class="btn small" id="cam-demo-leave">Leave demo</button></div>'
+    +'<div class="cam-status" id="cam-status" role="status"><p id="cam-status-text">Starting camera\u2026</p><div class="cam-status-actions"><button class="btn small cam-retry" id="cam-retry" style="display:none">Retry camera</button><button class="btn small" id="cam-enable" style="display:none">Enable camera</button><button class="btn small ghost" id="cam-demo-btn" style="display:none">Use demo lens</button></div></div>'
+    +'</div></div>'
+    +'<div class="cam-deck">'
+    +'<div class="cam-modes" role="tablist" aria-label="Capture mode"><button class="cam-pill on" data-mode="photo" role="tab" aria-selected="true">Photo</button><button class="cam-pill" data-mode="video" role="tab" aria-selected="false">Video</button><button class="cam-pill" data-mode="portrait" role="tab" aria-selected="false">Portrait</button></div>'
+    +'<div class="cam-actions">'
+    +'<button class="cam-thumb" id="cam-thumb" title="Latest capture \u2014 open Photos" aria-label="Latest capture, open Photos"><img id="cam-thumb-img" alt="" hidden><span class="cam-thumb-empty">'+icon('camera')+'</span></button>'
     +'<button class="cam-shutter" id="cam-shutter" title="Take a photo" aria-label="Take a photo"></button>'
-    +'<button class="btn" id="cam-stop" title="Stop camera">Stop</button></div>'
-    +'<p class="cam-note muted" id="cam-note"></p>';
+    +'<button class="cam-icon-btn cam-flip" id="cam-flip" title="Switch camera" aria-label="Switch camera">'+icon('refresh')+'</button>'
+    +'</div></div></div>'
+    +'<p class="cam-mode-note" id="cam-mode-note" hidden></p>'
+    +'<p class="cam-note muted" id="cam-note"></p></div>';
   const video=b.querySelector('#cam-video'), status=b.querySelector('#cam-status'), note=b.querySelector('#cam-note'), retry=b.querySelector('#cam-retry');
+  const statusText=b.querySelector('#cam-status-text'), enableBtn=b.querySelector('#cam-enable'), demoBtn=b.querySelector('#cam-demo-btn');
+  const shell=b.querySelector('.cam-shell'), frame=b.querySelector('#cam-frame'), stage=b.querySelector('.cam-stage');
+  const shutter=b.querySelector('#cam-shutter'), skel=b.querySelector('#cam-skel'), demoEl=b.querySelector('#cam-demo');
   let stream=null, deviceId=null;
+  /* New-control state (harness v10 refactor): declared up front so start()
+     can reference them; all defaults match the old behaviour. */
+  let mode='photo', aspect='fill', prevAspect='fill', flashMode='auto', timerSec=0, gridOn=false, demoMode=false, counting=false, countTimer=null;
   const stopStream=()=>{ if(stream){ stream.getTracks().forEach(t=>{ try{ t.stop(); }catch(e){ console.warn('Camera track stop failed', e); } }); stream=null; } };
   /* The window can close from anywhere (title-bar button, Escape flows) —
      poll for the video leaving the DOM and stop the camera then, so the
      camera never stays on after the app is gone. */
-  const watch=setInterval(()=>{ if(!video.isConnected){ stopStream(); clearInterval(watch); } }, 1000);
-  const showState=(txt, sub, showRetry)=>{ status.style.display=''; status.textContent=txt; if(sub!==undefined) note.textContent=sub; if(retry) retry.style.display=showRetry?'':'none'; };
+  /* Video recording state lives up here so the DOM-watch and the Stop
+     button can stop a recording even before the deck wiring below runs. */
+  let recorder=null, recChunks=[], recTimer=null, recStart=0;
+  const stopRecording=()=>{
+    if(recorder && recorder.state!=='inactive'){ try{ recorder.stop(); }catch(e){ console.warn('Camera recorder stop failed', e); } }
+    recorder=null; if(recTimer){ clearInterval(recTimer); recTimer=null; }
+    const rb=b.querySelector('#cam-rec'); if(rb) rb.hidden=true;
+    shutter.classList.remove('rec');
+  };
+  const watch=setInterval(()=>{ if(!video.isConnected){ stopRecording(); stopStream(); clearInterval(watch); } }, 1000);
+  /* State card (harness v10): the text lives in #cam-status-text so the
+     action buttons below it survive updates; the card takes the .err tint
+     only for error states, and the 3-part empty state (denied / no camera)
+     shows Enable camera + Use demo lens. */
+  const showState=(txt, sub, showRetry, showEmpty, isErr)=>{
+    status.style.display=''; statusText.textContent=txt;
+    status.classList.toggle('err', !!isErr);
+    if(sub!==undefined) note.textContent=sub;
+    if(retry) retry.style.display=showRetry?'':'none';
+    if(enableBtn) enableBtn.style.display=showEmpty?'':'none';
+    if(demoBtn) demoBtn.style.display=showEmpty?'':'none';
+  };
+  const showSkel=()=>{ skel.hidden=false; };
+  const hideSkel=()=>{ skel.hidden=true; };
+  /* Resolution badge: the real stream settings once the camera runs. */
+  const updateRes=()=>{
+    const res=b.querySelector('#cam-res');
+    try{
+      const t=stream&&stream.getVideoTracks()[0];
+      const s=t&&t.getSettings?t.getSettings():null;
+      if(s&&s.width&&s.height){
+        const p=s.height>=1080?'1080p':s.height>=720?'720p':s.height>=480?'480p':s.height+'p';
+        const fps=s.frameRate?Math.round(s.frameRate)+' fps':'';
+        res.textContent=p+(fps?' \u00b7 '+fps:''); return;
+      }
+    }catch(e){ /* fall through to the dash */ }
+    res.textContent='\u2014';
+  };
   /* First-frame gate (user, 2026-12-09: permission was given but the
      preview stayed black — the stream was obtained yet no frame ever
      rendered, and the old code hid "Starting…" as soon as the stream
@@ -4695,7 +4765,9 @@ function openCamera(){
     });
   };
   const start=async()=>{
-    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ showState('Camera is not available in this browser.', 'This browser does not expose a camera (getUserMedia is missing).'); return; }
+    demoMode=false; demoEl.hidden=true; shutter.disabled=false;
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ showState('Camera is not available in this browser.', 'This browser does not expose a camera (getUserMedia is missing).', false, true, true); return; }
+    showSkel();
     showState('Starting camera\u2026', '');
     try{
       stopStream();
@@ -4716,35 +4788,216 @@ function openCamera(){
       if(!hasFrame){
         /* The stream exists but no frame arrived — stop it so the camera
            is not left on behind a black box, and say so honestly. */
+        hideSkel();
         stopStream();
-        showState('Camera started but no video is arriving.', 'The preview can be blocked inside an embedded frame or simulator — try opening the site directly in your browser, then tap Retry.', true);
+        showState('Camera started but no video is arriving.', 'The preview can be blocked inside an embedded frame or simulator — try opening the site directly in your browser, then tap Retry.', true, false, true);
         return;
       }
       status.style.display='none'; if(retry) retry.style.display='none';
+      hideSkel(); updateRes(); fitFrame(); refreshThumb();
       const n=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput').length;
-      b.querySelector('#cam-flip').style.display=n>1?'':'none';
+      b.querySelector('#cam-flip').style.visibility=n>1?'visible':'hidden';
       note.textContent='Photos save to the Photos app (Camera album).';
     }catch(e){
-      if(e && e.name==='NotAllowedError') showState('Camera permission was denied.', 'Allow camera access in your browser settings, then reopen Camera.');
-      else if(e && (e.name==='NotFoundError'||e.name==='OverconstrainedError')) showState('No camera was found on this device.', 'Connect a camera and reopen Camera.');
-      else showState('Could not start the camera ('+((e&&e.message)||'unknown error')+').', 'Try reopening Camera.');
+      hideSkel();
+      if(e && e.name==='NotAllowedError') showState('Camera permission was denied.', 'Allow camera access in your browser settings, then reopen Camera.', false, true, true);
+      else if(e && (e.name==='NotFoundError'||e.name==='OverconstrainedError')) showState('No camera was found on this device.', 'Connect a camera and reopen Camera.', false, true, true);
+      else showState('Could not start the camera ('+((e&&e.message)||'unknown error')+').', 'Try reopening Camera.', true, false, true);
     }
   };
-  b.querySelector('#cam-shutter').onclick=()=>{
+  /* Flash check: Auto fires only on a dark frame; On always fires.
+     The shutter flash is a screen flash \u2014 most webcams have no hardware flash. */
+  const frameIsDark=()=>{
+    try{
+      const cv=document.createElement('canvas'); cv.width=16; cv.height=9;
+      const ctx=cv.getContext('2d'); ctx.drawImage(video, 0, 0, 16, 9);
+      const d=ctx.getImageData(0, 0, 16, 9).data; let sum=0;
+      for(let i=0;i<d.length;i+=4) sum+=0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2];
+      return (sum/(d.length/4))<90;
+    }catch(e){ return false; }
+  };
+  /* Aspect ratio: Fill keeps the old behaviour (video fills the stage);
+     the other ratios size the largest fitting rect in the stage. */
+  const fitFrame=()=>{
+    if(aspect==='fill'){ frame.style.width='100%'; frame.style.height='100%'; return; }
+    const r=aspect.split(':'); const ar=parseFloat(r[0])/parseFloat(r[1]);
+    const sw=stage.clientWidth, sh=stage.clientHeight;
+    if(!sw||!sh) return;
+    let w=sw, h=w/ar; if(h>sh){ h=sh; w=h*ar; }
+    frame.style.width=Math.round(w)+'px'; frame.style.height=Math.round(h)+'px';
+  };
+  new ResizeObserver(()=>{ if(mode!=='portrait') fitFrame(); }).observe(stage);
+  /* Shutter label follows mode + recording state. */
+  const syncShutter=()=>{
+    const rec=mode==='video'&&recorder&&recorder.state==='recording';
+    shutter.classList.toggle('rec', !!rec);
+    const label=rec?'Stop recording':mode==='video'?'Record a video':mode==='portrait'?'Take a portrait photo':'Take a photo';
+    shutter.setAttribute('aria-label', label); shutter.title=label;
+  };
+  /* The shutter's old capture body, verbatim, plus the flash check and the
+     Portrait centre-crop (Photo uses the full-frame rect, so its math is
+     identical to before). */
+  const takePhoto=()=>{
     if(!stream || video.videoWidth===0){ toast('Camera is not running yet.'); return; }
     const scale=Math.min(1, 1280/Math.max(video.videoWidth, video.videoHeight));
+    const fullW=Math.round(video.videoWidth*scale), fullH=Math.round(video.videoHeight*scale);
+    const crop=mode==='portrait'?camCropRect(fullW, fullH, 3/4):{sx:0, sy:0, sw:fullW, sh:fullH};
+    /* The canvas is sized to the crop, not the full frame: Portrait saves
+       a real 3:4 photo; Photo keeps the full-frame canvas, as before. */
     const cv=document.createElement('canvas');
-    cv.width=Math.round(video.videoWidth*scale); cv.height=Math.round(video.videoHeight*scale);
-    cv.getContext('2d').drawImage(video, 0, 0, cv.width, cv.height);
+    cv.width=crop.sw; cv.height=crop.sh;
+    cv.getContext('2d').drawImage(video, crop.sx/scale, crop.sy/scale, crop.sw/scale, crop.sh/scale, 0, 0, cv.width, cv.height);
     const data=cv.toDataURL('image/jpeg', 0.85);
-    /* Capture flash (harness v10 polish): a 250ms white flash over the stage. */
-    const fl=b.querySelector('#cam-flash');
-    if(fl){ fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on'); }
+    if(flashMode==='on'||(flashMode==='auto'&&frameIsDark())){
+      const fl=b.querySelector('#cam-flash');
+      if(fl){ fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on'); }
+    }
     const list=loadCaptures();
     list.unshift({id:'cap-'+Date.now(), ts:Date.now(), data});
-    if(saveCaptures(list)) toast('Photo saved — find it in Photos (Camera album).');
+    if(saveCaptures(list)){ toast('Photo saved — find it in Photos (Camera album).'); refreshThumb(); }
     else toast('Photo taken but storage is full — free space and try again.');
   };
+  /* Video recording: MediaRecorder on the live stream; the clip downloads
+     to the user's Downloads folder on stop. No fake recording \u2014 if
+     MediaRecorder is missing or throws, the toast says so. */
+  const fmtRec=(ms)=>{ const s=Math.floor(ms/1000); return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); };
+  const startRecording=()=>{
+    if(!stream || video.videoWidth===0){ toast('Camera is not running yet.'); return; }
+    if(typeof MediaRecorder==='undefined'){ toast('Video recording is not available in this browser.'); return; }
+    const mimes=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'];
+    let rec=null, used=null;
+    for(const m of mimes){ try{ rec=new MediaRecorder(stream, {mimeType:m}); used=m; break; }catch(e){ rec=null; } }
+    if(!rec){ toast('Video recording is not available in this browser.'); return; }
+    recChunks=[]; recorder=rec;
+    rec.ondataavailable=(e)=>{ if(e.data&&e.data.size) recChunks.push(e.data); };
+    rec.onstop=()=>{
+      const blob=new Blob(recChunks, {type:rec.mimeType||used||'video/webm'});
+      if(video.isConnected){
+        const ext=(blob.type||'').includes('mp4')?'mp4':'webm';
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(blob); a.download='ciago-video-'+Date.now()+'.'+ext;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
+        toast('Video saved to your Downloads folder.');
+      }
+      recorder=null;
+    };
+    try{ rec.start(250); }catch(e){ toast('Video recording is not available in this browser.'); return; }
+    recStart=Date.now();
+    const rb=b.querySelector('#cam-rec'); rb.hidden=false; rb.querySelector('b').textContent='00:00';
+    recTimer=setInterval(()=>{ rb.querySelector('b').textContent=fmtRec(Date.now()-recStart); }, 500);
+    syncShutter();
+  };
+  const stopRecordingAndSync=()=>{ stopRecording(); syncShutter(); };
+  /* Countdown (Photo/Portrait only): tap the shutter again to cancel. */
+  const startCountdown=()=>{
+    if(!stream || video.videoWidth===0){ toast('Camera is not running yet.'); return; }
+    counting=true; let n=timerSec;
+    const count=b.querySelector('#cam-count'); count.hidden=false;
+    const step=()=>{
+      if(!counting){ count.hidden=true; return; }
+      count.textContent=n;
+      count.classList.remove('pop'); void count.offsetWidth; count.classList.add('pop');
+      if(n===0){ count.hidden=true; counting=false; takePhoto(); return; }
+      n--; countTimer=setTimeout(step, 1000);
+    };
+    step();
+  };
+  const cancelCountdown=()=>{ counting=false; if(countTimer){ clearTimeout(countTimer); countTimer=null; } const c=b.querySelector('#cam-count'); if(c) c.hidden=true; };
+  /* Thumbnail: the latest capture, or the camera glyph when empty. */
+  const refreshThumb=()=>{
+    const img=b.querySelector('#cam-thumb-img'), empty=b.querySelector('.cam-thumb-empty');
+    const list=loadCaptures();
+    if(list.length){ img.src=list[0].data; img.hidden=false; if(empty) empty.style.display='none'; }
+    else{ img.hidden=true; if(empty) empty.style.display=''; }
+  };
+  /* Flash pill group. */
+  b.querySelectorAll('[data-flash]').forEach((btn)=>{
+    btn.onclick=()=>{
+      flashMode=btn.dataset.flash;
+      b.querySelectorAll('[data-flash]').forEach((x)=>{ const on=x===btn; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+      toast('Flash: '+flashMode+'.');
+    };
+  });
+  /* Aspect pill group. */
+  b.querySelectorAll('[data-aspect]').forEach((btn)=>{
+    btn.onclick=()=>{
+      aspect=btn.dataset.aspect;
+      b.querySelectorAll('[data-aspect]').forEach((x)=>{ const on=x===btn; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+      fitFrame();
+    };
+  });
+  /* Rule-of-thirds grid. */
+  const gridBtn=b.querySelector('#cam-grid');
+  gridBtn.onclick=()=>{
+    gridOn=!gridOn; b.querySelector('#cam-grid-ov').hidden=!gridOn;
+    gridBtn.classList.toggle('on', gridOn); gridBtn.setAttribute('aria-pressed', String(gridOn));
+  };
+  /* Self timer pill group. */
+  b.querySelectorAll('[data-timer]').forEach((btn)=>{
+    btn.onclick=()=>{
+      timerSec=parseInt(btn.dataset.timer, 10)||0;
+      b.querySelectorAll('[data-timer]').forEach((x)=>{ const on=x===btn; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+    };
+  });
+  /* Mode switcher: Photo = the old capture; Video = MediaRecorder;
+     Portrait = 3:4 viewfinder + centre-crop on save, no depth blur. */
+  const modeNote=b.querySelector('#cam-mode-note');
+  b.querySelectorAll('[data-mode]').forEach((btn)=>{
+    btn.onclick=()=>{
+      if(recorder&&recorder.state==='recording'){ toast('Stop the recording first.'); return; }
+      mode=btn.dataset.mode;
+      b.querySelectorAll('[data-mode]').forEach((x)=>{ const on=x===btn; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+      if(mode==='portrait'){
+        prevAspect=aspect; aspect='3:4';
+        b.querySelectorAll('[data-aspect]').forEach((x)=>{ const on=x.dataset.aspect==='3:4'; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); x.disabled=x.dataset.aspect!=='3:4'; });
+        modeNote.textContent='Portrait frames 3:4 and crops the saved photo to match \u2014 no depth blur on a webcam.';
+      }else{
+        aspect=prevAspect;
+        b.querySelectorAll('[data-aspect]').forEach((x)=>{ const on=x.dataset.aspect===aspect; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); x.disabled=false; });
+        modeNote.textContent=mode==='video'?'Video records a clip \u2014 it downloads to your Downloads folder when you stop.':'';
+      }
+      modeNote.hidden=!modeNote.textContent;
+      fitFrame(); syncShutter();
+    };
+  });
+  /* Thumbnail opens Photos. */
+  b.querySelector('#cam-thumb').onclick=()=>route('photos');
+  /* Theme toggle: Camera-scoped only, never the OS; dark is the default. */
+  const themeBtn=b.querySelector('#cam-theme');
+  const applyTheme=(t)=>{
+    shell.dataset.theme=t;
+    try{ localStorage.setItem('ciago_cam_theme', t); }catch(e){ /* theme is a preference, not data */ }
+    themeBtn.innerHTML=icon(t==='light'?'moon':'sun');
+    themeBtn.setAttribute('aria-label', t==='light'?'Switch to dark mode':'Switch to light mode');
+    themeBtn.title=t==='light'?'Switch to dark mode':'Switch to light mode';
+  };
+  try{ const saved=localStorage.getItem('ciago_cam_theme'); if(saved==='light'||saved==='dark') applyTheme(saved); }catch(e){ /* default dark */ }
+  themeBtn.onclick=()=>applyTheme(shell.dataset.theme==='light'?'dark':'light');
+  /* Demo lens: a simulated viewfinder when there is no real camera.
+     Capture stays disabled and nothing fake is written to Photos. */
+  const enterDemo=()=>{
+    demoMode=true; demoEl.hidden=false; shutter.disabled=true;
+    status.style.display='none'; hideSkel();
+    toast('Demo lens \u2014 a simulated viewfinder. Capture is disabled.');
+  };
+  const leaveDemo=()=>{ demoMode=false; demoEl.hidden=true; shutter.disabled=false; start(); };
+  b.querySelector('#cam-demo-btn').onclick=enterDemo;
+  b.querySelector('#cam-demo-leave').onclick=leaveDemo;
+  if(enableBtn) enableBtn.onclick=()=>{ start(); };
+  /* The shutter, mode-aware. */
+  shutter.onclick=()=>{
+    if(demoMode){ toast('Demo lens \u2014 capture is disabled. Tap Leave demo to try the real camera.'); return; }
+    if(counting){ cancelCountdown(); toast('Countdown cancelled.'); return; }
+    if(mode==='video'){
+      if(recorder&&recorder.state==='recording') stopRecordingAndSync();
+      else startRecording();
+      return;
+    }
+    if(timerSec>0){ startCountdown(); return; }
+    takePhoto();
+  };
+  refreshThumb();
   b.querySelector('#cam-flip').onclick=async()=>{
     let devices=[];
     try{ devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'); }catch(e){ console.warn('Camera enumerateDevices failed', e); }
@@ -4756,7 +5009,7 @@ function openCamera(){
     await start();
   };
   if(retry) retry.onclick=()=>{ retry.style.display='none'; start(); };
-  b.querySelector('#cam-stop').onclick=()=>{ stopStream(); showState('Camera stopped.', 'Reopen Camera to start it again.'); };
+  b.querySelector('#cam-stop').onclick=()=>{ stopRecording(); stopStream(); hideSkel(); updateRes(); syncShutter(); showState('Camera stopped.', 'Reopen Camera to start it again.'); };
   start();
 }
 /* Photos: the user's real photos. The two personal photos are copied into

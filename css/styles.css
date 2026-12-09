@@ -2732,3 +2732,129 @@ body[data-vp="phone"] .qn-grid,body[data-vp="cover"] .qn-grid{max-width:none}
 @media (prefers-reduced-motion:reduce){
   .cam-body,.pho-body,.clk-body,.stk-body,.trn-body,.soc-body,.yt-body,.qn-body,.dc-body,.mail-body,.cam-body *,.pho-body *,.clk-body *,.stk-body *,.trn-body *,.soc-body *,.yt-body *,.qn-body *,.dc-body *,.mail-body *{animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
+
+/* App 01 — Camera refactor (harness v10, user, 2026-12-09). Active
+   Blueprints: 00 + 27 + 28 + 32 + 26. Ciago dark look kept; no Tailwind,
+   no light default, no blur, no all-property transitions, no raw selects,
+   no viewport-height units. Semantic Camera tokens only (the Ciago palette
+   as variables); the light
+   ladder is Camera-scoped (.cam-shell[data-theme="light"]). The ph13
+   polish block above is untouched; this block only adds. */
+/* Tokens. */
+.cam-shell{
+  --cam-bg:transparent; --cam-surface:rgba(20,21,28,.92); --cam-card:#14151c;
+  --cam-fg:#ececea; --cam-muted:#9a9aa3; --cam-border:rgba(255,255,255,.14);
+  --cam-border-strong:rgba(255,255,255,.28); --cam-primary:#22d3ee;
+  --cam-primary-subtle:rgba(34,211,238,.18); --cam-primary-border:rgba(34,211,238,.5);
+  --cam-primary-text:#67e8f9; --cam-ring:#22d3ee; --cam-danger:#ef4444;
+  --cam-danger-subtle:rgba(239,68,68,.12); --cam-danger-border:rgba(239,68,68,.45);
+  --cam-danger-text:#fca5a5; --cam-success-subtle:rgba(34,197,94,.12);
+  --cam-radius:12px; --cam-radius-sm:8px;
+  container-type:inline-size; display:flex; flex-direction:column;
+  flex:1; min-height:0; min-width:0; width:100%;
+  background:var(--cam-bg); color:var(--cam-fg);
+}
+.cam-shell[data-theme="light"]{
+  --cam-bg:#f4f4f5; --cam-surface:#ffffff; --cam-card:#ffffff;
+  --cam-fg:#18181b; --cam-muted:#71717a; --cam-border:#e4e4e7;
+  --cam-border-strong:#d4d4d8; --cam-primary-text:#0e7490;
+  --cam-danger-subtle:rgba(220,38,38,.08); --cam-danger-border:rgba(220,38,38,.35);
+  --cam-danger-text:#b91c1c; --cam-success-subtle:rgba(22,163,74,.08);
+}
+.cam-shell [hidden]{display:none!important}
+/* Full-bleed viewfinder: the shell owns the window body (the OS .win-body
+   padding is zeroed for Camera only; phone/cover keep the 24px bottom
+   clearance for the home indicator). */
+.cam-body{padding:0}
+body[data-vp="phone"] .window .cam-body,body[data-vp="cover"] .window .cam-body{padding:0 0 24px}
+/* Top HUD bar: wraps on narrow containers, one row on wide. */
+.cam-hud{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;flex:none;background:var(--cam-surface);border-bottom:1px solid var(--cam-border)}
+.cam-pill-group{display:flex;gap:2px;padding:2px;background:var(--cam-card);border:1px solid var(--cam-border);border-radius:10px}
+.cam-pill{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--cam-muted);font:inherit;font-size:13px;border-radius:8px;cursor:pointer;transition:background-color .15s ease,color .15s ease,box-shadow .15s ease}
+.cam-pill:hover{color:var(--cam-fg)}
+.cam-pill.on{background:var(--cam-primary-subtle);color:var(--cam-primary-text);box-shadow:inset 0 0 0 1px var(--cam-primary-border)}
+.cam-pill:disabled{opacity:.45;cursor:not-allowed}
+.cam-icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:40px;min-height:40px;padding:0 10px;border:1px solid var(--cam-border);background:var(--cam-card);color:var(--cam-fg);border-radius:10px;font:inherit;font-size:13px;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,transform .15s ease}
+.cam-icon-btn:hover{border-color:var(--cam-border-strong)}
+.cam-icon-btn:active{transform:scale(.97)}
+.cam-icon-btn.on{background:var(--cam-primary-subtle);color:var(--cam-primary-text);border-color:var(--cam-primary-border)}
+.cam-icon-btn .ic{width:16px;height:16px;flex:none}
+.cam-hud-btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border:1px solid var(--cam-border);background:var(--cam-card);color:var(--cam-fg);border-radius:10px;font:inherit;font-size:13px;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,transform .15s ease}
+.cam-hud-btn:hover{border-color:var(--cam-border-strong)}
+.cam-hud-btn:active{transform:scale(.97)}
+.cam-res{margin-left:auto;font-family:'Adwaita Mono','JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-size:12px;font-variant-numeric:tabular-nums;color:var(--cam-muted);border:1px solid var(--cam-border);background:var(--cam-card);border-radius:999px;padding:6px 10px;white-space:nowrap}
+.cam-hud .cam-icon-btn:focus-visible,.cam-hud .cam-hud-btn:focus-visible,.cam-pill:focus-visible,.cam-thumb:focus-visible,.cam-shutter:focus-visible,.cam-icon-btn:focus-visible{outline:2px solid var(--cam-ring);outline-offset:2px}
+/* Main column: stage + deck; wide containers switch to stage + right rail. */
+.cam-main{flex:1;min-height:0;display:flex;flex-direction:column}
+.cam-stage{flex:1;min-height:0;position:relative;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.cam-frame{position:relative;width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden}
+.cam-stage .cam-frame video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.cam-grid{position:absolute;inset:0;pointer-events:none;z-index:2;background:linear-gradient(to right,transparent calc(33.333% - .5px),rgba(255,255,255,.55) calc(33.333% - .5px),rgba(255,255,255,.55) calc(33.333% + .5px),transparent calc(33.333% + .5px)),linear-gradient(to right,transparent calc(66.666% - .5px),rgba(255,255,255,.55) calc(66.666% - .5px),rgba(255,255,255,.55) calc(66.666% + .5px),transparent calc(66.666% + .5px)),linear-gradient(to bottom,transparent calc(33.333% - .5px),rgba(255,255,255,.55) calc(33.333% - .5px),rgba(255,255,255,.55) calc(33.333% + .5px),transparent calc(33.333% + .5px)),linear-gradient(to bottom,transparent calc(66.666% - .5px),rgba(255,255,255,.55) calc(66.666% - .5px),rgba(255,255,255,.55) calc(66.666% + .5px),transparent calc(66.666% + .5px))}
+.cam-brackets{position:absolute;inset:0;pointer-events:none;z-index:2}
+.cam-brackets i{position:absolute;width:26px;height:26px;border:0 solid rgba(255,255,255,.85)}
+.cam-brackets i:nth-child(1){top:14px;left:14px;border-top-width:2px;border-left-width:2px;border-top-left-radius:6px}
+.cam-brackets i:nth-child(2){top:14px;right:14px;border-top-width:2px;border-right-width:2px;border-top-right-radius:6px}
+.cam-brackets i:nth-child(3){bottom:14px;left:14px;border-bottom-width:2px;border-left-width:2px;border-bottom-left-radius:6px}
+.cam-brackets i:nth-child(4){bottom:14px;right:14px;border-bottom-width:2px;border-right-width:2px;border-bottom-right-radius:6px}
+.cam-count{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;font-family:'Adwaita Mono','JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-size:72px;font-weight:600;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.6);pointer-events:none}
+.cam-count.pop{animation:cam-count-pop .9s ease}
+@keyframes cam-count-pop{0%{opacity:0;transform:translate(-50%,-50%) scale(1.35)}20%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.cam-rec{position:absolute;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:5px 10px;font-family:'Adwaita Mono','JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-size:12px;font-variant-numeric:tabular-nums;color:#fff}
+.cam-rec i{width:8px;height:8px;border-radius:50%;background:var(--cam-danger);animation:cam-rec-pulse 1.6s ease-in-out infinite}
+@keyframes cam-rec-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.cam-skel{position:absolute;inset:0;z-index:1;background:#0a0a0a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.cam-skel-lens{width:96px;height:96px;border-radius:50%;background:#1c1c1c;animation:cam-skel-pulse 1.2s ease-in-out infinite}
+.cam-skel-bar{width:120px;height:10px;border-radius:999px;background:#1c1c1c;animation:cam-skel-pulse 1.2s ease-in-out infinite}
+@keyframes cam-skel-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.cam-demo{position:absolute;inset:0;z-index:3;background:linear-gradient(135deg,rgba(34,211,238,.28),rgba(139,92,246,.28)),#0b0b10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;text-align:center;padding:16px}
+.cam-demo-scene{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.9),rgba(255,255,255,.15) 60%,transparent 70%);animation:cam-demo-drift 12s ease-in-out infinite alternate}
+@keyframes cam-demo-drift{from{transform:translate(-12px,-8px) scale(1)}to{transform:translate(12px,10px) scale(1.08)}}
+.cam-demo-badge{font-size:11px;letter-spacing:.06em;text-transform:uppercase;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 10px}
+.cam-demo-text{margin:0;font-size:13px;color:rgba(255,255,255,.85);max-width:280px}
+/* State card: the status text + its action buttons live in one card, so
+   the buttons survive text updates. Error variant = tint + 3px accent. */
+.cam-status{position:absolute;left:16px;right:16px;top:50%;transform:translateY(-50%);z-index:6;margin:0;text-align:center;color:var(--cam-fg);background:var(--cam-surface);border:1px solid var(--cam-border);border-radius:var(--cam-radius);padding:16px}
+.cam-status p{margin:0;font-size:14px;line-height:1.5}
+.cam-status.err{background:var(--cam-danger-subtle);border-color:var(--cam-danger-border);border-left:3px solid var(--cam-danger);text-align:left}
+.cam-status.err p{color:var(--cam-fg)}
+/* Light mode: the tint is translucent, so the black stage would show
+   through and leave dark text on a dark card — the error card gets a
+   solid light-red background, and the notes get a dark muted grey (the
+   global --muted is a dark-theme grey, invisible on the light shell). */
+.cam-shell[data-theme="light"] .cam-status.err{background:#fef2f2}
+.cam-shell[data-theme="light"] .cam-note,.cam-shell[data-theme="light"] .cam-mode-note{color:#52525b}
+.cam-status-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.cam-status .cam-retry{position:static;transform:none}
+/* Bottom control deck: mode pills + 3-slot action row. */
+.cam-deck{flex:none;display:flex;flex-direction:column;gap:12px;padding:14px 16px max(14px,env(safe-area-inset-bottom));background:var(--cam-surface);border-top:1px solid var(--cam-border)}
+.cam-modes{display:flex;gap:2px;padding:2px;background:var(--cam-card);border:1px solid var(--cam-border);border-radius:12px;align-self:center}
+.cam-actions{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.cam-thumb{width:48px;height:48px;border-radius:10px;border:1px solid var(--cam-border);background:var(--cam-card);padding:0;overflow:hidden;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;color:var(--cam-muted);transition:border-color .15s ease,transform .15s ease}
+.cam-thumb:hover{border-color:var(--cam-border-strong)}
+.cam-thumb:active{transform:scale(.95)}
+.cam-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.cam-thumb .ic{width:20px;height:20px}
+.cam-shutter{width:64px;height:64px;border-radius:50%;background:#fff;border:4px solid var(--cam-primary);cursor:pointer;padding:0;flex:none;transition:transform .15s ease,background-color .15s ease,border-color .15s ease}
+.cam-shutter:hover{border-color:var(--cam-primary)}
+.cam-shutter:active{transform:scale(.9)}
+.cam-shutter.rec{background:var(--cam-danger);border-color:var(--cam-danger)}
+.cam-shutter:disabled{opacity:.45;cursor:not-allowed}
+.cam-flip{width:44px;height:44px;min-width:44px;min-height:44px}
+.cam-mode-note{margin:0;padding:0 16px 4px;text-align:center;font-size:12px;color:var(--cam-muted);flex:none}
+.cam-note{padding:8px 16px 12px;text-align:center;flex:none;margin:0}
+/* Wide containers: the deck docks to a right vertical rail. */
+@container (min-width:900px){
+  .cam-main{flex-direction:row}
+  .cam-deck{flex-direction:column;justify-content:space-between;width:96px;flex:none;border-top:0;border-left:1px solid var(--cam-border);padding:16px 12px;align-items:stretch}
+  .cam-modes{flex-direction:column;align-self:stretch}
+  .cam-modes .cam-pill{width:100%}
+  .cam-actions{flex-direction:column;justify-content:center;gap:20px;flex:1}
+}
+/* Narrow containers: tighter pills so the HUD still fits. */
+@container (max-width:420px){
+  .cam-pill{padding:0 8px}
+  .cam-hud{gap:6px;padding:10px 12px}
+}
+@media (prefers-reduced-motion:reduce){
+  .cam-shell *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}

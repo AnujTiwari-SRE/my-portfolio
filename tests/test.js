@@ -6868,3 +6868,119 @@ describe('ph13 — harness v10 polish: black translucent background + interactiv
     assert.ok(polish.includes('transition-duration:.01ms!important'), 'transitions collapse to instant under reduced motion');
   });
 });
+
+describe('ph14 — App 01 Camera refactor (harness v10, Ciago dark look kept) (user, 2026-12-09)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const cam = css.slice(css.indexOf('/* App 01 — Camera refactor'));
+  const camStripped = cam.replace(/\/\*[\s\S]*?\*\//g, '');
+
+  test('1. container wrapper + right rail at wide widths, column deck below', () => {
+    assert.ok(cam.includes('.cam-shell{'), 'the Camera shell exists');
+    assert.ok(cam.includes('container-type:inline-size'), 'the shell is a CSS container');
+    assert.ok(cam.includes('@container (min-width:900px){'), 'the wide-container rail query exists');
+    assert.ok(cam.includes('.cam-main{flex-direction:row}'), 'wide containers lay the stage + deck side by side');
+    assert.ok(cam.includes('.cam-deck{flex-direction:column;justify-content:space-between;width:96px;'), 'wide containers dock the deck as a 96px right rail');
+    assert.ok(cam.includes('.cam-actions{flex-direction:column;justify-content:center;gap:20px;flex:1}'), 'the rail stacks the shutter row vertically');
+    assert.ok(cam.includes('@container (max-width:420px){'), 'narrow containers compact the HUD pills');
+  });
+
+  test('2. HUD controls exist in the Camera markup', () => {
+    for (const s of ['data-flash="auto"', 'data-flash="on"', 'data-flash="off"']) assert.ok(js.includes(s), 'flash pill ' + s);
+    for (const s of ['data-aspect="fill"', 'data-aspect="4:3"', 'data-aspect="16:9"', 'data-aspect="1:1"', 'data-aspect="3:4"']) assert.ok(js.includes(s), 'aspect pill ' + s);
+    for (const s of ['id="cam-grid"', 'data-timer="0"', 'data-timer="3"', 'data-timer="10"', 'id="cam-res"', 'id="cam-theme"', 'id="cam-stop"']) assert.ok(js.includes(s), 'HUD control ' + s);
+    for (const s of ['data-mode="photo"', 'data-mode="video"', 'data-mode="portrait"']) assert.ok(js.includes(s), 'mode ' + s);
+    for (const s of ['id="cam-thumb"', 'id="cam-thumb-img"', 'id="cam-shutter"', 'id="cam-flip"', 'id="cam-count"', 'id="cam-rec"', 'id="cam-skel"', 'id="cam-demo"', 'id="cam-demo-leave"', 'id="cam-frame"', 'id="cam-mode-note"']) assert.ok(js.includes(s), 'deck/stage element ' + s);
+    assert.ok(js.includes('id="cam-status" role="status"'), 'status card carries role=status');
+    assert.ok(js.includes('id="cam-status-text"'), 'status text lives in its own span so the buttons survive updates');
+    for (const s of ['id="cam-retry"', 'id="cam-enable"', 'id="cam-demo-btn"']) assert.ok(js.includes(s), 'status action ' + s);
+    assert.ok(js.includes('class="cam-brackets"'), 'focus brackets exist');
+    assert.ok(js.includes('id="cam-grid-ov"'), 'grid overlay exists');
+  });
+
+  test('3. the five states are all present', () => {
+    assert.ok(js.includes('const showSkel=()=>{ skel.hidden=false; };'), 'skeleton show helper');
+    assert.ok(js.includes('const hideSkel=()=>{ skel.hidden=true; };'), 'skeleton hide helper');
+    assert.ok(js.includes('class="cam-skel"'), 'loading skeleton markup');
+    assert.ok(js.includes("status.classList.toggle('err', !!isErr)"), 'error tint is toggled by the state, not by a separate element');
+    assert.ok(cam.includes('.cam-status.err{background:var(--cam-danger-subtle);border-color:var(--cam-danger-border);border-left:3px solid var(--cam-danger);'), 'error card: tint + 3px left accent');
+    assert.ok(js.includes("showState('Camera started but no video is arriving.'"), 'no-frame timeout state still exists');
+    assert.ok(js.includes("showState('Camera permission was denied.'"), 'permission-denied empty state still exists');
+    assert.ok(js.includes("showState('No camera was found on this device.'"), 'no-camera empty state still exists');
+    assert.ok(js.includes('id="cam-demo-btn"'), 'empty state offers the demo lens');
+    assert.ok(js.includes('id="cam-enable"'), 'empty state offers Enable camera');
+    assert.ok(js.includes('enterDemo') && js.includes('leaveDemo'), 'demo lens enter/leave exist');
+    assert.ok(js.includes('video.play()') && js.includes('waitForFrame(5000)'), 'live state still waits for a real first frame');
+    assert.ok(cam.includes(':focus-visible'), 'keyboard focus is visible on the new controls');
+    assert.ok(cam.includes('.cam-pill:hover') && cam.includes('.cam-shutter:active'), 'hover/press feedback on the new controls');
+  });
+
+  test('4. no blur, no all-property transitions, no raw selects, no viewport-height units in the new Camera block', () => {
+    assert.ok(!camStripped.includes('backdrop-filter'), 'no backdrop-filter in the new Camera CSS (lag-free rule)');
+    assert.ok(!camStripped.includes('transition-all'), 'no transition-all in the new Camera CSS');
+    assert.ok(!/transition:[^;]*\ball\b/.test(camStripped), 'no transition lists the all keyword');
+    assert.ok(!camStripped.includes('<select'), 'no raw select element in the new Camera CSS');
+    assert.ok(!camStripped.includes('100vh'), 'no 100vh in the new Camera CSS');
+    assert.ok(camStripped.includes('@media (prefers-reduced-motion:reduce)'), 'the new block collapses its animations under reduced motion');
+    assert.ok(camStripped.includes('animation-iteration-count:1!important'), 'infinite animations stop after one iteration under reduced motion');
+  });
+
+  test('5. only Ciago-palette + light-mode + near-black neutral hex values in the new Camera block', () => {
+    const allowed = new Set(['#22d3ee', '#14151c', '#ececea', '#9a9aa3', '#67e8f9', '#ef4444', '#fca5a5', '#f4f4f5', '#18181b', '#71717a', '#e4e4e7', '#d4d4d8', '#0e7490', '#b91c1c', '#fff', '#ffffff', '#000', '#0a0a0a', '#1c1c1c', '#0b0b10', '#fef2f2', '#52525b']);
+    const found = [...new Set([...camStripped.matchAll(/#[0-9a-fA-F]{3,6}\b/g)].map(m => m[0].toLowerCase()))];
+    for (const h of found) assert.ok(allowed.has(h), 'hex ' + h + ' is outside the Camera token allowlist');
+    assert.ok(cam.includes('--cam-primary:#22d3ee'), 'the Ciago cyan is the primary token');
+    assert.ok(cam.includes('.cam-shell[data-theme="light"]'), 'the light ladder is scoped to the Camera shell');
+  });
+
+  test('6. camCropRect is correct (Portrait centre-crop math)', () => {
+    const m = js.match(/function camCropRect\(vw, vh, ar\)\{[\s\S]*?\n\}/);
+    assert.ok(m, 'camCropRect is defined as a top-level function');
+    const camCropRect = new Function(m[0] + '; return camCropRect;')();
+    assert.deepStrictEqual(camCropRect(640, 480, 3 / 4), { sx: 140, sy: 0, sw: 360, sh: 480 }, '640x480 to 3:4 crops the sides');
+    assert.deepStrictEqual(camCropRect(480, 640, 3 / 4), { sx: 0, sy: 0, sw: 480, sh: 640 }, '480x640 is already 3:4, no crop');
+    assert.deepStrictEqual(camCropRect(1280, 720, 16 / 9), { sx: 0, sy: 0, sw: 1280, sh: 720 }, '1280x720 is already 16:9, no crop');
+    assert.deepStrictEqual(camCropRect(1000, 1000, 1), { sx: 0, sy: 0, sw: 1000, sh: 1000 }, 'square to 1:1, no crop');
+  });
+
+  test('7. the new controls do real work', () => {
+    assert.ok(js.includes('const fitFrame=()=>{'), 'aspect ratio sizes the viewfinder frame');
+    assert.ok(js.includes('const frameIsDark=()=>{'), 'Auto flash measures the frame darkness');
+    assert.ok(js.includes('const startCountdown=()=>{'), 'the timer counts down before capture');
+    assert.ok(js.includes('cancelCountdown()'), 'the countdown can be cancelled from the shutter');
+    assert.ok(js.includes('new MediaRecorder(stream'), 'Video mode records the live stream');
+    assert.ok(js.includes("a.download='ciago-video-'"), 'a finished clip downloads to the Downloads folder');
+    assert.ok(js.includes("toast('Video recording is not available in this browser.')"), 'recording degrades honestly when MediaRecorder is missing');
+    assert.ok(js.includes("localStorage.setItem('ciago_cam_theme'"), 'the theme toggle persists, Camera-scoped');
+    assert.ok(js.includes('shell.dataset.theme'), 'the theme toggle only touches the Camera shell');
+    assert.ok(js.includes("const refreshThumb=()=>{") && js.includes("route('photos')"), 'the thumbnail shows the latest capture and opens Photos');
+    assert.ok(js.includes('const takePhoto=()=>{') && js.includes('camCropRect(fullW, fullH, 3/4)'), 'capture goes through takePhoto with the Portrait crop');
+    assert.ok(js.includes('cv.width=crop.sw; cv.height=crop.sh;'), 'the canvas is sized to the crop, so Portrait really saves a 3:4 photo (Photo keeps the full-frame canvas)');
+    assert.ok(js.includes('syncShutter()'), 'the shutter label follows mode + recording state');
+    assert.ok(js.includes('shutter.disabled=true'), 'capture is disabled in demo mode');
+    assert.ok(js.includes('loadCaptures()') && js.includes('saveCaptures(list)'), 'captures still go to the shared Photos store');
+  });
+
+  test('8. the preserved Camera logic is intact', () => {
+    assert.ok(js.includes('const waitForFrame=(ms)=>{'), 'the first-frame gate helper is intact');
+    assert.ok(js.includes('Promise.race([video.play(), new Promise(r=>setTimeout(r, 3000))])'), 'play() is still raced against a 3s timeout');
+    assert.ok(js.includes('const hasFrame=await waitForFrame(5000);'), 'the 5s first-frame gate is intact');
+    assert.ok(js.includes("const constraints=deviceId?{video:{deviceId:{exact:deviceId}}, audio:false}:{video:true, audio:false};"), 'deviceId flip constraints are intact');
+    assert.ok(js.includes("const stopStream=()=>{ if(stream){ stream.getTracks().forEach(t=>{ try{ t.stop(); }"), 'stopStream is intact');
+    assert.ok(js.includes('deviceId=devices[(idx+1)%devices.length].deviceId;'), 'flip cycles to the next camera by deviceId');
+    assert.ok(js.includes("if(retry) retry.onclick=()=>{ retry.style.display='none'; start(); };"), 'Retry re-runs start()');
+    assert.ok(js.includes('if(!video.isConnected){ stopRecording(); stopStream(); clearInterval(watch); }'), 'the DOM-watch stops the camera (and a recording) when the window closes');
+    assert.ok(js.includes('video.srcObject=stream;'), 'the stream is attached to the video element');
+    assert.ok(js.includes("note.textContent='Photos save to the Photos app (Camera album).';"), 'the Photos note is intact');
+  });
+
+  test('9. light mode keeps the error card and the notes readable', () => {
+    assert.ok(cam.includes('.cam-shell[data-theme="light"] .cam-status.err{background:#fef2f2}'), 'the light error card is solid light red, so the black stage cannot show through the tint');
+    assert.ok(cam.includes('.cam-shell[data-theme="light"] .cam-note,.cam-shell[data-theme="light"] .cam-mode-note{color:#52525b}'), 'the light notes use a dark muted grey, not the global dark-theme --muted');
+    // #52525b on the light shell #f4f4f5 and #18181b on #fef2f2 both clear 4.5:1.
+    const lum = (hex) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    const ratio = (a, b) => { const l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+    assert.ok(ratio('#52525b', '#f4f4f5') >= 4.5, 'note on light shell clears 4.5:1, got ' + ratio('#52525b', '#f4f4f5').toFixed(2));
+    assert.ok(ratio('#18181b', '#fef2f2') >= 4.5, 'dark text on the light error card clears 4.5:1, got ' + ratio('#18181b', '#fef2f2').toFixed(2));
+  });
+});
