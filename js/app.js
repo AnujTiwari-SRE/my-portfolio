@@ -5031,61 +5031,430 @@ const PHOTOS=[
   {src:'assets/itachi.jpg', title:'Itachi', album:'wallpapers'}
 ];
 function photosForAlbum(album){
-  const caps=loadCaptures().map(c=>({src:c.data, title:'Camera — '+new Date(c.ts).toLocaleString(), album:'camera', id:c.id}));
+  const caps=loadCaptures().map(c=>({src:c.data, title:'Camera — '+new Date(c.ts).toLocaleString(), album:'camera', id:c.id, ts:c.ts}));
   if(album==='camera') return caps;
   if(album==='wallpapers') return PHOTOS.filter(p=>p.album==='wallpapers');
   return [...caps, ...PHOTOS];
 }
+
+/* Photos favorites (harness v10 refactor): a heart per photo, persisted
+   in localStorage. Favorites are ids from photoId() — capture ids, or
+   'ph-<src>' for bundled photos. Deleting a capture orphans its fav id;
+   counts and the Favorites view filter stale ids out. */
+const PHOTOS_FAV_KEY='ciago_photos_favorites';
+function loadFavorites(){ try{ const f=JSON.parse(localStorage.getItem(PHOTOS_FAV_KEY)||'[]'); return Array.isArray(f)?f.filter(x=>typeof x==='string'):[]; }catch(e){ return []; } }
+function saveFavorites(list){ try{ localStorage.setItem(PHOTOS_FAV_KEY, JSON.stringify(list)); return true; }catch(e){ return false; } }
+function photoId(p){ return p.id || ('ph-'+p.src); }
+function photoDayLabel(ts){
+  if(!ts) return '';
+  const d=new Date(ts), now=new Date();
+  const day=(x)=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();
+  if(day(d)===day(now)) return 'Today';
+  if(day(d)===day(now)-86400000) return 'Yesterday';
+  return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+}
+function groupPhotos(items){
+  const out=[];
+  const caps=items.filter(p=>p.album==='camera');
+  const byDay=new Map();
+  caps.forEach(p=>{ const k=photoDayLabel(p.ts); if(!byDay.has(k)) byDay.set(k,[]); byDay.get(k).push(p); });
+  const dayEntries=[...byDay.entries()].sort((a,b)=>Math.max.apply(null,b[1].map(p=>p.ts||0))-Math.max.apply(null,a[1].map(p=>p.ts||0)));
+  dayEntries.forEach(([label,arr])=>out.push({key:'day:'+label,label:label,items:arr}));
+  const all=items.filter(p=>p.album==='all');
+  if(all.length) out.push({key:'album:all',label:'All Photos',items:all});
+  const wp=items.filter(p=>p.album==='wallpapers');
+  if(wp.length) out.push({key:'album:wallpapers',label:'Wallpapers',items:wp});
+  return out;
+}
+const PHOTO_SIZE_CACHE=new Map();
+function photoSizeBytes(p){
+  if(p.id){ const b64=(p.src.split(',')[1]||''); return Promise.resolve(Math.floor(b64.length*3/4)); }
+  if(PHOTO_SIZE_CACHE.has(p.src)) return Promise.resolve(PHOTO_SIZE_CACHE.get(p.src));
+  return fetch(p.src).then(r=>r.blob()).then(bl=>{ PHOTO_SIZE_CACHE.set(p.src,bl.size); return bl.size; }).catch(()=>null);
+}
 function openPhotos(){
   const win=openWindow('photos','Photos','');
   const b=win.querySelector('.win-body'); b.classList.add('pho-body');
-  b.innerHTML='<div class="pho-tabs"><button class="btn small on" data-album="all">All Photos</button>'
-    +'<button class="btn small" data-album="camera">Camera</button>'
-    +'<button class="btn small" data-album="wallpapers">Wallpapers</button></div>'
-    +'<div class="pho-grid" id="pho-grid"></div>'
+  b.innerHTML='<div class="pho-shell" data-theme="dark">'
+    +'<div class="pho-toolbar">'
+    +'<label class="pho-search">'+icon('search')+'<input id="pho-q" type="search" placeholder="Search photos" aria-label="Search photos" autocomplete="off"></label>'
+    +'<div class="pho-chips" id="pho-chips" role="group" aria-label="Filter by group"></div>'
+    +'<div class="pho-pill-group" role="group" aria-label="Grid density"><button class="pho-pill on" data-density="cozy" aria-pressed="true">Cozy</button><button class="pho-pill" data-density="compact" aria-pressed="false">Compact</button></div>'
+    +'<button class="btn small" id="pho-select" aria-pressed="false">Select</button>'
+    +'<button class="btn small pho-theme" id="pho-theme" aria-label="Switch to light mode" title="Switch to light mode">'+icon('sun')+'</button>'
+    +'</div>'
+    +'<div class="pho-strip" id="pho-strip" role="group" aria-label="Categories"></div>'
+    +'<div class="pho-main"><nav class="pho-rail" id="pho-rail" aria-label="Photo library"></nav>'
+    +'<div class="pho-scroll" id="pho-scroll"><div class="pho-groups" id="pho-groups"></div><div class="pho-empty" id="pho-empty" hidden></div></div></div>'
+    +'<div class="pho-bulkbar" id="pho-bulk" hidden><span id="pho-bulk-n" class="pho-bulk-n"></span><button class="btn small" id="pho-bulk-fav">Favorite</button><button class="btn small" id="pho-bulk-dl">Download</button><button class="btn small" id="pho-bulk-del">Delete</button><button class="btn small" id="pho-bulk-clear">Clear</button><button class="btn small" id="pho-bulk-done">Done</button></div>'
     +'<div class="pho-viewer" id="pho-viewer" style="display:none"><button class="btn small pho-close" id="pho-close" title="Close" aria-label="Close viewer">\u00d7</button>'
     +'<button class="btn small pho-nav" id="pho-prev" title="Previous" aria-label="Previous photo">\u2039</button>'
-    +'<img id="pho-img" alt=""><button class="btn small pho-nav" id="pho-next" title="Next" aria-label="Next photo">\u203a</button>'
-    +'<div class="pho-cap"><span id="pho-cap"></span><button class="btn small" id="pho-del" style="display:none">Delete</button></div></div>';
-  let album='all', list=[], idx=0;
-  const grid=b.querySelector('#pho-grid'), viewer=b.querySelector('#pho-viewer'), img=b.querySelector('#pho-img');
-  const render=()=>{
-    list=photosForAlbum(album);
-    b.querySelectorAll('.pho-tabs .btn').forEach(x=>x.classList.toggle('on', x.dataset.album===album));
-    if(!list.length){
-      grid.innerHTML=album==='camera'
-        ?'<p class="muted pho-empty">No photos yet — take one with the Camera app.</p>'
-        :'<p class="muted pho-empty">No photos here yet.</p>';
-      return;
+    +'<div class="pho-stage" id="pho-stage"><img id="pho-img" alt=""></div>'
+    +'<button class="btn small pho-nav" id="pho-next" title="Next" aria-label="Next photo">\u203a</button>'
+    +'<div class="pho-cap"><span id="pho-cap"></span><button class="btn small" id="pho-zoom" aria-pressed="false" title="Zoom to actual size">Zoom</button><button class="btn small" id="pho-info" aria-pressed="false" title="Photo info">Info</button><button class="btn small" id="pho-fav" aria-pressed="false" title="Favorite this photo" aria-label="Favorite this photo">\u2661</button><button class="btn small" id="pho-del" style="display:none">Delete</button></div>'
+    +'<div class="pho-exif" id="pho-exif" hidden><div class="pho-exif-h"><span>Details</span><button class="btn small" id="pho-exif-x" aria-label="Close details">\u00d7</button></div><dl id="pho-exif-dl"></dl></div>'
+    +'<div class="pho-viewer-err" id="pho-viewer-err" hidden><p>Couldn\u2019t load this photo.</p><button class="btn small" id="pho-viewer-retry">Retry</button></div>'
+    +'</div>'
+    +'<div class="pho-confirm" id="pho-confirm" hidden><div class="pho-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="pho-confirm-t"><h3 id="pho-confirm-t">Delete photos?</h3><p id="pho-confirm-p"></p><div class="pho-confirm-row"><button class="btn" id="pho-confirm-no">Cancel</button><button class="btn" id="pho-confirm-yes">Delete</button></div></div></div>'
+    +'</div>';
+  const shell=b.querySelector('.pho-shell');
+  const groupsEl=b.querySelector('#pho-groups'), emptyEl=b.querySelector('#pho-empty');
+  const rail=b.querySelector('#pho-rail'), strip=b.querySelector('#pho-strip'), chipsEl=b.querySelector('#pho-chips');
+  const viewer=b.querySelector('#pho-viewer'), img=b.querySelector('#pho-img'), stage=b.querySelector('#pho-stage');
+  const cap=b.querySelector('#pho-cap'), delBtn=b.querySelector('#pho-del'), favBtn=b.querySelector('#pho-fav');
+  const zoomBtn=b.querySelector('#pho-zoom'), infoBtn=b.querySelector('#pho-info'), exifEl=b.querySelector('#pho-exif'), exifDl=b.querySelector('#pho-exif-dl');
+  const viewerErr=b.querySelector('#pho-viewer-err'), confirmEl=b.querySelector('#pho-confirm');
+  const bulk=b.querySelector('#pho-bulk'), bulkN=b.querySelector('#pho-bulk-n');
+  const q=b.querySelector('#pho-q');
+  let view='all', query='', chip='all', density='cozy', selectMode=false;
+  let favs=loadFavorites(), flat=[], groups=[], idx=0, lastFocus=null, emptyAct=null;
+  const selected=new Set();
+  const allPhotos=()=>photosForAlbum('all');
+  const existingIds=()=>new Set(allPhotos().map(p=>photoId(p)));
+  const counts=()=>{
+    const ids=existingIds();
+    return {all:allPhotos().length, favorites:favs.filter(id=>ids.has(id)).length, videos:0, screenshots:0, camera:loadCaptures().length, wallpapers:PHOTOS.filter(p=>p.album==='wallpapers').length};
+  };
+  const viewList=()=>{
+    if(view==='camera') return photosForAlbum('camera');
+    if(view==='wallpapers') return photosForAlbum('wallpapers');
+    if(view==='favorites') return allPhotos().filter(p=>favs.includes(photoId(p)));
+    if(view==='videos'||view==='screenshots') return [];
+    return allPhotos();
+  };
+  const applyFilters=(items)=>{
+    let out=items;
+    if(query){ const s=query.toLowerCase(); out=out.filter(p=>p.title.toLowerCase().includes(s)); }
+    if(chip!=='all'){
+      if(chip.indexOf('day:')===0) out=out.filter(p=>p.album==='camera' && ('day:'+photoDayLabel(p.ts))===chip);
+      else if(chip.indexOf('album:')===0) out=out.filter(p=>p.album===chip.slice(6));
     }
-    grid.innerHTML=list.map((p,i)=>'<button class="pho-tile" data-i="'+i+'" aria-label="View photo: '+esc(p.title)+'"><img src="'+esc(p.src)+'" alt="'+esc(p.title)+'" loading="lazy"></button>').join('');
+    return out;
+  };
+  const navRows=(c)=>[
+    {v:'all',label:'All Photos',n:c.all,sec:'Library'},
+    {v:'favorites',label:'Favorites',n:c.favorites},
+    {v:'videos',label:'Videos',n:c.videos},
+    {v:'screenshots',label:'Screenshots',n:c.screenshots},
+    {v:'camera',label:'Camera',n:c.camera,sec:'Albums'},
+    {v:'wallpapers',label:'Wallpapers',n:c.wallpapers}
+  ];
+  const renderNav=()=>{
+    const c=counts(), rows=navRows(c);
+    let html='', sec='';
+    rows.forEach(r=>{ if(r.sec&&r.sec!==sec){ sec=r.sec; html+='<div class="pho-rail-h">'+sec+'</div>'; } html+='<button class="pho-nav-btn'+(view===r.v?' on':'')+'" data-view="'+r.v+'" aria-current="'+(view===r.v)+'"><span class="pho-nav-label">'+esc(r.label)+'</span><span class="pho-count">'+c[r.v]+'</span></button>'; });
+    rail.innerHTML=html;
+    strip.innerHTML=rows.map(r=>'<button class="pho-chip'+(view===r.v?' on':'')+'" data-view="'+r.v+'" aria-pressed="'+(view===r.v)+'">'+esc(r.label)+' <span class="pho-count">'+c[r.v]+'</span></button>').join('');
+  };
+  const renderChips=(baseGroups)=>{
+    const list=[{key:'all',label:'All'}].concat(baseGroups.map(g=>({key:g.key,label:g.label})));
+    chipsEl.innerHTML=list.map(c=>'<button class="pho-chip'+(chip===c.key?' on':'')+'" data-chip="'+esc(c.key)+'" aria-pressed="'+(chip===c.key)+'">'+esc(c.label)+'</button>').join('');
+  };
+  const tileHTML=(p,i)=>{
+    const id=photoId(p), fav=favs.includes(id), sel=selected.has(id);
+    return '<div class="pho-tile'+(sel?' sel':'')+'" role="button" tabindex="0" data-i="'+i+'" data-id="'+esc(id)+'" aria-label="View photo: '+esc(p.title)+'">'
+      +'<span class="pho-tile-skel" aria-hidden="true"></span>'
+      +'<img src="'+esc(p.src)+'" alt="'+esc(p.title)+'" loading="lazy">'
+      +'<span class="pho-check" aria-hidden="true">'+icon('check')+'</span>'
+      +'<button class="pho-fav'+(fav?' on':'')+'" data-fav="'+esc(id)+'" aria-label="'+(fav?'Remove from favorites: ':'Favorite: ')+esc(p.title)+'" aria-pressed="'+fav+'">'+icon('heart')+'</button>'
+      +'<span class="pho-tile-err" hidden><span>Couldn\u2019t load</span><button class="btn small" data-retry="'+esc(id)+'">Retry</button></span>'
+      +'</div>';
+  };
+  const wireImages=()=>{
+    groupsEl.querySelectorAll('.pho-tile img').forEach(im=>{
+      const done=()=>{
+        im.classList.add('pho-loaded');
+        const t=im.closest('.pho-tile'); if(!t) return;
+        const sk=t.querySelector('.pho-tile-skel'); if(sk) sk.style.display='none';
+      };
+      const fail=()=>{
+        const t=im.closest('.pho-tile'); if(!t) return;
+        t.classList.add('pho-tile-err');
+        const err=t.querySelector('.pho-tile-err'); if(err) err.hidden=false;
+        const sk=t.querySelector('.pho-tile-skel'); if(sk) sk.style.display='none';
+      };
+      im.addEventListener('load', done);
+      im.addEventListener('error', fail);
+      if(im.complete){ if(im.naturalWidth) done(); else fail(); }
+    });
+  };
+  const renderGroups=()=>{
+    if(!groups.length){ groupsEl.innerHTML=''; return; }
+    let n=0;
+    groupsEl.innerHTML=groups.map(g=>{
+      const tiles=g.items.map(p=>tileHTML(p,n++)).join('');
+      return '<section class="pho-group"><h2 class="pho-group-h"><span>'+esc(g.label)+'</span><span class="pho-count">'+g.items.length+' item'+(g.items.length===1?'':'s')+'</span></h2><div class="pho-grid">'+tiles+'</div></section>';
+    }).join('');
+    wireImages();
+  };
+  const emptyFor=()=>{
+    if(view==='favorites') return {t:'No favorites yet',d:'Tap the heart on any photo to save it here.',cta:'Browse all photos',act:'all'};
+    if(view==='videos') return {t:'No videos yet',d:'Record a clip in Camera \u2014 clips download as files and aren\u2019t stored in Photos.',cta:'Open Camera',act:'camera-app'};
+    if(view==='screenshots') return {t:'No screenshots yet',d:'Screenshots aren\u2019t saved to Photos.',cta:'Browse all photos',act:'all'};
+    if(view==='camera') return {t:'No photos yet',d:'Take one with the Camera app.',cta:'Open Camera',act:'camera-app'};
+    if(query||chip!=='all') return {t:'No photos match',d:query?('Nothing matches \u201c'+query+'\u201d.'):'Nothing in this group yet.',cta:'Clear search & filters',act:'clear'};
+    return {t:'No photos here yet',d:'',cta:'Browse all photos',act:'all'};
+  };
+  const renderEmpty=()=>{
+    if(groups.length){ emptyEl.hidden=true; emptyEl.innerHTML=''; emptyAct=null; return; }
+    const e=emptyFor(); emptyAct=e.act;
+    emptyEl.innerHTML='<div class="pho-empty-disc">'+icon('image')+'</div><h3>'+esc(e.t)+'</h3>'+(e.d?'<p>'+esc(e.d)+'</p>':'')+'<button class="btn" id="pho-empty-cta">'+esc(e.cta)+'</button>';
+    emptyEl.hidden=false;
+    const cta=b.querySelector('#pho-empty-cta');
+    if(cta) cta.onclick=()=>{
+      if(emptyAct==='camera-app') route('camera');
+      else if(emptyAct==='clear'){ query=''; q.value=''; chip='all'; render(); }
+      else setView('all');
+    };
+  };
+  const renderBulk=()=>{
+    const n=selected.size;
+    bulk.hidden=!(selectMode&&n>0);
+    if(bulk.hidden) return;
+    bulkN.textContent=n+' selected';
+    const all=allPhotos();
+    const delCount=[...selected].filter(id=>{ const p=all.find(x=>photoId(x)===id); return p&&p.id; }).length;
+    const delB=b.querySelector('#pho-bulk-del');
+    delB.disabled=delCount===0;
+    delB.textContent='Delete'+(delCount?(' ('+delCount+')'):'');
+    delB.title=delCount===0?'Only Camera captures can be deleted':'Delete the selected Camera captures';
+  };
+  const render=()=>{
+    const base=viewList();
+    const baseGroups=groupPhotos(base);
+    renderNav();
+    renderChips(baseGroups);
+    const filtered=applyFilters(base);
+    groups=groupPhotos(filtered);
+    flat=groups.reduce((a,g)=>a.concat(g.items),[]);
+    renderGroups();
+    renderEmpty();
+    renderBulk();
+  };
+  const setView=(v, focusBack)=>{
+    view=v; chip='all';
+    if(viewer.style.display!=='none') viewer.style.display='none';
+    render();
+    if(focusBack){ const el=(focusBack==='rail'?rail:strip).querySelector('[data-view="'+v+'"]'); if(el) el.focus(); }
+  };
+  const toggleFav=(id)=>{
+    const i=favs.indexOf(id);
+    if(i>=0) favs.splice(i,1); else favs.push(id);
+    saveFavorites(favs);
+    const wasOpen=viewer.style.display!=='none';
+    const curId=wasOpen&&flat[idx]?photoId(flat[idx]):null;
+    render();
+    if(wasOpen){
+      const ni=flat.findIndex(p=>photoId(p)===curId);
+      if(ni<0){ viewer.style.display='none'; }
+      else{ idx=ni; syncFavBtn(); }
+    }
+  };
+  const toggleSelect=(id)=>{
+    if(selected.has(id)) selected.delete(id); else selected.add(id);
+    render();
+  };
+  const retryTile=(id)=>{
+    const tile=b.querySelector('.pho-tile[data-id="'+id+'"]');
+    if(!tile) return;
+    const im=tile.querySelector('img');
+    const p=flat.find(x=>photoId(x)===id);
+    if(!im||!p) return;
+    tile.classList.remove('pho-tile-err');
+    const err=tile.querySelector('.pho-tile-err'); if(err) err.hidden=true;
+    const sk=tile.querySelector('.pho-tile-skel'); if(sk) sk.style.display='';
+    im.src=p.src+(p.src.indexOf('data:')===0?'':(p.src.indexOf('?')>=0?'&':'?')+'r='+Date.now());
+  };
+  const closeViewer=()=>{ viewer.style.display='none'; if(lastFocus&&lastFocus.focus) lastFocus.focus(); lastFocus=null; };
+  const syncFavBtn=()=>{
+    const p=flat[idx]; if(!p) return;
+    const on=favs.includes(photoId(p));
+    favBtn.classList.toggle('on',on);
+    favBtn.setAttribute('aria-pressed',String(on));
+    favBtn.textContent=on?'\u2665':'\u2661';
+    favBtn.setAttribute('aria-label',on?'Remove from favorites':'Favorite this photo');
+  };
+  const updateExif=(p)=>{
+    const rows=[
+      ['Name',p.title],
+      ['Album',p.album==='camera'?'Camera':p.album==='wallpapers'?'Wallpapers':'All Photos'],
+      ['Date',p.ts?new Date(p.ts).toLocaleString():'\u2014'],
+      ['Dimensions','\u2026'],
+      ['Size','\u2026'],
+      ['Camera','\u2014'],['Lens','\u2014'],['ISO','\u2014']
+    ];
+    exifDl.innerHTML=rows.map(r=>'<div class="pho-exif-row"><dt>'+r[0]+'</dt><dd data-exif="'+r[0]+'">'+esc(r[1])+'</dd></div>').join('');
+    const setDim=()=>{ const dd=exifDl.querySelector('[data-exif="Dimensions"]'); if(dd) dd.textContent=(img.naturalWidth&&img.naturalHeight)?(img.naturalWidth+' \u00d7 '+img.naturalHeight):'\u2014'; };
+    if(img.complete&&img.naturalWidth) setDim();
+    else img.addEventListener('load',setDim,{once:true});
+    photoSizeBytes(p).then(bytes=>{
+      if(flat[idx]!==p) return;
+      const dd=exifDl.querySelector('[data-exif="Size"]');
+      if(dd) dd.textContent=bytes==null?'\u2014':fmtBytes(bytes);
+    });
   };
   const show=(i)=>{
-    idx=(i+list.length)%list.length;
-    const p=list[idx]; if(!p) return;
+    idx=(i+flat.length)%flat.length;
+    const p=flat[idx]; if(!p) return;
+    img.style.display=''; viewerErr.hidden=true;
     img.src=p.src; img.alt=p.title;
-    /* Viewer image settle (harness v10 polish): re-trigger the entrance. */
     img.classList.remove('pho-img-in'); void img.offsetWidth; img.classList.add('pho-img-in');
-    b.querySelector('#pho-cap').textContent=p.title+' — '+(idx+1)+' / '+list.length;
-    b.querySelector('#pho-del').style.display=p.id?'':'none';
+    cap.textContent=p.title+' \u2014 '+(idx+1)+' / '+flat.length;
+    delBtn.style.display=p.id?'':'none';
+    viewer.classList.remove('pho-zoomed'); zoomBtn.setAttribute('aria-pressed','false'); zoomBtn.textContent='Zoom'; zoomBtn.title='Zoom to actual size';
+    exifEl.hidden=true; infoBtn.setAttribute('aria-pressed','false'); viewer.classList.remove('pho-exif-open');
+    syncFavBtn();
+    stage.scrollTop=0; stage.scrollLeft=0;
     viewer.style.display='flex';
+    updateExif(p);
   };
-  grid.addEventListener('click',e=>{ const t=e.target.closest('.pho-tile'); if(t) show(+t.dataset.i); });
-  b.querySelector('#pho-close').onclick=()=>{ viewer.style.display='none'; };
+  img.addEventListener('load',()=>{
+    viewerErr.hidden=true; img.style.display='';
+    const dd=exifDl.querySelector('[data-exif="Dimensions"]');
+    if(dd) dd.textContent=(img.naturalWidth&&img.naturalHeight)?(img.naturalWidth+' \u00d7 '+img.naturalHeight):'\u2014';
+  });
+  img.addEventListener('error',()=>{ img.style.display='none'; viewerErr.hidden=false; });
+  groupsEl.addEventListener('click',e=>{
+    const favB=e.target.closest('[data-fav]');
+    if(favB){ toggleFav(favB.dataset.fav); const nb=b.querySelector('[data-fav="'+favB.dataset.fav+'"]'); if(nb) nb.focus(); return; }
+    const retryB=e.target.closest('[data-retry]');
+    if(retryB){ retryTile(retryB.dataset.retry); return; }
+    const tile=e.target.closest('.pho-tile');
+    if(!tile) return;
+    if(selectMode){ toggleSelect(tile.dataset.id); return; }
+    lastFocus=tile;
+    show(+tile.dataset.i);
+  });
+  groupsEl.addEventListener('keydown',e=>{
+    const tile=e.target.closest('.pho-tile');
+    if(!tile) return;
+    if(e.key==='Enter'||e.key===' '){
+      e.preventDefault();
+      if(selectMode){ toggleSelect(tile.dataset.id); return; }
+      lastFocus=tile;
+      show(+tile.dataset.i);
+    }
+  });
+  shell.addEventListener('click',e=>{
+    const nav=e.target.closest('[data-view]');
+    if(nav){ setView(nav.dataset.view, nav.closest('.pho-rail')?'rail':'strip'); return; }
+    const ch=e.target.closest('[data-chip]');
+    if(ch){ chip=ch.dataset.chip; render(); const nc=chipsEl.querySelector('[data-chip="'+ch.dataset.chip+'"]'); if(nc) nc.focus(); }
+  });
+  q.addEventListener('input',()=>{ query=q.value.trim(); chip='all'; render(); });
+  b.querySelectorAll('[data-density]').forEach(x=>x.onclick=()=>{
+    density=x.dataset.density;
+    shell.classList.toggle('pho-compact',density==='compact');
+    b.querySelectorAll('[data-density]').forEach(y=>{ const on=y===x; y.classList.toggle('on',on); y.setAttribute('aria-pressed',String(on)); });
+  });
+  const selBtn=b.querySelector('#pho-select');
+  selBtn.onclick=()=>{
+    selectMode=!selectMode;
+    selBtn.classList.toggle('on',selectMode);
+    selBtn.setAttribute('aria-pressed',String(selectMode));
+    if(!selectMode) selected.clear();
+    shell.classList.toggle('pho-selecting',selectMode);
+    render();
+  };
+  const downloadPhotos=(items)=>{
+    items.forEach((p,i)=>{
+      setTimeout(()=>{
+        const a=document.createElement('a');
+        a.href=p.src;
+        a.download=p.id?('ciago-photo-'+p.id+'.jpg'):((p.src.split('/').pop()||'photo.jpg').split('?')[0]);
+        document.body.appendChild(a); a.click(); a.remove();
+      }, i*150);
+    });
+    toast(items.length===1?'Downloading 1 photo.':'Downloading '+items.length+' photos.');
+  };
+  b.querySelector('#pho-bulk-fav').onclick=()=>{
+    [...selected].forEach(id=>{ if(!favs.includes(id)) favs.push(id); });
+    saveFavorites(favs); render(); toast('Added to Favorites.');
+  };
+  b.querySelector('#pho-bulk-dl').onclick=()=>{
+    const all=allPhotos();
+    const items=[...selected].map(id=>all.find(x=>photoId(x)===id)).filter(Boolean);
+    if(items.length) downloadPhotos(items);
+  };
+  b.querySelector('#pho-bulk-del').onclick=()=>{
+    const all=allPhotos();
+    const delIds=[...selected].filter(id=>{ const p=all.find(x=>photoId(x)===id); return p&&p.id; });
+    if(!delIds.length) return;
+    b.querySelector('#pho-confirm-p').textContent='Delete '+delIds.length+' photo'+(delIds.length===1?'':'s')+'? This can\u2019t be undone. Bundled photos and wallpapers are never deleted.';
+    confirmEl.hidden=false;
+    b.querySelector('#pho-confirm-yes').onclick=()=>{
+      saveCaptures(loadCaptures().filter(c=>!delIds.includes(c.id)));
+      delIds.forEach(id=>{ selected.delete(id); const fi=favs.indexOf(id); if(fi>=0) favs.splice(fi,1); });
+      saveFavorites(favs);
+      confirmEl.hidden=true;
+      if(viewer.style.display!=='none') viewer.style.display='none';
+      render(); toast(delIds.length===1?'Photo deleted.':delIds.length+' photos deleted.');
+    };
+  };
+  b.querySelector('#pho-confirm-no').onclick=()=>{ confirmEl.hidden=true; };
+  confirmEl.addEventListener('click',e=>{ if(e.target===confirmEl) confirmEl.hidden=true; });
+  b.querySelector('#pho-bulk-clear').onclick=()=>{ selected.clear(); render(); };
+  b.querySelector('#pho-bulk-done').onclick=()=>{
+    selectMode=false; selected.clear();
+    shell.classList.remove('pho-selecting');
+    selBtn.classList.remove('on'); selBtn.setAttribute('aria-pressed','false');
+    render();
+  };
+  b.querySelector('#pho-close').onclick=closeViewer;
+  b.querySelector('#pho-prev').onclick=()=>show(idx-1);
+  b.querySelector('#pho-next').onclick=()=>show(idx+1);
+  zoomBtn.onclick=()=>{
+    const zoomed=viewer.classList.toggle('pho-zoomed');
+    zoomBtn.setAttribute('aria-pressed',String(zoomed));
+    zoomBtn.textContent=zoomed?'Fit':'Zoom';
+    zoomBtn.title=zoomed?'Zoom to fit':'Zoom to actual size';
+    stage.scrollTop=0; stage.scrollLeft=0;
+  };
+  infoBtn.onclick=()=>{
+    const open=exifEl.hidden;
+    exifEl.hidden=!open;
+    infoBtn.setAttribute('aria-pressed',String(open));
+    viewer.classList.toggle('pho-exif-open',open);
+    if(open&&flat[idx]) updateExif(flat[idx]);
+  };
+  b.querySelector('#pho-exif-x').onclick=()=>{ exifEl.hidden=true; infoBtn.setAttribute('aria-pressed','false'); viewer.classList.remove('pho-exif-open'); };
+  favBtn.onclick=()=>{ const p=flat[idx]; if(p) toggleFav(photoId(p)); };
+  delBtn.onclick=()=>{
+    const p=flat[idx]; if(!p||!p.id) return;
+    saveCaptures(loadCaptures().filter(c=>c.id!==p.id));
+    const fi=favs.indexOf(p.id); if(fi>=0){ favs.splice(fi,1); saveFavorites(favs); }
+    viewer.style.display='none'; render(); toast('Photo deleted.');
+  };
+  b.querySelector('#pho-viewer-retry').onclick=()=>{
+    const p=flat[idx]; if(!p) return;
+    viewerErr.hidden=true; img.style.display='';
+    img.src=p.src+(p.src.indexOf('data:')===0?'':(p.src.indexOf('?')>=0?'&':'?')+'r='+Date.now());
+  };
   /* Escape closes the viewer (ui-verify: every overlay must close on Escape).
      Document-level: a programmatic .click() never focuses the tile, and
      clicking the viewer image leaves focus on <body>, so a win-body listener
      would miss the key. The listener removes itself once the viewer is gone. */
-  const phoEsc=e=>{ if(!viewer.isConnected){ document.removeEventListener('keydown', phoEsc); return; } if(e.key==='Escape' && viewer.style.display!=='none') viewer.style.display='none'; };
-  document.addEventListener('keydown', phoEsc);
-  b.querySelector('#pho-prev').onclick=()=>show(idx-1);
-  b.querySelector('#pho-next').onclick=()=>show(idx+1);
-  b.querySelector('#pho-del').onclick=()=>{
-    const p=list[idx]; if(!p||!p.id) return;
-    saveCaptures(loadCaptures().filter(c=>c.id!==p.id));
-    viewer.style.display='none'; render(); toast('Photo deleted.');
+  const phoEsc=e=>{
+    if(!viewer.isConnected){ document.removeEventListener('keydown', phoEsc); return; }
+    if(!confirmEl.hidden){ if(e.key==='Escape') confirmEl.hidden=true; return; }
+    if(viewer.style.display==='none') return;
+    if(e.key==='Escape' && viewer.style.display!=='none'){ closeViewer(); return; }
+    if(e.target&&/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    if(e.key==='ArrowLeft') show(idx-1);
+    else if(e.key==='ArrowRight') show(idx+1);
   };
-  b.querySelectorAll('.pho-tabs .btn').forEach(x=>x.onclick=()=>{ album=x.dataset.album; viewer.style.display='none'; render(); });
+  document.addEventListener('keydown', phoEsc);
+  /* Theme toggle: Photos-scoped only, never the OS; dark is the default. */
+  const themeBtn=b.querySelector('#pho-theme');
+  const applyTheme=(t)=>{
+    shell.dataset.theme=t;
+    try{ localStorage.setItem('ciago_photos_theme', t); }catch(e){ /* theme is a preference, not data */ }
+    themeBtn.innerHTML=icon(t==='light'?'moon':'sun');
+    themeBtn.setAttribute('aria-label', t==='light'?'Switch to dark mode':'Switch to light mode');
+    themeBtn.title=t==='light'?'Switch to dark mode':'Switch to light mode';
+  };
+  try{ const saved=localStorage.getItem('ciago_photos_theme'); if(saved==='light'||saved==='dark') applyTheme(saved); }catch(e){ /* default dark */ }
+  themeBtn.onclick=()=>applyTheme(shell.dataset.theme==='light'?'dark':'light');
   render();
 }
 /* ---------- Clock (PHONE ONLY, user, 2026-12-08): world clock, stopwatch,

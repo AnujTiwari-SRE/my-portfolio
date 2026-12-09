@@ -6872,7 +6872,10 @@ describe('ph13 — harness v10 polish: black translucent background + interactiv
 describe('ph14 — App 01 Camera refactor (harness v10, Ciago dark look kept) (user, 2026-12-09)', () => {
   const js = read('js/app.js');
   const css = read('css/styles.css');
-  const cam = css.slice(css.indexOf('/* App 01 — Camera refactor'));
+  const camEnd = css.indexOf('/* ====== App 02');
+  // Bounded at the Photos block (ph15 appended it after the Camera block);
+  // the ph14 tests assert on the Camera block only.
+  const cam = css.slice(css.indexOf('/* App 01 — Camera refactor'), camEnd === -1 ? undefined : camEnd);
   const camStripped = cam.replace(/\/\*[\s\S]*?\*\//g, '');
 
   test('1. container wrapper + right rail at wide widths, column deck below', () => {
@@ -6982,5 +6985,134 @@ describe('ph14 — App 01 Camera refactor (harness v10, Ciago dark look kept) (u
     const ratio = (a, b) => { const l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
     assert.ok(ratio('#52525b', '#f4f4f5') >= 4.5, 'note on light shell clears 4.5:1, got ' + ratio('#52525b', '#f4f4f5').toFixed(2));
     assert.ok(ratio('#18181b', '#fef2f2') >= 4.5, 'dark text on the light error card clears 4.5:1, got ' + ratio('#18181b', '#fef2f2').toFixed(2));
+  });
+});
+
+describe('ph15 — App 02 Photos refactor (harness v10, Ciago dark look kept) (user, 2026-12-09)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const pho = css.slice(css.indexOf('/* ====== App 02'));
+  const phoStripped = pho.replace(/\/\*[\s\S]*?\*\//g, '');
+  const phoJs = js.slice(js.indexOf('function openPhotos(){'), js.indexOf('/* ---------- Clock'));
+
+  test('1. container wrapper + sidebar at wide widths, pill strip below', () => {
+    assert.ok(js.includes('<div class="pho-shell" data-theme="dark">'), 'the Photos window renders a .pho-shell with a dark default');
+    assert.ok(pho.includes('.pho-shell{'), 'the shell rule exists');
+    assert.ok(pho.includes('container-type:inline-size'), 'the shell is a container, so the layout follows the OS window width');
+    assert.ok(pho.includes('@container (min-width:900px){ .pho-rail{display:block} .pho-strip{display:none} }'), 'the Library/Albums rail appears at wide containers and the pill strip hides');
+    assert.ok(pho.includes('.pho-rail{display:none'), 'the rail is hidden below the wide breakpoint');
+    assert.ok(js.includes('<nav class="pho-rail" id="pho-rail" aria-label="Photo library">'), 'the rail is a labelled nav');
+    assert.ok(js.includes('<div class="pho-strip" id="pho-strip" role="group" aria-label="Categories">'), 'the pill strip is a labelled group');
+  });
+
+  test('2. sidebar rows carry real counts for Library and Albums', () => {
+    assert.ok(js.includes('const counts=()=>{'), 'counts() computes real numbers');
+    assert.ok(js.includes('favorites:favs.filter(id=>ids.has(id)).length'), 'the Favorites count is the real favourite count, stale ids filtered');
+    assert.ok(js.includes('videos:0, screenshots:0'), 'Videos and Screenshots are honestly 0, not invented');
+    assert.ok(js.includes('camera:loadCaptures().length'), 'the Camera count is the real capture count');
+    assert.ok(js.includes("wallpapers:PHOTOS.filter(p=>p.album==='wallpapers').length"), 'the Wallpapers count is real');
+    assert.ok(js.includes("sec:'Library'") && js.includes("sec:'Albums'"), 'the rail groups Library and Albums under section headings');
+    assert.ok(js.includes("label:'All Photos'") && js.includes("label:'Favorites'") && js.includes("label:'Videos'") && js.includes("label:'Screenshots'") && js.includes("label:'Camera'") && js.includes("label:'Wallpapers'"), 'all six nav rows exist');
+  });
+
+  test('3. toolbar: real search, date/tag chips, density, multi-select bulk bar', () => {
+    assert.ok(js.includes('id="pho-q" type="search" placeholder="Search photos"'), 'the search input exists with a clear purpose');
+    assert.ok(js.includes("q.addEventListener('input',()=>{ query=q.value.trim(); chip='all'; render(); });"), 'typing filters the real photos by title');
+    assert.ok(js.includes('data-density="cozy"') && js.includes('data-density="compact"'), 'Cozy and Compact density pills exist');
+    assert.ok(js.includes("shell.classList.toggle('pho-compact',density==='compact')"), 'density changes the real grid');
+    assert.ok(js.includes('id="pho-select"') && js.includes('selectMode=!selectMode'), 'Select toggles multi-select mode');
+    assert.ok(js.includes('id="pho-bulk"') && js.includes('bulk.hidden=!(selectMode&&n>0)'), 'the bulk bar shows only while items are selected');
+    assert.ok(js.includes('id="pho-bulk-fav"') && js.includes('id="pho-bulk-dl"') && js.includes('id="pho-bulk-del"') && js.includes('id="pho-bulk-clear"') && js.includes('id="pho-bulk-done"'), 'the bulk bar has Favorite, Download, Delete, Clear and Done');
+    assert.ok(!/<select/.test(phoJs), 'no native <select> in the Photos code (chips replace it)');
+  });
+
+  test('4. favorites persist, photoId is stable, date grouping is real', async () => {
+    const fns = ['photoId', 'photoDayLabel', 'groupPhotos', 'photoSizeBytes'].map((name) => {
+      const m = js.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\n\\}'));
+      assert.ok(m, name + ' is extractable from js/app.js');
+      return m[0];
+    });
+    const run = new Function(fns.join('\n') + '\nreturn {photoId, photoDayLabel, groupPhotos, photoSizeBytes};');
+    const { photoId, photoDayLabel, groupPhotos, photoSizeBytes } = run();
+    assert.equal(photoId({ id: 'c1', src: 'data:x' }), 'c1');
+    assert.equal(photoId({ src: 'photos/a.jpg' }), 'ph-photos/a.jpg');
+    assert.equal(photoDayLabel(Date.now()), 'Today');
+    assert.equal(photoDayLabel(Date.now() - 86400000), 'Yesterday');
+    assert.equal(photoDayLabel(new Date(2024, 0, 5).getTime()), 'Jan 5, 2024');
+    const now = Date.now();
+    const items = [
+      { src: 'a.jpg', title: 'a', album: 'all' },
+      { src: 'w.jpg', title: 'w', album: 'wallpapers' },
+      { src: 'data:1', title: 'c1', album: 'camera', id: 'c1', ts: now },
+      { src: 'data:2', title: 'c2', album: 'camera', id: 'c2', ts: now - 86400000 * 3 },
+    ];
+    const groups = groupPhotos(items);
+    assert.deepEqual(groups.map((g) => g.key), ['day:Today', 'day:' + photoDayLabel(now - 86400000 * 3), 'album:all', 'album:wallpapers']);
+    assert.equal(groups[0].items.length, 1);
+    const bytes = await photoSizeBytes({ id: 'c1', src: 'data:image/jpeg;base64,QUJD' });
+    assert.equal(bytes, 3, 'a 4-char base64 payload is 3 bytes (no fetch needed for captures)');
+    assert.ok(js.includes("const PHOTOS_FAV_KEY='ciago_photos_favorites'"), 'favorites live in their own localStorage key');
+    assert.ok(js.includes('localStorage.setItem(PHOTOS_FAV_KEY, JSON.stringify(list))'), 'favorites are persisted');
+  });
+
+  test('5. lightbox: keyboard nav, zoom, EXIF with real info and — for the rest', () => {
+    assert.ok(js.includes("if(e.key==='Escape' && viewer.style.display!=='none')"), 'the Escape string is intact (ui-verify pin)');
+    assert.ok(js.includes("if(e.key==='ArrowLeft') show(idx-1);"), 'ArrowLeft goes to the previous photo');
+    assert.ok(js.includes("else if(e.key==='ArrowRight') show(idx+1);"), 'ArrowRight goes to the next photo');
+    assert.ok(js.includes("viewer.classList.toggle('pho-zoomed')"), 'Zoom toggles the zoomed class');
+    assert.ok(js.includes("zoomBtn.textContent=zoomed?'Fit':'Zoom'"), 'the Zoom button relabels to Fit when zoomed');
+    assert.ok(js.includes("['Dimensions','\\u2026']"), 'Dimensions starts as an ellipsis until the real size is known');
+    assert.ok(js.includes("['Size','\\u2026']"), 'Size starts as an ellipsis until the real size is known');
+    assert.ok(js.includes("['Camera','\\u2014'],['Lens','\\u2014'],['ISO','\\u2014']"), 'Camera, Lens and ISO are honest — where no EXIF exists');
+    assert.ok(js.includes("img.naturalWidth+' \\u00d7 '+img.naturalHeight"), 'Dimensions come from the real image');
+    assert.ok(js.includes('photoSizeBytes(p).then(bytes=>{'), 'Size comes from the real file bytes');
+    assert.ok(js.includes("dd.textContent=bytes==null?'\\u2014':fmtBytes(bytes)"), 'Size falls back to — when it cannot be measured');
+    assert.ok(js.includes('id="pho-exif"') && js.includes('id="pho-viewer-err"') && js.includes('id="pho-viewer-retry"'), 'the EXIF drawer and the viewer error state with Retry exist');
+  });
+
+  test('6. the five states are all present', () => {
+    assert.ok(pho.includes('.pho-tile-skel') && pho.includes('@keyframes pho-skel-pulse'), 'loading: per-tile geometry-matched skeleton with a pulse');
+    assert.ok(js.includes('class="pho-empty"') && js.includes('No favorites yet') && js.includes('No videos yet') && js.includes('No screenshots yet') && js.includes('No photos yet') && js.includes('No photos match'), 'empty: honest per-view messages with a CTA');
+    assert.ok(js.includes('pho-tile-err') && js.includes('Couldn\\u2019t load') && js.includes('pho-viewer-err'), 'error: tile and viewer error states with Retry');
+    assert.ok(js.includes("localStorage.getItem('ciago_photos_theme')") && pho.includes('.pho-shell[data-theme="light"]'), 'theme: a Photos-scoped toggle, dark by default');
+    assert.ok(js.includes("shell.classList.toggle('pho-selecting',selectMode)") && js.includes("class=\"pho-check\""), 'multi-select: the shell marks selecting mode and tiles show check circles');
+    assert.ok(pho.includes('@media (prefers-reduced-motion:reduce)'), 'reduced motion clamps the new animations');
+  });
+
+  test('7. no blur, no all-property transitions, no raw selects, no viewport units in the new Photos block', () => {
+    assert.ok(!phoStripped.includes('backdrop-filter'), 'no backdrop-filter blur anywhere in the new block');
+    assert.ok(!phoStripped.includes('transition:all') && !/transition:[^;]*\ball\b/.test(phoStripped), 'no all-property transitions');
+    assert.ok(!/(?<!\w)([0-9.]+)(vh|vw|dvh|dvw|svh|lvw)/.test(phoStripped), 'no viewport-height/width units in the new block');
+    const important = (phoStripped.match(/!important/g) || []).length;
+    assert.equal(important, 4, 'the only !important uses are the [hidden] guard (1) and the reduced-motion clamp (3), got ' + important);
+  });
+
+  test('8. only Ciago-palette + light-mode + near-black neutral hex values in the new Photos block', () => {
+    const hexes = new Set(phoStripped.match(/#[0-9a-fA-F]{3,6}/g) || []);
+    const allowed = new Set(['#14151c', '#ececea', '#9a9aa3', '#22d3ee', '#67e8f9', '#ef4444', '#fca5a5', '#f43f5e', '#f4f4f5', '#ffffff', '#18181b', '#71717a', '#e4e4e7', '#d4d4d8', '#0e7490', '#b91c1c', '#fff']);
+    const bad = [...hexes].filter((h) => !allowed.has(h.toLowerCase()));
+    assert.deepEqual(bad, [], 'unexpected hex values in the new Photos block: ' + bad.join(' '));
+    assert.ok(phoStripped.includes('--pho-primary:#22d3ee'), 'the primary token is Ciago cyan');
+  });
+
+  test('9. the new controls do real work', () => {
+    assert.ok(js.includes("saveFavorites(favs); render(); toast('Added to Favorites.')"), 'bulk Favorite persists and re-renders');
+    assert.ok(js.includes("a.download=p.id?('ciago-photo-'+p.id+'.jpg')"), 'bulk Download saves a real file with a real name');
+    assert.ok(js.includes('saveCaptures(loadCaptures().filter(c=>!delIds.includes(c.id)))'), 'bulk Delete removes only the selected captures from the shared store');
+    assert.ok(js.includes('delB.disabled=delCount===0'), 'Delete is disabled when nothing deletable is selected');
+    assert.ok(js.includes('Bundled photos and wallpapers are never deleted'), 'the confirm says plainly what Delete never touches');
+    assert.ok(js.includes("if(view==='favorites') return allPhotos().filter(p=>favs.includes(photoId(p)))"), 'the Favorites view is the real favourite list');
+    assert.ok(js.includes("if(view==='videos'||view==='screenshots') return []"), 'Videos and Screenshots are honestly empty');
+    assert.ok(js.includes("route('camera')"), 'empty states can open the Camera app');
+  });
+
+  test('10. the preserved Photos logic is intact', () => {
+    assert.ok(js.includes("const caps=loadCaptures().map(c=>({src:c.data, title:'Camera — '+new Date(c.ts).toLocaleString(), album:'camera', id:c.id, ts:c.ts}));"), 'photosForAlbum still maps the shared capture store (now also carrying ts)');
+    assert.ok(js.includes('const PHOTOS=['), 'the bundled PHOTOS array is untouched');
+    assert.ok(js.includes('saveCaptures(loadCaptures().filter(c=>c.id!==p.id))'), 'viewer Delete still removes the capture from the shared store');
+    assert.ok(js.includes("img.classList.remove('pho-img-in'); void img.offsetWidth; img.classList.add('pho-img-in');"), 'the viewer fade-in animation is intact');
+    assert.ok(js.includes('aria-label="View photo: '), 'tiles keep aria-labels');
+    assert.ok(js.includes("if(!viewer.isConnected){ document.removeEventListener('keydown', phoEsc); return; }"), 'the Escape listener still removes itself when the viewer is gone');
+    assert.ok(js.includes("const CAMERA_KEY='ciago_photos_captures'"), 'the shared store key is untouched');
   });
 });
