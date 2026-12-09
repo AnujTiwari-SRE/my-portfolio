@@ -6891,7 +6891,7 @@ describe('ph14 — App 01 Camera refactor (harness v10, Ciago dark look kept) (u
   test('2. HUD controls exist in the Camera markup', () => {
     for (const s of ['data-flash="auto"', 'data-flash="on"', 'data-flash="off"']) assert.ok(js.includes(s), 'flash pill ' + s);
     for (const s of ['data-aspect="fill"', 'data-aspect="4:3"', 'data-aspect="16:9"', 'data-aspect="1:1"', 'data-aspect="3:4"']) assert.ok(js.includes(s), 'aspect pill ' + s);
-    for (const s of ['id="cam-grid"', 'data-timer="0"', 'data-timer="3"', 'data-timer="10"', 'id="cam-res"', 'id="cam-theme"', 'id="cam-stop"']) assert.ok(js.includes(s), 'HUD control ' + s);
+    for (const s of ['id="cam-grid"', 'data-timer="0"', 'data-timer="3"', 'data-timer="10"', 'id="cam-res"', 'id="cam-stop"']) assert.ok(js.includes(s), 'HUD control ' + s);
     for (const s of ['data-mode="photo"', 'data-mode="video"', 'data-mode="portrait"']) assert.ok(js.includes(s), 'mode ' + s);
     for (const s of ['id="cam-thumb"', 'id="cam-thumb-img"', 'id="cam-shutter"', 'id="cam-flip"', 'id="cam-count"', 'id="cam-rec"', 'id="cam-skel"', 'id="cam-demo"', 'id="cam-demo-leave"', 'id="cam-frame"', 'id="cam-mode-note"']) assert.ok(js.includes(s), 'deck/stage element ' + s);
     assert.ok(js.includes('id="cam-status" role="status"'), 'status card carries role=status');

@@ -4676,7 +4676,6 @@ function openCamera(){
     +'<button class="cam-icon-btn" id="cam-grid" title="Rule-of-thirds grid" aria-label="Rule-of-thirds grid" aria-pressed="false">'+icon('grid')+'<span class="cam-hud-txt">Grid</span></button>'
     +'<div class="cam-pill-group" role="group" aria-label="Self timer"><button class="cam-pill on" data-timer="0" aria-pressed="true">Off</button><button class="cam-pill" data-timer="3" aria-pressed="false">3s</button><button class="cam-pill" data-timer="10" aria-pressed="false">10s</button></div>'
     +'<span class="cam-res" id="cam-res" title="Live stream resolution">\u2014</span>'
-    +'<button class="cam-icon-btn" id="cam-theme" title="Switch theme" aria-label="Switch to light mode">'+icon('sun')+'</button>'
     +'<button class="cam-hud-btn" id="cam-stop" title="Stop camera">Stop</button></div>'
     +'<div class="cam-main"><div class="cam-stage"><div class="cam-frame" id="cam-frame">'
     +'<video id="cam-video" autoplay playsinline muted></video>'
@@ -4968,12 +4967,9 @@ function openCamera(){
   const applyTheme=(t)=>{
     shell.dataset.theme=t;
     try{ localStorage.setItem('ciago_cam_theme', t); }catch(e){ /* theme is a preference, not data */ }
-    themeBtn.innerHTML=icon(t==='light'?'moon':'sun');
-    themeBtn.setAttribute('aria-label', t==='light'?'Switch to dark mode':'Switch to light mode');
-    themeBtn.title=t==='light'?'Switch to dark mode':'Switch to light mode';
+    if(themeBtn){ themeBtn.innerHTML=icon(t==='light'?'moon':'sun'); themeBtn.setAttribute('aria-label', t==='light'?'Switch to dark mode':'Switch to light mode'); themeBtn.title=t==='light'?'Switch to dark mode':'Switch to light mode'; }
   };
   try{ const saved=localStorage.getItem('ciago_cam_theme'); if(saved==='light'||saved==='dark') applyTheme(saved); }catch(e){ /* default dark */ }
-  themeBtn.onclick=()=>applyTheme(shell.dataset.theme==='light'?'dark':'light');
   /* Demo lens: a simulated viewfinder when there is no real camera.
      Capture stays disabled and nothing fake is written to Photos. */
   const enterDemo=()=>{
@@ -5081,7 +5077,6 @@ function openPhotos(){
     +'<div class="pho-chips" id="pho-chips" role="group" aria-label="Filter by group"></div>'
     +'<div class="pho-pill-group" role="group" aria-label="Grid density"><button class="pho-pill on" data-density="cozy" aria-pressed="true">Cozy</button><button class="pho-pill" data-density="compact" aria-pressed="false">Compact</button></div>'
     +'<button class="btn small" id="pho-select" aria-pressed="false">Select</button>'
-    +'<button class="btn small pho-theme" id="pho-theme" aria-label="Switch to light mode" title="Switch to light mode">'+icon('sun')+'</button>'
     +'</div>'
     +'<div class="pho-strip" id="pho-strip" role="group" aria-label="Categories"></div>'
     +'<div class="pho-main"><nav class="pho-rail" id="pho-rail" aria-label="Photo library"></nav>'
@@ -5449,12 +5444,9 @@ function openPhotos(){
   const applyTheme=(t)=>{
     shell.dataset.theme=t;
     try{ localStorage.setItem('ciago_photos_theme', t); }catch(e){ /* theme is a preference, not data */ }
-    themeBtn.innerHTML=icon(t==='light'?'moon':'sun');
-    themeBtn.setAttribute('aria-label', t==='light'?'Switch to dark mode':'Switch to light mode');
-    themeBtn.title=t==='light'?'Switch to dark mode':'Switch to light mode';
+    if(themeBtn){ themeBtn.innerHTML=icon(t==='light'?'moon':'sun'); themeBtn.setAttribute('aria-label', t==='light'?'Switch to dark mode':'Switch to light mode'); themeBtn.title=t==='light'?'Switch to dark mode':'Switch to light mode'; }
   };
   try{ const saved=localStorage.getItem('ciago_photos_theme'); if(saved==='light'||saved==='dark') applyTheme(saved); }catch(e){ /* default dark */ }
-  themeBtn.onclick=()=>applyTheme(shell.dataset.theme==='light'?'dark':'light');
   render();
 }
 /* Clock helpers (ph16): real timezone offsets, computed live from the
@@ -5502,7 +5494,7 @@ function openClock(){
     +'<button class="btn small" data-tab="stop" role="tab" aria-selected="false">Stopwatch</button>'
     +'<button class="btn small" data-tab="timer" role="tab" aria-selected="false">Timer</button>'
     +'<button class="btn small" data-tab="alarms" role="tab" aria-selected="false">Alarms<span class="clk-tab-count" id="clk-al-count" hidden></span></button>'
-    +'</div><button class="clk-icon-btn" id="clk-theme" title="Switch theme" aria-label="Switch to light mode">'+icon('sun')+'</button></div>'
+    +'</div></div>'
     +'<div class="clk-pane" id="clk-world"><div class="clk-skel" aria-hidden="true"><div class="clk-skel-hero"></div><div class="clk-skel-row"></div><div class="clk-skel-row"></div><div class="clk-skel-row"></div><div class="clk-skel-row"></div><div class="clk-skel-row"></div><div class="clk-skel-row"></div></div></div>'
     +'<div class="clk-pane" id="clk-stop" hidden><div class="clk-big" id="clk-sw">00:00.00</div>'
     +'<div class="clk-row"><button class="btn" id="clk-sw-go">Start</button><button class="btn" id="clk-sw-lap">Lap</button><button class="btn" id="clk-sw-reset">Reset</button></div>'
@@ -5530,11 +5522,6 @@ function openClock(){
     try{ t=localStorage.getItem(CLOCK_THEME_KEY)||'dark'; }catch(e){ /* storage unavailable: dark stays */ }
     shell.dataset.theme=(t==='light')?'light':'dark';
     if(themeBtn){ themeBtn.innerHTML=icon(shell.dataset.theme==='light'?'moon':'sun'); themeBtn.setAttribute('aria-label', shell.dataset.theme==='light'?'Switch to dark mode':'Switch to light mode'); themeBtn.title=shell.dataset.theme==='light'?'Switch to dark mode':'Switch to light mode'; }
-  };
-  themeBtn.onclick=()=>{
-    const next=shell.dataset.theme==='light'?'dark':'light';
-    try{ localStorage.setItem(CLOCK_THEME_KEY, next); }catch(e){ /* the theme still switches for this session */ }
-    applyTheme();
   };
   applyTheme();
   const zones=[['Local',undefined],['Kolkata','Asia/Kolkata'],['UTC','UTC'],['London','Europe/London'],['New York','America/New_York'],['Tokyo','Asia/Tokyo'],['Sydney','Australia/Sydney']];
