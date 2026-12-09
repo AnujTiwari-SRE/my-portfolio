@@ -7573,9 +7573,9 @@ describe('ph19 — Stocks chart fix: Yahoo/allorigins chart replaced by the Trad
     assert.ok(js.includes("tv:'NSE:RELIANCE', label:'Reliance Industries', sym:'RELIANCE'"), 'NSE defaults keep the TradingView symbol as-is');
   });
 
-  test('5. the widget box is taller per the user-approved heights (280px narrow, 360px wide) and the iframe fills it', () => {
-    assert.ok(stk.includes('.stk-chart{position:relative;height:280px;'), 'the narrow chart box is 280px tall (user, 2026-12-09)');
-    assert.ok(stk.includes('.stk-shell .stk-chart{height:360px}'), 'the wide chart box is 360px tall (user, 2026-12-09)');
+  test('5. the widget box is taller per the user-approved heights (400px narrow, 480px wide) and the iframe fills it', () => {
+    assert.ok(stk.includes('.stk-chart{position:relative;height:400px;'), 'the narrow chart box is 400px tall (user, 2026-12-09)');
+    assert.ok(stk.includes('.stk-shell .stk-chart{height:480px}'), 'the wide chart box is 480px tall (user, 2026-12-09)');
     assert.ok(stk.includes('.stk-chart iframe{width:100%;height:100%;border:0;display:block}'), 'the injected iframe fills the box');
     assert.ok(stk.includes('.stk-chart-skel{width:100%;height:100%'), 'the skeleton still fills the box while loading');
     assert.ok(!stkStripped.includes('backdrop-filter'), 'no backdrop-filter blur in the Stocks block');
