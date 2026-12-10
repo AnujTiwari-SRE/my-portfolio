@@ -288,6 +288,15 @@ td,th{border-bottom:1px solid var(--border);padding:7px 6px;text-align:left;vert
 #action-center>.ac-sec:nth-of-type(2){flex:none}
 .ac-sec-h{font-size:12px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.5px;margin:0 0 10px}
 #action-center.open{display:flex}
+/* Fix 1 (user, 2026-12-10): small-laptop Action Center — hide the three
+   least-used Quick Settings tiles ONLY on short viewports, so the
+   notifications section gets room (measured: sec1 38px -> ~132px at
+   1280x800, 6px -> ~100px at 1366x768). Tiles stay in renderCcPanel()
+   and stay visible on tall/desktop viewports. No scrolling anywhere in
+   the panel — the internal-scroll approach is vetoed by the user. */
+@media (max-height:800px){
+#action-center .qs-tile[data-cc="mode"],#action-center .qs-tile[data-cc="share"],#action-center .qs-tile[data-cc="whatsnew"]{display:none}
+}
 .cc-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;flex-wrap:wrap;min-width:0}
 .cc-batt{background:var(--panel2);border:1px solid var(--border);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;white-space:nowrap}
 .cc-top-btns{display:flex;gap:8px;flex-shrink:0}

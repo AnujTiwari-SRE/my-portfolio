@@ -8261,9 +8261,61 @@ describe('ph26 — tablet/fold taskbar fix: icon search, no overview button (har
     assert.deepStrictEqual([...hexes], [], 'no new colours in the Fix 2 block: ' + [...hexes].join(' '));
   });
 
-  test('5. Fix 1 scrolling approach is NOT present (user correction, 2026-12-10 09:42 IST)', () => {
-    assert.ok(!css.includes('@media (max-height:800px){'), 'no short-viewport scroll query — the user vetoed panel scrolling in Quick Settings');
-    assert.ok(!css.includes('#action-center>.ac-sec:nth-of-type(2){flex:1 1 auto'), 'Quick Settings is not made scrollable');
+  test('5. Fix 1 scrolling approach is NOT present (user correction, 2026-12-10 09:42 IST; needle updated ph27)', () => {
+    // NOTE (ph27): the '@media (max-height:800px)' string now legitimately exists for the
+    // tile HIDE the user chose on 2026-12-10 10:05 IST, so this test pins the scroll
+    // MECHANISM, not the bare media-query string.
+    assert.ok(!/#action-center>\.ac-sec:nth-of-type\(2\)\{[^}]*overflow/.test(css), 'Quick Settings section has no overflow rule — it is not made scrollable');
+    assert.ok(!css.includes('#action-center>.ac-sec:nth-of-type(2){flex:1 1 auto'), 'Quick Settings is not made flexible/scrollable');
     assert.ok(css.includes('#action-center>.ac-sec:nth-of-type(2){flex:none}'), 'base section 2 is still flex:none (fixed, per the 2026-12-05 decision)');
+  });
+});
+
+describe('ph27 — Fix 1: hide Mode/Share/What\'s New tiles only on short viewports (harness v13, Ciago dark look kept) (user, 2026-12-10)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const f1s = css.indexOf('/* Fix 1 (user, 2026-12-10)');
+  const f1e = css.indexOf('#action-center .qs-tile[data-cc="whatsnew"]{display:none}') + '#action-center .qs-tile[data-cc="whatsnew"]{display:none}'.length;
+  const fix1 = css.slice(f1s, f1e);
+  const fix1Stripped = fix1.replace(/\/\*[\s\S]*?\*\//g, '');
+
+  test('1. hide rule exists: the 3 tiles display:none inside @media (max-height:800px), scoped to #action-center', () => {
+    assert.ok(f1s >= 0, 'the Fix 1 block exists in css/styles.css');
+    assert.ok(fix1.includes('@media (max-height:800px){'), 'the hide is scoped by viewport HEIGHT (the squeeze is height-driven: panel max-height is calc(100vh - 92px))');
+    assert.ok(fix1.includes('#action-center .qs-tile[data-cc="mode"]'), 'Mode tile is in the hide rule');
+    assert.ok(fix1.includes('#action-center .qs-tile[data-cc="share"]'), 'Share Workspace tile is in the hide rule');
+    assert.ok(fix1.includes('#action-center .qs-tile[data-cc="whatsnew"]'), 'What\'s New tile is in the hide rule');
+    assert.ok(fix1.includes('{display:none}'), 'the hide is display:none, not visibility or opacity');
+  });
+
+  test('2. scope is height-only and the tiles stay in the JS/DOM — nothing is removed', () => {
+    assert.ok(!/@media \(max-width/.test(fix1), 'no width-based scope — width does not drive the squeeze');
+    assert.ok(css.includes('.qs-tile{display:flex;'), 'the base tile rule is still display:flex, so the tiles render on tall viewports');
+    assert.ok((css.match(/data-cc="mode"/g) || []).length === 1, 'Mode appears in CSS exactly once — only inside the hide rule, nowhere else');
+    assert.ok((css.match(/data-cc="share"/g) || []).length === 1, 'Share Workspace appears in CSS exactly once — only inside the hide rule');
+    assert.ok((css.match(/data-cc="whatsnew"/g) || []).length === 1, 'What\'s New appears in CSS exactly once — only inside the hide rule');
+    assert.ok(js.includes("tile('mode'") && js.includes("tile('share'") && js.includes("tile('whatsnew'"), 'all three tiles are still built by renderCcPanel() — a CSS hide, not a removal');
+  });
+
+  test('3. no scrolling anywhere in the panel; the notification list keeps its own pre-existing scroll', () => {
+    assert.ok(css.includes('#action-center>.ac-sec:nth-of-type(2){flex:none}'), 'Quick Settings section is still flex:none (fixed)');
+    assert.ok(!/#action-center>\.ac-sec:nth-of-type\(2\)\{[^}]*overflow/.test(css), 'no overflow rule on the Quick Settings section');
+    assert.ok(css.includes('overflow:hidden;flex-direction:column'), 'the panel itself is still overflow:hidden');
+    assert.ok(css.includes('.notif-list{width:100%;text-align:left;overflow-y:auto;max-height:140px;'), 'the notification list keeps its pre-existing internal scroll (the veto is on Quick Settings / panel scrolling, not the list)');
+  });
+
+  test('4. bans: zero !important, no backdrop-filter, no transition-all, no 100vh, no new colours', () => {
+    assert.ok(!fix1Stripped.includes('!important'), 'zero !important in the Fix 1 block');
+    assert.ok(!fix1Stripped.includes('backdrop-filter'), 'no backdrop-filter blur added');
+    assert.ok(!fix1Stripped.includes('transition-all'), 'no transition-all');
+    assert.ok(!/100vh/.test(fix1), 'no 100vh in the Fix 1 block (dvh rule)');
+    const hexes = new Set(fix1Stripped.match(/#[0-9a-fA-F]{3,6}/g) || []);
+    assert.deepStrictEqual([...hexes], [], 'no new colours in the Fix 1 block: ' + [...hexes].join(' '));
+  });
+
+  test('5. Fix 2 (tablet/fold taskbar) is untouched by this change', () => {
+    assert.ok(css.includes('body[data-vp="tablet"] #task-search,body[data-vp="fold"] #task-search{padding:11px}'), 'the tablet/fold icon-search rule is still present');
+    assert.ok(css.includes('body[data-vp="tablet"] #task-overview,body[data-vp="fold"] #task-overview{display:none}'), 'the tablet/fold overview-hide rule is still present');
+    assert.ok(!fix1.includes('#task-search') && !fix1.includes('#task-overview'), 'the Fix 1 block touches no taskbar selector');
   });
 });
