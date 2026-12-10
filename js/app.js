@@ -7028,16 +7028,31 @@ function openContact(){ const p=D.profile; const win=openWindow('contact','Conta
       const note=document.createElement('p'); note.innerHTML='<span class="ok">'+esc(d.message)+'</span> — queued on the edge mail daemon. Prefer your own mail app? <a href="mailto:'+esc(p.email)+'?subject='+encodeURIComponent('Ticket #1337 — Hiring Anuj — '+n)+'&body='+encodeURIComponent(m)+'">Open mail app instead</a>'; win.querySelector('.win-body').appendChild(note);
     }catch(e){ btn.textContent='Send ticket'; btn.disabled=false; toast('Mail failed: '+e.message+' — try the mail app link below.'); }
   }; }
+/* Settings add-on Phase 1 (user, 2026-12-10): panel registry — the shell
+   renders its nav from this list, so Phases 2-4 add a panel by appending one
+   entry (id, label, icon, section). Only the 5 existing panels live here;
+   no dead panels. 'personal' is the Appearance panel (theme + background). */
+const SET_PANELS=[
+  {id:'appearance',label:'Appearance',icon:'contrast',sec:'personal'},
+  {id:'system',label:'System',icon:'gauge',sec:'system'},
+  {id:'apps',label:'Applications',icon:'grid',sec:'apps'},
+  {id:'about',label:'About',icon:'info',sec:'about'},
+  {id:'accessibility',label:'Accessibility',icon:'access',sec:'accessibility'}];
+function setShowPanel(win,sec){
+  win.querySelectorAll('.set-nav button[data-sec]').forEach(x=>x.classList.toggle('on',x.dataset.sec===sec));
+  win.querySelectorAll('.set-content section').forEach(sc=>{ sc.hidden=sc.dataset.sec!==sec; });
+  /* Phone/cover drill-down: tapping a panel shows its content full-screen;
+     the list comes back via the back button. Two-column layouts ignore this. */
+  const layout=win.querySelector('.set-layout');
+  if(layout && (document.body.dataset.vp==='phone'||document.body.dataset.vp==='cover')) layout.dataset.drill='detail';
+}
 function openSettings(){ const win=openWindow('settings','Settings',
   '<div class="set-layout">'
   +'<nav class="set-nav" aria-label="Settings sections"><div class="set-nav-user"><img src="icons/adwaita/avatar-anuj.jpg" alt=""><div><b>'+esc(D.profile.name||'Anuj Kumar Tiwari')+'</b><span>'+esc(D.profile.title||'Software Engineer')+'</span></div></div>'
-  +'<button data-sec="personal" class="on">'+icon('contrast')+' Personalization</button>'
-  +'<button data-sec="system">'+icon('gauge')+' System</button>'
-  +'<button data-sec="apps">'+icon('grid')+' Applications</button>'
-  +'<button data-sec="about">'+icon('info')+' About</button>'
-  +'<button data-sec="accessibility">'+icon('access')+' Accessibility</button></nav>'
-  +'<div class="set-content">'
-  +'<section data-sec="personal"><h2>Personalization</h2><p class="muted">Theme and background. Saved in this browser, applied on your next visit.</p>'
+  +SET_PANELS.map(p=>'<button data-sec="'+p.sec+'" data-panel="'+p.id+'" class="'+(p.id==='appearance'?'on':'')+'">'+icon(p.icon)+' '+p.label+'</button>').join('')
+  +'</nav>'
+  +'<div class="set-content"><button class="set-back" id="set-back" aria-label="Back to Settings list">‹ Settings</button>'
+  +'<section data-sec="personal"><h2>Appearance</h2><p class="muted">Theme and background. Saved in this browser, applied on your next visit.</p>'
   +'<label>'+icon('contrast')+' Theme</label><select id="set-theme"><option value="aero">Aero Glass (default)</option><option value="fedora">Fedora Dark</option><option value="parrot">Parrot Green</option><option value="matrix">Matrix</option><option value="amber">Amber Terminal</option><option value="macos">macOS (optional)</option></select>'
   +'<h3>Background</h3>'
   +'<label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="moonlit">Moonlit Mountains — blossom tree (default)</option><option value="mountains">Mountains — lake sunset</option><option value="valley">Valley — sunset road</option><option value="aurora">Aurora — glass waves</option><option value="assassin">Cyber Assassin</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-aurora">Aurora — live wallpaper</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-breach60">Data Breach 60fps — live wallpaper</option><option value="video-custom">Custom video URL…</option></select>'
@@ -7069,7 +7084,13 @@ function openSettings(){ const win=openWindow('settings','Settings',
   const vol=win.querySelector('#set-volume'); if(vol){ vol.value=cc.volume; vol.oninput=()=>{ cc.volume=+vol.value; saveCc(); applyVolume(); }; }
   win.querySelector('#set-layout').onclick=()=>{ Object.values(windows).forEach(w=>w.style.display='none'); updateTaskbar(); toast('Window layout reset — all windows minimized.'); };
   win.querySelector('#set-reset').onclick=()=>{ localStorage.removeItem('ciago_flags'); localStorage.removeItem('ciago_theme'); localStorage.removeItem('ciago_bg'); localStorage.removeItem('ciago_cc'); flags={flag:false,idor:false,root:false}; bgSettings={...BG_DEFAULTS}; cc={...CC_DEFAULTS}; applyBackground(); applyCc(); toast('Progress reset.'); updateTaskbar(); };
-  win.querySelectorAll('.set-nav button[data-sec]').forEach(b=>b.onclick=()=>{ win.querySelectorAll('.set-nav button[data-sec]').forEach(x=>x.classList.toggle('on',x===b)); win.querySelectorAll('.set-content section').forEach(sc=>{ sc.hidden=sc.dataset.sec!==b.dataset.sec; }); });
+  win.querySelectorAll('.set-nav button[data-sec]').forEach(b=>b.onclick=()=>setShowPanel(win,b.dataset.sec));
+  const setBack=win.querySelector('#set-back');
+  if(setBack) setBack.onclick=()=>{ const l=win.querySelector('.set-layout'); if(l) l.dataset.drill='list'; };
+  /* Phone/cover opens on the panel list (Appearance pre-selected); larger
+     profiles open two-column with Appearance content visible. */
+  const setLayout=win.querySelector('.set-layout');
+  if(setLayout && (document.body.dataset.vp==='phone'||document.body.dataset.vp==='cover')) setLayout.dataset.drill='list';
   uaBind(win);
 }
 function checkHackerComplete(){ if(flags.flag&&flags.idor&&flags.root){ toast('★ Root unlocked — ~/secret/offer-letter.txt is now available in Files.'); updateTaskbar(); } }

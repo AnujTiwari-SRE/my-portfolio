@@ -2229,10 +2229,13 @@ describe('Polish round (user, 2026-12-03): Settings, Files, Monitor, Quick Setti
   test('Settings is a two-pane window: nav + sections, all controls kept', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
-    for (const needle of ['set-layout', 'set-nav', 'data-sec="personal"', 'data-sec="system"', 'data-sec="apps"', 'data-sec="about"', 'Personalization', 'set-theme', 'set-bg-style', 'set-scan', 'set-keyboard', 'set-layout', 'set-term-theme', 'set-volume', 'set-reset']) {
+    // Phase 1 (user, 2026-12-10): the panel is now called Appearance (was
+    // Personalization) and the nav switch lives in setShowPanel(win,sec).
+    for (const needle of ['set-layout', 'set-nav', 'data-sec="personal"', 'data-sec="system"', 'data-sec="apps"', 'data-sec="about"', 'Appearance', 'set-theme', 'set-bg-style', 'set-scan', 'set-keyboard', 'set-layout', 'set-term-theme', 'set-volume', 'set-reset']) {
       assert.ok(js.includes(needle), `Settings two-pane missing: ${needle}`);
     }
-    assert.ok(js.includes("sc.hidden=sc.dataset.sec!==b.dataset.sec"), 'nav switches the visible section');
+    assert.ok(js.includes('function setShowPanel(win,sec){'), 'nav switches sections via setShowPanel');
+    assert.ok(js.includes('sc.hidden=sc.dataset.sec!==sec;'), 'setShowPanel hides every section except the chosen one');
     assert.ok(css.includes('.set-layout{display:flex;height:100%'), 'Settings layout is a flex two-pane');
     assert.ok(css.includes('.set-nav{width:210px'), 'Settings nav pane is 210px');
   });
@@ -3464,7 +3467,9 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       const css = read('css/styles.css');
       // Settings: nav 210px + content squeezed to ~146px; now a column, nav capped.
       assert.ok(css.includes('body[data-vp="phone"] .set-layout,body[data-vp="cover"] .set-layout{flex-direction:column}'), 'Settings stacks nav above content on phone/cover');
-      assert.ok(css.includes('body[data-vp="phone"] .set-nav,body[data-vp="cover"] .set-nav{width:100%;flex:none;max-height:30dvh;overflow-y:auto'), 'Settings nav is full-width, capped at 30dvh and scrolls internally');
+      // Phase 1 (user, 2026-12-10): the stacked 30dvh nav is replaced by a drill-down — list OR content, never both.
+      assert.ok(css.includes('body[data-vp="phone"] .set-layout[data-drill="list"] .set-content,body[data-vp="cover"] .set-layout[data-drill="list"] .set-content{display:none}'), 'Settings list mode hides the content pane on phone/cover');
+      assert.ok(css.includes('body[data-vp="phone"] .set-layout[data-drill="detail"] .set-nav,body[data-vp="cover"] .set-layout[data-drill="detail"] .set-nav{display:none}'), 'Settings detail mode hides the nav list on phone/cover');
       // Code: Explorer overlay covered all but ~150px of the editor; now activity is a top strip, Explorer on top (capped), editor full-width.
       assert.ok(css.includes('body[data-vp="phone"] .code-body,body[data-vp="cover"] .code-body{flex-direction:column}'), 'Code stacks activity + Explorer + editor on phone/cover');
       assert.ok(css.includes('body[data-vp="phone"] .code-side,body[data-vp="cover"] .code-side{position:static;width:100%;height:auto;flex:none;max-height:30dvh;overflow-y:auto'), 'Code Explorer is static on top (not the absolute overlay), capped at 30dvh');
@@ -8487,7 +8492,8 @@ describe('ph30 — Step 6: Universal Access (10 real toggles) + active app menu 
     assert.ok(js.includes("e.target.closest('#tray-vol')||e.target.closest('#tray-ua')"), 'clicking the UA button does not also toggle the Action Center');
     assert.ok(js.includes("tile('ua',icon('access'),'Universal Access','All 10 toggles'"), 'the phone-reachable Quick Settings tile exists (Action Center opens from the phone home status bar)');
     assert.ok(js.includes("else if(k==='ua'){ hideCcPanel(); openUA(); return; }"), 'the tile opens the panel and skips the Quick Settings save/re-render');
-    assert.ok(js.includes("data-sec=\"accessibility\">'+icon('access')+' Accessibility</button>"), 'Settings gains a 5th Accessibility nav button');
+    // Phase 1 (user, 2026-12-10): the nav button is rendered from the SET_PANELS registry now, not hardcoded.
+    assert.ok(js.includes("{id:'accessibility',label:'Accessibility',icon:'access',sec:'accessibility'}"), 'Settings gains a 5th Accessibility nav button (registry entry)');
     assert.ok(js.includes("data-sec=\"accessibility\" hidden><h2>Accessibility</h2>"), 'Settings gains the Accessibility section');
     assert.ok(js.includes('uaBind(win);'), 'the Settings section is wired by the same uaBind()');
     assert.strictEqual((js.match(/top-bar/g) || []).length, 1, 'the only top-bar mention is the pre-existing Settings note; Step 6 adds no top bar');
@@ -8912,6 +8918,105 @@ describe('ph34 — Queens full UI refinement + Music unmuted initially: no const
     const qnBlk = css.slice(css.indexOf('.qn-shell{--qn-bg:transparent'), css.indexOf('.dc-score{padding:12px 12px 4px;flex:none}'));
     const jsBlk = js.slice(js.indexOf('function ytEnsurePlayer(){'), js.indexOf('/* --- Action Center'));
     for (const [name, blk] of [['Queens refinement CSS', qnBlk], ['Music player JS', jsBlk]]) {
+      assert.ok(!blk.includes('backdrop-filter'), 'no backdrop-filter in the ' + name + ' block');
+      assert.ok(!blk.includes('transition-all'), 'no transition-all in the ' + name + ' block');
+      assert.ok(!blk.includes('100vh'), 'no 100vh in the ' + name + ' block');
+      assert.ok(!blk.includes('!important'), 'no !important in the ' + name + ' block');
+    }
+    assert.strictEqual((css.match(/100vh/g) || []).length, 11, 'the 100vh occurrence count stays at the pre-existing 11 — this fix adds none');
+    assert.strictEqual((css.match(/!important/g) || []).length, 54, 'the !important occurrence count is unchanged at the pre-existing 54 (Stocks chart lock) — this fix adds none');
+  });
+});
+
+// ------------------------------------------------ ph35: Settings add-on Phase 1 — shell, Appearance default open, entry points (user, 2026-12-10)
+describe('ph35 — Settings Phase 1: panel registry, Appearance default open, drill-down on phone/cover, QS + launcher entry points (harness v17, Ciago dark look kept)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+
+  test('1a. Panel registry: exactly the 5 existing panels, Appearance first — no invented panels, no dead panels', () => {
+    assert.ok(js.includes('const SET_PANELS=['), 'the shell renders its nav from a SET_PANELS registry');
+    for (const [id, label, sec] of [['appearance', 'Appearance', 'personal'], ['system', 'System', 'system'], ['apps', 'Applications', 'apps'], ['about', 'About', 'about'], ['accessibility', 'Accessibility', 'accessibility']]) {
+      assert.ok(js.includes(`{id:'${id}',label:'${label}',`), `registry has the ${label} panel`);
+      assert.ok(js.includes(`sec:'${sec}'`), `registry maps ${label} to section ${sec}`);
+    }
+    const reg = js.slice(js.indexOf('const SET_PANELS=['), js.indexOf('];', js.indexOf('const SET_PANELS=[')));
+    assert.strictEqual((reg.match(/\{id:'/g) || []).length, 5, 'exactly 5 panels in the registry — Phases 2-4 add theirs later, nothing is invented now');
+    assert.ok(!js.includes('Personalization'), 'the old Personalization label is gone (renamed Appearance)');
+    assert.ok(js.includes("'<section data-sec=\"personal\"><h2>Appearance</h2>"), 'the Appearance section keeps the theme + background content under its new heading');
+  });
+
+  test('1b. Appearance is default-open: nav button .on, section visible, registry order', () => {
+    assert.ok(js.includes("class=\"'+(p.id==='appearance'?'on':'')+'\""), 'the Appearance nav button renders with .on');
+    assert.ok(js.includes("SET_PANELS.map(p=>'<button data-sec=\""), 'the nav is rendered from the registry, not hardcoded');
+    assert.ok(js.includes("'<section data-sec=\"personal\"><h2>Appearance</h2>"), 'the Appearance section is the one without hidden in the markup');
+    assert.ok(js.includes("'<section data-sec=\"system\" hidden>"), 'System starts hidden');
+    assert.ok(js.includes("'<section data-sec=\"accessibility\" hidden>"), 'Accessibility starts hidden');
+  });
+
+  test('1c. Every existing control + localStorage key is preserved', () => {
+    for (const needle of ['set-theme', 'set-bg-style', 'set-bg-url', 'set-scan', 'set-keyboard', 'set-layout', 'set-term-theme', 'set-volume', 'set-reset', 'uaTogglesHTML()', 'uaBind(win)']) {
+      assert.ok(js.includes(needle), `Settings control missing after the move: ${needle}`);
+    }
+    for (const key of ['ciago_theme', 'ciago_bg', 'ciago_cc', 'ciago_term_theme', 'ciago_a11y', 'ciago_flags']) {
+      assert.ok(js.includes(key), `localStorage key missing after the move: ${key}`);
+    }
+    assert.ok(js.includes("localStorage.setItem('ciago_theme', e.target.value)"), 'theme still saves to ciago_theme');
+    assert.ok(js.includes("localStorage.setItem('ciago_term_theme',termTheme)"), 'terminal theme still saves to ciago_term_theme');
+    assert.ok(js.includes("localStorage.setItem('ciago_a11y', JSON.stringify(o))"), 'accessibility still saves to ciago_a11y');
+  });
+
+  test('2a. Quick Settings entry: the footer gear #cc-gear already exists and is wired to Settings (no duplicate entry added)', () => {
+    assert.ok(js.includes('id="cc-gear"'), 'the QS panel footer has the gear button');
+    assert.ok(js.includes("b.querySelector('#cc-gear').onclick=()=>{ hideCcPanel(); route('settings'); };"), 'the gear hides the panel and routes to Settings');
+    assert.strictEqual((js.match(/cc-gear/g) || []).length, 2, 'exactly 2 cc-gear mentions in app.js (markup + binding) — no second QS Settings entry was added');
+    assert.ok(js.includes("route('settings')"), 'route settings reaches openSettings');
+  });
+
+  test('2b. Launcher entry: the app-grid footer gear #ag-settings-btn is wired to Settings', () => {
+    assert.ok(js.includes("const setBtn=g.querySelector('#ag-settings-btn');"), 'the launcher footer gear is queried');
+    assert.ok(js.includes("if(setBtn) setBtn.onclick=()=>{ hideAppGrid(); route('settings'); };"), 'the gear hides the grid and routes to Settings');
+    assert.ok(js.includes("['Settings','settings'"), 'Settings is still an app (App Grid tile) — the app-route entry point is unchanged');
+  });
+
+  test('3a. Drill-down: phone/cover shows list OR content, never both stacked', () => {
+    assert.ok(css.includes('body[data-vp="phone"] .set-layout[data-drill="list"] .set-content,body[data-vp="cover"] .set-layout[data-drill="list"] .set-content{display:none}'), 'list mode hides the content pane on phone/cover');
+    assert.ok(css.includes('body[data-vp="phone"] .set-layout[data-drill="detail"] .set-nav,body[data-vp="cover"] .set-layout[data-drill="detail"] .set-nav{display:none}'), 'detail mode hides the nav list on phone/cover');
+    assert.ok(!css.includes('body[data-vp="phone"] .set-nav,body[data-vp="cover"] .set-nav{width:100%;flex:none;max-height:30dvh;overflow-y:auto'), 'the old stacked 30dvh Settings nav rule is gone (drill-down replaces it)');
+    assert.ok(js.includes("if(setLayout && (document.body.dataset.vp==='phone'||document.body.dataset.vp==='cover')) setLayout.dataset.drill='list';"), 'Settings opens on the panel list on phone/cover');
+    assert.ok(js.includes("if(layout && (document.body.dataset.vp==='phone'||document.body.dataset.vp==='cover')) layout.dataset.drill='detail';"), 'tapping a panel drills into its content on phone/cover');
+  });
+
+  test('3b. Back control: .set-back exists, hidden by default, shown only in phone/cover detail mode', () => {
+    assert.ok(js.includes('<button class="set-back" id="set-back" aria-label="Back to Settings list">'), 'a back button sits at the top of the content pane');
+    assert.ok(js.includes("if(setBack) setBack.onclick=()=>{ const l=win.querySelector('.set-layout'); if(l) l.dataset.drill='list'; };"), 'the back button returns to the panel list');
+    assert.ok(css.includes('.set-back{display:none;'), 'the back button is hidden by default (two-column layouts never show it)');
+    assert.ok(css.includes('body[data-vp="phone"] .set-layout[data-drill="detail"] .set-back,body[data-vp="cover"] .set-layout[data-drill="detail"] .set-back{display:flex}'), 'the back button shows only in phone/cover detail mode');
+  });
+
+  test('3c. Two-column shell is untouched on laptop/desktop/tablet/fold', () => {
+    assert.ok(css.includes('.set-layout{display:flex;height:100%;min-height:0}'), 'the shell is still a flex two-pane');
+    assert.ok(css.includes('.set-nav{width:210px;flex:none;'), 'the nav pane is still 210px');
+    assert.ok(css.includes('.set-content{flex:1;min-width:0;overflow:auto;padding:18px 22px}'), 'the content pane is unchanged');
+  });
+
+  test('4. Cover Quick Settings fit: the panel no longer clips its footer at 320x568', () => {
+    assert.ok(css.includes('body[data-vp="cover"] #action-center{bottom:12px;max-height:calc(100dvh - 36px);padding:12px}'), 'cover lets the panel sit lower and taller (no taskbar on cover)');
+    assert.ok(css.includes('body[data-vp="cover"] #action-center .qs-grid .qs-tile{padding:8px;gap:4px}'), 'cover tightens tile padding/gap');
+    assert.ok(css.includes('body[data-vp="cover"] #action-center .cc-slider-row{margin:6px 0}'), 'cover tightens slider rows');
+    assert.ok(!css.includes('body[data-vp="cover"] #action-center{overflow-y:auto'), 'no scrolling added to the panel (user veto)');
+  });
+
+  test('5. Chat Settings popup is untouched (separate Settings)', () => {
+    assert.ok(js.includes('function muSettingsHTML(s){'), 'the Chat Settings popup still exists separately');
+    const mu = js.slice(js.indexOf('function muSettingsHTML(s){'), js.indexOf('function muSettingsWire('));
+    assert.ok(!mu.includes('SET_PANELS'), 'the Chat popup does not use the OS Settings registry');
+    assert.ok(!mu.includes('setShowPanel'), 'the Chat popup does not use the OS shell switcher');
+  });
+
+  test('6. Bans: no backdrop-filter, no transition-all, no 100vh, no !important added by this fix', () => {
+    const qnBlk = css.slice(css.indexOf('.set-layout{display:flex'), css.indexOf('.file-layout .sidebar'));
+    const jsBlk = js.slice(js.indexOf('const SET_PANELS=['), js.indexOf('function checkHackerComplete(){'));
+    for (const [name, blk] of [['Settings shell CSS', qnBlk], ['Settings shell JS', jsBlk]]) {
       assert.ok(!blk.includes('backdrop-filter'), 'no backdrop-filter in the ' + name + ' block');
       assert.ok(!blk.includes('transition-all'), 'no transition-all in the ' + name + ' block');
       assert.ok(!blk.includes('100vh'), 'no 100vh in the ' + name + ' block');

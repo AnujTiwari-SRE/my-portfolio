@@ -321,6 +321,18 @@ body[data-vp="phone"] #action-center>.ac-sec:nth-of-type(1),body[data-vp="cover"
 .cc-pill-chev{font-size:16px;opacity:.6;flex-shrink:0;border-left:1px solid rgba(255,255,255,.18);padding-left:8px;margin-left:2px}
 .cc-pill.on .cc-pill-chev{border-left-color:rgba(255,255,255,.35)}
 @media (max-width:400px){#action-center{padding:12px;border-radius:16px}.cc-pill-grid{gap:8px}.cc-pill{padding:10px;gap:8px}.cc-pill-txt b{font-size:12px}}
+/* Settings Phase 1 (user, 2026-12-10): on cover the Quick Settings panel
+   clipped its footer — #cc-gear sat 12px below the viewport (panel scrollH
+   567 vs clientH 474 at 320x568, measured). Cover has no taskbar, so the
+   panel may sit lower and taller, with tighter tile/slider spacing. No
+   scrolling, nothing removed, phone/tablet/desktop untouched. */
+body[data-vp="cover"] #action-center{bottom:12px;max-height:calc(100dvh - 36px);padding:12px}
+body[data-vp="cover"] #action-center .qs-grid .qs-tile{padding:8px;gap:4px}
+body[data-vp="cover"] #action-center .qs-grid{margin-bottom:8px}
+body[data-vp="cover"] #action-center .cc-slider-row{margin:6px 0}
+body[data-vp="cover"] #action-center .qs-foot{padding-top:8px}
+body[data-vp="cover"] #action-center .ac-sec-h{margin-bottom:6px}
+body[data-vp="cover"] #action-center .qs-music{padding:8px 12px}
 .kb-row{display:flex;gap:6px;margin:6px 0;flex-wrap:wrap}
 .kb-key{flex:1;min-width:0;margin-top:0}
 /* Night Light warm tint over the whole desktop */
@@ -587,9 +599,14 @@ body[data-vp="phone"] .fe-cmdbar .btn,body[data-vp="cover"] .fe-cmdbar .btn{flex
    pattern above (capped scrolling nav, min-height:0 content). Tablet/fold/
    laptop/desktop are untouched: every rule is scoped to body[data-vp]. */
 /* Settings: nav 210px + content squeezed to ~146px (dropdowns cut off). */
+/* Settings add-on Phase 1 (user, 2026-12-10): phone/cover drill-down — the
+   panel list OR the panel content fills the window, never both stacked
+   (the old stacked nav capped at 30dvh). Two-column layouts are untouched. */
 body[data-vp="phone"] .set-layout,body[data-vp="cover"] .set-layout{flex-direction:column}
-body[data-vp="phone"] .set-nav,body[data-vp="cover"] .set-nav{width:100%;flex:none;max-height:30dvh;overflow-y:auto;border-right:0;border-bottom:1px solid var(--divider)}
-body[data-vp="phone"] .set-content,body[data-vp="cover"] .set-content{min-height:0}
+body[data-vp="phone"] .set-layout[data-drill="list"] .set-content,body[data-vp="cover"] .set-layout[data-drill="list"] .set-content{display:none}
+body[data-vp="phone"] .set-layout[data-drill="list"] .set-nav,body[data-vp="cover"] .set-layout[data-drill="list"] .set-nav{width:100%;flex:1;min-height:0;border-right:0}
+body[data-vp="phone"] .set-layout[data-drill="detail"] .set-nav,body[data-vp="cover"] .set-layout[data-drill="detail"] .set-nav{display:none}
+body[data-vp="phone"] .set-layout[data-drill="detail"] .set-content,body[data-vp="cover"] .set-layout[data-drill="detail"] .set-content{min-height:0}
 /* Code: Explorer is an absolute overlay (<=700px) open by default, covering
    all but ~150px of the editor. Stack it: activity bar as a top strip,
    Explorer on top (capped, scrolling), editor full-width below. */
@@ -1048,6 +1065,8 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 .set-content{flex:1;min-width:0;overflow:auto;padding:18px 22px}
 .set-content h2{margin:0 0 4px;font-size:20px}
 .set-content h3{margin:18px 0 8px;font-size:14px}
+.set-back{display:none;align-items:center;gap:6px;background:transparent;border:0;color:var(--text);font-size:14px;font-weight:600;cursor:pointer;padding:8px 4px 12px;min-height:40px;text-align:left}
+body[data-vp="phone"] .set-layout[data-drill="detail"] .set-back,body[data-vp="cover"] .set-layout[data-drill="detail"] .set-back{display:flex}
 .set-content .btn{margin:4px 6px 4px 0}
 
 /* File Explorer layout (Image 4 structure, Image 3 dark-glass design) */
