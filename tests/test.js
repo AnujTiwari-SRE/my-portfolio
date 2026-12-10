@@ -8319,3 +8319,58 @@ describe('ph27 — Fix 1: hide Mode/Share/What\'s New tiles only on short viewpo
     assert.ok(!fix1.includes('#task-search') && !fix1.includes('#task-overview'), 'the Fix 1 block touches no taskbar selector');
   });
 });
+describe('ph28 — tablet taskbar tray: scrollable icon tray + right side clock+bell only (harness v13, Ciago dark look kept) (user, 2026-12-10)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const html = read('index.html');
+  const tts = css.indexOf('/* Tablet taskbar tray (user, 2026-12-10)');
+  const hideLine = 'body[data-vp="tablet"] #tray-wifi,body[data-vp="fold"] #tray-wifi,body[data-vp="tablet"] #tray-batt,body[data-vp="fold"] #tray-batt,body[data-vp="tablet"] #tray-vol,body[data-vp="fold"] #tray-vol{display:none}';
+  const tte = css.indexOf(hideLine) + hideLine.length;
+  const tray = css.slice(tts, tte);
+  const trayStripped = tray.replace(/\/\*[\s\S]*?\*\//g, '');
+
+  test('1. tray scroll contract on tablet + fold: limited strip, horizontal scroll, items never shrink', () => {
+    assert.ok(tts >= 0, 'the tablet taskbar tray block exists in css/styles.css');
+    assert.ok(tray.includes('body[data-vp="tablet"] #taskbar-apps,body[data-vp="fold"] #taskbar-apps{overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}'), 'the tray scrolls horizontally on tablet + fold with touch containment and no visible scrollbar');
+    assert.ok(tray.includes('body[data-vp="tablet"] #taskbar-apps::-webkit-scrollbar,body[data-vp="fold"] #taskbar-apps::-webkit-scrollbar{display:none}'), 'the WebKit scrollbar is hidden too (invisible scroll, like the Files sidebar)');
+    assert.ok(tray.includes('body[data-vp="tablet"] #taskbar-apps .dock-item,body[data-vp="fold"] #taskbar-apps .dock-item{flex-shrink:0}'), 'pinned icons never shrink — extra icons scroll instead of squeezing');
+    assert.ok(css.includes('#taskbar-apps{display:flex;gap:4px;align-items:center;justify-content:center;justify-self:center;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;height:100%}'), 'the base scroll mechanism from the 2026-12-07 fix is still in place (this block pins the contract, it does not rebuild scrolling)');
+    assert.ok(css.includes('@media (max-width:1199px){#taskbar{grid-template-columns:minmax(0,auto) minmax(0,1fr) minmax(0,auto)}'), 'the centre track is still 1fr — the tray is capped by the grid so it can never push the ends off');
+  });
+
+  test('2. right side: wifi/battery/volume hidden on tablet + fold; bell + clock stay, handlers intact', () => {
+    assert.ok(tray.includes(hideLine), 'wifi, battery and volume are display:none on tablet + fold');
+    assert.ok(!tray.includes('#tray-bell') && !tray.includes('#clock'), 'the bell and the clock are NOT hidden — only wifi/battery/volume go away');
+    assert.ok(html.includes('<span id="tray-wifi" title="Wi-Fi">') && html.includes('<span id="tray-batt" title="Battery">') && html.includes('<button id="tray-vol" title="Sound on/off — click to toggle">'), 'the three icons are still in the markup — hidden by CSS only, not removed from the DOM');
+    assert.ok(html.indexOf('id="tray-bell"') < html.indexOf('id="clock"'), 'the bell stays left of the clock (DOM order unchanged, nothing moved)');
+    assert.ok(js.includes("bell.onclick=e=>{ e.stopPropagation(); toggleNotifBar(); };"), 'the bell still opens the merged Action Center (notifications + Quick Settings) exactly as today');
+    assert.ok(js.includes("tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); };"), 'the tray pill click still toggles the same Action Center');
+    assert.ok(js.includes("ck.onclick=e=>{ e.stopPropagation(); hideCcPanel(); route('calendar'); };"), 'the clock still opens Calendar');
+    assert.ok(js.includes('function updateBellBadge()'), 'the bell badge count logic is untouched');
+    assert.ok(js.includes('function updateTray()'), 'the tray icon updater still runs (it writes into hidden elements on tablet — harmless)');
+  });
+
+  test('3. scope: laptop/desktop/phone/cover keep the full tray + all tray icons; Fix 2 intact', () => {
+    assert.ok(!/data-vp="(laptop|desktop|phone|cover)"/.test(tray), 'no rule touches laptop/desktop/phone/cover profiles');
+    assert.ok(css.includes('#tray{cursor:pointer;gap:11px;padding:3px 12px}'), 'the base tray pill is unchanged for laptop/desktop (all four icons visible there)');
+    assert.ok(css.includes('body[data-vp="tablet"] #task-search,body[data-vp="fold"] #task-search{padding:11px}'), 'the Fix 2 tablet/fold icon-search rule is still present');
+    assert.ok(css.includes('body[data-vp="tablet"] #task-overview,body[data-vp="fold"] #task-overview{display:none}'), 'the Fix 2 tablet/fold overview-hide rule is still present');
+    assert.ok(!tray.includes('#task-start') && !tray.includes('#task-search') && !tray.includes('#task-overview'), 'Start, search and overview are untouched by this block');
+    assert.ok(js.includes('function renderTaskbarApps()') && js.includes('const ids=[...pins, ...running, ...TASKBAR_FIXED];'), 'the pinned-app renderer is untouched — CSS-only change, so it survives pin/unpin re-renders');
+  });
+
+  test('4. bans: zero !important, no backdrop-filter, no transition-all, no 100vh, no new colours', () => {
+    assert.ok(!trayStripped.includes('!important'), 'zero !important in the tray block');
+    assert.ok(!trayStripped.includes('backdrop-filter'), 'no backdrop-filter blur added');
+    assert.ok(!trayStripped.includes('transition-all'), 'no transition-all');
+    assert.ok(!/100vh/.test(tray), 'no 100vh in the tray block (dvh rule)');
+    const hexes = new Set(trayStripped.match(/#[0-9a-fA-F]{3,6}/g) || []);
+    assert.deepStrictEqual([...hexes], [], 'no new colours in the tray block: ' + [...hexes].join(' '));
+  });
+
+  test('5. no scrolling added to the Action Center and no JS behaviour change', () => {
+    assert.ok(!tray.includes('#action-center'), 'the tray block touches no Action Center selector (Fix 1 hide stays as it is)');
+    assert.ok(css.includes('#action-center>.ac-sec:nth-of-type(2){flex:none}'), 'Quick Settings section is still flex:none (fixed, per the 2026-12-05 decision)');
+    assert.ok(!tray.includes('overflow-y'), 'the tray block adds no vertical scrolling anywhere');
+  });
+});

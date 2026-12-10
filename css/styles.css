@@ -500,6 +500,17 @@ html,body{height:100vh;height:100dvh}
 body[data-vp="tablet"] #task-search,body[data-vp="fold"] #task-search{padding:11px}
 body[data-vp="tablet"] #task-search .task-search-txt,body[data-vp="fold"] #task-search .task-search-txt{display:none}
 body[data-vp="tablet"] #task-overview,body[data-vp="fold"] #task-overview{display:none}
+/* Tablet taskbar tray (user, 2026-12-10): on tablet/fold the pinned-app
+   tray is a limited, horizontally scrolling strip (the scroll mechanism
+   itself dates to the 2026-12-07 fix at line 186/495 — this block pins
+   the contract for tablet/fold and adds touch containment), and the
+   right side keeps only the clock + notification bell. Measured:
+   right side 257px -> 113px, tray +144px at 820x1180 and 768x1024.
+   Laptop/desktop/phone keep the full tray + all tray icons. */
+body[data-vp="tablet"] #taskbar-apps,body[data-vp="fold"] #taskbar-apps{overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+body[data-vp="tablet"] #taskbar-apps::-webkit-scrollbar,body[data-vp="fold"] #taskbar-apps::-webkit-scrollbar{display:none}
+body[data-vp="tablet"] #taskbar-apps .dock-item,body[data-vp="fold"] #taskbar-apps .dock-item{flex-shrink:0}
+body[data-vp="tablet"] #tray-wifi,body[data-vp="fold"] #tray-wifi,body[data-vp="tablet"] #tray-batt,body[data-vp="fold"] #tray-batt,body[data-vp="tablet"] #tray-vol,body[data-vp="fold"] #tray-vol{display:none}
 /* Responsiveness fix 2, cover (<=359px, user, 2026-12-07): at 320px the
    left (123) + right (186) columns already exceed the width, so the right
    item hangs 25px left out of its grid track and overlaps the left. Hide
