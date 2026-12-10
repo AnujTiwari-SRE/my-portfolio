@@ -65,6 +65,10 @@ function updateTaskbar() {}
 function genieTeardown() {}
 function wobbleTeardown() {}
 function toast() {}
+// Step 6: openOverview filters by workspace — stub the real helpers
+// (wsOf/currentWS) the same way focusWin/updateTaskbar are stubbed.
+let currentWS = 1;
+function wsOf(el){ return (el && (el._ws || 1)); }
 // Evaluate the real overview block (it references the stubs above).
 eval(src + '\nthis.__ov = {openOverview, closeOverview, ovBgClose, toggleOverview};');
 const O = global.__ov || this.__ov;
@@ -94,4 +98,9 @@ O.openOverview();
 ok((listeners.click || []).length >= 1, 'reopen reinstalls the handler');
 O.closeOverview();
 ok(!bodyEl.classList.contains('ov-open') && (listeners.click || []).length === 0, 'closeOverview removes the handler and unmarks the body');
+// Step 6: the overview lists only the current workspace's windows.
+winEl._ws = 2;
+O.openOverview();
+ok(!bodyEl.classList.contains('ov-open') && ovEl.style.display === 'none', 'a window on workspace 2 is NOT listed while on workspace 1 (overview stays closed)');
+winEl._ws = 1;
 console.log('\nAll Repair 39 runtime checks passed (' + pass + ' checks).');

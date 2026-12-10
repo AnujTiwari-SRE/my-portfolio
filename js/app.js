@@ -54,6 +54,8 @@ function showToastEl(n){
   const t=document.createElement('div'); t.className='toast';
   t.innerHTML='<span>'+icon(n.icon)+'</span><div><b>'+esc(n.title)+'</b>'+(n.body?'<span>'+esc(n.body)+'</span>':'')+'</div>';
   box.appendChild(t); setTimeout(()=>{ if(t.parentNode) t.remove(); }, 5000);
+  if(UA.sr) uaSpeak(n.title+(n.body?': '+n.body:''));
+  if(UA.va) uaFlash();
   t.onclick=()=>t.remove();
 }
 /* Repair 29 (user, 2026-12-04 16:06 IST): the Action Center only ever
@@ -85,7 +87,7 @@ function notifsHTML(){
   return '<div class="notif-bar-head"><h3>Notifications</h3>'+(notifs.length?'<button class="cal-clear" id="notif-clear">Clear all</button>':'')+'</div>'+list;
 }
 function renderNotifs(){ renderCcPanel(); } /* merged Action Center: notifications render as the top section of the one panel */
-document.addEventListener('click', e=>{ const b=notifBarEl(); if(b && b.style.display!=='none' && e.target.isConnected && !b.contains(e.target) && !e.target.closest('#tray-bell') && !e.target.closest('#tray')) hideNotifBar(); }); /* Repair 11c: a detached target was removed by its own handler, so it was inside — do not close */
+document.addEventListener('click', e=>{ const b=notifBarEl(); if(b && b.style.display!=='none' && e.target.isConnected && !b.contains(e.target) && !e.target.closest('#tray-bell') && !e.target.closest('#tray') && !e.target.closest('#ph-status')) hideNotifBar(); }); /* Repair 11c: a detached target was removed by its own handler, so it was inside — do not close */
 /* ---------- Edge telemetry, wall, Conky widget ---------- */
 let SYSINFO=null, SYSINFO_T=0;
 const SESSION_ID=(function(){ let id=null; try{ id=sessionStorage.getItem('ciago_session'); }catch(e){} if(!id){ id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); try{ sessionStorage.setItem('ciago_session', id); }catch(e){} } return id; })();
@@ -402,6 +404,7 @@ const ICONS={
  'panDown':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="m3.292969 7.707031 4 4c.390625.390625 1.023437.390625 1.414062 0l4-4c.390625-.390625.390625-1.023437 0-1.414062s-1.023437-.390625-1.414062 0L8 9.585938 4.707031 6.292969c-.390625-.390625-1.023437-.390625-1.414062 0s-.390625 1.023437 0 1.414062m0 0"/></svg>',
  'battFull':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 0C6 0 6 1 6 1v1H5s-.707-.016-1.45.355C2.814 2.727 2 3.668 2 5v8s-.016.707.355 1.445C2.727 15.187 3.668 16 5 16h6s.707.016 1.45-.355C13.187 15.273 14 14.332 14 13V5c0-1.332-.813-2.273-1.55-2.645C11.706 1.985 11 2 11 2h-1V1c0-1-1-1-1-1Zm4 4c.555 0 1 .445 1 1v8c0 .555-.445 1-1 1H5c-.555 0-1-.445-1-1V5c0-.555.445-1 1-1Z" fill="currentColor" fill-opacity=".35"/><path d="M9 4.992V5a.992.992 0 0 0-.707.285l-3 3A1 1 0 0 0 5 8.992v1L7.63 10l-1.462 1.445a.998.998 0 0 0-.16.555H6v1h1v-.004c.266 0 .52-.101.707-.289l3-3a.996.996 0 0 0 .29-.707H11V8H8.37l1.462-1.453c.11-.164.168-.36.168-.555v-1z" fill="currentColor"/></svg>',
  'emblemSys':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c-.550781 0-1 .449219-1 1v.238281c0 .464844-.378906.902344-.820312 1.046875-.023438.007813-.042969.011719-.0625.019532-.445313.148437-1.007813.015624-1.28125-.359376L4.695312 1.75c-.15625-.214844-.390624-.359375-.652343-.398438-.261719-.042968-.53125.019532-.742188.175782-.449219.324218-.550781.949218-.222656 1.398437L3.21875 3.125c.277344.375.226562.953125-.050781 1.328125-.011719.015625-.023438.035156-.035157.050781-.273437.378906-.804687.601563-1.25.457032l-.230468-.074219C1.128906 4.714844.5625 5.003906.394531 5.527344c-.171875.527344.113281 1.089844.640625 1.261718l.222656.074219c.445313.144531.738282.636719.75 1.101563v.070312c.015626.464844-.304687.960938-.746093 1.105469l-.226563.070313c-.527344.171874-.8125.738281-.640625 1.261718.167969.523438.734375.8125 1.257813.640625l.230468-.074219c.445313-.144531.976563.078126 1.25.457032.011719.015625.027344.035156.039063.050781.277344.375.324219.953125.050781 1.328125l-.144531.203125c-.324219.445313-.226563 1.070313.222656 1.394531.445313.324219 1.070313.226563 1.394531-.21875l.144532-.199218c.273437-.378907.835937-.507813 1.277344-.359376.019531.007813.042968.011719.0625.019532C6.625 13.855469 7 14.292969 7 14.761719V15c0 .550781.449219 1 1 1s1-.449219 1-1v-.238281c0-.46875.378906-.90625.820312-1.046875.023438-.007813.042969-.015625.066407-.023438.441406-.144531 1.003906-.015625 1.277343.363282l.144532.199218c.324218.445313.949218.542969 1.394531.21875.445313-.324218.546875-.949218.222656-1.394531l-.148437-.203125c-.273438-.375-.226563-.953125.050781-1.328125.015625-.015625.027344-.035156.039063-.050781.273437-.378906.804687-.601563 1.25-.457032l.234374.078126c.523438.167968 1.085938-.121094 1.257813-.644532s-.117187-1.089844-.640625-1.257812l-.230469-.074219c-.445312-.144531-.734375-.640625-.746093-1.105469v-.070312c-.015626-.464844.300781-.957032.746093-1.101563l.230469-.074219c.523438-.171874.8125-.734374.640625-1.261718-.171875-.523438-.734375-.8125-1.257813-.640625l-.230468.074219c-.445313.144531-.980469-.078126-1.253906-.457032-.011719-.015625-.023438-.035156-.035157-.050781-.277343-.375-.324219-.953125-.050781-1.328125l.144531-.199219c.324219-.445312.226563-1.074219-.222656-1.398437-.214844-.15625-.480469-.21875-.742187-.179688-.265626.042969-.5.1875-.652344.402344l-.144532.195312c-.273437.378907-.835937.507813-1.28125.363282-.019531-.007813-.039062-.015625-.0625-.023438C9.378906 2.144531 9 1.707031 9 1.238281V1c0-.550781-.449219-1-1-1m0 4c.871094 0 1.675781.273438 2.332031.742188.003907.007812.011719.015624.019531.023437.011719.003906.019532.007813.03125.015625.660157.484375 1.160157 1.171875 1.421876 1.976562v.007813s.003906.003906.003906.007813c.292968.851562.15625 1.65625 0 2.457031 0 0-.003906.003906-.003906.007812v.003907c-.261719.800781-.757813 1.488281-1.414063 1.976562-.015625.003906-.027344.011719-.039063.019531-.007812.003907-.015624.011719-.019531.019531C9.675781 11.726562 8.871094 12 8 12c-.855469 0-1.644531-.265625-2.289062-.714844-.019532-.015625-.042969-.035156-.0625-.046875-.011719-.007812-.023438-.015625-.035157-.019531-.652343-.484375-1.148437-1.160156-1.40625-1.945312-.003906-.015626-.007812-.023438-.011719-.035157-.003906-.007812-.007812-.015625-.011718-.019531-.285156-.847656-.148438-1.644531 0-2.4375.003906-.007812.007812-.011719.011718-.019531.003907-.011719.007813-.023438.011719-.039063.261719-.785156.757813-1.460937 1.414063-1.945312.007812-.003906.019531-.007813.027344-.015625.019531-.011719.042968-.03125.058593-.046875C6.355469 4.265625 7.144531 4 8 4m0 0"/></svg>',
+ 'access':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5.5" r="2.5"/><path d="M5 20c.8-3.6 3.4-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>',
 };
 function icon(n){ return ICONS[n]||''; }
 /* ---------- Aero icons (Phase 3): squircle glass tiles + white glyph ---------- */
@@ -583,13 +586,15 @@ function wireTaskbarButtons(){
   const tsearch=$('#task-search'); if(tsearch) tsearch.onclick=()=>openSpotlight();
   const ck=$('#clock'); if(ck) ck.onclick=e=>{ e.stopPropagation(); hideCcPanel(); route('calendar'); };
   const tv=$('#tray-vol'); if(tv) tv.onclick=e=>{ e.stopPropagation(); setSound(!soundOn()); };
-  const tray=$('#tray'); if(tray) tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); };
+  const tray=$('#tray'); if(tray) tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')||e.target.closest('#tray-ua')) return; toggleCcPanel(); };
+  const uaBtn=$('#tray-ua'); if(uaBtn){ uaBtn.innerHTML=icon('access'); uaBtn.onclick=e=>{ e.stopPropagation(); openUA(); }; }
+  document.querySelectorAll('#ws-switch [data-ws], #ws-switch-ph [data-ws]').forEach(b=>b.onclick=()=>switchWorkspace(+b.dataset.ws));
   const bell=$('#tray-bell'); if(bell){ const bi=$('#tray-bell-ico'); if(bi) bi.innerHTML=icon('bell'); bell.onclick=e=>{ e.stopPropagation(); toggleNotifBar(); }; }
   updateBellBadge();
 }
 function enterOS(m){ mode=m; localStorage.setItem('ciago_mode', m); $('#lock').style.display='none'; $('#desktop').classList.add('on'); clock(); updateTray(); paintIsland();
   wireTaskbarButtons();
-  buildDock(); renderDesktopIcons(); updateTaskbar(); syncPhoneShell();
+  buildDock(); renderDesktopIcons(); updateTaskbar(); uaApply(); syncPhoneShell();
   syncModePill();
   if(whatsnewOn()) renderWhatsNew();
   renderWidgets();
@@ -1709,7 +1714,7 @@ function overviewAppIcon(id){
   return aeroIcon(k);
 }
 function openOverview(){
-  const list=Object.entries(windows).filter(([id,el])=>el.style.display!=='none'&&!el.classList.contains('closing'));
+  const list=Object.entries(windows).filter(([id,el])=>el.style.display!=='none'&&!el.classList.contains('closing')&&wsOf(el)===currentWS);
   if(!list.length){ toast('No open windows — open an app first.'); return; }
   const ov=document.getElementById('overview'); if(!ov) return;
   overviewOpen=true; overviewWins=list.map(([id,el])=>({id,el}));
@@ -1802,11 +1807,15 @@ function ovBgClose(e){
 function toggleOverview(){ overviewOpen?closeOverview():openOverview(); }
 /* ---------- window manager ---------- */
 function openWindow(id,title,html,w,h){
+  if(window.__uaNextWin){ const ov=window.__uaNextWin; window.__uaNextWin=null; id=ov.id; title=title+' ('+ov.n+')'; }
   if(windows[id]){ const el=windows[id];
+    /* Step 6: the app lives on another workspace — jump there (GNOME model)
+       instead of leaking its window visibly onto this one. */
+    if(el._ws!==undefined && el._ws!==currentWS){ switchWorkspace(el._ws); }
     if(el.classList.contains('closing')){ if(el._closeTimer) clearTimeout(el._closeTimer); if(el._closeAnim) el._closeAnim.cancel(); el.classList.remove('closing'); el.style.display='flex'; el.style.opacity=''; el.style.transform=''; animWinIn(el); focusWin(id); return el; }
     if(el.style.display==='none'){ genieRestore(id); return el; }
     el.style.display='flex'; focusWin(id); return el; }
-  const el=document.createElement('div'); el.className='window'; el.id='win-'+id; el._openedAt=Date.now();
+  const el=document.createElement('div'); el.className='window'; el.id='win-'+id; el._openedAt=Date.now(); el._ws=currentWS;
   const smallWin=['calc','keyboard'].includes(id);
   const widgetsRail=0; /* Repair 6 (user, 2026-12-03): desktop widgets removed — centred windows use the full viewport */
   const frameW=(innerWidth>=1920?1440:innerWidth)-widgetsRail;
@@ -1840,6 +1849,14 @@ function openWindow(id,title,html,w,h){
   bar.addEventListener('mousedown',e=>{ if(overviewOpen) return; if(e.target.closest('button'))return;
     if(el._wob) wobbleTeardown(el,true);
     dragArmed=true; sx=e.clientX; sy=e.clientY; ox=el.offsetLeft; oy=el.offsetTop; dx=0; dy=0; });
+  /* Step 6: active app menu — right-click the title bar, or long-press it
+     (550ms) on touch. Skipped when starting on a title button. */
+  bar.addEventListener('contextmenu',e=>{ if(e.target.closest('button')) return; e.preventDefault(); openWinMenu(id, e.clientX, e.clientY); });
+  let lpTimer=null;
+  bar.addEventListener('pointerdown',e=>{ if(e.target.closest('button')) return; if(e.pointerType!=='touch') return; clearTimeout(lpTimer); const px=e.clientX, py=e.clientY; lpTimer=setTimeout(()=>{ openWinMenu(id, px, py); }, 550); });
+  bar.addEventListener('pointermove',()=>clearTimeout(lpTimer));
+  bar.addEventListener('pointerup',()=>clearTimeout(lpTimer));
+  bar.addEventListener('pointercancel',()=>clearTimeout(lpTimer));
   document.addEventListener('mousemove',e=>{ if(overviewOpen) return;
     if(dragArmed && !drag && Math.hypot(e.clientX-sx,e.clientY-sy)>3){ drag=true; el.classList.add('dragging'); el.classList.remove('max');
       if(!REDUCED_MOTION) wobbleStartDrag(el,sx,sy,ox,oy); }
@@ -1859,7 +1876,7 @@ function openWindow(id,title,html,w,h){
     if(el._wob){ el._wob.dragging=false; } if(window._edgeOverlapSync) window._edgeOverlapSync(); }); /* Repair 12: the tile wobble settles in its frame loop (velocity + rest error) — no forced timeout */
   updateTaskbar(); return el;
 }
-function focusWin(id){ const el=windows[id]; if(!el)return; focusedWin=id; el.style.zIndex=++zTop; document.querySelectorAll('.task-btn[data-win]').forEach(b=>b.classList.toggle('active', b.dataset.win===id)); syncDockDots(); }
+function focusWin(id){ const el=windows[id]; if(!el)return; focusedWin=id; el.style.zIndex=++zTop; document.querySelectorAll('.task-btn[data-win]').forEach(b=>b.classList.toggle('active', b.dataset.win===id)); syncDockDots(); if(UA.sr) uaSpeak('Focused window: '+uaWinTitle(id)+'.'); }
 function closeWin(id){ const el=windows[id]; if(!el) return; if(el.classList.contains('closing')) return;
   genieTeardown(el);
   if(el._wob) wobbleTeardown(el,false);
@@ -1871,26 +1888,20 @@ function closeWin(id){ const el=windows[id]; if(!el) return; if(el.classList.con
   el._closeTimer=setTimeout(()=>{ el.remove(); delete windows[id]; if(focusedWin===id) focusedWin=null; updateTaskbar(); },180); }
 function syncDockDots(){
   const DW={home:'files'};
-  document.querySelectorAll('#taskbar-apps .dock-item[data-open]').forEach(b=>{
+  /* Step 6: dots follow the TOPMOST window of the app on the CURRENT
+     workspace (other-workspace windows show no dot — the GNOME model).
+     Phone dock mirrors the taskbar dots, same model, no taskbar on phone. */
+  document.querySelectorAll('#taskbar-apps .dock-item[data-open], #ph-dock-apps .dock-item[data-open]').forEach(b=>{
     const wid=DW[b.dataset.open]||b.dataset.open;
-    const w=windows[wid];
+    const id=topWinIdForApp(wid);
+    const w=id?windows[id]:null;
     const vis=!!w && w.style.display!=='none';
     const min=!!w && !vis;
-    b.classList.toggle('active', vis && focusedWin===wid);
-    b.classList.toggle('running', vis && focusedWin!==wid);
+    b.classList.toggle('active', vis && focusedWin===id);
+    b.classList.toggle('running', vis && focusedWin!==id);
     b.classList.toggle('minimized', min);
   });
-  /* Phone dock mirrors the taskbar dots (same model) so a running app
-     shows its state and a tap focuses it, with no taskbar on phone. */
-  document.querySelectorAll('#ph-dock-apps .dock-item[data-open]').forEach(b=>{
-    const wid=DW[b.dataset.open]||b.dataset.open;
-    const w=windows[wid];
-    const vis=!!w && w.style.display!=='none';
-    const min=!!w && !vis;
-    b.classList.toggle('active', vis && focusedWin===wid);
-    b.classList.toggle('running', vis && focusedWin!==wid);
-    b.classList.toggle('minimized', min);
-  });
+  syncGridDots();
   /* syncDockDots runs on every updateTaskbar (open/close/min/restore/focus)
      with no early return, so it is the funnel for the phone home/island
      state too — the home hides the moment a window is open. */
@@ -1924,7 +1935,7 @@ function taskbarIconFor(id){
   return aeroIcon(k);
 }
 function taskbarWindowId(id){ return {home:'files'}[id]||id; }
-function taskbarIdForWindow(wid){ return wid==='files'?'home':wid; }
+function taskbarIdForWindow(wid){ const b=baseWinId(wid); return b==='files'?'home':b; }
 function taskbarIsApp(id){ return TASKBAR_DEFAULT.includes(id) || AG_APPS.some(a=>a[1]===id); }
 function renderTaskbarApps(){
   const dock=$('#taskbar-apps'); if(!dock) return;
@@ -1953,25 +1964,17 @@ function openTaskbarMenu(appId, x, y){
   if(overviewOpen) return; /* never open while the overview is open */
   if(!taskbarIsApp(appId)) return; /* ChatGPT / Widgets / logo: no menu */
   const m=iconMenuEl(); if(!m) return;
-  const pins=getTaskbarPins();
-  const isPinned=pins.includes(appId);
   const wid=taskbarWindowId(appId);
-  const w=windows[wid];
+  const winId=topWinIdForApp(wid);
+  const w=winId?windows[winId]:null;
   const hasWin=!!w && w.style.display!=='none' && !w.classList.contains('closing');
-  let items='<button data-a="open">'+icon('file')+' Open</button>';
-  if(isPinned) items+='<button data-a="unpin">'+icon('grid')+' Remove from taskbar</button>';
-  else items+='<button data-a="pin">'+icon('grid')+' Pin to taskbar</button>';
-  if(hasWin) items+='<button data-a="close">'+icon('trash')+' Close window</button>';
-  m.innerHTML=items; m.classList.add('open');
+  const focused=!!focusedWin && baseWinId(focusedWin)===wid;
+  m.innerHTML=appMenuHTML(appId, wid, winId, hasWin, focused, taskbarLabelFor(appId), taskbarIconFor(appId));
+  m.classList.add('open');
   placeIconMenu(x, y);
-  m.querySelectorAll('button').forEach(b=>b.onclick=()=>{ hideIconMenu(); taskbarMenuAction(b.dataset.a, appId); });
+  m.querySelectorAll('button').forEach(b=>b.onclick=()=>{ hideIconMenu(); appMenuAction(b.dataset.a, appId, winId); });
 }
-function taskbarMenuAction(a, appId){
-  if(a==='open') route(appId);
-  else if(a==='pin') pinTaskbarApp(appId);
-  else if(a==='unpin') unpinTaskbarApp(appId);
-  else if(a==='close'){ const wid=taskbarWindowId(appId); if(windows[wid]) closeWin(wid); }
-}
+function taskbarMenuAction(a, appId){ const winId=topWinIdForApp(taskbarWindowId(appId)); appMenuAction(a, appId, winId); }
 function buildDock(){
   const dock0=$('#taskbar-apps'); if(!dock0) return; /* iOS phone: the taskbar is detached, so there is nothing to build */
   if(buildDock._done) return; buildDock._done=true; /* the handlers below are set once; the taskbar node survives detach/re-attach */
@@ -2062,6 +2065,7 @@ function renderAppGrid(){
     const inp=g.querySelector('#ag-input');
     inp.oninput=()=>{ const q=inp.value.toLowerCase(); g.querySelectorAll('#ag-phone-grid .ag-tile').forEach(t=>{ t.style.display=(!q||t.textContent.toLowerCase().includes(q))?'':'none'; }); };
     inp.onkeydown=e=>{ if(e.key==='Enter'){ const first=g.querySelector('#ag-phone-grid .ag-tile:not([style*="none"])'); if(first){ hideAppGrid(); route(first.dataset.open); } } };
+    syncGridDots();
     return;
   }
   const sorted=[...drawerList].sort((a,b)=>a[0].localeCompare(b[0]));
@@ -2086,6 +2090,7 @@ function renderAppGrid(){
   const inp=g.querySelector('#ag-input');
   inp.oninput=()=>{ const q=inp.value.toLowerCase(); const list=g.querySelector('#ag-az-list'); list.querySelectorAll('.ag-az-row').forEach(r=>{ r.style.display=(!q||r.textContent.toLowerCase().includes(q))?'':'none'; }); list.querySelectorAll('.ag-az-h').forEach(h=>{ let n=h.nextElementSibling, vis=false; while(n&&!n.classList.contains('ag-az-h')){ if(n.style.display!=='none'){ vis=true; break; } n=n.nextElementSibling; } h.style.display=vis?'':'none'; }); };
   inp.onkeydown=e=>{ if(e.key==='Enter'){ const first=g.querySelector('#ag-az-list .ag-az-row:not([style*="none"])'); if(first){ hideAppGrid(); route(first.dataset.open); } } };
+  syncGridDots(); /* Step 6: freshly rendered tiles need their running dots now, not at the next updateTaskbar */
 }
 document.addEventListener('click', e=>{ const g=appGridEl(); if(g && g.classList.contains('open') && e.target===g) hideAppGrid(); });
 function startMenuItems(id, isRecent){
@@ -2172,7 +2177,7 @@ $('#search-overlay').addEventListener('click', e=>{ if(e.target.id==='search-ove
 /* Clicking anywhere outside the quick-settings panel closes it (tray clicks toggle it instead).
    Clicks inside an open window (e.g. tapping the Terminal to type `control`) do NOT close it,
    or the toggle command would re-open a panel the tap just closed. */
-document.addEventListener('click', e=>{ const p=document.getElementById('action-center'); if(p && p.style.display!=='none' && !p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')) hideCcPanel(); });
+document.addEventListener('click', e=>{ const p=document.getElementById('action-center'); if(p && p.style.display!=='none' && !p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('#ph-status') && !e.target.closest('.window')) hideCcPanel(); });
 let spotSel=0, spotItems=[];
 function openSpotlight(){ const inp=$('#search-input'); if(inp){ inp.value=''; } spotItems=[]; spotSel=0; const r=$('#search-results'); if(r) r.innerHTML=''; $('#search-overlay').classList.add('on'); if(inp) inp.focus(); }
 function spotlightGroups(q){
@@ -7029,7 +7034,8 @@ function openSettings(){ const win=openWindow('settings','Settings',
   +'<button data-sec="personal" class="on">'+icon('contrast')+' Personalization</button>'
   +'<button data-sec="system">'+icon('gauge')+' System</button>'
   +'<button data-sec="apps">'+icon('grid')+' Applications</button>'
-  +'<button data-sec="about">'+icon('info')+' About</button></nav>'
+  +'<button data-sec="about">'+icon('info')+' About</button>'
+  +'<button data-sec="accessibility">'+icon('access')+' Accessibility</button></nav>'
   +'<div class="set-content">'
   +'<section data-sec="personal"><h2>Personalization</h2><p class="muted">Theme and background. Saved in this browser, applied on your next visit.</p>'
   +'<label>'+icon('contrast')+' Theme</label><select id="set-theme"><option value="aero">Aero Glass (default)</option><option value="fedora">Fedora Dark</option><option value="parrot">Parrot Green</option><option value="matrix">Matrix</option><option value="amber">Amber Terminal</option><option value="macos">macOS (optional)</option></select>'
@@ -7043,6 +7049,7 @@ function openSettings(){ const win=openWindow('settings','Settings',
   +'<label>'+icon('terminal')+' Terminal theme</label><select id="set-term-theme"><option value="kali">Kali Dark</option><option value="adwaita">Adwaita Dark</option></select>'
   +'<label>'+icon('music')+' Music volume</label><input id="set-volume" type="range" min="0" max="100" value="80" style="width:100%"></section>'
   +'<section data-sec="about" hidden><h2>About</h2><p>Ciago OS — Aero build. Plain HTML/CSS/JS on Cloudflare Workers + KV, resume data driven by JSON.</p><p class="muted">Theme, background and Hacker Mode progress are saved in this browser (localStorage).</p><button class="btn" id="set-reset">'+icon('refresh')+' Reset progress / theme</button></section>'
+  +'<section data-sec="accessibility" hidden><h2>Accessibility</h2><p class="muted">Universal Access settings. Saved in this browser, applied on your next visit.</p><div class="ua-rows">'+uaTogglesHTML()+'</div></section>'
   +'</div></div>');
   win.querySelector('#set-theme').value=document.body.dataset.theme||'fedora';
   win.querySelector('#set-theme').onchange=e=>{ document.body.dataset.theme=e.target.value; localStorage.setItem('ciago_theme', e.target.value); };
@@ -7063,6 +7070,7 @@ function openSettings(){ const win=openWindow('settings','Settings',
   win.querySelector('#set-layout').onclick=()=>{ Object.values(windows).forEach(w=>w.style.display='none'); updateTaskbar(); toast('Window layout reset — all windows minimized.'); };
   win.querySelector('#set-reset').onclick=()=>{ localStorage.removeItem('ciago_flags'); localStorage.removeItem('ciago_theme'); localStorage.removeItem('ciago_bg'); localStorage.removeItem('ciago_cc'); flags={flag:false,idor:false,root:false}; bgSettings={...BG_DEFAULTS}; cc={...CC_DEFAULTS}; applyBackground(); applyCc(); toast('Progress reset.'); updateTaskbar(); };
   win.querySelectorAll('.set-nav button[data-sec]').forEach(b=>b.onclick=()=>{ win.querySelectorAll('.set-nav button[data-sec]').forEach(x=>x.classList.toggle('on',x===b)); win.querySelectorAll('.set-content section').forEach(sc=>{ sc.hidden=sc.dataset.sec!==b.dataset.sec; }); });
+  uaBind(win);
 }
 function checkHackerComplete(){ if(flags.flag&&flags.idor&&flags.root){ toast('★ Root unlocked — ~/secret/offer-letter.txt is now available in Files.'); updateTaskbar(); } }
 window.__os={resume:()=>openResume(), contact:()=>openContact(), projects:()=>route('projects')};
@@ -7828,6 +7836,7 @@ function renderCcPanel(){
     +tile('whatsnew',icon('note'),'What\'s New',whatsnewOn()?'On':'Off',whatsnewOn())
     +tile('share',icon('code'),'Share Workspace','Copy link',false)
     +tile('mode',icon('shield'),'Mode',mode==='hacker'?'Hacker':'Recruiter',mode==='hacker')
+    +tile('ua',icon('access'),'Universal Access','All 10 toggles',Object.values(UA).some(Boolean))
     +'</div>'
     +'<div class="cc-slider-row"><span>'+icon('sun')+'</span><input type="range" id="cc-bright" min="40" max="100" value="'+cc.brightness+'" aria-label="Display brightness"><span>'+icon('sun')+'</span></div>'
     +'<div class="cc-slider-row"><span>'+icon('volume')+'</span><input type="range" id="cc-vol" min="0" max="100" value="'+cc.volume+'" aria-label="Volume"><span>'+icon('volume')+'</span></div>'
@@ -7869,6 +7878,7 @@ function renderCcPanel(){
     else if(k==='whatsnew'){ setWhatsnew(!whatsnewOn()); }
     else if(k==='share'){ hideCcPanel(); shareWorkspace(); }
     else if(k==='mode'){ hideCcPanel(); setMode(mode==='hacker'?'recruiter':'hacker'); }
+    else if(k==='ua'){ hideCcPanel(); openUA(); return; }
     saveCc(); applyCc(); renderCcPanel();
   });
 }
@@ -7890,6 +7900,214 @@ function kbType(ch){
   const out=document.getElementById('kb-out');
   if(term && term.offsetParent!==null){ if(ch==='\b'){ term.value=term.value.slice(0,-1); } else if(ch==='\n'){ term.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'})); } else { term.value+=ch; } term.focus(); }
   else if(out){ if(ch==='\b'){ out.value=out.value.slice(0,-1); } else { out.value+=ch; } out.focus(); }
+  else { const ae=document.activeElement;
+    if(ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA')){ if(ch==='\b'){ const s=ae.selectionStart??ae.value.length, en=ae.selectionEnd??s; if(s!==en){ ae.value=ae.value.slice(0,s)+ae.value.slice(en); try{ ae.setSelectionRange(s,s); }catch(_){} } else if(s>0){ ae.value=ae.value.slice(0,s-1)+ae.value.slice(s); try{ ae.setSelectionRange(s-1,s-1); }catch(_){} } } else if(ch==='\n'){ ae.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})); } else { uaInsertText(ae, ch); } ae.focus(); ae.dispatchEvent(new Event('input',{bubbles:true})); }
+  }
+}
+
+/* ---------- Step 6: Universal Access (user, 2026-12-10) ---------- */
+/* Every toggle does something REAL — no toggle only flips its own visual
+   state. State persists in localStorage 'ciago_a11y' and restores on login
+   (uaApply is called from enterOS). */
+const UA_DEFAULTS={hc:false,zoom:0,large:false,sr:false,kb:false,va:false,sticky:false,slow:false,bounce:false,mouse:false};
+const UA_LABELS={
+  hc:['High Contrast','Stronger text and solid panels.'],
+  zoom:['Zoom','Scale the whole OS: Off, 125% or 150%.'],
+  large:['Large Text','Bigger text across windows, menus and chat.'],
+  sr:['Screen Reader','Reads window titles and notifications aloud.'],
+  kb:['Screen Keyboard','On-screen keyboard that types where you are.'],
+  va:['Visual Alerts','Flash the screen edge for notifications.'],
+  sticky:['Sticky Keys','Modifiers stick: press Shift, then a letter.'],
+  slow:['Slow Keys','A key must be held ~0.5s before it counts.'],
+  bounce:['Bounce Keys','Rapid repeats of the same key are ignored.'],
+  mouse:['Mouse Keys','Arrow keys move a virtual cursor; Enter clicks.']};
+const UA_ICONS={hc:'contrast',zoom:'search',large:'doc',sr:'volume',kb:'keyboard',va:'bolt',sticky:'gauge',slow:'clock',bounce:'refresh',mouse:'activity'};
+let UA={...UA_DEFAULTS};
+try{ const _s=JSON.parse(localStorage.getItem('ciago_a11y')||'null'); if(_s&&typeof _s==='object') UA={...UA_DEFAULTS,..._s}; }catch(e){}
+const UA_SR_LOG=[]; window.__uaSrLog=UA_SR_LOG; /* spoken utterances, for proof + tests */
+function uaSave(){ const o={}; Object.keys(UA_DEFAULTS).forEach(k=>o[k]=UA[k]); try{ localStorage.setItem('ciago_a11y', JSON.stringify(o)); }catch(e){} }
+function uaSpeak(text){ if(!text) return false; UA_SR_LOG.push(text); if(!('speechSynthesis' in window)) return false; try{ speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); }catch(e){ return false; } return true; }
+function uaFlash(){ const f=document.getElementById('ua-flash'); if(!f) return; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+function uaWinTitle(id){ const el=windows[id]; return el?((el.querySelector('.win-title-text')||{}).textContent||id):id; }
+function uaSyncTray(){ const b=document.getElementById('tray-ua'); if(b) b.classList.toggle('latched', Object.keys(UA_STICKY).length>0); }
+let uaCursor={x:Math.round(innerWidth/2),y:Math.round(innerHeight/2)};
+function uaMoveCursor(){ const c=document.getElementById('ua-mcursor'); if(!c) return; c.classList.toggle('on', !!UA.mouse); if(UA.mouse){ c.style.left=uaCursor.x+'px'; c.style.top=uaCursor.y+'px'; } }
+function uaClickAtCursor(){ const el=document.elementFromPoint(uaCursor.x,uaCursor.y); if(!el) return false; try{ if(el.focus) el.focus({preventScroll:true}); }catch(e){ try{ el.focus(); }catch(_){} } el.click(); return true; }
+function uaApply(){
+  document.body.classList.toggle('ua-hc', !!UA.hc);
+  document.body.classList.toggle('ua-large-text', !!UA.large);
+  document.body.classList.toggle('ua-visual-alerts', !!UA.va);
+  document.body.style.zoom=UA.zoom===1?'1.25':UA.zoom===2?'1.5':'';
+  if(UA.kb){ if(!kbIsOpen()) openKeyboard(); }
+  else { const w=windows['keyboard']; if(w && w.style.display!=='none'){ w.style.display='none'; updateTaskbar(); } }
+  if(!UA.sr && ('speechSynthesis' in window)){ try{ speechSynthesis.cancel(); }catch(e){} }
+  uaSyncTray(); uaMoveCursor();
+}
+function uaTogglesHTML(){
+  const rows=Object.keys(UA_DEFAULTS).map(k=>{
+    const [label,desc]=UA_LABELS[k];
+    if(k==='zoom') return '<div class="ua-row"><span class="ua-ico">'+icon(UA_ICONS[k])+'</span><span class="ua-txt"><b>'+label+'</b><span>'+desc+'</span></span><span class="ua-seg" role="group" aria-label="Zoom level"><button data-zoom="0" class="'+(UA.zoom===0?'on':'')+'">Off</button><button data-zoom="1" class="'+(UA.zoom===1?'on':'')+'">125%</button><button data-zoom="2" class="'+(UA.zoom===2?'on':'')+'">150%</button></span></div>';
+    return '<div class="ua-row"><span class="ua-ico">'+icon(UA_ICONS[k])+'</span><span class="ua-txt"><b>'+label+'</b><span>'+desc+'</span></span><button class="ua-switch'+(UA[k]?' on':'')+'" role="switch" aria-checked="'+!!UA[k]+'" data-ua="'+k+'" aria-label="'+label+'"></button></div>';
+  }).join('');
+  return rows;
+}
+function uaSyncSwitches(){ document.querySelectorAll('[data-ua]').forEach(b=>{ const k=b.dataset.ua; b.classList.toggle('on', !!UA[k]); b.setAttribute('aria-checked', String(!!UA[k])); }); document.querySelectorAll('[data-zoom]').forEach(b=>b.classList.toggle('on', UA.zoom===+b.dataset.zoom)); }
+function uaBind(root){
+  if(!root) return;
+  root.querySelectorAll('[data-ua]').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.ua; UA[k]=!UA[k]; uaSave(); uaApply(); uaSyncSwitches();
+    if(k==='sr'&&UA.sr){ if(!('speechSynthesis' in window)) toast('Speech synthesis is not available in this browser — Screen Reader cannot speak here.'); else uaSpeak('Screen reader on. '+(focusedWin?('Focused window: '+uaWinTitle(focusedWin)+'.'):'No window focused.')); }
+    if(k==='sr'&&!UA.sr) toast('Screen reader off.');
+    if(k==='mouse'&&UA.mouse){ uaCursor={x:Math.round(innerWidth/2),y:Math.round(innerHeight/2)}; uaMoveCursor(); toast('Mouse Keys on — arrow keys move the cursor, Enter clicks.'); }
+    if(k==='mouse'&&!UA.mouse) uaMoveCursor();
+  });
+  root.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=()=>{ UA.zoom=+b.dataset.zoom; uaSave(); uaApply(); uaSyncSwitches(); });
+  /* Blueprint 28: the 26px switch is a small target on touch — the whole
+     52px row toggles it (clicks on the switch / zoom segment keep their
+     own handler and are not double-fired). */
+  root.querySelectorAll('.ua-row').forEach(r=>r.addEventListener('click',e=>{ if(e.target.closest('.ua-switch,.ua-seg')) return; const sw=r.querySelector('.ua-switch'); if(sw) sw.click(); }));
+  const set=root.querySelector('[data-ua-settings]');
+  if(set) set.onclick=()=>{ const w=windows['ua']; if(w) closeWin('ua'); route('settings'); setTimeout(()=>{ const sw=windows['settings']; if(sw){ const b=sw.querySelector('[data-sec="accessibility"]'); if(b) b.click(); } }, 80); };
+}
+function openUA(){
+  const srNote=(('speechSynthesis' in window)?'':'<p class="ua-note">Speech synthesis is not available in this browser — Screen Reader cannot speak here.</p>');
+  const win=openWindow('ua','Universal Access',
+    '<div class="ua-rows">'+uaTogglesHTML()+'</div>'
+    +'<p class="ua-note">Screen Reader reads window titles and notifications aloud. Mouse Keys moves a virtual cursor inside Ciago OS only — it cannot move the browser\u2019s own pointer.</p>'
+    +srNote
+    +'<div class="ua-foot"><button class="btn" data-ua-settings>'+icon('gear')+' Accessibility Settings</button></div>', 520, 600);
+  uaBind(win); return win;
+}
+/* ---------- Step 6: key modifiers — Sticky / Slow / Bounce / Mouse Keys ---------- */
+/* One capture listener for all four (registered once at load; it only acts
+   while its toggle is on). Synthetic replayed events carry __uaReplay and
+   are never re-processed. Button activation (Space/Enter) and Escape are
+   never slow-gated, so the toggles themselves stay usable by keyboard. */
+const UA_STICKY={};
+const UA_SLOW_PENDING={}, UA_SLOW_OK={}, UA_BOUNCE_LAST={};
+let uaReplaying=false;
+const UA_MODKEYS={Shift:'shift',Control:'ctrl',Alt:'alt',Meta:'meta'};
+function uaShiftChar(key, shift){ if(!shift) return key; const map={'1':'!','2':'@','3':'#','4':'$','5':'%','6':'^','7':'&','8':'*','9':'(','0':')','-':'_','=':'+','[':'{',']':'}',';':':',"'":'"',',':'<','.':'>','/':'?','\\':'|','`':'~'}; if(/^[a-z]$/.test(key)) return key.toUpperCase(); return map[key]||key; }
+function uaInsertText(t, text){ if(!t) return false; if(t.tagName==='INPUT'||t.tagName==='TEXTAREA'){ const s=t.selectionStart??t.value.length, e=t.selectionEnd??t.value.length; t.value=t.value.slice(0,s)+text+t.value.slice(e); const p=s+text.length; try{ t.setSelectionRange(p,p); }catch(_){} t.dispatchEvent(new Event('input',{bubbles:true})); return true; } if(t.isContentEditable){ document.execCommand('insertText', false, text); return true; } return false; }
+function uaApplyKeyToInput(e){
+  const t=e.target; if(!t||(t.tagName!=='INPUT'&&t.tagName!=='TEXTAREA')) return false;
+  if(e.key.length===1){ uaInsertText(t, uaShiftChar(e.key, e.shiftKey)); return true; }
+  if(e.key==='Backspace'){ const s=t.selectionStart??t.value.length, en=t.selectionEnd??s; if(s!==en){ t.value=t.value.slice(0,s)+t.value.slice(en); try{ t.setSelectionRange(s,s); }catch(_){} } else if(s>0){ t.value=t.value.slice(0,s-1)+t.value.slice(s); try{ t.setSelectionRange(s-1,s-1); }catch(_){} } t.dispatchEvent(new Event('input',{bubbles:true})); return true; }
+  if(e.key==='Delete'){ const s=t.selectionStart??t.value.length, en=t.selectionEnd??s; if(s!==en){ t.value=t.value.slice(0,s)+t.value.slice(en); try{ t.setSelectionRange(s,s); }catch(_){} } else if(s<t.value.length){ t.value=t.value.slice(0,s)+t.value.slice(s+1); try{ t.setSelectionRange(s,s); }catch(_){} } t.dispatchEvent(new Event('input',{bubbles:true})); return true; }
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ const s=t.selectionStart??0; const p=e.key==='ArrowLeft'?Math.max(0,s-1):Math.min(t.value.length,s+1); try{ t.setSelectionRange(p,p); }catch(_){} return true; }
+  return false;
+}
+function uaDeliverFake(f){
+  const t=f.target;
+  if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA')&&uaApplyKeyToInput({key:f.key,code:f.code,ctrlKey:f.ctrlKey,metaKey:f.metaKey,altKey:f.altKey,shiftKey:f.shiftKey,target:t})) return;
+  const ev=new KeyboardEvent('keydown',{key:f.key,code:f.code,ctrlKey:f.ctrlKey,metaKey:f.metaKey,altKey:f.altKey,shiftKey:f.shiftKey,bubbles:true,cancelable:true});
+  ev.__uaReplay=true; uaReplaying=true; (t||document).dispatchEvent(ev); uaReplaying=false;
+}
+function uaKeyCapture(e){
+  if(e.__uaReplay || uaReplaying) return;
+  if(e.type==='keyup'){
+    if(UA_SLOW_PENDING[e.code]){ clearTimeout(UA_SLOW_PENDING[e.code]); delete UA_SLOW_PENDING[e.code]; }
+    if(e.key==='Escape'){ for(const k in UA_STICKY) delete UA_STICKY[k]; uaSyncTray(); }
+    return;
+  }
+  /* Mouse Keys: arrows move the virtual cursor, Enter/Space clicks it. */
+  if(UA.mouse){
+    if(e.key.indexOf('Arrow')===0){ e.preventDefault(); e.stopImmediatePropagation(); const st=e.shiftKey?50:10; if(e.key==='ArrowLeft') uaCursor.x=Math.max(0,uaCursor.x-st); if(e.key==='ArrowRight') uaCursor.x=Math.min(innerWidth,uaCursor.x+st); if(e.key==='ArrowUp') uaCursor.y=Math.max(0,uaCursor.y-st); if(e.key==='ArrowDown') uaCursor.y=Math.min(innerHeight,uaCursor.y+st); uaMoveCursor(); return; }
+    if(e.key==='Enter'||e.key===' '){ e.preventDefault(); e.stopImmediatePropagation(); uaClickAtCursor(); return; }
+  }
+  /* Sticky Keys: a lone modifier latches; the next key consumes the latch. */
+  if(UA.sticky){
+    const m=UA_MODKEYS[e.key];
+    if(m){ const only={Shift:e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey,Control:e.ctrlKey&&!e.shiftKey&&!e.metaKey&&!e.altKey,Alt:e.altKey&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey,Meta:e.metaKey&&!e.shiftKey&&!e.ctrlKey&&!e.altKey}[e.key]; if(only){ e.preventDefault(); if(UA_STICKY[m]) delete UA_STICKY[m]; else UA_STICKY[m]=true; uaSyncTray(); return; } }
+    const latched=Object.keys(UA_STICKY);
+    if(latched.length && !UA_MODKEYS[e.key]){
+      if(e.target && e.target.tagName==='BUTTON' && (e.key===' '||e.key==='Enter')){ for(const k in UA_STICKY) delete UA_STICKY[k]; uaSyncTray(); return; } /* let the button activate normally */
+      const mods={shift:!!UA_STICKY.shift,ctrl:!!UA_STICKY.ctrl,alt:!!UA_STICKY.alt,meta:!!UA_STICKY.meta};
+      for(const k in UA_STICKY) delete UA_STICKY[k]; uaSyncTray();
+      e.preventDefault(); e.stopImmediatePropagation();
+      const f={key:e.key,code:e.code,ctrlKey:mods.ctrl||e.ctrlKey,metaKey:mods.meta||e.metaKey,altKey:mods.alt||e.altKey,shiftKey:mods.shift||e.shiftKey,target:e.target};
+      if(f.target&&(f.target.tagName==='INPUT'||f.target.tagName==='TEXTAREA')&&f.key.length===1){ uaInsertText(f.target, uaShiftChar(f.key, f.shiftKey)); return; }
+      uaDeliverFake(f); return;
+    }
+  }
+  const combo=e.ctrlKey||e.metaKey||e.altKey;
+  const onButton=e.target && e.target.tagName==='BUTTON' && (e.key===' '||e.key==='Enter');
+  /* Slow Keys: a key must be held ~0.5s before it counts. Shortcuts, button
+     activation and Escape are never gated. */
+  if(UA.slow && !UA_MODKEYS[e.key] && !combo && !onButton && e.key!=='Escape'){
+    if(UA_SLOW_PENDING[e.code]){ e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if(!e.repeat && !UA_SLOW_OK[e.code]){ e.preventDefault(); e.stopImmediatePropagation(); UA_SLOW_PENDING[e.code]=setTimeout(()=>{ delete UA_SLOW_PENDING[e.code]; UA_SLOW_OK[e.code]=true; setTimeout(()=>{ delete UA_SLOW_OK[e.code]; }, 50); uaDeliverFake({key:e.key,code:e.code,ctrlKey:e.ctrlKey,metaKey:e.metaKey,altKey:e.altKey,shiftKey:e.shiftKey,target:e.target}); }, 500); return; }
+  }
+  /* Bounce Keys: the same key twice within 300ms counts once. Combos exempt. */
+  if(UA.bounce && !combo){ const now=Date.now(); const last=UA_BOUNCE_LAST[e.code]||0; if(now-last<300){ e.preventDefault(); e.stopImmediatePropagation(); return; } UA_BOUNCE_LAST[e.code]=now; }
+}
+document.addEventListener('keydown', uaKeyCapture, true);
+document.addEventListener('keyup', uaKeyCapture, true);
+/* Step 6: Ctrl+Alt+Left/Right switches workspace 1/2. */
+document.addEventListener('keydown', e=>{ if((e.ctrlKey||e.metaKey)&&e.altKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){ e.preventDefault(); e.stopPropagation(); switchWorkspace(e.key==='ArrowLeft'?1:2); } }, true);
+/* ---------- Step 6: workspaces 1 • 2 (user, 2026-12-10) ---------- */
+/* Windows belong to one workspace (el._ws, assigned at open). Switching
+   hides the other workspace's windows and restores this one's — minimized
+   windows stay minimized (their _wasVisible was false when hidden). */
+let currentWS=1;
+function wsOf(el){ return (el&&(el._ws||1)); }
+function baseWinId(wid){ const m=/^(.*?)-\d+$/.exec(wid||''); return m?m[1]:wid; }
+function topWinIdForApp(appId){ let best=null,bestZ=-1; Object.entries(windows).forEach(([id,el])=>{ if(baseWinId(id)!==appId) return; if(wsOf(el)!==currentWS) return; const z=parseInt(el.style.zIndex||'0',10); if(z>=bestZ){ bestZ=z; best=id; } }); return best; }
+function wsSyncPill(){ document.querySelectorAll('#ws-switch [data-ws], #ws-switch-ph [data-ws]').forEach(b=>b.classList.toggle('on', +b.dataset.ws===currentWS)); }
+function switchWorkspace(n){
+  if(n!==1&&n!==2) return;
+  if(n===currentWS){ wsSyncPill(); return; }
+  if(overviewOpen) closeOverview();
+  currentWS=n;
+  Object.values(windows).forEach(el=>{ if(!el) return;
+    if(wsOf(el)===n){ if(el._wsHidden){ el._wsHidden=false; if(el._wasVisible) el.style.display='flex'; } }
+    else { el._wasVisible=el.style.display!=='none'; el._wsHidden=true; el.style.display='none'; }
+  });
+  let top=null, topZ=-1;
+  Object.entries(windows).forEach(([id,el])=>{ if(wsOf(el)===n && el.style.display!=='none' && !el.classList.contains('closing')){ const z=parseInt(el.style.zIndex||'0',10); if(z>=topZ){ topZ=z; top=id; } } });
+  if(top) focusWin(top); else focusedWin=null;
+  wsSyncPill(); updateTaskbar();
+}
+/* New window of the focused app: openWindow honours a one-shot override so
+   the app opener builds a fresh instance under a suffixed id. */
+function newWindowForApp(appId){ let n=2; while(windows[appId+'-'+n]) n++; window.__uaNextWin={id:appId+'-'+n,n:n}; route(appId); }
+/* ---------- Step 6: active app menu + running dots ---------- */
+function appIsRunningHere(appId){ const wid=taskbarWindowId(appId); const id=topWinIdForApp(wid); if(!id) return false; const w=windows[id]; return !!w && w.style.display!=='none' && !w.classList.contains('closing'); }
+function appIsFocusedHere(appId){ const wid=taskbarWindowId(appId); return !!focusedWin && baseWinId(focusedWin)===wid && appIsRunningHere(appId); }
+function syncGridDots(){ document.querySelectorAll('#app-grid .ag-tile[data-open], #app-grid .ag-az-row[data-open]').forEach(b=>{ const id=b.dataset.open; b.classList.toggle('running', appIsRunningHere(id)); b.classList.toggle('active', appIsFocusedHere(id)); }); }
+function appMenuHTML(appId, wid, winId, hasWin, focused, title, ico){
+  let items='<div class="icon-menu-head"><span class="ico">'+ico+'</span><span>'+esc(title)+(focused?' <i>· Focused</i>':'')+'</span></div>';
+  if(taskbarIsApp(appId)) items+='<button data-a="open">'+icon('file')+' Open</button>';
+  if(taskbarIsApp(appId)) items+='<button data-a="new">'+icon('copy')+' New window</button>';
+  if(hasWin) items+='<button data-a="min">'+icon('panDown')+' Minimize</button><button data-a="max">'+icon('viewPlus')+' Maximize</button>';
+  if(taskbarIsApp(appId)){ const isPinned=getTaskbarPins().includes(appId); items+=isPinned?'<button data-a="unpin">'+icon('grid')+' Remove from taskbar</button>':'<button data-a="pin">'+icon('grid')+' Pin to taskbar</button>'; }
+  if(hasWin) items+='<button data-a="close">'+icon('trash')+' Close window</button>';
+  return items;
+}
+function appMenuAction(a, appId, winId){
+  if(a==='open') route(appId);
+  else if(a==='new') newWindowForApp(appId);
+  else if(a==='pin') pinTaskbarApp(appId);
+  else if(a==='unpin') unpinTaskbarApp(appId);
+  else if(a==='min'){ if(winId && windows[winId]) genieMinimize(winId); }
+  else if(a==='max'){ if(winId && windows[winId]) toggleMaxSpring(winId); }
+  else if(a==='close'){ if(winId && windows[winId]) closeWin(winId); }
+}
+function openWinMenu(wid, x, y){
+  if(overviewOpen) return;
+  const el=windows[wid]; if(!el) return;
+  const m=iconMenuEl(); if(!m) return;
+  const appId=taskbarIdForWindow(wid);
+  const winId=topWinIdForApp(baseWinId(wid)) || wid;
+  const w=windows[winId];
+  const hasWin=!!w && w.style.display!=='none' && !w.classList.contains('closing');
+  const focused=!!focusedWin && baseWinId(focusedWin)===baseWinId(wid);
+  const title=(el.querySelector('.win-title-text')||{}).textContent||appId;
+  const ico=taskbarIsApp(appId)?taskbarIconFor(appId):icon('grid');
+  m.innerHTML=appMenuHTML(appId, wid, winId, hasWin, focused, title, ico);
+  m.classList.add('open');
+  placeIconMenu(x, y);
+  m.querySelectorAll('button').forEach(b=>b.onclick=()=>{ hideIconMenu(); appMenuAction(b.dataset.a, appId, winId); });
 }
 
 /* ---------- Terminal ---------- */
@@ -10389,7 +10607,7 @@ function muOpenShortcuts(){
   muModalMode('');
   w.querySelector('#mu-modal-title').textContent='Keyboard shortcuts';
   body.innerHTML='<div class="mu-kbd-list">'
-  +[['Ctrl+K','Open Spotlight search'],['Esc','Close panels and overlays'],['W','Toggle widgets'],['Enter','Send the message'],['Shift+Enter','New line in the message'],['Ctrl+,','Open Chat settings'],['Ctrl+/','Open this list']].map(([k,d])=>'<p class="mu-kbd-row"><kbd>'+esc(k)+'</kbd><span>'+esc(d)+'</span></p>').join('')
+  +[['Ctrl+K','Open Spotlight search'],['Esc','Close panels and overlays'],['W','Toggle widgets'],['Enter','Send the message'],['Shift+Enter','New line in the message'],['Ctrl+,','Open Chat settings'],['Ctrl+/','Open this list'],['Ctrl+Alt+\u2190/\u2192','Switch workspace 1 / 2']].map(([k,d])=>'<p class="mu-kbd-row"><kbd>'+esc(k)+'</kbd><span>'+esc(d)+'</span></p>').join('')
   +'</div><p class="mu-empty">Shortcuts work while the Chat window is open. Ctrl+K works anywhere in Ciago OS.</p>';
   m.hidden=false;
 }

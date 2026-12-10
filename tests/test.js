@@ -409,7 +409,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(css.includes('#action-center.open{display:flex}'), '#action-center.open must show it as a flex column (Repair 37)');
     // Control Center is in NO menu — there are no menus in Aero; the tray is the only entry point
     assert.ok(!js.includes('function buildMenus()'), 'no top-bar menus in Aero');
-    assert.ok(js.includes("tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }"), 'the tray opens the Action Center panel');
+    assert.ok(js.includes("tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')||e.target.closest('#tray-ua')) return; toggleCcPanel(); }"), 'the tray opens the Action Center panel');
     // ...but Ctrl+K search can still find it
     assert.ok(js.includes("['Action Center','control']"), 'Ctrl+K search must still find the Action Center');
   });
@@ -479,7 +479,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
 
   test('Tray click toggles the panel; outside click and Esc close it', () => {
     const js = read('js/app.js');
-    for (const needle of ["tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }", "if(e.target.closest('#tray-vol')) return; toggleCcPanel();", "p.style.display='flex'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); hideWidgets(); islClose(); }"]) {
+    for (const needle of ["tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')||e.target.closest('#tray-ua')) return; toggleCcPanel(); }", "if(e.target.closest('#tray-vol')||e.target.closest('#tray-ua')) return; toggleCcPanel();", "p.style.display='flex'; p.classList.add('open')", "p.style.display='none'; p.classList.remove('open')", "!p.contains(e.target) && !e.target.closest('#tray') && !e.target.closest('#ph-status') && !e.target.closest('.window')", "if(e.key==='Escape'){ $('#search-overlay').classList.remove('on'); hideCcPanel(); hideAppGrid(); hideNotifBar(); closeQuickLook(); closeOverview(); hideWidgets(); islClose(); }"]) {
       assert.ok(js.includes(needle), `panel open/close wiring missing: ${needle}`);
     }
     // Volume button clicks must NOT toggle the panel
@@ -772,7 +772,7 @@ describe('GNOME Shell top bar (v15)', () => {
     const js = read('js/app.js');
     assert.ok(!html.includes('id="topbar"'), 'no top bar in Aero — the bottom taskbar is the only system bar');
     assert.ok(!css.includes('#topbar{height:36px;'), 'no 36px top-bar rule left');
-    assert.ok(!html.includes('id="ws-pill"'), 'no workspace pill');
+    assert.ok(!html.includes('id="ws-pill"') && html.includes('id="ws-switch"'), 'Step 6 adds a 1 • 2 workspace switcher pill (id ws-switch, user 2026-12-10) — the old ws-pill id is gone');
     assert.ok(js.includes('function toggleAppGrid()') && js.includes("ts.onclick=()=>toggleAppGrid()"), 'App Grid stays reachable via the Ciago logo (task-start) and Super key');
     assert.ok(html.includes('id="clock" class="tb-pill tb-clock"'), 'clock must be a pill in the taskbar');
     assert.ok(html.includes('id="tray" class="tb-pill tb-tray"'), 'tray icons must live in one rounded quick-settings pill in the taskbar');
@@ -782,7 +782,9 @@ describe('GNOME Shell top bar (v15)', () => {
     assert.ok(html.includes('id="task-search"'), 'search pill lives in the taskbar');
     assert.ok(js.includes("['Chat','copilot']"), 'Chat lives in the taskbar dock as a normal app icon');
     assert.ok(js.includes('icons/ciago-os-logo.png'), 'Start button uses the real Ciago OS logo PNG');
-    assert.ok(!js.includes("icon('panDown')"), 'no menu carets left — the top-bar menus are gone');
+    assert.ok(!js.includes('function buildMenus()'), 'no top-bar menu builder — the top-bar menus are gone');
+    assert.strictEqual((js.match(/icon\('panDown'\)/g) || []).length, 1, 'panDown appears exactly once — the Minimize glyph in the Step 6 active app menu, not a top-bar caret');
+    assert.ok(js.includes("icon('panDown')+' Minimize</button>"), 'panDown is the Minimize item in the active app menu');
   });
 
   test('Clock pill opens the Calendar app — the old Linux calendar popover is gone (user, 2026-12-03)', () => {
@@ -2379,8 +2381,8 @@ describe('Repair round 5 (user screenshots, 2026-12-03)', () => {
   test('Tray click handler never stacks (Repair 5 browser check)', () => {
     const js = read('js/app.js');
     assert.ok(!js.includes("tray.addEventListener('click'"), 'updateTray must assign tray.onclick, not addEventListener — it runs on boot and every sound/volume change, and stacked listeners toggled the panel open-then-closed');
-    assert.ok(js.includes("tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); }"), 'one assigned handler: it stops propagation like the bell, volume icon mutes, everything else toggles the panel');
-    assert.ok(js.includes("!e.target.closest('#tray-bell') && !e.target.closest('#tray')) hideNotifBar()"), 'the outside-click closer exempts the tray too, or the tray click would open the panel and the closer would shut it again');
+    assert.ok(js.includes("tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')||e.target.closest('#tray-ua')) return; toggleCcPanel(); }"), 'one assigned handler: it stops propagation like the bell, volume icon mutes, everything else toggles the panel');
+    assert.ok(js.includes("!e.target.closest('#tray-bell') && !e.target.closest('#tray') && !e.target.closest('#ph-status')) hideNotifBar()"), 'the outside-click closer exempts the tray AND the phone status bar too, or the status-bar tap would open the panel and this closer (notifBarEl is the same #action-center element) would shut it again in the same tap');
     assert.ok(!js.includes('Control Center — control'), 'no stale Control Center label left in the user-visible copy');
     assert.ok(!js.includes('turn it on in Control Center'), 'the sound-off toast names the Action Center');
   });
@@ -4759,7 +4761,7 @@ describe('Repair 43 — one shared menu placer (no more hardcoded 220px clamp)',
   });
   test('all three #icon-menu openers call the helper; the hardcoded 220 clamp is gone', () => {
     assert.ok(!js.includes('innerHeight-220'), 'no hardcoded 220px height clamp remains anywhere');
-    const openers = ['iconMenuAction(b.dataset.a, path)', 'taskbarMenuAction(b.dataset.a, appId)', 'startMenuAction(b.dataset.a, appId)'];
+    const openers = ['iconMenuAction(b.dataset.a, path)', 'appMenuAction(b.dataset.a, appId, winId)', 'startMenuAction(b.dataset.a, appId)'];
     openers.forEach((sig) => {
       const i = js.indexOf(sig);
       assert.ok(i > 0, 'opener for ' + sig + ' exists');
@@ -8347,7 +8349,7 @@ describe('ph28 — tablet taskbar tray: scrollable icon tray + right side clock+
     assert.ok(html.includes('<span id="tray-wifi" title="Wi-Fi">') && html.includes('<span id="tray-batt" title="Battery">') && html.includes('<button id="tray-vol" title="Sound on/off — click to toggle">'), 'the three icons are still in the markup — hidden by CSS only, not removed from the DOM');
     assert.ok(html.indexOf('id="tray-bell"') < html.indexOf('id="clock"'), 'the bell stays left of the clock (DOM order unchanged, nothing moved)');
     assert.ok(js.includes("bell.onclick=e=>{ e.stopPropagation(); toggleNotifBar(); };"), 'the bell still opens the merged Action Center (notifications + Quick Settings) exactly as today');
-    assert.ok(js.includes("tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')) return; toggleCcPanel(); };"), 'the tray pill click still toggles the same Action Center');
+    assert.ok(js.includes("tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')||e.target.closest('#tray-ua')) return; toggleCcPanel(); };"), 'the tray pill click still toggles the same Action Center');
     assert.ok(js.includes("ck.onclick=e=>{ e.stopPropagation(); hideCcPanel(); route('calendar'); };"), 'the clock still opens Calendar');
     assert.ok(js.includes('function updateBellBadge()'), 'the bell badge count logic is untouched');
     assert.ok(js.includes('function updateTray()'), 'the tray icon updater still runs (it writes into hidden elements on tablet — harmless)');
@@ -8439,5 +8441,146 @@ describe('ph29 — Chat right panel starts collapsed on tablet/small laptop (136
     assert.deepStrictEqual([...hexes], [], 'no new colours in the new sidebar-hidden / tablet blocks: ' + [...hexes].join(' '));
     const threshHexes = new Set(threshBlock.match(/#[0-9a-fA-F]{3,6}/g) || []);
     assert.deepStrictEqual([...threshHexes], ['#0a0a0a'], 'the threshold block carries only the pre-existing #0a0a0a from the unchanged mu-right-open overlay rule: ' + [...threshHexes].join(' '));
+  });
+});
+
+describe('ph30 — Step 6: Universal Access (10 real toggles) + active app menu + running dots + workspaces 1/2; notification list already scrollable (harness v13, Ciago dark look kept) (user, 2026-12-10)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const html = read('index.html');
+
+  test('1. Universal Access state: all 10 toggles, one localStorage key, restored on login', () => {
+    assert.ok(js.includes("const UA_DEFAULTS={hc:false,zoom:0,large:false,sr:false,kb:false,va:false,sticky:false,slow:false,bounce:false,mouse:false};"), 'UA_DEFAULTS lists exactly the 10 approved toggles');
+    assert.ok(js.includes("localStorage.getItem('ciago_a11y')"), 'state is read from ciago_a11y');
+    assert.ok(js.includes("localStorage.setItem('ciago_a11y'"), 'state is saved to ciago_a11y on every toggle change');
+    assert.ok(js.includes('function uaSave(){'), 'uaSave() exists');
+    assert.ok(js.includes('function uaApply(){'), 'uaApply() exists');
+    assert.ok(js.includes('function openUA(){'), 'openUA() opens the panel as a real window');
+    assert.ok(js.includes('function uaTogglesHTML(){'), 'one shared toggle builder for the panel and the Settings section');
+    assert.ok(js.includes('function uaBind(root){'), 'one shared wiring function for both surfaces');
+    assert.ok(js.includes('updateTaskbar(); uaApply(); syncPhoneShell();'), 'enterOS() restores the persisted state on login');
+    assert.ok(!js.includes('ciago_ua_') && !js.includes('ciago_accessibility'), 'no other new UA persistence keys');
+  });
+
+  test('2. every toggle does something REAL — no toggle only flips its own visual state', () => {
+    assert.ok(js.includes("document.body.classList.toggle('ua-hc', !!UA.hc);"), 'High Contrast applies a body class');
+    assert.ok(js.includes("document.body.style.zoom=UA.zoom===1?'1.25':UA.zoom===2?'1.5':'';"), 'Zoom sets document.body.style.zoom (Off/125%/150%)');
+    assert.ok(js.includes("document.body.classList.toggle('ua-large-text', !!UA.large);"), 'Large Text applies a body class');
+    assert.ok(js.includes("'speechSynthesis' in window") && js.includes('new SpeechSynthesisUtterance'), 'Screen Reader uses speechSynthesis');
+    assert.ok(js.includes("if(UA.sr) uaSpeak('Focused window: '+uaWinTitle(id)+'.');"), 'Screen Reader announces the focused window title');
+    assert.ok(js.includes("if(UA.sr) uaSpeak(n.title+(n.body?': '+n.body:''));"), 'Screen Reader speaks toast/notification text');
+    assert.ok(js.includes("if(UA.kb){ if(!kbIsOpen()) openKeyboard(); }"), 'Screen Keyboard opens the real on-screen keyboard');
+    assert.ok(js.includes('uaInsertText(ae, ch);'), 'the on-screen keyboard types into the focused input/textarea, not just the terminal');
+    assert.ok(js.includes("if(UA.va) uaFlash();"), 'Visual Alerts flashes on every toast');
+    assert.ok(js.includes('function uaFlash(){'), 'uaFlash() drives the #ua-flash overlay');
+    assert.ok(js.includes("document.addEventListener('keydown', uaKeyCapture, true);"), 'one capture listener serves Sticky/Slow/Bounce/Mouse Keys');
+    assert.ok(js.includes('UA_STICKY') && js.includes('uaDeliverFake'), 'Sticky Keys latches a modifier and replays the next key with it');
+    assert.ok(js.includes('UA_SLOW_PENDING') && js.includes('500'), 'Slow Keys holds a key ~0.5s before it counts');
+    assert.ok(js.includes('UA_BOUNCE_LAST') && js.includes('300'), 'Bounce Keys ignores the same key twice within 300ms');
+    assert.ok(js.includes('function uaMoveCursor(){') && js.includes('function uaClickAtCursor(){'), 'Mouse Keys moves a virtual cursor and clicks with Enter');
+    assert.ok(js.includes("if(!('speechSynthesis' in window)) toast('Speech synthesis is not available in this browser"), 'missing speechSynthesis is an honest note, not a silent failure');
+  });
+
+  test('3. entry points: tray button, phone Quick Settings tile, Settings section — no top bar anywhere', () => {
+    assert.ok(html.includes('id="tray-ua"'), 'the tray holds the Universal Access button');
+    assert.ok(js.includes("uaBtn.innerHTML=icon('access')"), 'the tray button is painted with the new access glyph');
+    assert.ok(js.includes("e.target.closest('#tray-vol')||e.target.closest('#tray-ua')"), 'clicking the UA button does not also toggle the Action Center');
+    assert.ok(js.includes("tile('ua',icon('access'),'Universal Access','All 10 toggles'"), 'the phone-reachable Quick Settings tile exists (Action Center opens from the phone home status bar)');
+    assert.ok(js.includes("else if(k==='ua'){ hideCcPanel(); openUA(); return; }"), 'the tile opens the panel and skips the Quick Settings save/re-render');
+    assert.ok(js.includes("data-sec=\"accessibility\">'+icon('access')+' Accessibility</button>"), 'Settings gains a 5th Accessibility nav button');
+    assert.ok(js.includes("data-sec=\"accessibility\" hidden><h2>Accessibility</h2>"), 'Settings gains the Accessibility section');
+    assert.ok(js.includes('uaBind(win);'), 'the Settings section is wired by the same uaBind()');
+    assert.strictEqual((js.match(/top-bar/g) || []).length, 1, 'the only top-bar mention is the pre-existing Settings note; Step 6 adds no top bar');
+    assert.ok(js.includes(" 'access':'<svg"), 'the access glyph is a real person glyph in the ICONS map');
+  });
+
+  test('4. active app menu: header + New/Minimize/Maximize/Close, taskbar right-click and title-bar trigger', () => {
+    assert.ok(js.includes('function appMenuHTML('), 'one shared menu builder');
+    assert.ok(js.includes("data-a=\"new\"") && js.includes('New window'), 'the menu has a New window item');
+    assert.ok(js.includes("data-a=\"min\"") && js.includes('Minimize'), 'the menu has a Minimize item');
+    assert.ok(js.includes("data-a=\"max\"") && js.includes('Maximize'), 'the menu has a Maximize item');
+    assert.ok(js.includes("data-a=\"close\"") && js.includes('Close window'), 'the menu has a Close window item');
+    assert.ok(js.includes("· Focused"), 'the header marks the focused window');
+    assert.ok(js.includes("m.innerHTML=appMenuHTML(appId, wid, winId, hasWin, focused, taskbarLabelFor(appId), taskbarIconFor(appId));"), 'the taskbar right-click menu is the active app menu');
+    assert.ok(js.includes("bar.addEventListener('contextmenu'"), 'right-click on a window title bar opens the menu');
+    assert.ok(js.includes('setTimeout(()=>{ openWinMenu(id, px, py); }, 550)'), 'a 550ms touch long-press on the title bar opens the same menu');
+    assert.ok(js.includes("if(e.target.closest('button')) return; e.preventDefault(); openWinMenu"), 'the title-bar trigger skips the traffic-light buttons');
+    assert.ok(js.includes('function appMenuAction('), 'one shared action dispatcher');
+    assert.ok(js.includes("else if(a==='min'){ if(winId && windows[winId]) genieMinimize(winId); }"), 'Minimize acts on the topmost window of the app');
+    assert.ok(js.includes("else if(a==='max'){ if(winId && windows[winId]) toggleMaxSpring(winId); }"), 'Maximize acts on the topmost window of the app');
+    assert.ok(js.includes('function newWindowForApp(appId){'), 'New window picks the smallest free appId-N');
+    assert.ok(js.includes('window.__uaNextWin={id:appId'), 'openWindow honours the one-shot new-instance override');
+    assert.ok(js.includes("function baseWinId(wid){"), 'baseWinId() strips a -N suffix');
+  });
+
+  test('5. running dots: taskbar + phone dock + app grid, workspace-aware', () => {
+    assert.ok(js.includes('function syncDockDots(){'), 'syncDockDots() still exists');
+    assert.ok(js.includes('const id=topWinIdForApp(wid);'), 'dots follow the topmost window of the app, not just the first instance');
+    assert.ok(js.includes('function topWinIdForApp(appId){'), 'topWinIdForApp() exists');
+    assert.ok(js.includes('if(wsOf(el)!==currentWS) return;'), 'other-workspace windows show no dot (GNOME model)');
+    assert.ok(js.includes('function syncGridDots(){'), 'the app grid / drawer gets its own dot sync');
+    assert.ok(js.includes('syncGridDots();'), 'grid dots sync on every updateTaskbar, so an open drawer updates live');
+    assert.ok(js.includes('function appIsRunningHere(appId){'), 'grid dots use the workspace-aware running check');
+    assert.ok(css.includes('.ag-tile.running::after'), 'grid tile running dot');
+    assert.ok(css.includes('.ag-tile.active::after'), 'grid tile focused (green) dot');
+    assert.ok(css.includes('.ag-az-row.running::after'), 'A-Z row running dot');
+  });
+
+  test('6. workspaces 1/2: switcher pills, Ctrl+Alt+Arrow, session-only state, overview filtered', () => {
+    assert.ok(html.includes('id="ws-switch"'), 'the taskbar holds the 1 • 2 switcher pill');
+    assert.ok(html.includes('id="ws-switch-ph"'), 'the phone bottom bar holds its own 1 • 2 pill (static markup — #ph-dock-apps is hidden on phone and cleared by renderPhoneDock)');
+    assert.ok(css.includes('body[data-vp="phone"] #ws-switch-ph'), 'the phone pill shows only on phone/cover');
+    assert.ok(js.includes('let currentWS=1;'), 'workspace state starts at 1');
+    assert.ok(js.includes('function switchWorkspace(n){'), 'switchWorkspace() exists');
+    assert.ok(js.includes('el._ws=currentWS;'), 'new windows are assigned to the current workspace');
+    assert.ok(js.includes("document.addEventListener('keydown', e=>{ if((e.ctrlKey||e.metaKey)&&e.altKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))"), 'Ctrl+Alt+Left/Right switches workspaces');
+    assert.ok(js.includes('e.stopPropagation(); switchWorkspace('), 'the capture listener stops the event before Files Alt+Arrow history nav sees it');
+    assert.ok(js.includes('function wsSyncPill(){'), 'both pills sync from one function');
+    assert.ok(js.includes('&&wsOf(el)===currentWS'), 'the overview lists only the current workspace');
+    assert.ok(!js.includes('ciago_ws') && !js.includes('ciago_workspace'), 'workspaces are session-only: no new localStorage key');
+    assert.ok(js.includes("['Ctrl+Alt+\\u2190/\\u2192','Switch workspace 1 / 2']"), 'the binding is documented in the Chat shortcuts list');
+  });
+
+  test('7. notification list: already scrollable with a hidden scrollbar (verified, not rebuilt)', () => {
+    assert.ok(css.includes('.notif-list{width:100%;text-align:left;overflow-y:auto;max-height:140px;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;scrollbar-width:none}'), 'the list scrolls internally with a hidden scrollbar (Firefox)');
+    assert.ok(css.includes('.notif-list::-webkit-scrollbar{display:none;width:0;height:0}'), 'the list scrollbar is hidden in Chromium/WebKit');
+    assert.ok(js.includes('function notifsHTML(){'), 'notifsHTML() is unchanged by Step 6');
+  });
+
+  test('8. bans: zero !important, no backdrop-filter, no transition-all, no 100vh, Ciago palette only in the new blocks', () => {
+    const cssBlock = css.slice(css.indexOf('/* ---------- Step 6 — Universal Access'));
+    const jsBlock = js.slice(js.indexOf('/* ---------- Step 6: Universal Access'), js.indexOf('/* ---------- Terminal ---------- */'));
+    for (const [name, blk] of [['css', cssBlock], ['js', jsBlock]]) {
+      assert.ok(!blk.includes('!important'), 'zero !important in ' + name);
+      assert.ok(!blk.includes('backdrop-filter'), 'no backdrop-filter in ' + name);
+      assert.ok(!blk.includes('transition-all'), 'no transition-all in ' + name);
+      assert.ok(!/100vh/.test(blk), 'no 100vh in ' + name);
+    }
+    const hexes = new Set(cssBlock.match(/#[0-9a-fA-F]{3,6}/g) || []);
+    assert.deepStrictEqual([...hexes].sort(), ['#000', '#22d3ee', '#e8e8e8', '#f4f4f5', '#fff'], 'only Ciago palette colours in the new CSS block: ' + [...hexes].join(' '));
+  });
+
+  test('9. workspace jump on reopen + grid dots at render time (matrix-found fixes)', () => {
+    assert.ok(js.includes("if(el._ws!==undefined && el._ws!==currentWS){ switchWorkspace(el._ws); }"), 'reopening an app that lives on the other workspace jumps there instead of leaking its window onto this one (GNOME model)');
+    assert.ok(js.includes('function openWindow(id,title,html,w,h){'), 'the jump lives in openWindow, so route, grid, taskbar and terminal openers all get it');
+    assert.ok(js.includes('syncGridDots(); /* Step 6: freshly rendered tiles need their running dots now'), 'renderAppGrid syncs the dots when it builds the tiles, not at the next updateTaskbar');
+  });
+
+  test('10. phone Action Center opens from the status bar (320 matrix bug)', () => {
+    assert.ok(js.includes("!e.target.closest('#ph-status')") && js.includes('hideCcPanel()'), 'the document outside-click closer exempts #ph-status, so the status-bar tap opens the panel instead of opening-then-closing it in the same tap (parallel to the existing #tray exemption)');
+    assert.ok(js.includes("!e.target.closest('#tray-bell') && !e.target.closest('#tray') && !e.target.closest('#ph-status')) hideNotifBar()"), 'the SECOND closer on the same element (notifBarEl() is also #action-center) exempts #ph-status too — it was the one actually shutting the panel in the same tap');
+    assert.ok(js.includes("st.addEventListener('click',()=>toggleCcPanel())"), 'the status bar still toggles the panel');
+  });
+
+  test('11. phone drawer grid dots sync at render time (320 matrix bug)', () => {
+    const phoneBranch = js.slice(js.indexOf("if(phoneIsSmall()){"), js.indexOf("const sorted=[...drawerList].sort"));
+    assert.ok(phoneBranch.includes('syncGridDots();'), 'the phone branch of renderAppGrid calls syncGridDots() before its early return, so drawer tiles get their running dots on first render');
+  });
+
+  test('12. touch targets + long-title safety (ui-verify audit)', () => {
+    assert.ok(js.includes("root.querySelectorAll('.ua-row').forEach(r=>r.addEventListener('click',e=>{ if(e.target.closest('.ua-switch,.ua-seg')) return; const sw=r.querySelector('.ua-switch'); if(sw) sw.click(); }))"), 'tapping anywhere on a UA row toggles its switch — the 52px row is the touch target, not the 26px switch');
+    assert.ok(css.includes('.ua-seg button{min-height:36px;'), 'zoom segment buttons are 36px tall');
+    assert.ok(css.includes('#ws-switch-ph button{width:36px;height:36px;'), 'phone workspace pill buttons are 36px');
+    assert.ok(css.includes('.icon-menu-head span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'), 'a long window title is ellipsised in the active app menu header instead of stretching the menu');
   });
 });
