@@ -1068,6 +1068,16 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 .set-back{display:none;align-items:center;gap:6px;background:transparent;border:0;color:var(--text);font-size:14px;font-weight:600;cursor:pointer;padding:8px 4px 12px;min-height:40px;text-align:left}
 body[data-vp="phone"] .set-layout[data-drill="detail"] .set-back,body[data-vp="cover"] .set-layout[data-drill="detail"] .set-back{display:flex}
 .set-content .btn{margin:4px 6px 4px 0}
+/* Settings findings fix F8+F16 (user, 2026-12-11): every button inside a
+   Settings panel clears Blueprint 28's 40px touch floor. .btn.small is 30px
+   tall (css:49) and .ua-seg buttons are 36px (css:3813) — both are raised
+   here, scoped to .set-content only, so .btn.small stays 30px everywhere
+   else in the OS. .ua-switch is untouched (Phase 5 finding F9, out of
+   scope — its effective target is the 52px row). The armed Reset button
+   takes the destructive tint, following Social's two-tap pattern. */
+.set-content .btn.small{min-height:40px}
+.set-content .ua-seg button{min-height:40px}
+.set-content .btn.set-armed{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red);border:1px solid var(--red)}
 /* Settings Phase 4 (user, 2026-12-10): System sub-page rows, second-level
    back button (visible at every size — the drill-down .set-back only shows
    on phone/cover), mono blocks for the SSH fingerprint/public key. */

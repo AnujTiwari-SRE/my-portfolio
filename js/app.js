@@ -7326,7 +7326,15 @@ function openSettings(){ const win=openWindow('settings','Settings',
     else if(t.dataset.act==='open-about') setShowPanel(win,'about');
   });
   win.querySelector('#set-layout').onclick=()=>{ Object.values(windows).forEach(w=>w.style.display='none'); updateTaskbar(); toast('Window layout reset — all windows minimized.'); };
-  win.querySelector('#set-reset').onclick=()=>{ localStorage.removeItem('ciago_flags'); localStorage.removeItem('ciago_theme'); localStorage.removeItem('ciago_bg'); localStorage.removeItem('ciago_cc'); flags={flag:false,idor:false,root:false}; bgSettings={...BG_DEFAULTS}; cc={...CC_DEFAULTS}; applyBackground(); applyCc(); toast('Progress reset.'); updateTaskbar(); };
+  /* Findings fix F16 (user, 2026-12-11): Reset progress wipes saved flags,
+     theme, background and CC, so it needs two taps — same shape as Social
+     delete (dataset.armed + 'Confirm …?' label + armed class + 3s disarm).
+     The reset itself runs unchanged on the confirming click. */
+  const rs=win.querySelector('#set-reset');
+  if(rs){ const rsOrig=rs.innerHTML;
+    rs.onclick=()=>{ if(rs.dataset.armed){ delete rs.dataset.armed; rs.classList.remove('set-armed'); rs.innerHTML=rsOrig; localStorage.removeItem('ciago_flags'); localStorage.removeItem('ciago_theme'); localStorage.removeItem('ciago_bg'); localStorage.removeItem('ciago_cc'); flags={flag:false,idor:false,root:false}; bgSettings={...BG_DEFAULTS}; cc={...CC_DEFAULTS}; applyBackground(); applyCc(); toast('Progress reset.'); updateTaskbar(); }
+    else { rs.dataset.armed='1'; rs.textContent='Confirm reset?'; rs.classList.add('set-armed'); setTimeout(()=>{ if(rs.isConnected){ delete rs.dataset.armed; rs.classList.remove('set-armed'); rs.innerHTML=rsOrig; } }, 3000); } };
+  }
   win.querySelectorAll('.set-nav button[data-sec]').forEach(b=>b.onclick=()=>setShowPanel(win,b.dataset.sec));
   const setBack=win.querySelector('#set-back');
   if(setBack) setBack.onclick=()=>{ const l=win.querySelector('.set-layout'); if(l) l.dataset.drill='list'; };

@@ -9367,3 +9367,66 @@ describe('ph38 — Settings Phase 4 narrowed: Privacy & Security panel + 7 Syste
     assert.strictEqual((css.match(/!important/g) || []).length, 54, 'the !important occurrence count is unchanged at the pre-existing 54 (Stocks chart lock) — this fix adds none');
   });
 });
+
+// ------------------------------------------------ ph39: Settings findings fix F8+F16 — small buttons >=40px (Settings-scoped) + two-tap Reset progress (user, 2026-12-11)
+describe('ph39 — Settings F8+F16: .btn.small + .ua-seg buttons raised to 40px inside Settings only; About Reset progress needs two taps (harness v18, Ciago dark look kept)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const f8css = css.slice(css.indexOf('/* Settings findings fix F8+F16'), css.indexOf('.set-content .btn.set-armed{') + 150);
+  const f16bind = js.slice(js.indexOf('/* Findings fix F16'), js.indexOf('uaBind(win);'));
+
+  test('1a. F8 CSS: Settings-scoped min-height rules exist; the global .btn.small rule is untouched', () => {
+    assert.ok(css.includes('.set-content .btn.small{min-height:40px}'), 'Settings .btn.small buttons clear the 40px floor');
+    assert.ok(css.includes('.set-content .ua-seg button{min-height:40px}'), 'Settings .ua-seg buttons clear the 40px floor too');
+    assert.ok(css.includes('.btn.small{padding:6px 10px;font-size:12px;margin-top:0}'), 'the global .btn.small rule is unchanged — still 30px outside Settings');
+    assert.ok(css.includes('.ua-seg button{min-height:36px'), 'the global .ua-seg rule is unchanged — the raise is Settings-scoped only');
+    for (const id of ['set-overview', 'set-spotlight', 'set-share', 'set-privacy-camera', 'set-privacy-ssh', 'set-privacy-audit']) {
+      assert.ok(js.includes(`id="${id}"`), `Settings still has the #${id} small button`);
+    }
+    assert.ok(js.includes('>Connect</a>'), 'the Gmail Connect small link still exists in Online Accounts');
+  });
+
+  test('1b. F8 scope: switches untouched (F9 is a separate finding, out of scope)', () => {
+    assert.ok(css.includes('.ua-switch{width:46px;height:26px'), 'the .ua-switch glyph rule is unchanged — switches are not part of F8');
+    assert.ok(!f8css.includes('.ua-switch{'), 'the F8 CSS fragment raises buttons only — no switch rule in it');
+    assert.ok(f8css.includes('F9'), 'the F8 comment records why switches are excluded');
+  });
+
+  test('2a. F16: Reset progress arms on first tap — Social two-tap shape, label + class + 3s disarm', () => {
+    assert.ok(f16bind.length > 500, 'two-tap Reset binding found');
+    assert.ok(f16bind.includes("dataset.armed"), 'first tap sets dataset.armed');
+    assert.ok(f16bind.includes("'Confirm reset?'"), 'arming label names the action (verb-explicit, Blueprint 19)');
+    assert.ok(f16bind.includes("classList.add('set-armed')"), 'arming adds the visible armed class');
+    assert.ok(f16bind.includes('3000'), 'disarm timeout is 3s, same as Social delete');
+    assert.ok(f16bind.includes('rsOrig'), 'the original icon label is captured and restored on disarm');
+    assert.ok(f16bind.includes('isConnected'), 'the disarm timeout checks the button is still mounted');
+  });
+
+  test('2b. F16: the reset itself runs UNCHANGED on the confirming tap; #set-layout untouched', () => {
+    for (const step of ["localStorage.removeItem('ciago_flags')", "localStorage.removeItem('ciago_theme')", "localStorage.removeItem('ciago_bg')", "localStorage.removeItem('ciago_cc')", 'flags={flag:false,idor:false,root:false}', 'bgSettings={...BG_DEFAULTS}', 'cc={...CC_DEFAULTS}', 'applyBackground()', 'applyCc()', "toast('Progress reset.')", 'updateTaskbar()']) {
+      assert.ok(f16bind.includes(step), `confirming tap still runs: ${step}`);
+    }
+    assert.ok(f16bind.includes("delete rs.dataset.armed"), 'the confirming tap disarms before running the reset');
+    const layout = js.slice(js.indexOf("win.querySelector('#set-layout').onclick"), js.indexOf("win.querySelector('#set-layout').onclick") + 200);
+    assert.ok(layout.includes('Object.values(windows).forEach'), '#set-layout still only minimises windows');
+    assert.ok(!layout.includes('dataset.armed'), '#set-layout has no confirmation — it loses no data');
+  });
+
+  test('2c. F16 armed style: destructive tint from the --red token, no new raw hex', () => {
+    assert.ok(css.includes('.set-content .btn.set-armed{'), 'the armed Reset style exists');
+    assert.ok(css.includes('var(--red)'), 'the armed style uses the repo --red token');
+    assert.ok(!/\.set-armed\{[^}]*#[0-9a-f]{3,6}/i.test(css), 'no raw hex in the armed rule');
+  });
+
+  test('3. Bans: no backdrop-filter, no transition-all, no 100vh, no !important in the new fragments', () => {
+    for (const [name, blk] of [['F8/F16 CSS', f8css], ['F16 binding', f16bind]]) {
+      assert.ok(blk.length > 50, `${name} block found`);
+      assert.ok(!blk.includes('backdrop-filter'), 'no backdrop-filter in the ' + name + ' block');
+      assert.ok(!blk.includes('transition-all'), 'no transition-all in the ' + name + ' block');
+      assert.ok(!blk.includes('100vh'), 'no 100vh in the ' + name + ' block');
+      assert.ok(!blk.includes('!important'), 'no !important in the ' + name + ' block');
+    }
+    assert.strictEqual((css.match(/100vh/g) || []).length, 11, 'the 100vh occurrence count stays at the pre-existing 11 — this fix adds none');
+    assert.strictEqual((css.match(/!important/g) || []).length, 54, 'the !important occurrence count is unchanged at the pre-existing 54 (Stocks chart lock) — this fix adds none');
+  });
+});
