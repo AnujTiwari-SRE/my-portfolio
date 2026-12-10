@@ -7699,6 +7699,7 @@ function ytEnsurePlayer(){
         ytReady=true;
         if(ytWhenReady._t){ clearTimeout(ytWhenReady._t); ytWhenReady._t=null; }
         ytPlayer.setVolume(soundOn()?cc.volume:0);
+        if(soundOn()){ try{ if(ytPlayer.unMute) ytPlayer.unMute(); }catch(e){} }
         const cbs=ytReadyCbs.splice(0); cbs.forEach(cb=>cb());
         paintIsland();
       },
@@ -7733,11 +7734,24 @@ function ytWhenReady(cb){
   }, 12000); }
 }
 function ytPlaying(){ return !!(ytPlayer && ytReady && ytState===YT_PLAYING); }
+/* Four fixes (user, 2026-12-10): Chrome on Android starts the autoplaying
+   player muted (the construct-autoplay happens outside the user's tap
+   gesture), and setVolume() does NOT unmute a muted IFrame player — so the
+   song played with no sound and nothing ever fixed it. Unmute on the user's
+   own play tap, only when the user wants sound (soundOn()); never unmute
+   when the user muted the OS themselves. */
+function ytUnmute(){
+  if(!soundOn() || !ytPlayer || !ytReady) return;
+  try{ if(ytPlayer.unMute) ytPlayer.unMute(); }catch(e){}
+  try{ ytPlayer.setVolume(cc.volume); }catch(e){}
+}
 function ytPlay(tr){
   const i=ytList.findIndex(x=>x.videoId===tr.videoId); if(i>=0) ytIdx=i;
   ytTrack=tr;
+  ytUnmute(); /* synchronous, inside the tap gesture, when the player is already ready */
   ytWhenReady((err)=>{
     if(err){ toast('Could not reach YouTube — check your connection and try again.'); return; }
+    ytUnmute(); /* in the ready callback, before playVideo()/loadVideoById() */
     const vd=ytPlayer.getVideoData?ytPlayer.getVideoData():null;
     if(vd && vd.video_id===tr.videoId) ytPlayer.playVideo();
     else ytPlayer.loadVideoById(tr.videoId);
@@ -7773,8 +7787,11 @@ function openMusic(){
   const b=win.querySelector('.win-body');
   const hr=new Date().getHours();
   const greet=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
-  b.innerHTML='<div class="sp"><div class="sp-body"><div class="sp-side"><div class="sp-brand">Music</div><div class="sp-nav"><button class="sp-nav-it" data-nav="home">Home</button><button class="sp-nav-it" data-nav="search">Search</button></div><div class="sp-lib-h">Your Library</div><div id="sp-lib"></div></div><div class="sp-main"><div class="sp-greet" id="sp-greet">'+greet+'</div><div class="sp-search"><input id="mu-q" type="search" placeholder="Search songs, artists… (e.g. Arijit Singh)" aria-label="Search songs"><button class="btn" id="mu-go">Search</button></div><p class="sp-note">Full songs via YouTube — the video stays hidden, you hear the audio.</p><div class="sp-now"><img id="sp-art" src="" alt=""><div class="sp-now-right"><div class="sp-now-meta"><b id="sp-name"></b><span id="sp-artist"></span></div><div class="sp-ctl"><button id="sp-prev" aria-label="Previous track">⏮</button><button id="sp-play" aria-label="Play or pause">▶</button><button id="sp-next" aria-label="Next track">⏭</button></div><div class="sp-prog"><i id="sp-prog" style="width:0%"></i></div><p class="sp-time" id="sp-time">0:00 / --:-- · Full song via YouTube</p></div></div><h3>Up next</h3><div id="mu-results"></div></div></div><div class="sp-bar"><div class="sp-bar-prog"><i id="sp-bar-prog" style="width:0%"></i></div><img id="sp-bar-art" src="" alt=""><div class="sp-bar-meta"><b id="sp-bar-name"></b><span id="sp-bar-artist"></span></div><div class="sp-bar-ctl"><button id="sp-bar-prev" aria-label="Previous track">⏮</button><button id="sp-bar-play" aria-label="Play or pause">▶</button><button id="sp-bar-next" aria-label="Next track">⏭</button></div><div class="sp-bar-vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 8a5 5 0 0 1 0 8M18.5 5.5a9 9 0 0 1 0 13"/></svg><input type="range" id="sp-vol" min="0" max="100" value="80" aria-label="Volume"></div></div></div>';
+  b.innerHTML='<div class="sp"><div class="sp-body"><div class="sp-side"><div class="sp-brand">Music</div><div class="sp-nav"><button class="sp-nav-it" data-nav="home">Home</button><button class="sp-nav-it" data-nav="search">Search</button></div><div class="sp-lib-h">Your Library</div><div id="sp-lib"></div></div><div class="sp-main"><div class="sp-greet" id="sp-greet">'+greet+'</div><div class="sp-search"><input id="mu-q" type="search" placeholder="Search songs, artists… (e.g. Arijit Singh)" aria-label="Search songs"><button class="btn" id="mu-go">Search</button></div><p class="sp-note">Full songs via YouTube — the video stays hidden, you hear the audio.</p><div class="sp-now"><img id="sp-art" src="" alt=""><div class="sp-now-right"><div class="sp-now-meta"><b id="sp-name"></b><span id="sp-artist"></span></div><div class="sp-ctl"><button id="sp-prev" aria-label="Previous track">⏮</button><button id="sp-play" aria-label="Play or pause">▶</button><button id="sp-next" aria-label="Next track">⏭</button></div><div class="sp-prog"><i id="sp-prog" style="width:0%"></i></div><p class="sp-time" id="sp-time">0:00 / --:-- · Full song via YouTube</p></div></div><h3>Up next</h3><div id="mu-results"></div></div></div><div class="sp-bar"><div class="sp-bar-prog"><i id="sp-bar-prog" style="width:0%"></i></div><img id="sp-bar-art" src="" alt=""><div class="sp-bar-meta"><b id="sp-bar-name"></b><span id="sp-bar-artist"></span></div><div class="sp-bar-ctl"><button id="sp-bar-prev" aria-label="Previous track">⏮</button><button id="sp-bar-play" aria-label="Play or pause">▶</button><button id="sp-bar-next" aria-label="Next track">⏭</button></div><div class="sp-bar-vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 8a5 5 0 0 1 0 8M18.5 5.5a9 9 0 0 1 0 13"/></svg><input type="range" id="sp-vol" min="0" max="100" value="80" aria-label="Volume"><button class="sp-vol-btn" id="sp-vol-btn" aria-label="Mute"></button></div></div></div>';
   const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  const volBtn=b.querySelector('#sp-vol-btn');
+  const syncVolBtn=()=>{ if(!volBtn) return; volBtn.innerHTML=icon(soundOn()?'volume':'volumeOff'); volBtn.classList.toggle('muted', !soundOn()); volBtn.title=soundOn()?('Sound on, volume '+cc.volume+'% — tap to mute'):('Sound off — tap to unmute'); volBtn.setAttribute('aria-label', soundOn()?'Mute':'Unmute'); };
+  if(volBtn){ volBtn.onclick=()=>{ setSound(!soundOn()); applyVolume(); syncVolBtn(); updateTray(); }; syncVolBtn(); }
   const paintNow=()=>{
     const t=ytTrack; if(!t) return;
     const art=b.querySelector('#sp-art'); if(art) art.src=(t.artworkUrl100||'').replace('100x100','600x600');
@@ -7793,6 +7810,7 @@ function openMusic(){
     const durSpan=b.querySelector('.sp-row.playing .sp-row-dur');
     if(durSpan && t.duration) durSpan.textContent=fmt(t.duration);
     b.querySelectorAll('#sp-lib .sp-lib-row').forEach(r=>{ const lt=ytList[+r.dataset.i]; r.classList.toggle('playing', !!(lt&&ytTrack&&lt.videoId===ytTrack.videoId)); });
+    syncVolBtn();
   };
   const renderList=(list)=>{
     const res=b.querySelector('#mu-results');

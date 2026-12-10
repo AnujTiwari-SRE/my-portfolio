@@ -3491,8 +3491,8 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(css.includes('body[data-vp="phone"] .code-toolbar,body[data-vp="cover"] .code-toolbar{flex-wrap:nowrap;overflow-x:auto'), 'Code toolbar is one scrollable row on phone/cover');
       // Calendar: the view switcher was clipped ("Week" cut to "We"); the bar wraps instead.
       assert.ok(css.includes('body[data-vp="phone"] .macal-bar,body[data-vp="cover"] .macal-bar{flex-wrap:wrap}'), 'Calendar header bar wraps on phone/cover so the view switcher is not clipped');
-      // Open Source: the PR table (402px) overflowed the body and the Status column was cut off; it scrolls now.
-      assert.ok(css.includes('body[data-vp="phone"] #os-table,body[data-vp="cover"] #os-table{display:block;overflow-x:auto}'), 'Open Source PR table scrolls horizontally on phone/cover');
+      // Open Source: the PR table (402px) overflowed the body and the Status column was cut off; ph33 replaces the horizontal scroll with one card per PR in a column (item 4).
+      assert.ok(css.includes('body[data-vp="phone"] #os-table tbody,body[data-vp="cover"] #os-table tbody{display:flex;flex-direction:column;gap:12px}'), 'Open Source PRs stack as a column of cards on phone/cover');
       // Scope guard: every rule in the new phone/cover block is scoped to
       // body[data-vp=...], so tablet/fold/laptop/desktop are untouched.
       const block = css.slice(css.indexOf('Phone/cover column layout for EVERY app'), css.indexOf('dual-screen foldables'));
@@ -4169,7 +4169,7 @@ describe('Repair round 35: Music app looks like the Spotify web player (sidebar 
     assert.ok(js.includes('Full songs via YouTube — the video stays hidden, you hear the audio.'), 'the note is still there');
   });
   test('the sidebar hides below 560px so the player works on a phone', ()=>{
-    assert.ok(css.includes('@media (max-width:560px){.sp-side{display:none}.sp-bar-vol{display:none}}'), 'the sidebar hides on narrow screens (ph32 also hides the overflowing volume slider in the same query)');
+    assert.ok(css.includes('@media (max-width:560px){.sp-side{display:none}.sp-bar-vol>svg,.sp-bar-vol>input{display:none}.sp-bar-vol .sp-vol-btn{display:flex}}'), 'the sidebar hides on narrow screens (ph33 keeps the compact mute button visible — the slider is hidden, the button is not)');
     assert.ok(!css.includes('.sp-scroll{'), 'the old .sp-scroll wrapper is gone');
   });
 });
@@ -7767,7 +7767,7 @@ describe('ph21 — App 07 YT refactor (harness v10, Ciago dark look kept) (user,
   });
 
   test('7. touch targets 40px, tabular dates, min-w-0 on truncated flex children', () => {
-    assert.ok(yt.includes('.yt-shell .yt-search .btn{min-height:40px'), 'the Search button is a 40px touch target');
+    assert.ok(yt.includes('.yt-shell .yt-search .btn{height:40px;min-height:40px;flex:none}'), 'the Search button is a 40px touch target (ph33: explicit height so it matches the 40px input — was 41px, 44px at 1920px)');
     assert.ok(yt.includes('.yt-shell .yt-chips .btn{min-height:40px}'), 'the suggestion chips are 40px touch targets');
     assert.ok(yt.includes('.yt-shell .yt-empty3 .btn{min-height:40px}'), 'the empty-state CTA is a 40px touch target');
     assert.ok(yt.includes('.yt-shell .yt-err-box .btn{min-height:40px}'), 'the error Retry is a 40px touch target');
@@ -8697,7 +8697,7 @@ describe('ph32 \u2014 Six fixes: dead Music default song, phone Action Center wi
   });
 
   test('4. Music phone right edge: the volume slider no longer overflows the bar on narrow phones', () => {
-    assert.ok(css.includes('@media (max-width:560px){.sp-side{display:none}.sp-bar-vol{display:none}}'), 'below 560px the .sp-bar-vol is hidden — the element that measured 370px wide at a 320px viewport (50px past the edge)');
+    assert.ok(css.includes('@media (max-width:560px){.sp-side{display:none}.sp-bar-vol>svg,.sp-bar-vol>input{display:none}.sp-bar-vol .sp-vol-btn{display:flex}}'), 'below 560px the slider + speaker icon are hidden and the compact 40px mute button shows (ph33: the bar keeps a working volume control instead of hiding it — the slider measured 370px wide at a 320px viewport, 50px past the edge)');
     assert.ok(css.includes('.sp-bar{flex:none;display:flex;align-items:center;gap:12px;padding:12px 20px 16px;'), 'the bottom bar itself keeps its padding — only the overflowing volume control is hidden');
     assert.ok(css.includes('.sp-bar-vol input[type=range]{width:110px;'), 'the volume slider keeps its 110px width on tablet/laptop/desktop where it fits');
   });
@@ -8706,7 +8706,7 @@ describe('ph32 \u2014 Six fixes: dead Music default song, phone Action Center wi
     assert.ok(css.includes('.sp-search{display:flex;gap:8px;align-items:center}'), 'the search row centres its children vertically');
     assert.ok(css.includes('.sp-search input{flex:1;min-width:0;height:48px;'), 'the input has an explicit 48px height (was 57px — stretched by the flex row)');
     assert.ok(css.includes('margin-top:0;height:48px}'), 'the button has margin-top:0 (the global .btn margin-top:16px leaked into the row and pushed it 16px low) and the same 48px height');
-    assert.ok(css.includes('.yt-shell .yt-search input{flex:1;min-width:0;min-height:40px;'), 'the YT search bar is untouched — Music only');
+    assert.ok(css.includes('.yt-shell .yt-search input{flex:1;min-width:0;height:40px;min-height:40px;'), 'the YT search input now has the same explicit 40px height as its button (ph33 item 2 — was min-height only, 41px vs 40px mismatch)');
   });
 
   test('6. UA tray icon sits left of the tray pill on laptop/desktop and stays inside the tray on tablet/fold', () => {
@@ -8731,6 +8731,88 @@ describe('ph32 \u2014 Six fixes: dead Music default song, phone Action Center wi
     const errBlk = js.slice(js.indexOf('onError:()=>{'), js.indexOf('function ytWhenReady'));
     const uaBlk = js.slice(js.indexOf('/* Six fixes (user, 2026-12-10): on laptop/desktop'), js.indexOf('function applyViewportProfile'));
     for (const [name, blk] of [['onError', errBlk], ['layoutTrayUa', uaBlk]]) {
+      assert.ok(!blk.includes('backdrop-filter'), 'no backdrop-filter in the ' + name + ' block');
+      assert.ok(!blk.includes('transition-all'), 'no transition-all in the ' + name + ' block');
+      assert.ok(!blk.includes('100vh'), 'no 100vh in the ' + name + ' block');
+      assert.ok(!blk.includes('!important'), 'no !important in the ' + name + ' block');
+    }
+    assert.ok(!css.includes('transition-all'), 'no transition-all in the stylesheet');
+    assert.strictEqual((css.match(/100vh/g) || []).length, 11, 'the 100vh occurrence count stays at the pre-existing 11 — this fix adds none');
+    assert.strictEqual((css.match(/!important/g) || []).length, 54, 'the !important occurrence count is unchanged at the pre-existing 54 (Stocks chart lock) — this fix adds none');
+  });
+});
+
+// ------------------------------------------------ ph33: Four fixes (user, 2026-12-10)
+describe('ph33 — Four fixes: Music unMute on play + phone volume button, YT theater sizing, Queens phone bottom spacing, Open Source phone PR cards (harness v17, Ciago dark look kept)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+
+  test('1a. ytUnmute() exists, guards on soundOn(), calls unMute() + setVolume(cc.volume)', () => {
+    assert.ok(js.includes('function ytUnmute(){'), 'ytUnmute() exists');
+    assert.ok(js.includes('if(!soundOn() || !ytPlayer || !ytReady) return;'), 'ytUnmute() returns early when sound is off (user muted via tray), when there is no player, or before ready');
+    assert.ok(js.includes('try{ if(ytPlayer.unMute) ytPlayer.unMute(); }catch(e){}'), 'ytUnmute() calls unMute() guarded by a method check + try/catch');
+    assert.ok(js.includes('try{ ytPlayer.setVolume(cc.volume); }catch(e){}'), 'ytUnmute() restores the volume to cc.volume (setVolume alone does not unmute a muted player)');
+    assert.strictEqual((js.match(/unMute/g) || []).length, 4, 'unMute appears exactly 4 times — guard + call inside ytUnmute() and guard + call best-effort in onReady — never as a bare unguarded call');
+  });
+
+  test('1b. ytPlay() unmutes synchronously on the tap AND inside the ready callback, before playVideo()/loadVideoById()', () => {
+    const play = js.slice(js.indexOf('function ytPlay(tr){'), js.indexOf('function ytToggle(){'));
+    assert.ok(play.includes('ytUnmute(); /* synchronous, inside the tap gesture'), 'ytPlay() unmutes synchronously in the tap gesture when the player is already ready');
+    assert.ok(play.indexOf('ytUnmute(); /* in the ready callback') > play.indexOf('ytWhenReady((err)=>{'), 'the callback unmute runs after ytWhenReady fires');
+    assert.ok(play.indexOf('ytUnmute(); /* in the ready callback') < play.indexOf('playVideo()'), 'the callback unmute runs before playVideo()');
+    assert.ok(play.indexOf('ytUnmute(); /* in the ready callback') < play.indexOf('loadVideoById'), 'the callback unmute runs before loadVideoById()');
+  });
+
+  test('1c. onReady best-effort unmutes only when soundOn() is true', () => {
+    const ready = js.slice(js.indexOf('onReady:()=>{'), js.indexOf('onStateChange'));
+    assert.ok(ready.includes("if(soundOn()){ try{ if(ytPlayer.unMute) ytPlayer.unMute(); }catch(e){} }"), 'onReady unmutes best-effort only when the user wants sound');
+    assert.ok(ready.includes('ytPlayer.setVolume(soundOn()?cc.volume:0);'), 'onReady still sets volume 0 when muted');
+  });
+
+  test('1d. Phone Music bar has a compact mute/unmute button wired to setSound()/applyVolume(), 40px touch target', () => {
+    assert.ok(js.includes('id="sp-vol-btn"'), 'the mute button exists in the bottom bar markup');
+    assert.ok(js.includes("const volBtn=b.querySelector('#sp-vol-btn');"), 'openMusic grabs the button');
+    assert.ok(js.includes("volBtn.onclick=()=>{ setSound(!soundOn()); applyVolume(); syncVolBtn(); updateTray(); }"), 'tapping toggles sound, applies volume, syncs the icon, updates the tray');
+    assert.ok(js.includes("volBtn.innerHTML=icon(soundOn()?'volume':'volumeOff')"), 'the icon shows volume/volumeOff from the sound state');
+    assert.ok(js.includes('syncVolBtn();\n  };'), 'paintNow re-syncs the button every tick (e.g. muted from the tray or Settings)');
+    assert.ok(css.includes('.sp-bar-vol .sp-vol-btn{display:none;width:40px;height:40px;'), 'the button is a 40px touch target (Blueprint 28 floor) and hidden on wide screens');
+    assert.ok(css.includes('@media (max-width:560px){.sp-side{display:none}.sp-bar-vol>svg,.sp-bar-vol>input{display:none}.sp-bar-vol .sp-vol-btn{display:flex}}'), 'below 560px only the button shows — the slider and speaker icon hide, so nothing touches the right edge');
+    assert.ok(css.includes('.sp-bar-vol input[type=range]{width:110px;'), 'the slider keeps its 110px width on tablet/laptop/desktop where it fits');
+  });
+
+  test('2. YT theater player fills the shell (cap 900 -> 1100px), 16:9 kept, search input + button exactly 40px', () => {
+    assert.ok(css.includes('.yt-shell.yt-theater .yt-player{max-width:1100px;margin:0 auto}'), 'the theater player cap is 1100px — at 1920 the 900px cap left ~120px margins on each side of the shell');
+    assert.ok(css.includes('.yt-shell.yt-theater .yt-now{max-width:1100px;margin-left:auto;margin-right:auto}'), 'the theater title matches the player width');
+    assert.ok(css.includes('.yt-shell .yt-player{position:relative;aspect-ratio:16/9;width:100%'), 'the player is still a 16:9 box filling its container');
+    assert.ok(css.includes('.yt-shell .yt-search input{flex:1;min-width:0;height:40px;min-height:40px;'), 'the YT search input has an explicit 40px height (was min-height only)');
+    assert.ok(css.includes('.yt-shell .yt-search .btn{height:40px;min-height:40px;flex:none}'), 'the YT search button has the same explicit 40px height (was 41px, 44px at 1920px)');
+    assert.ok(css.includes('.yt-shell .yt-list,.yt-shell .yt-skel{grid-template-columns:repeat(3,1fr)}'), 'the 3-column browse grid at wide containers is unchanged');
+    assert.ok(js.includes('function openYouTube(){'), 'openYouTube() is untouched — search, chips, theater + Up next, Retry all stay');
+  });
+
+  test('3. Queens shell grows to its content on phone/cover so the board clears the lower edge', () => {
+    assert.ok(css.includes('body[data-vp="phone"] .qn-shell,body[data-vp="cover"] .qn-shell{flex:1 0 auto}'), 'phone/cover shell is flex:1 0 auto — measured gap 2px -> 25px at 390x700');
+    assert.ok(!css.includes('body[data-vp="phone"] .qn-shell,body[data-vp="cover"] .qn-shell{flex:1 0 auto;padding-bottom'), 'no extra padding was needed — the 24px body padding applies once the body scrolls');
+    assert.ok(css.includes('container-type:inline-size;background:var(--qn-bg);display:flex;flex-direction:column;gap:12px;flex:1;min-height:0'), 'container-type is untouched — the container queries still work');
+    assert.ok(css.includes('.qn-grid{display:grid;gap:3px;padding:8px 12px 12px;flex:none;width:100%;max-width:480px;margin:0 auto;'), 'the board size and layout are unchanged — spacing only, no rules/logic change');
+  });
+
+  test('4. Open Source PRs are separate cards in a column on phone/cover, content stacked inside; laptop/desktop keep the table', () => {
+    assert.ok(css.includes('body[data-vp="phone"] #os-table,body[data-vp="cover"] #os-table{display:block;overflow:visible}'), 'the phone table no longer scrolls horizontally');
+    assert.ok(css.includes('body[data-vp="phone"] #os-table thead,body[data-vp="cover"] #os-table thead{display:none}'), 'the header row is hidden on phone — cards carry their own labels by position');
+    assert.ok(css.includes('body[data-vp="phone"] #os-table tbody,body[data-vp="cover"] #os-table tbody{display:flex;flex-direction:column;gap:12px}'), 'the rows stack as a column with 12px between cards');
+    assert.ok(css.includes('body[data-vp="phone"] #os-table tr,body[data-vp="cover"] #os-table tr{display:flex;flex-direction:column;gap:4px;padding:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px}'), 'each row is its own card box with a border + radius');
+    assert.ok(css.includes('body[data-vp="phone"] #os-table td,body[data-vp="cover"] #os-table td{display:block;padding:0;border:0;'), 'cells stack inside the card instead of squeezing into one row');
+    assert.ok(!css.includes('body[data-vp="phone"] #os-table,body[data-vp="cover"] #os-table{display:block;overflow-x:auto}'), 'the old horizontal-scroll rule is gone');
+    assert.ok(js.includes('<table id="os-table">'), 'the table markup is untouched — the card layout is CSS only');
+    assert.ok(js.includes('function openOpensource(){'), 'the renderer and filters are untouched — same real PR data, same All/Merged/Open filters');
+    assert.ok(!css.includes('body[data-vp="laptop"] #os-table') && !css.includes('body[data-vp="desktop"] #os-table'), 'no laptop/desktop rule touches the table');
+  });
+
+  test('5. bans hold in the changed code (no new blur, transition-all, 100vh, !important)', () => {
+    const ytBlk = js.slice(js.indexOf('function ytUnmute(){'), js.indexOf('function ytToggle(){'));
+    const muBlk = js.slice(js.indexOf("const volBtn=b.querySelector('#sp-vol-btn');"), js.indexOf('const renderList=()=>{'));
+    for (const [name, blk] of [['ytUnmute/ytPlay', ytBlk], ['volBtn', muBlk]]) {
       assert.ok(!blk.includes('backdrop-filter'), 'no backdrop-filter in the ' + name + ' block');
       assert.ok(!blk.includes('transition-all'), 'no transition-all in the ' + name + ' block');
       assert.ok(!blk.includes('100vh'), 'no 100vh in the ' + name + ' block');

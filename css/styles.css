@@ -647,9 +647,19 @@ body[data-vp="phone"] .pdf-bar .btn,body[data-vp="cover"] .pdf-bar .btn,body[dat
 body[data-vp="phone"] .code-toolbar,body[data-vp="cover"] .code-toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 body[data-vp="phone"] .code-toolbar::-webkit-scrollbar,body[data-vp="cover"] .code-toolbar::-webkit-scrollbar{display:none}
 body[data-vp="phone"] .code-toolbar .code-tb,body[data-vp="cover"] .code-toolbar .code-tb{flex:none}
-/* Open Source: the PR table (402px) overflows the body and the Status column
-   is cut off. Let the table scroll horizontally inside the window. */
-body[data-vp="phone"] #os-table,body[data-vp="cover"] #os-table{display:block;overflow-x:auto}
+/* Four fixes (user, 2026-12-10): on phone/cover each PR is its own card in a
+   column, with the content inside stacked in a column too. Replaces the old
+   horizontal-scroll table (402px wide, Status column cut off). The table,
+   data and filters are untouched — laptop/desktop keep the table. */
+body[data-vp="phone"] #os-table,body[data-vp="cover"] #os-table{display:block;overflow:visible}
+body[data-vp="phone"] #os-table thead,body[data-vp="cover"] #os-table thead{display:none}
+body[data-vp="phone"] #os-table tbody,body[data-vp="cover"] #os-table tbody{display:flex;flex-direction:column;gap:12px}
+body[data-vp="phone"] #os-table tr,body[data-vp="cover"] #os-table tr{display:flex;flex-direction:column;gap:4px;padding:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px}
+body[data-vp="phone"] #os-table td,body[data-vp="cover"] #os-table td{display:block;padding:0;border:0;font-size:13px;line-height:1.45}
+body[data-vp="phone"] #os-table td:nth-child(1),body[data-vp="cover"] #os-table td:nth-child(1){order:1;font-weight:600}
+body[data-vp="phone"] #os-table td:nth-child(3),body[data-vp="cover"] #os-table td:nth-child(3){order:2;font-size:14px;font-weight:600;line-height:1.4}
+body[data-vp="phone"] #os-table td:nth-child(2),body[data-vp="cover"] #os-table td:nth-child(2){order:3;font-size:12px;color:#9a9aa3}
+body[data-vp="phone"] #os-table td:nth-child(4),body[data-vp="cover"] #os-table td:nth-child(4){order:4;font-size:12px;font-weight:600}
 /* 5 phone items (user, 2026-12-08): no menu bar on mobile (the bottom bar is
    search-only), a compact direct-typing terminal, and a Files command row
    that does not hide its leading controls. Every rule is scoped to phone
@@ -1488,7 +1498,11 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .sp-bar-vol{flex:none;display:flex;align-items:center;gap:8px;color:#b3b3b3}
 .sp-bar-vol svg{width:18px;height:18px;flex:none}
 .sp-bar-vol input[type=range]{width:110px;accent-color:#1DB954}
-@media (max-width:560px){.sp-side{display:none}.sp-bar-vol{display:none}}
+.sp-bar-vol .sp-vol-btn{display:none;width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:#b3b3b3;cursor:pointer;align-items:center;justify-content:center;flex:none;padding:0}
+.sp-bar-vol .sp-vol-btn:hover{color:#fff}
+.sp-bar-vol .sp-vol-btn svg{width:20px;height:20px}
+.sp-bar-vol .sp-vol-btn.muted{color:#ef4444}
+@media (max-width:560px){.sp-side{display:none}.sp-bar-vol>svg,.sp-bar-vol>input{display:none}.sp-bar-vol .sp-vol-btn{display:flex}}
 
 /* Repair 20: Files rebuilt to the demo layout (our Aero colours) */
 .file-layout .sidebar button{display:flex;align-items:center;gap:8px}
@@ -2673,11 +2687,11 @@ body[data-vp="phone"] .pho-grid,body[data-vp="cover"] .pho-grid{grid-template-co
 .yt-shell .yt-search{display:flex;align-items:center;gap:8px}
 .yt-shell .yt-search-ic{display:flex;flex:none;color:var(--yt-muted)}
 .yt-shell .yt-search-ic svg{width:16px;height:16px}
-.yt-shell .yt-search input{flex:1;min-width:0;min-height:40px;padding:0 12px;background:var(--yt-card);border:1px solid var(--yt-border);border-radius:10px;color:var(--yt-fg);font:inherit;font-size:16px;outline:none}
+.yt-shell .yt-search input{flex:1;min-width:0;height:40px;min-height:40px;padding:0 12px;background:var(--yt-card);border:1px solid var(--yt-border);border-radius:10px;color:var(--yt-fg);font:inherit;font-size:16px;outline:none}
 .yt-shell .yt-search input:focus{border-color:var(--yt-primary-border);box-shadow:0 0 0 2px var(--yt-primary-subtle)}
 .yt-shell .yt-search input::placeholder{color:var(--yt-muted)}
 .yt-shell .yt-kbd{flex:none;padding:3px 7px;border:1px solid var(--yt-border);border-bottom-width:2px;border-radius:6px;background:var(--yt-card);color:var(--yt-muted);font:600 11px/1.4 ui-monospace,monospace}
-.yt-shell .yt-search .btn{min-height:40px;flex:none}
+.yt-shell .yt-search .btn{height:40px;min-height:40px;flex:none}
 .yt-shell .yt-chips{display:flex;gap:6px;flex-wrap:wrap;padding:10px 0 12px}
 .yt-shell .yt-chips .btn{min-height:40px}
 /* Main: one scrolling column — theater player on top, grid / Up next below. */
@@ -2732,8 +2746,8 @@ body[data-vp="phone"] .pho-grid,body[data-vp="cover"] .pho-grid{grid-template-co
 }
 @container (min-width:900px){
   .yt-shell .yt-list,.yt-shell .yt-skel{grid-template-columns:repeat(3,1fr)}
-  .yt-shell.yt-theater .yt-player{max-width:900px;margin:0 auto}
-  .yt-shell.yt-theater .yt-now{max-width:900px;margin-left:auto;margin-right:auto}
+  .yt-shell.yt-theater .yt-player{max-width:1100px;margin:0 auto}
+  .yt-shell.yt-theater .yt-now{max-width:1100px;margin-left:auto;margin-right:auto}
 }
 /* ====== App 08 Queens refactor (harness v10, user, 2026-12-09).
    Active Blueprints: 00 + 09 + 25 + 26 + 32. Ciago dark look kept; no
@@ -2786,6 +2800,8 @@ body[data-vp="phone"] .pho-grid,body[data-vp="cover"] .pho-grid{grid-template-co
 .qn-shell .qn-help[hidden]{display:none}
 .qn-shell .qn-tools{display:flex;gap:6px;flex-wrap:wrap;flex:none;min-width:0}
 .qn-shell .qn-tools .btn{min-height:40px}
+/* Four fixes (user, 2026-12-10): on phone/cover the board touched the lower edge (2px gap at 390x700) because .qn-shell is flex:1 with layout containment (container-type) — padding/margin inside it never reaches the body's scroll area (probe: neither helped). flex:1 0 auto lets the shell grow to its content height so the body scrolls and the 24px bottom padding applies (probe: gap 2px -> 25px). */
+body[data-vp="phone"] .qn-shell,body[data-vp="cover"] .qn-shell{flex:1 0 auto}
 .qn-shell .btn:disabled{opacity:.45;cursor:default}
 .qn-shell .qn-statusrow{display:flex;gap:8px;align-items:baseline;flex:none;min-width:0}
 .qn-shell .qn-time{font-size:13px;font-weight:600;color:var(--qn-text);font-variant-numeric:tabular-nums;flex:none}

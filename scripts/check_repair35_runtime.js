@@ -50,7 +50,7 @@ check('playing library row is highlighted', css.includes('.sp-lib-row.playing'))
 check('bar volume is styled', css.includes('.sp-bar-vol{'));
 check('bar volume slider is compact', css.includes('.sp-bar-vol input[type=range]{width:110px;'));
 check('no volume styling left in the now-playing view', !css.includes('.sp-now input[type=range]'));
-check('sidebar hides below 560px', css.includes('@media (max-width:560px){.sp-side{display:none}.sp-bar-vol{display:none}}')); /* ph32 also hides the overflowing volume slider in the same query */
+check('sidebar hides below 560px', css.includes('@media (max-width:560px){.sp-side{display:none}.sp-bar-vol>svg,.sp-bar-vol>input{display:none}.sp-bar-vol .sp-vol-btn{display:flex}}')); /* ph33 keeps the compact mute button visible — the slider is hidden, the button is not */
 check('no Spotify trademark in the UI text', !js.includes('Spotify') || !js.includes('class="sp-brand">Spotify'));
 
 // 3. JS: engine, ids, search, default track.
