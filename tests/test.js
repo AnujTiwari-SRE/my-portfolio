@@ -8125,3 +8125,99 @@ describe('ph24 — App 09 Device Care refactor (harness v10, Ciago dark look kep
     assert.ok(dc.includes('@container (min-width:900px)') && dc.includes('.dc-shell .dc-grid{grid-template-columns:repeat(3,1fr)}'), 'very wide containers lay the bento out in 3 columns');
   });
 });
+
+describe('ph25 — App 10 Mail refactor (harness v10, Ciago dark look kept) (user, 2026-12-10)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const ml = css.slice(css.indexOf('/* ====== App 10 Mail refactor'), css.indexOf('/* Harness v10 polish'));
+  const mlStripped = ml.replace(/\/\*[\s\S]*?\*\//g, '');
+  const mailJs = js.slice(js.indexOf('/* ---------- Mail'), js.indexOf('/* ---------- Open Source'));
+
+  test('1. container wrapper + Mail-scoped theme, dark default, NO visible theme switcher', () => {
+    assert.ok(mailJs.includes('<div class="mail-shell" data-theme="'), 'the Mail window renders a .mail-shell with a data-theme attribute');
+    assert.ok(ml.includes('.mail-shell{'), 'the shell rule exists');
+    assert.ok(ml.includes('container-type:inline-size'), 'the shell is a container, so the layout follows the OS window width');
+    assert.ok(mailJs.includes("const MAIL_THEME_KEY='ciago_mail_theme'"), 'the theme lives in its own Mail-scoped key');
+    assert.ok(mailJs.includes("localStorage.getItem(MAIL_THEME_KEY)||'dark'"), 'dark is the default when nothing is stored');
+    assert.ok(ml.includes('.mail-shell[data-theme="light"]'), 'the light ladder is Mail-scoped (settable programmatically)');
+    assert.ok(!mailJs.includes('mail-theme-btn') && !mailJs.includes('id="mail-theme"'), 'there is NO visible theme switcher button in the Mail UI (user, 2026-12-09 13:33 IST)');
+  });
+
+  test('2. connect prompt verbatim: heading, both paragraphs, exact Gmail connect URL', () => {
+    assert.ok(mailJs.includes("const GMAIL_CONNECT_URL='https://agent.meta.ai/connectors/connect/gmail';"), 'the connect URL is the exact Gmail connector setup flow');
+    assert.ok(mailJs.includes('<h3>Connect Gmail to see your inbox</h3>'), 'the connect heading is verbatim');
+    assert.ok(mailJs.includes('Mail reads your real Gmail through the Gmail connector'), 'the first paragraph is verbatim');
+    assert.ok(mailJs.includes('Your Gmail is not connected yet'), 'the state is honest that Gmail is not connected');
+    assert.ok(mailJs.includes('no demo inbox, no fake mail'), 'the app promises no fake mail');
+    assert.ok(mailJs.includes('Once connected, your inbox appears here: newest first, tap a message to read it, and compose + send with your approval.'), 'the second paragraph is verbatim');
+    assert.ok(mailJs.includes('target="_blank" rel="noopener">Connect Gmail</a>'), 'the Connect Gmail link opens the setup flow in a new tab');
+    assert.ok(css.includes('.mail-connect'), 'Mail keeps its connect card styles');
+  });
+
+  test('3. honest status: Not connected, no counts, no badges', () => {
+    assert.ok(mailJs.includes('<span class="mail-status">Not connected</span>'), 'the header shows the honest Not-connected status');
+    assert.ok(!mailJs.includes('mail-badge') && !mailJs.includes('mail-count') && !mailJs.includes('mail-unread'), 'no count or unread badge exists anywhere in the Mail UI');
+    assert.ok(ml.includes('.mail-shell .mail-status{'), 'the status pill is a bordered pill, not a count');
+  });
+
+  test('4. no fake mail: no senders, no message lists, no inbox fetching in the Mail app', () => {
+    for (const w of ['unread', 'sender', 'fetch(', 'XMLHttpRequest', 'threads', 'gmail.googleapis', 'inbox.json', 'messageId', 'threadId']) {
+      assert.ok(!mailJs.includes(w), 'the Mail app code must not contain ' + w);
+    }
+    assert.ok(!mailJs.includes('messages=[') && !mailJs.includes('messages ='), 'no message list is built in the Mail app');
+  });
+
+  test('5. no sync: no KV writes, no sync function, no scheduled sync, nothing stored', () => {
+    for (const w of ['os:mail', 'kvPut', 'kvJson', 'setInterval', 'syncMail', 'mailSync', 'os:mail:queue']) {
+      assert.ok(!mailJs.includes(w), 'the Mail app code must not contain ' + w + ' (user, 2026-12-09: never sync mail)');
+    }
+    assert.ok(!mailJs.includes('localStorage.setItem'), 'Mail writes nothing to localStorage either — the theme is read-only, dark by default');
+  });
+
+  test('6. privacy note: present, honest, no fake content', () => {
+    assert.ok(mailJs.includes('Private by design'), 'the privacy note is present');
+    assert.ok(mailJs.includes('Mail never syncs or stores your messages'), 'the note states plainly that Mail never syncs or stores messages');
+    assert.ok(mailJs.includes('only opens Gmail'), 'the note says the button only opens the setup flow');
+    assert.ok(ml.includes('.mail-shell .mail-privacy{'), 'the privacy note has its own muted style');
+  });
+
+  test('7. 5 states, honestly: Live + Hover/Focus/Active real; skeleton/error do not apply; empty IS the connect prompt', () => {
+    assert.ok(mailJs.includes('<div class="mail-connect">'), 'Live: the connect card renders');
+    assert.ok(css.includes('.mail-body .btn:focus-visible'), 'Focus: the Connect button keeps the shared cyan focus-visible ring');
+    assert.ok(css.includes('.mail-body .btn:active'), 'Active: buttons press in on tap (ph13)');
+    assert.ok(!mailJs.includes('fetch(') && !mailJs.includes('setTimeout'), 'Loading: no skeleton — the connect state renders synchronously, there is no wait to skeletonise');
+    assert.ok(mailJs.includes('<span class="mail-ico">') && mailJs.includes('<h3>Connect Gmail to see your inbox</h3>') && mailJs.includes('target="_blank" rel="noopener">Connect Gmail</a>'), 'Empty: the connect prompt IS the 3-part empty state (icon disc + heading + explanation + one recovery CTA)');
+    assert.ok(!mailJs.includes('catch('), 'Error: no error state — Mail sends nothing and fetches nothing, so no failure path exists to retry');
+  });
+
+  test('8. container queries: narrow tightens, wide widens', () => {
+    assert.ok(ml.includes('@container (max-width:420px)') && ml.includes('.mail-shell .mail-connect{padding:10px 16px;gap:6px}'), 'narrow containers tighten the card instead of clipping it');
+    assert.ok(ml.includes('@container (min-width:560px)') && ml.includes('.mail-shell .mail-connect{max-width:520px}'), 'wide containers widen the card');
+    assert.ok(ml.includes('@container (min-width:900px)') && ml.includes('.mail-shell .mail-connect{max-width:560px}'), 'very wide containers widen the card further');
+  });
+
+  test('9. bans: no backdrop-filter, no transition-all, no native select, no 100vh, zero !important, no theme button', () => {
+    assert.ok(!mlStripped.includes('backdrop-filter'), 'no backdrop-filter blur in the Mail block');
+    assert.ok(!mlStripped.includes('transition-all'), 'no transition-all in the Mail block');
+    assert.ok(!/<select/.test(mailJs), 'no native <select> anywhere in the Mail code');
+    assert.ok(!/100vh/.test(ml), 'no 100vh in the Mail block');
+    const important = (mlStripped.match(/!important/g) || []).length;
+    assert.strictEqual(important, 0, 'the Mail block uses zero !important, got ' + important);
+    const hexes = new Set(mlStripped.match(/#[0-9a-fA-F]{3,6}/g) || []);
+    const allowed = new Set(['#ececea', '#9a9aa3', '#18181b', '#52525b', '#f4f4f5']);
+    const bad = [...hexes].filter((h) => !allowed.has(h.toLowerCase()));
+    assert.deepStrictEqual(bad, [], 'unexpected hex values in the Mail block: ' + bad.join(' '));
+    assert.ok(!mailJs.includes('mail-theme-btn') && !mailJs.includes('id="mail-theme"'), 'still no visible theme switcher button');
+    assert.ok(css.includes('@media (prefers-reduced-motion:reduce)') && css.includes('.yt-body *,.qn-body *,.dc-body *,.mail-body *{animation-duration:.01ms'), 'reduced motion clamps the Mail animations via the shared ph13 rule');
+    assert.ok(ml.includes('.mail-shell .mail-connect .btn{') && ml.includes('min-height:40px'), 'the Connect button is a 40px touch target');
+    assert.ok(ml.includes('.mail-shell .mail-connect .btn{width:100%}'), 'the Connect button goes full-width in narrow containers');
+  });
+
+  test('10. small-window fit: the shell scrolls and the narrow query tightens enough to fit the 320x627 default window', () => {
+    assert.ok(ml.includes('overflow-y:auto'), 'the shell is a scroll container, so content is never visually clipped without a scroll affordance');
+    assert.ok(ml.includes('.mail-shell .mail-connect .mail-ico{width:40px;height:40px}'), 'narrow containers shrink the icon disc 56px to 40px');
+    assert.ok(ml.includes('.mail-shell .mail-connect p{font-size:13px;line-height:1.4}'), 'narrow containers drop the body copy to 13px so the card fits the small window');
+    assert.ok(ml.includes('.mail-shell .mail-connect h3{font-size:16px}'), 'narrow containers drop the heading to 16px so it wraps to two lines');
+    assert.ok(!ml.includes('.mail-shell{padding:8px;gap:8px}'), 'no dead rule: a container query cannot restyle its own container, so the shell padding is not set inside the query');
+  });
+});

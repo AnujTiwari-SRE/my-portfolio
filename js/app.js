@@ -6989,11 +6989,16 @@ const GMAIL_CONNECT_URL='https://agent.meta.ai/connectors/connect/gmail';
 function openMail(){
   const win=openWindow('mail','Mail','');
   const b=win.querySelector('.win-body'); b.classList.add('mail-body');
-  b.innerHTML='<div class="mail-connect"><span class="mail-ico">'+icon('mail')+'</span>'
+  const MAIL_THEME_KEY='ciago_mail_theme';
+  const mailTheme=localStorage.getItem(MAIL_THEME_KEY)||'dark';
+  b.innerHTML='<div class="mail-shell" data-theme="'+mailTheme+'">'
+    +'<div class="mail-head"><div class="mail-head-t"><b>Mail</b><span>Gmail account</span></div><span class="mail-status">Not connected</span></div>'
+    +'<div class="mail-connect"><span class="mail-ico">'+icon('mail')+'</span>'
     +'<h3>Connect Gmail to see your inbox</h3>'
     +'<p>Mail reads your real Gmail through the Gmail connector. Your Gmail is not connected yet, so there is nothing to show here \u2014 no demo inbox, no fake mail.</p>'
     +'<p class="muted">Once connected, your inbox appears here: newest first, tap a message to read it, and compose + send with your approval.</p>'
-    +'<a class="btn" href="'+GMAIL_CONNECT_URL+'" target="_blank" rel="noopener">Connect Gmail</a></div>';
+    +'<a class="btn" href="'+GMAIL_CONNECT_URL+'" target="_blank" rel="noopener">Connect Gmail</a></div>'
+    +'<p class="mail-privacy">Private by design \u2014 Mail never syncs or stores your messages. The button above only opens Gmail\u2019s setup flow.</p></div>';
 }
 
 /* ---------- Open Source / Company / Resume / Contact / Settings ---------- */
