@@ -318,7 +318,7 @@ function applyCc(){
    only reads cc / soundOn() / the theme and writes DOM — no state, no keys. */
 function syncSetPanels(){
   const w=windows['settings']; if(!w||!w.isConnected) return;
-  for(const k of ['wifi','airplane','bt','night','dark']){
+  for(const k of ['wifi','airplane','bt','night','dark','dnd']){
     const b=w.querySelector('[data-set="'+k+'"]');
     if(b){ b.classList.toggle('on', !!cc[k]); b.setAttribute('aria-checked', String(!!cc[k])); }
   }
@@ -336,6 +336,10 @@ function syncSetPanels(){
   const ar=w.querySelector('#set-accent-rgb'); if(ar) ar.textContent='rgb('+accentRGB()+')';
   const at=w.querySelector('#set-accent-theme'); if(at) at.textContent='Theme: '+(document.body.dataset.theme||'aero');
   const bt=w.querySelector('#set-batt'); if(bt) setBattText(bt);
+  const dn=w.querySelector('#set-dnd-status'); if(dn) dn.textContent=cc.dnd?'On':'Off';
+  w.querySelectorAll('[data-setws]').forEach(b=>b.classList.toggle('on', currentWS===+b.dataset.setws));
+  w.querySelectorAll('[data-pin]').forEach(b=>{ const on=getTaskbarPins().includes(b.dataset.pin); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  syncSetNotifs();
 }
 /* Battery line for the Power panel: real % + charging state, or an honest \u2014. */
 function setBattText(el){
@@ -343,6 +347,20 @@ function setBattText(el){
     if(!el.isConnected) return;
     el.textContent=b?Math.round(b.level*100)+'% \u2014 '+(b.charging?'charging':'not charging'):'\u2014 (not reported by this browser)';
   });
+}
+/* Settings add-on Phase 3 (user, 2026-12-10): notification history for the
+   Notifications panel — the same real NOTIFS list as the Action Center
+   (notifsHTML), rendered without the Clear button id so both surfaces can
+   stay open at once. */
+function setNotifsHTML(){
+  if(!NOTIFS.length) return '<div class="cal-empty">'+icon('bell')+'<h4>No Notifications</h4><p>Notifications from Ciago OS appear here.</p></div>';
+  return '<div class="notif-list">'+NOTIFS.slice(0,20).map(n=>{ const app=NOTIF_APP[n.category]||'Ciago OS'; return '<div class="notif-card"><div class="notif-head"><span class="notif-app-ico">'+icon(n.icon||'bell')+'</span><b>'+esc(app)+'</b><span class="notif-time">'+esc(timeAgo(n.t))+'</span></div><div class="notif-title">'+esc(n.title)+'</div>'+(n.body?'<div class="notif-body">'+esc(n.body)+'</div>':'')+'</div>'; }).join('')+'</div>';
+}
+function syncSetNotifs(){
+  const w=windows['settings']; if(!w||!w.isConnected) return;
+  const list=w.querySelector('#set-notif-list'); if(list) list.innerHTML=setNotifsHTML();
+  const c=w.querySelector('#set-notif-count'); if(c) c.textContent=NOTIFS.length?NOTIFS.length+' notification'+(NOTIFS.length===1?'':'s'):'No notifications yet';
+  const cb=w.querySelector('#set-notif-clear'); if(cb) cb.style.display=NOTIFS.length?'':'none';
 }
 function accentRGB(){ const t=document.body.dataset.theme||'aero'; return {fedora:'53,132,228',aero:'34,211,238',parrot:'0,230,138',matrix:'0,255,65',amber:'255,176,0'}[t]||'34,211,238'; }
 function applyDarkStyle(){
@@ -7062,9 +7080,11 @@ function openContact(){ const p=D.profile; const win=openWindow('contact','Conta
     }catch(e){ btn.textContent='Send ticket'; btn.disabled=false; toast('Mail failed: '+e.message+' — try the mail app link below.'); }
   }; }
 /* Settings add-on Phase 1 (user, 2026-12-10): panel registry — the shell
-   renders its nav from this list, so Phases 3-4 add a panel by appending one
+   renders its nav from this list, so Phase 4 adds a panel by appending one
    entry (id, label, icon, section). Phase 2 adds Wi-Fi, Bluetooth, Displays,
-   Sound, Power and Color after Appearance (11 total); no dead panels.
+   Sound, Power and Color after Appearance; Phase 3 adds Multitasking, Apps,
+   Notifications, Search, Online Accounts, Sharing, Wellbeing and Printers
+   after Color (19 total); no dead panels.
    'personal' is the Appearance panel (theme + background). */
 const SET_PANELS=[
   {id:'appearance',label:'Appearance',icon:'contrast',sec:'personal'},
@@ -7074,6 +7094,14 @@ const SET_PANELS=[
   {id:'sound',label:'Sound',icon:'volume',sec:'sound'},
   {id:'power',label:'Power',icon:'bolt',sec:'power'},
   {id:'color',label:'Color',icon:'droplet',sec:'color'},
+  {id:'multitasking',label:'Multitasking',icon:'viewPlus',sec:'multitasking'},
+  {id:'appslist',label:'Apps',icon:'hub',sec:'appslist'},
+  {id:'notifications',label:'Notifications',icon:'bell',sec:'notifications'},
+  {id:'search',label:'Search',icon:'search',sec:'search'},
+  {id:'accounts',label:'Online Accounts',icon:'mail',sec:'accounts'},
+  {id:'sharing',label:'Sharing',icon:'copy',sec:'sharing'},
+  {id:'wellbeing',label:'Wellbeing',icon:'clock',sec:'wellbeing'},
+  {id:'printers',label:'Printers',icon:'info',sec:'printers'},
   {id:'system',label:'System',icon:'gauge',sec:'system'},
   {id:'apps',label:'Applications',icon:'grid',sec:'apps'},
   {id:'about',label:'About',icon:'info',sec:'about'},
@@ -7124,6 +7152,38 @@ function openSettings(){ const win=openWindow('settings','Settings',
   +'<div class="ua-rows"><div class="ua-row"><span class="ua-ico">'+icon('droplet')+'</span><span class="ua-txt"><b>Accent colour</b><span id="set-accent-theme">Theme: '+(document.body.dataset.theme||'aero')+'</span></span><span class="set-swatch" id="set-accent-swatch" style="background:rgb('+accentRGB()+')" aria-hidden="true"></span></div></div>'
   +'<p class="ua-note">Accent: <span id="set-accent-rgb">rgb('+accentRGB()+')</span></p>'
   +'<button class="btn" id="set-color-goto">'+icon('contrast')+' Change theme in Appearance</button></section>'
+  +'<section data-sec="multitasking" hidden><h2>Multitasking</h2><p class="muted">Workspaces and the window overview \u2014 live state, no settings to save.</p>'
+  +'<label>Workspace</label><span class="ua-seg set-seg" role="group" aria-label="Workspace"><button data-setws="1" class="'+(currentWS===1?'on':'')+'">Workspace 1</button><button data-setws="2" class="'+(currentWS===2?'on':'')+'">Workspace 2</button></span>'
+  +'<div class="ua-rows"><div class="ua-row"><span class="ua-ico">'+icon('viewPlus')+'</span><span class="ua-txt"><b>Overview</b><span>All open windows on this workspace</span></span><button class="btn small" id="set-overview">Open Overview</button></div></div>'
+  +'<p class="ua-note">Drag a window to the left or right edge to snap it to that side \u2014 or to the centre to size it to a third of the screen. Workspaces reset when you sign out.</p></section>'
+  +'<section data-sec="appslist" hidden><h2>Apps</h2><p class="muted">Every app in Ciago OS \u2014 pin the ones you want on the taskbar.</p>'
+  +'<div class="ua-rows set-apps">'+AG_APPS.map(a=>'<div class="ua-row"><span class="set-apps-ico">'+aeroIcon(a[1])+'</span><span class="ua-txt"><b>'+esc(a[0])+'</b></span><button class="ua-switch'+(getTaskbarPins().includes(a[1])?' on':'')+'" role="switch" aria-checked="'+getTaskbarPins().includes(a[1])+'" data-pin="'+a[1]+'" aria-label="Pin '+esc(a[0])+' to taskbar"></button></div>').join('')+'</div>'
+  +'<p class="ua-note">Apps are built into Ciago OS \u2014 there is nothing to install or remove.</p></section>'
+  +'<section data-sec="notifications" hidden><h2>Notifications</h2><p class="muted">Do Not Disturb and the notification history \u2014 the same list as the Action Center.</p>'
+  +'<div class="ua-rows"><div class="ua-row"><span class="ua-ico">'+icon('bellOff')+'</span><span class="ua-txt"><b>Do Not Disturb</b><span id="set-dnd-status">'+(cc.dnd?'On':'Off')+'</span></span><button class="ua-switch'+(cc.dnd?' on':'')+'" role="switch" aria-checked="'+!!cc.dnd+'" data-set="dnd" aria-label="Do Not Disturb"></button></div></div>'
+  +'<h3>History <span class="set-val" id="set-notif-count"></span></h3><div id="set-notif-list"></div>'
+  +'<button class="btn" id="set-notif-clear">Clear all notifications</button>'
+  +'<p class="ua-note">Do Not Disturb silences the pop-up toasts \u2014 notifications are still recorded here.</p></section>'
+  +'<section data-sec="search" hidden><h2>Search</h2><p class="muted">Spotlight finds apps, projects, files, commands and skills. It has no settings \u2014 it always searches the same places.</p>'
+  +'<div class="ua-rows">'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('search')+'</span><span class="ua-txt"><b>Spotlight</b><span>Press Ctrl+K anywhere, or tap Search on the taskbar</span></span><button class="btn small" id="set-spotlight">Open Spotlight</button></div>'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('grid')+'</span><span class="ua-txt"><b>Apps</b><span>Calculator, Notes, Calendar, Music and more</span></span></div>'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('folder')+'</span><span class="ua-txt"><b>Projects &amp; files</b><span>Your projects and the home folder files</span></span></div>'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('terminal')+'</span><span class="ua-txt"><b>Commands &amp; skills</b><span>Terminal commands and resume skills</span></span></div>'
+  +'</div></section>'
+  +'<section data-sec="accounts" hidden><h2>Online Accounts</h2><p class="muted">What is signed in on this device.</p>'
+  +'<div class="ua-rows">'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('mail')+'</span><span class="ua-txt"><b>'+esc(D.profile.name||'Anuj Kumar Tiwari')+'</b><span>'+esc(D.profile.email||'')+' \u00b7 This device</span></span></div>'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('mail')+'</span><span class="ua-txt"><b>Gmail</b><span>Not connected</span></span><a class="btn small" href="https://agent.meta.ai/connectors/connect/gmail" target="_blank" rel="noopener">Connect</a></div>'
+  +'</div>'
+  +'<p class="ua-note">No other accounts are connected. GitHub, GitLab and Bitbucket appear in the portfolio as links, not signed-in accounts. Mail sync is off by design \u2014 connecting only opens Gmail\u2019s setup flow; your mail is never copied into Ciago OS.</p></section>'
+  +'<section data-sec="sharing" hidden><h2>Sharing</h2><p class="muted">Share this workspace as a link anyone can open.</p>'
+  +'<div class="ua-rows"><div class="ua-row"><span class="ua-ico">'+icon('copy')+'</span><span class="ua-txt"><b>Share Workspace</b><span>Open windows, theme and background in one link</span></span><button class="btn small" id="set-share">Share</button></div></div>'
+  +'<p class="ua-note">The link lasts 7 days when the edge store is available; otherwise the snapshot travels inside the link itself. The same action is the <code>share</code> command in Terminal.</p></section>'
+  +'<section data-sec="wellbeing" hidden><h2>Wellbeing</h2><div class="cal-empty">'+icon('clock')+'<h4>No screen time here</h4><p>Ciago OS doesn\u2019t track how long you use it \u2014 there are no usage stats to show.</p></div>'
+  +'<button class="btn" id="set-wellbeing-goto">Open Notifications</button>'
+  +'<p class="ua-note">For focus time, Do Not Disturb lives in Notifications.</p></section>'
+  +'<section data-sec="printers" hidden><h2>Printers</h2><div class="cal-empty">'+icon('info')+'<h4>No printers</h4><p>Ciago OS can\u2019t see or add printers \u2014 a web page has no access to the printers on this device.</p></div></section>'
   +'<section data-sec="system" hidden><h2>System</h2><p class="muted">Desktop behaviour.</p>'
   +'<button class="btn" id="set-keyboard">'+icon('keyboard')+' On-screen Keyboard: Off</button> <button class="btn" id="set-layout">'+icon('refresh')+' Reset Layout — minimize all windows</button></section>'
   +'<section data-sec="apps" hidden><h2>Applications</h2><p class="muted">Per-app preferences live here now (they used to be in the top-bar app menus).</p>'
@@ -7165,6 +7225,17 @@ function openSettings(){ const win=openWindow('settings','Settings',
   const sMute=win.querySelector('#set-mute'); if(sMute) sMute.onclick=()=>{ setSound(!soundOn()); applyVolume(); renderCcPanel(); };
   win.querySelectorAll('[data-power]').forEach(b=>b.onclick=()=>{ cc.power=b.dataset.power; saveCc(); applyCc(); renderCcPanel(); });
   const sColorGo=win.querySelector('#set-color-goto'); if(sColorGo) sColorGo.onclick=()=>setShowPanel(win,'personal');
+  /* Phase 3 (user, 2026-12-10): the new panels reuse existing state and
+     functions only — no new keys. DND rides the Phase 2 setSw path (cc.dnd
+     in ciago_cc); workspace/pin switches re-sync through syncSetPanels. */
+  setSw('dnd',()=>{ cc.dnd=!cc.dnd; });
+  win.querySelectorAll('[data-setws]').forEach(b=>b.onclick=()=>{ switchWorkspace(+b.dataset.setws); syncSetPanels(); });
+  const sOv=win.querySelector('#set-overview'); if(sOv) sOv.onclick=(e)=>{ e.stopPropagation(); toggleOverview(); }; /* the opening click must not bubble to the Settings window itself: openOverview() gives every visible window a click-to-focus handler that closes the overview, and the bubble would close it in the same dispatch */
+  win.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{ const id=b.dataset.pin; if(getTaskbarPins().includes(id)) unpinTaskbarApp(id); else pinTaskbarApp(id); syncSetPanels(); });
+  const sNc=win.querySelector('#set-notif-clear'); if(sNc) sNc.onclick=()=>{ clearNotifs(); syncSetNotifs(); };
+  const sSp=win.querySelector('#set-spotlight'); if(sSp) sSp.onclick=()=>openSpotlight();
+  const sSh=win.querySelector('#set-share'); if(sSh) sSh.onclick=()=>shareWorkspace();
+  const sWb=win.querySelector('#set-wellbeing-goto'); if(sWb) sWb.onclick=()=>setShowPanel(win,'notifications');
   win.querySelector('#set-layout').onclick=()=>{ Object.values(windows).forEach(w=>w.style.display='none'); updateTaskbar(); toast('Window layout reset — all windows minimized.'); };
   win.querySelector('#set-reset').onclick=()=>{ localStorage.removeItem('ciago_flags'); localStorage.removeItem('ciago_theme'); localStorage.removeItem('ciago_bg'); localStorage.removeItem('ciago_cc'); flags={flag:false,idor:false,root:false}; bgSettings={...BG_DEFAULTS}; cc={...CC_DEFAULTS}; applyBackground(); applyCc(); toast('Progress reset.'); updateTaskbar(); };
   win.querySelectorAll('.set-nav button[data-sec]').forEach(b=>b.onclick=()=>setShowPanel(win,b.dataset.sec));

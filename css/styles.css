@@ -1073,6 +1073,13 @@ body[data-vp="phone"] .set-layout[data-drill="detail"] .set-back,body[data-vp="c
 .set-val{float:right;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
 .set-swatch{width:40px;height:40px;border-radius:10px;flex:none;border:1px solid rgba(255,255,255,.2)}
 .set-seg{flex-wrap:wrap}
+/* Settings Phase 3 (user, 2026-12-10): the notification history scrolls with
+   the Settings panel (no 140px cap inside a scrolling pane), and the Apps
+   panel shows the real app icons at row size. */
+.set-content .notif-list{max-height:none;overflow:visible}
+.set-apps-ico{flex:none;width:28px;height:28px;display:flex;align-items:center;justify-content:center}
+.set-apps-ico .aero-ico{width:28px;height:28px;border-radius:8px}
+.set-apps-ico .aero-ico.aero-img img{border-radius:8px}
 
 /* File Explorer layout (Image 4 structure, Image 3 dark-glass design) */
 .file-layout .sidebar{width:230px;overflow-y:auto;scrollbar-width:none}

@@ -8933,14 +8933,14 @@ describe('ph35 — Settings Phase 1: panel registry, Appearance default open, dr
   const js = read('js/app.js');
   const css = read('css/styles.css');
 
-  test('1a. Panel registry: exactly the 11 panels (5 Phase 1 + 6 Phase 2), Appearance first — no invented panels, no dead panels', () => {
+  test('1a. Panel registry: exactly the 19 panels (5 Phase 1 + 6 Phase 2 + 8 Phase 3), Appearance first — no invented panels, no dead panels', () => {
     assert.ok(js.includes('const SET_PANELS=['), 'the shell renders its nav from a SET_PANELS registry');
-    for (const [id, label, sec] of [['appearance', 'Appearance', 'personal'], ['wifi', 'Wi-Fi', 'wifi'], ['bluetooth', 'Bluetooth', 'bluetooth'], ['displays', 'Displays', 'displays'], ['sound', 'Sound', 'sound'], ['power', 'Power', 'power'], ['color', 'Color', 'color'], ['system', 'System', 'system'], ['apps', 'Applications', 'apps'], ['about', 'About', 'about'], ['accessibility', 'Accessibility', 'accessibility']]) {
+    for (const [id, label, sec] of [['appearance', 'Appearance', 'personal'], ['wifi', 'Wi-Fi', 'wifi'], ['bluetooth', 'Bluetooth', 'bluetooth'], ['displays', 'Displays', 'displays'], ['sound', 'Sound', 'sound'], ['power', 'Power', 'power'], ['color', 'Color', 'color'], ['multitasking', 'Multitasking', 'multitasking'], ['appslist', 'Apps', 'appslist'], ['notifications', 'Notifications', 'notifications'], ['search', 'Search', 'search'], ['accounts', 'Online Accounts', 'accounts'], ['sharing', 'Sharing', 'sharing'], ['wellbeing', 'Wellbeing', 'wellbeing'], ['printers', 'Printers', 'printers'], ['system', 'System', 'system'], ['apps', 'Applications', 'apps'], ['about', 'About', 'about'], ['accessibility', 'Accessibility', 'accessibility']]) {
       assert.ok(js.includes(`{id:'${id}',label:'${label}',`), `registry has the ${label} panel`);
       assert.ok(js.includes(`sec:'${sec}'`), `registry maps ${label} to section ${sec}`);
     }
     const reg = js.slice(js.indexOf('const SET_PANELS=['), js.indexOf('];', js.indexOf('const SET_PANELS=[')));
-    assert.strictEqual((reg.match(/\{id:'/g) || []).length, 11, 'exactly 11 panels in the registry — Phase 2 added Wi-Fi, Bluetooth, Displays, Sound, Power, Color; Phases 3-4 add theirs later, nothing is invented now');
+    assert.strictEqual((reg.match(/\{id:'/g) || []).length, 19, 'exactly 19 panels in the registry — Phase 3 added Multitasking, Apps, Notifications, Search, Online Accounts, Sharing, Wellbeing, Printers; Phase 4 adds its later, nothing is invented now');
     assert.ok(!js.includes('Personalization'), 'the old Personalization label is gone (renamed Appearance)');
     assert.ok(js.includes("'<section data-sec=\"personal\"><h2>Appearance</h2>"), 'the Appearance section keeps the theme + background content under its new heading');
   });
@@ -9127,4 +9127,139 @@ describe('ph36 — Settings Phase 2: six new panels reuse existing state/keys on
     assert.strictEqual((css.match(/100vh/g) || []).length, 11, 'the 100vh occurrence count stays at the pre-existing 11 — this fix adds none');
     assert.strictEqual((css.match(/!important/g) || []).length, 54, 'the !important occurrence count is unchanged at the pre-existing 54 (Stocks chart lock) — this fix adds none');
   });
+})
+// ------------------------------------------------ ph37: Settings add-on Phase 3 — Multitasking, Apps, Notifications, Search, Online Accounts, Sharing, Wellbeing, Printers (user, 2026-12-10)
+describe('ph37 — Settings Phase 3: eight new panels, real data/controls only, honest empty states where nothing real exists, zero new keys (harness v17, Ciago dark look kept)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const ph3Secs = js.slice(js.indexOf('\'<section data-sec="multitasking"'), js.indexOf('\'<section data-sec="system"'));
+  const ph3Bind = js.slice(js.indexOf('/* Phase 3 (user, 2026-12-10): the new panels reuse'), js.indexOf("win.querySelector('#set-layout').onclick"));
+
+  test('1a. Registry order: the 8 Phase 3 panels sit after Color and before System; no id/sec collision with the Phase 1 Applications panel', () => {
+    const ids = ['appearance', 'wifi', 'bluetooth', 'displays', 'sound', 'power', 'color', 'multitasking', 'appslist', 'notifications', 'search', 'accounts', 'sharing', 'wellbeing', 'printers', 'system', 'apps', 'about', 'accessibility'];
+    const reg = js.slice(js.indexOf('const SET_PANELS=['), js.indexOf('];', js.indexOf('const SET_PANELS=[')));
+    let prev = -1;
+    for (const id of ids) {
+      const i = reg.indexOf(`{id:'${id}',`);
+      assert.ok(i > prev, `registry lists ${id} after the previous panel (order: Appearance first, Phase 3 after Color, Phase 1 tail last)`);
+      prev = i;
+    }
+    assert.ok(js.includes("{id:'appslist',label:'Apps',"), 'the Phase 3 Apps panel has its own id appslist — it does not collide with the Phase 1 Applications panel (id apps)');
+    assert.ok(js.includes("sec:'appslist'"), 'the Apps section is appslist, not apps');
+  });
+
+  test('1b. Multitasking: real workspace switcher + Overview button + honest snap note; session-only, no key', () => {
+    assert.ok(ph3Secs.includes('data-setws="1"'), 'workspace 1 button exists');
+    assert.ok(ph3Secs.includes('data-setws="2"'), 'workspace 2 button exists');
+    assert.ok(ph3Bind.includes('switchWorkspace(+b.dataset.setws)'), 'workspace buttons call the real switchWorkspace()');
+    assert.ok(ph3Secs.includes('id="set-overview"'), 'Overview button exists');
+    assert.ok(ph3Bind.includes('toggleOverview()'), 'Overview button calls the real toggleOverview()');
+    assert.ok(ph3Bind.includes('stopPropagation(); toggleOverview()'), 'the Overview button stops the opening click propagating: openOverview() gives every visible window a click-to-focus handler that would close the overview in the same dispatch');
+    assert.ok(ph3Secs.includes('Drag a window to the left or right edge to snap it'), 'snap behaviour is described honestly, not as a toggle');
+    assert.ok(ph3Secs.includes('Workspaces reset when you sign out'), 'session-only workspaces are stated honestly');
+    assert.ok(!ph3Secs.includes('localStorage'), 'no localStorage in the Multitasking section — workspaces are session-only by design');
+  });
+
+  test('2a. Apps: all 29 real AG_APPS rows with real icons and pin switches bound to the existing ciago_pinned key', () => {
+    assert.ok(ph3Secs.includes('AG_APPS.map(a=>'), 'app rows are built from the real AG_APPS registry, not a hardcoded list');
+    assert.ok(ph3Secs.includes('aeroIcon(a[1])'), 'each row shows the real app icon via aeroIcon()');
+    assert.ok(ph3Secs.includes('data-pin="'), 'each row has a pin switch');
+    assert.ok(ph3Secs.includes('getTaskbarPins().includes(a[1])'), 'pin state reads the existing getTaskbarPins()');
+    assert.ok(ph3Bind.includes('pinTaskbarApp(id)'), 'unpinned row pins via the existing pinTaskbarApp()');
+    assert.ok(ph3Bind.includes('unpinTaskbarApp(id)'), 'pinned row unpins via the existing unpinTaskbarApp()');
+    assert.ok(ph3Secs.includes('nothing to install or remove'), 'the panel honestly says there is no install/uninstall');
+    assert.ok(!ph3Secs.toLowerCase().includes('install app') && !ph3Secs.toLowerCase().includes('uninstall'), 'no install/uninstall control is invented');
+  });
+
+  test('2b. Notifications: DND switch on the existing cc.dnd key, live history from NOTIFS, Clear all', () => {
+    assert.ok(ph3Secs.includes('data-set="dnd"'), 'DND switch exists with data-set="dnd"');
+    assert.ok(ph3Bind.includes("setSw('dnd'"), 'DND rides the Phase 2 setSw path (saveCc/applyCc/renderCcPanel)');
+    assert.ok(js.includes("for(const k of ['wifi','airplane','bt','night','dark','dnd'])"), 'syncSetPanels() includes dnd so QS flips update the panel');
+    assert.ok(js.includes('function setNotifsHTML(){'), 'history renders through a dedicated helper');
+    assert.ok(js.includes('NOTIFS.slice(0,20)'), 'history is the real NOTIFS list, capped at 20 like the Action Center');
+    assert.ok(js.includes('timeAgo(n.t)'), 'history rows show real relative times');
+    assert.ok(ph3Secs.includes('id="set-notif-clear"'), 'Clear all button exists');
+    assert.ok(ph3Bind.includes('clearNotifs(); syncSetNotifs();'), 'Clear all calls the real clearNotifs() and re-renders');
+    assert.ok(js.includes("'<div class=\"cal-empty\">'+icon('bell')+'<h4>No Notifications</h4>"), 'empty history has the honest empty state (via the setNotifsHTML helper)');
+    assert.ok(ph3Secs.includes('notifications are still recorded here'), 'DND behaviour is explained honestly (recorded, toasts silenced)');
+  });
+
+  test('3a. Search: read-only Spotlight description + a working Open Spotlight button; no settings invented', () => {
+    assert.ok(ph3Secs.includes('It has no settings'), 'the panel honestly says Spotlight has no settings');
+    assert.ok(ph3Secs.includes('id="set-spotlight"'), 'Open Spotlight button exists');
+    assert.ok(ph3Bind.includes('openSpotlight()'), 'the button calls the real openSpotlight()');
+    assert.ok(ph3Secs.includes('Press Ctrl+K anywhere'), 'the real shortcut is stated');
+    assert.ok(!ph3Secs.includes('localStorage'), 'no localStorage in the Search section — nothing is persisted');
+  });
+
+  test('3b. Online Accounts: real local profile + Gmail not-connected with the real connect link; no fake toggles', () => {
+    assert.ok(ph3Secs.includes('D.profile.name'), 'the device row shows the real profile name');
+    assert.ok(ph3Secs.includes('D.profile.email'), 'the device row shows the real profile email');
+    assert.ok(ph3Secs.includes('Not connected'), 'Gmail honestly shows Not connected');
+    assert.ok(ph3Secs.includes('https://agent.meta.ai/connectors/connect/gmail'), 'the Connect link is the same real URL as the Mail shell');
+    assert.ok(ph3Secs.includes('Mail sync is off by design'), 'the mail-sync veto is stated, not hidden');
+    assert.ok(ph3Secs.includes('never copied into Ciago OS'), 'the panel says mail is never copied in');
+    const acc = ph3Secs.slice(ph3Secs.indexOf('\'<section data-sec="accounts"'), ph3Secs.indexOf('\'<section data-sec="sharing"'));
+    assert.ok(!acc.includes('ua-switch'), 'no toggle in the Online Accounts section — nothing there can be switched');
+  });
+
+  test('3c. Sharing: a working Share Workspace button on the real shareWorkspace()', () => {
+    assert.ok(ph3Secs.includes('id="set-share"'), 'Share button exists');
+    assert.ok(ph3Bind.includes('shareWorkspace()'), 'the button calls the real shareWorkspace()');
+    assert.ok(ph3Secs.includes('lasts 7 days'), 'the 7-day link lifetime is stated honestly');
+    assert.ok(ph3Secs.includes('<code>share</code>'), 'the Terminal share command is named as the same action');
+  });
+
+  test('4a. Wellbeing + Printers: honest 3-part empty states, zero fake controls', () => {
+    const wb = ph3Secs.slice(ph3Secs.indexOf('\'<section data-sec="wellbeing"'), ph3Secs.indexOf('\'<section data-sec="printers"'));
+    assert.ok(wb.includes('cal-empty'), 'Wellbeing uses the 3-part empty state');
+    assert.ok(wb.includes('No screen time here'), 'Wellbeing says plainly that no screen time is tracked');
+    assert.ok(wb.includes('no usage stats to show'), 'Wellbeing states the consequence honestly');
+    assert.ok(!wb.includes('ua-switch'), 'no fake toggle in the Wellbeing section');
+    assert.ok(wb.includes('id="set-wellbeing-goto"'), 'Wellbeing offers the honest jump to Notifications');
+    assert.ok(ph3Bind.includes("setShowPanel(win,'notifications')"), 'the jump opens the Notifications panel');
+    const pr = ph3Secs.slice(ph3Secs.indexOf('\'<section data-sec="printers"'));
+    assert.ok(pr.includes('cal-empty'), 'Printers uses the 3-part empty state');
+    assert.ok(pr.includes('No printers'), 'Printers says plainly there are none');
+    assert.ok(pr.includes('no access to the printers on this device'), 'Printers explains why honestly');
+    assert.ok(!pr.includes('ua-switch'), 'no fake toggle in the Printers section');
+    assert.ok(!pr.includes('Add Printer'), 'no Add Printer button is invented — it would pretend to work (the honest copy says "add printers" in lowercase, which is a statement, not a control)');
+  });
+
+  test('5. Zero new localStorage keys: the Phase 3 fragments contain no localStorage, and every ciago_ key they name is a pre-existing one', () => {
+    const known = new Set(['ciago_cc', 'ciago_pinned', 'ciago_notifs', 'ciago_theme', 'ciago_bg', 'ciago_sound', 'ciago_a11y', 'ciago_term_theme', 'ciago_flags']);
+    const frags = [
+      ['syncSetPanels', js.slice(js.indexOf('function syncSetPanels(){'), js.indexOf('function accentRGB(){'))],
+      ['notif helpers', js.slice(js.indexOf('function setNotifsHTML(){'), js.indexOf('function accentRGB(){'))],
+      ['Phase 3 sections', ph3Secs],
+      ['Phase 3 bindings', ph3Bind],
+    ];
+    for (const [name, blk] of frags) {
+      assert.ok(blk.length > 50, `${name} block found`);
+      assert.ok(!blk.includes('localStorage'), `no localStorage in the ${name} block — all state reuses existing keys`);
+      for (const k of blk.match(/ciago_[a-z_]+/g) || []) {
+        assert.ok(known.has(k), `${k} in the ${name} block is a pre-existing key, not a new one`);
+      }
+    }
+  });
+
+  test('6. Bans: no backdrop-filter, no transition-all, no 100vh, no !important in the Phase 3 fragments', () => {
+    const frags = [
+      ['syncSetPanels', js.slice(js.indexOf('function syncSetPanels(){'), js.indexOf('function accentRGB(){'))],
+      ['notif helpers', js.slice(js.indexOf('function setNotifsHTML(){'), js.indexOf('function accentRGB(){'))],
+      ['Phase 3 sections', ph3Secs],
+      ['Phase 3 bindings', ph3Bind],
+      ['Settings CSS additions', css.slice(css.indexOf('.set-content .notif-list{'), css.indexOf('.set-apps-ico .aero-ico.aero-img img{border-radius:8px}') + 60)],
+    ];
+    for (const [name, blk] of frags) {
+      assert.ok(blk.length > 50, `${name} block found`);
+      assert.ok(!blk.includes('backdrop-filter'), 'no backdrop-filter in the ' + name + ' block');
+      assert.ok(!blk.includes('transition-all'), 'no transition-all in the ' + name + ' block');
+      assert.ok(!blk.includes('100vh'), 'no 100vh in the ' + name + ' block');
+      assert.ok(!blk.includes('!important'), 'no !important in the ' + name + ' block');
+    }
+    assert.strictEqual((css.match(/100vh/g) || []).length, 11, 'the 100vh occurrence count stays at the pre-existing 11 — this fix adds none');
+    assert.strictEqual((css.match(/!important/g) || []).length, 54, 'the !important occurrence count is unchanged at the pre-existing 54 (Stocks chart lock) — this fix adds none');
+  });
 });
+;
