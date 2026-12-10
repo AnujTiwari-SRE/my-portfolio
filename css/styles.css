@@ -484,6 +484,13 @@ html,body{height:100vh;height:100dvh}
    (justify-content:center overflows both sides). Size the sides to their
    content and let the centre take the rest and scroll inside it. */
 @media (max-width:1199px){#taskbar{grid-template-columns:minmax(0,auto) minmax(0,1fr) minmax(0,auto)}#taskbar-apps{justify-content:flex-start}#taskbar-left{gap:8px}#taskbar-right{gap:8px}}
+/* Fix 2 (user, 2026-12-10): tablet/fold taskbar — search becomes an
+   icon-only button (same openSpotlight click) and the overview button is
+   removed. iPad sizes land in fold (768/820) and tablet (1024-1199), so
+   both profiles are covered; laptop/desktop/phone keep the full pill. */
+body[data-vp="tablet"] #task-search,body[data-vp="fold"] #task-search{padding:11px}
+body[data-vp="tablet"] #task-search .task-search-txt,body[data-vp="fold"] #task-search .task-search-txt{display:none}
+body[data-vp="tablet"] #task-overview,body[data-vp="fold"] #task-overview{display:none}
 /* Responsiveness fix 2, cover (<=359px, user, 2026-12-07): at 320px the
    left (123) + right (186) columns already exceed the width, so the right
    item hangs 25px left out of its grid track and overlaps the left. Hide

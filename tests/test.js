@@ -8221,3 +8221,49 @@ describe('ph25 — App 10 Mail refactor (harness v10, Ciago dark look kept) (use
     assert.ok(!ml.includes('.mail-shell{padding:8px;gap:8px}'), 'no dead rule: a container query cannot restyle its own container, so the shell padding is not set inside the query');
   });
 });
+
+describe('ph26 — tablet/fold taskbar fix: icon search, no overview button (harness v13, Ciago dark look kept) (user, 2026-12-10)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const html = read('index.html');
+  const c2 = css.indexOf('/* Fix 2 (user, 2026-12-10)');
+  const fix2End = css.indexOf('body[data-vp="fold"] #task-overview{display:none}') + 'body[data-vp="fold"] #task-overview{display:none}'.length;
+  const fix2 = css.slice(c2, fix2End);
+  const fix2Stripped = fix2.replace(/\/\*[\s\S]*?\*\//g, '');
+
+  test('1. search: icon-only on tablet + fold, same click, same title', () => {
+    assert.ok(fix2.includes('body[data-vp="tablet"] #task-search,body[data-vp="fold"] #task-search{padding:11px}'), 'tablet + fold shrink the search pill to an icon-sized button (15px icon + 11px padding = 39px)');
+    assert.ok(fix2.includes('body[data-vp="tablet"] #task-search .task-search-txt,body[data-vp="fold"] #task-search .task-search-txt{display:none}'), 'the search text is hidden on tablet + fold');
+    assert.ok(html.includes('<button id="task-search" title="Search (Ctrl+K)">'), 'the button keeps its title (the icon-only affordance)');
+    assert.ok(js.includes("$('#task-search').onclick=()=>openSpotlight();"), 'the click still opens the exact same Spotlight search');
+    assert.ok(!html.includes('id="task-search" style='), 'no inline style was added to the search button');
+  });
+
+  test('2. overview: button gone on tablet + fold, function intact', () => {
+    assert.ok(fix2.includes('body[data-vp="tablet"] #task-overview,body[data-vp="fold"] #task-overview{display:none}'), 'the overview button is display:none on tablet + fold');
+    assert.ok(js.includes("if(id==='overview')") && js.includes('toggleOverview()'), 'the overview function itself stays (route + toggle still exist)');
+    assert.ok(css.includes('.task-ov-btn{display:flex;align-items:center;justify-content:center;width:36px;height:36px'), 'the base overview button is still 36px for laptop/desktop');
+    assert.ok(html.includes('<button id="task-overview" class="task-ov-btn" title="Overview — switch windows">'), 'the button markup is untouched — only its tablet/fold rendering changes');
+  });
+
+  test('3. scope: laptop/desktop keep the full pill; phone/cover untouched; nothing else in the taskbar moves', () => {
+    assert.ok(css.includes('#task-search{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);border-radius:999px;color:var(--text-secondary,#9aa0aa);padding:8px 16px;font-size:13.5px;cursor:pointer;min-width:0;max-width:340px;flex-shrink:1}'), 'the base search pill (340px max, 8px 16px padding) is unchanged for laptop/desktop');
+    assert.ok(!/data-vp="(laptop|desktop|phone|cover)" #task-(search|overview)/.test(fix2), 'no rule touches laptop/desktop/phone/cover profiles');
+    assert.ok(!fix2.includes('#task-start') && !fix2.includes('#taskbar-apps') && !fix2.includes('#tray') && !fix2.includes('#clock'), 'Start, pinned apps, tray and clock are untouched');
+  });
+
+  test('4. bans: zero !important, no backdrop-filter, no transition-all, no 100vh, no new colours', () => {
+    assert.ok(!fix2Stripped.includes('!important'), 'zero !important in the Fix 2 block');
+    assert.ok(!fix2Stripped.includes('backdrop-filter'), 'no backdrop-filter blur added');
+    assert.ok(!fix2Stripped.includes('transition-all'), 'no transition-all');
+    assert.ok(!/100vh/.test(fix2), 'no 100vh in the Fix 2 block (dvh rule)');
+    const hexes = new Set(fix2Stripped.match(/#[0-9a-fA-F]{3,6}/g) || []);
+    assert.deepStrictEqual([...hexes], [], 'no new colours in the Fix 2 block: ' + [...hexes].join(' '));
+  });
+
+  test('5. Fix 1 scrolling approach is NOT present (user correction, 2026-12-10 09:42 IST)', () => {
+    assert.ok(!css.includes('@media (max-height:800px){'), 'no short-viewport scroll query — the user vetoed panel scrolling in Quick Settings');
+    assert.ok(!css.includes('#action-center>.ac-sec:nth-of-type(2){flex:1 1 auto'), 'Quick Settings is not made scrollable');
+    assert.ok(css.includes('#action-center>.ac-sec:nth-of-type(2){flex:none}'), 'base section 2 is still flex:none (fixed, per the 2026-12-05 decision)');
+  });
+});
