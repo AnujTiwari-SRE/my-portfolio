@@ -367,7 +367,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     for (const gone of ['MUSIC_TRACKS', 'musicStart', 'musicStop', 'musicPlaying', 'musicTotalBeats', 'musicSchedule', 'musicCtx', 'Demo synth tracks', 'mu-list', 'mu-vol']) {
       assert.ok(!js.includes(gone), `the synth is gone — still found: ${gone}`);
     }
-    for (const needle of ['function openMusic()', "case 'music'", 'function ytPlay(tr){', 'ytPrev()', 'ytNext()', 'Dilruba Dilnasheen', '2FKcnukhIfI', 'id="mu-q"', 'id="mu-go"', 'id="mu-results"', 'id="sp-play"', 'id="sp-art"', 'Up next', 'id="sp-bar-play"', "const YT_API_KEY='AIza"]) {
+    for (const needle of ['function openMusic()', "case 'music'", 'function ytPlay(tr){', 'ytPrev()', 'ytNext()', 'Dilruba Dilnasheen', 'bbfoZYOZmqc', 'id="mu-q"', 'id="mu-go"', 'id="mu-results"', 'id="sp-play"', 'id="sp-art"', 'Up next', 'id="sp-bar-play"', "const YT_API_KEY='AIza"]) {
       assert.ok(js.includes(needle), `Music Player missing: ${needle}`);
     }
     assert.ok(css.includes('.sp{background:#121212'), 'the Music app background is Spotify dark #121212');
@@ -3383,7 +3383,7 @@ describe('Repair round 31 (user, 2026-12-04 16:21 IST): full songs via YouTube i
       assert.ok(!js.includes(gone), `the iTunes previews are gone — still found: ${gone}`);
     }
     assert.ok(js.includes('Dilruba Dilnasheen'), 'the default track is Dilruba Dilnasheen');
-    assert.ok(js.includes("videoId:'2FKcnukhIfI'"), 'the default song is the official YouTube video');
+    assert.ok(js.includes("videoId:'bbfoZYOZmqc'"), 'the default song is the official YouTube video');
   });
   test('Spotify styling exists (Repair 29)', ()=>{
     const css = read('css/styles.css');
@@ -3949,10 +3949,10 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       assert.ok(!js.includes('AudioContext'), 'no WebAudio synth context is created any more');
     });
     test('Dilruba Dilnasheen is the default YouTube track', ()=>{
-      assert.ok(js.includes("videoId:'2FKcnukhIfI'"), 'the default video is the official YouTube video');
+      assert.ok(js.includes("videoId:'bbfoZYOZmqc'"), 'the default video is the official YouTube video');
       assert.ok(js.includes("trackName:'Dilruba Dilnasheen'"), 'the default track is Dilruba Dilnasheen');
       assert.ok(js.includes("artistName:'Rito Riba & Siddhant Kaushal'"), 'the default artist is Rito Riba & Siddhant Kaushal');
-      assert.ok(js.includes("trackViewUrl:'https://www.youtube.com/watch?v=2FKcnukhIfI'"), 'the default track links to YouTube');
+      assert.ok(js.includes("trackViewUrl:'https://www.youtube.com/watch?v=bbfoZYOZmqc'"), 'the default track links to YouTube');
       assert.ok(js.includes('ytTrack=DEFAULT_TRACK'), 'the default track is set at boot');
       assert.ok(js.includes('ytList=[DEFAULT_TRACK]'), 'the track list starts with the default track');
       assert.ok(html.includes('>Dilruba Dilnasheen<'), 'the island shows the default track before any search');
@@ -3989,7 +3989,7 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     test('the YouTube player is wired (iframe_api, YT.Player, default video, key set)', ()=>{
       assert.ok(js.includes("tag.src='https://www.youtube.com/iframe_api'"), 'the IFrame API script is loaded');
       assert.ok(js.includes('new YT.Player('), 'a YT.Player is created');
-      assert.ok(js.includes("videoId:'2FKcnukhIfI'"), 'the default song is the official Dilruba Dilnasheen video');
+      assert.ok(js.includes("videoId:'bbfoZYOZmqc'"), 'the default song is the official Dilruba Dilnasheen video');
       assert.ok(js.includes("const YT_API_KEY='AIza"), 'the key is set (Repair 33)');
       assert.ok(js.includes('function ytPlay(tr){'), 'ytPlay exists');
       assert.ok(js.includes('function ytToggle(){'), 'ytToggle exists');
@@ -4165,11 +4165,11 @@ describe('Repair round 35: Music app looks like the Spotify web player (sidebar 
     }
     assert.ok(js.includes("fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=10&q='"), 'search still calls the YouTube Data API v3');
     assert.ok(js.includes('Add your free YouTube Data API key to search'), 'the add-your-key fallback is still there');
-    assert.ok(js.includes("videoId:'2FKcnukhIfI'"), 'the default track is still Dilruba Dilnasheen');
+    assert.ok(js.includes("videoId:'bbfoZYOZmqc'"), 'the default track is still Dilruba Dilnasheen');
     assert.ok(js.includes('Full songs via YouTube — the video stays hidden, you hear the audio.'), 'the note is still there');
   });
   test('the sidebar hides below 560px so the player works on a phone', ()=>{
-    assert.ok(css.includes('@media (max-width:560px){.sp-side{display:none}}'), 'the sidebar hides on narrow screens');
+    assert.ok(css.includes('@media (max-width:560px){.sp-side{display:none}.sp-bar-vol{display:none}}'), 'the sidebar hides on narrow screens (ph32 also hides the overflowing volume slider in the same query)');
     assert.ok(!css.includes('.sp-scroll{'), 'the old .sp-scroll wrapper is gone');
   });
 });
@@ -8664,5 +8664,80 @@ describe('ph31 — Playback audit: Music player visible 160x90 (iOS), ytWhenRead
     assert.ok(!blk.includes('transition-all'), 'no transition-all in the playback block');
     assert.ok(!blk.includes('100vh'), 'no 100vh in the playback block');
     assert.ok(!blk.includes('!important'), 'no !important in the playback block');
+  });
+});
+
+describe('ph32 \u2014 Six fixes: dead Music default song, phone Action Center without notifications, Music phone right edge, Music search-bar height, UA tray icon left of tray on laptop, workspace pill off tablet/fold (harness v17, Ciago dark look kept) (user, 2026-12-10)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const html = read('index.html');
+
+  test('1. Default song is a LIVE embeddable video — the dead ID is gone everywhere in js/app.js, visible player NOT reverted', () => {
+    assert.ok(js.includes("videoId:'bbfoZYOZmqc'"), 'the default track is now bbfoZYOZmqc (same song, verified embeddable via oEmbed 200 + watch page playableInEmbed:true)');
+    assert.ok(js.includes("trackViewUrl:'https://www.youtube.com/watch?v=bbfoZYOZmqc'"), 'the default track links to the new YouTube video');
+    assert.ok(!js.includes('2FKcnukhIfI'), 'zero occurrences of the dead video ID left in js/app.js — not even in comments');
+    assert.ok(js.includes("trackName:'Dilruba Dilnasheen'"), 'the track name is unchanged — only the videoId changed');
+    assert.ok(js.includes("artistName:'Rito Riba & Siddhant Kaushal'"), 'the artist is unchanged');
+    assert.ok(js.includes("host.style.cssText='position:fixed;left:0;bottom:68px;width:160px;height:90px;opacity:0;pointer-events:none;z-index:1;'"), 'the visible 160x90 player from the playback audit is NOT reverted');
+    assert.ok(js.includes("playerVars:{playsinline:1, rel:0}"), 'playsinline:1 is kept');
+  });
+
+  test('2. onError hook: an unplayable video toasts honestly instead of going silent', () => {
+    assert.ok(js.includes('onError:()=>{'), 'ytEnsurePlayer registers an onError handler on the IFrame player');
+    assert.ok(js.includes("This video can") && js.includes('try another song.'), 'the error toast says the video cannot be played here and suggests another song');
+    assert.ok(js.includes('ytState=-1;'), 'onError clears the playing state so the island stops showing a playing song');
+    assert.ok(js.includes('function ytWhenReady(cb){'), 'the 12s timeout from the playback audit is still there');
+  });
+
+  test('3. Phone/cover Action Center hides the notifications section — laptop/tablet/desktop unchanged, store untouched', () => {
+    assert.ok(css.includes('body[data-vp="phone"] #action-center>.ac-sec:nth-of-type(1),body[data-vp="cover"] #action-center>.ac-sec:nth-of-type(1){display:none}'), 'the first .ac-sec (notifications) is display:none on phone and cover profiles only');
+    assert.ok(js.includes('function notifsHTML(){'), 'the notification store/renderer is NOT deleted — only hidden by CSS on phone');
+    assert.ok(js.includes("'<div class=\"ac-sec\">'+notifsHTML()"), 'the notifications section is still rendered into the panel (so laptop/tablet/desktop keep it)');
+    assert.ok(css.includes('#action-center>.ac-sec:nth-of-type(1){flex:1 1 auto;'), 'the desktop/tablet notifications section layout rule is untouched');
+  });
+
+  test('4. Music phone right edge: the volume slider no longer overflows the bar on narrow phones', () => {
+    assert.ok(css.includes('@media (max-width:560px){.sp-side{display:none}.sp-bar-vol{display:none}}'), 'below 560px the .sp-bar-vol is hidden — the element that measured 370px wide at a 320px viewport (50px past the edge)');
+    assert.ok(css.includes('.sp-bar{flex:none;display:flex;align-items:center;gap:12px;padding:12px 20px 16px;'), 'the bottom bar itself keeps its padding — only the overflowing volume control is hidden');
+    assert.ok(css.includes('.sp-bar-vol input[type=range]{width:110px;'), 'the volume slider keeps its 110px width on tablet/laptop/desktop where it fits');
+  });
+
+  test('5. Music search input and Search button are the same height and aligned at every size', () => {
+    assert.ok(css.includes('.sp-search{display:flex;gap:8px;align-items:center}'), 'the search row centres its children vertically');
+    assert.ok(css.includes('.sp-search input{flex:1;min-width:0;height:48px;'), 'the input has an explicit 48px height (was 57px — stretched by the flex row)');
+    assert.ok(css.includes('margin-top:0;height:48px}'), 'the button has margin-top:0 (the global .btn margin-top:16px leaked into the row and pushed it 16px low) and the same 48px height');
+    assert.ok(css.includes('.yt-shell .yt-search input{flex:1;min-width:0;min-height:40px;'), 'the YT search bar is untouched — Music only');
+  });
+
+  test('6. UA tray icon sits left of the tray pill on laptop/desktop and stays inside the tray on tablet/fold', () => {
+    assert.ok(js.includes('function layoutTrayUa(){'), 'layoutTrayUa() exists');
+    assert.ok(js.includes("if(vp==='laptop'||vp==='desktop'){ if(ua.parentElement!==right) right.insertBefore(ua, tray); }"), 'on laptop/desktop the button moves out of the tray to before it in #taskbar-right');
+    assert.ok(js.includes("else if(bell){ if(ua.parentElement!==tray) tray.insertBefore(ua, bell); }"), 'on tablet/fold/phone it moves back inside the tray before the bell');
+    assert.ok(js.includes('document.body.dataset.vp = viewportProfile();\n  layoutTrayUa();'), 'applyViewportProfile calls layoutTrayUa() on boot and every resize, so a resize across the boundary moves it back');
+    assert.ok(css.includes('#taskbar-right>#tray-ua{flex:none;padding:3px 10px;border-radius:999px;background:transparent}'), 'the standalone button reads as its own pill left of the tray cluster');
+    assert.ok(html.includes('<button id="tray-ua"'), 'the button is still a single node in the HTML — JS relocates it, no duplicate button');
+    assert.ok(js.includes("const uaBtn=$('#tray-ua'); if(uaBtn){ uaBtn.innerHTML=icon('access'); uaBtn.onclick=e=>{ e.stopPropagation(); openUA(); }; }"), 'the button keeps its direct onclick — moving the node does not unbind it');
+  });
+
+  test('7. Workspace pill is hidden on tablet/fold only — laptop/desktop/phone keep it, switching still works', () => {
+    assert.ok(css.includes('body[data-vp="tablet"] #ws-switch,body[data-vp="fold"] #ws-switch{display:none}'), 'the 1-2 pill is display:none on tablet and fold profiles only');
+    assert.ok(css.includes('#ws-switch{display:inline-flex;'), 'the base pill rule is untouched — laptop/desktop still show it');
+    assert.ok(css.includes('body[data-vp="phone"] #ws-switch-ph,body[data-vp="cover"] #ws-switch-ph{display:inline-flex;'), 'the phone pill in the bottom bar is untouched');
+    assert.ok(js.includes('function switchWorkspace(n){'), 'workspace switching itself is NOT removed — tablet keeps it via Ctrl+Alt+arrows');
+    assert.ok(js.includes("document.querySelectorAll('#ws-switch [data-ws], #ws-switch-ph [data-ws]')"), 'the pill sync still covers both pills');
+  });
+
+  test('8. bans hold in the changed code (no new blur, transition-all, 100vh, !important)', () => {
+    const errBlk = js.slice(js.indexOf('onError:()=>{'), js.indexOf('function ytWhenReady'));
+    const uaBlk = js.slice(js.indexOf('/* Six fixes (user, 2026-12-10): on laptop/desktop'), js.indexOf('function applyViewportProfile'));
+    for (const [name, blk] of [['onError', errBlk], ['layoutTrayUa', uaBlk]]) {
+      assert.ok(!blk.includes('backdrop-filter'), 'no backdrop-filter in the ' + name + ' block');
+      assert.ok(!blk.includes('transition-all'), 'no transition-all in the ' + name + ' block');
+      assert.ok(!blk.includes('100vh'), 'no 100vh in the ' + name + ' block');
+      assert.ok(!blk.includes('!important'), 'no !important in the ' + name + ' block');
+    }
+    assert.ok(!css.includes('transition-all'), 'no transition-all in the stylesheet');
+    assert.strictEqual((css.match(/100vh/g) || []).length, 11, 'the 100vh occurrence count stays at the pre-existing 11 — this fix adds none');
+    assert.strictEqual((css.match(/!important/g) || []).length, 54, 'the !important occurrence count is unchanged at the pre-existing 54 (Stocks chart lock) — this fix adds none');
   });
 });

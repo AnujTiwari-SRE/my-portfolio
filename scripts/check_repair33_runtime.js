@@ -38,8 +38,8 @@ check('fallback still says the default song plays in full',
   js.includes('the default song still plays in full'));
 
 // 4. The default Dilruba track is intact.
-check('default track is Dilruba Dilnasheen (video 2FKcnukhIfI)',
-  js.includes("videoId:'2FKcnukhIfI'") && js.includes('Dilruba Dilnasheen'));
+check('default track is Dilruba Dilnasheen (video bbfoZYOZmqc)',
+  js.includes("videoId:'bbfoZYOZmqc'") && js.includes('Dilruba Dilnasheen'));
 check('YouTube IFrame API is loaded',
   js.includes("tag.src='https://www.youtube.com/iframe_api'"));
 

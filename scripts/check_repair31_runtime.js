@@ -23,10 +23,10 @@ const m = js.match(/const DEFAULT_TRACK=\{([^}]*)\};/);
 if (!m) { console.log('FAIL could not find DEFAULT_TRACK'); fail++; }
 else {
   const def = eval('({' + m[1] + '})');
-  ok(def.videoId === '2FKcnukhIfI', 'default videoId is 2FKcnukhIfI (got ' + def.videoId + ')');
+  ok(def.videoId === 'bbfoZYOZmqc', 'default videoId is bbfoZYOZmqc (got ' + def.videoId + ')');
   ok(def.trackName === 'Dilruba Dilnasheen', 'default track is Dilruba Dilnasheen');
   ok(def.artistName === 'Rito Riba & Siddhant Kaushal', 'default artist is Rito Riba & Siddhant Kaushal');
-  ok(def.trackViewUrl === 'https://www.youtube.com/watch?v=2FKcnukhIfI', 'default track links to the YouTube video');
+  ok(def.trackViewUrl === 'https://www.youtube.com/watch?v=bbfoZYOZmqc', 'default track links to the YouTube video');
   ok(typeof def.duration === 'number' && def.duration === 173, 'default duration is 173s (from the iTunes trackTimeMillis lookup)');
   ok(def.artworkUrl100 && def.artworkUrl100.includes('823375513346_Cover.jpg'), 'the cover art is the Dilfek artwork');
   ok(!('previewUrl' in def) && !('trackId' in def), 'the default track has no iTunes previewUrl/trackId any more');

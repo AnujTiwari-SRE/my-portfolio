@@ -7407,12 +7407,13 @@ function openFileSearch(q){
    embed. If the key is ever empty again, search shows a clear message and
    the default song still plays in full without it. */
 const YT_API_KEY='AIzaSyA3eCUYCDUt6tBpDuml89W9jz-t2hoOq1A';
-/* Default track: Dilruba Dilnasheen, official YouTube video 2FKcnukhIfI
-   (verified live via YouTube oEmbed 2026-12-04). The cover art is the
+/* Default track: Dilruba Dilnasheen, official YouTube song bbfoZYOZmqc
+   (verified embeddable via YouTube oEmbed + watch page 2026-12-10; the previous
+   default video went dead, so it could not play on any screen size). The cover art is the
    iTunes artwork (600x600 variant used in the player). duration is in
    seconds — 173s came from the iTunes trackTimeMillis lookup; the YouTube
    player reports the real duration once loaded and overrides it. */
-const DEFAULT_TRACK={videoId:'2FKcnukhIfI', trackName:'Dilruba Dilnasheen', artistName:'Rito Riba & Siddhant Kaushal', collectionName:'Dilfek - EP', artworkUrl100:'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/a5/61/9c/a5619ce1-804e-f099-26d0-43df477ff378/823375513346_Cover.jpg/100x100bb.jpg', trackViewUrl:'https://www.youtube.com/watch?v=2FKcnukhIfI', duration:173};
+const DEFAULT_TRACK={videoId:'bbfoZYOZmqc', trackName:'Dilruba Dilnasheen', artistName:'Rito Riba & Siddhant Kaushal', collectionName:'Dilfek - EP', artworkUrl100:'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/a5/61/9c/a5619ce1-804e-f099-26d0-43df477ff378/823375513346_Cover.jpg/100x100bb.jpg', trackViewUrl:'https://www.youtube.com/watch?v=bbfoZYOZmqc', duration:173};
 /* Repair 17 — Dynamic Island (user, 2026-12-04 13:01 IST): an always-visible system pill at top centre. Idle lists the current song with "Not playing"; while playing it shows animated bars and a pause button. The play button toggles the shared music engine; clicking the island opens the Music app. */
 /* Repair 24 — Dynamic Island upgrade (user, 2026-12-04 13:42/13:44 IST): the
    demo layout from Ciago_OS___Dynamic_Island__1.html (the second file, with
@@ -7663,8 +7664,8 @@ function paintIsland(){
    the player must have a real size, be visible per computed style, and
    sit in the viewport (playback audit, user, 2026-12-10) — the Music UI
    still shows the cover art and the Spotify UI, never a video frame.
-   The default song is Dilruba Dilnasheen by Rito Riba (official video
-   2FKcnukhIfI). Search uses the YouTube Data API v3 and needs the free
+   The default song is Dilruba Dilnasheen by Rito Riba (official song
+   bbfoZYOZmqc). Search uses the YouTube Data API v3 and needs the free
    key in YT_API_KEY above. */
 const YT_ENDED=0, YT_PLAYING=1; /* YT PlayerState codes (ENDED 0, PLAYING 1, PAUSED 2, BUFFERING 3) */
 let ytPlayer=null, ytReady=false, ytApiLoading=false, ytState=-1, ytReadyCbs=[];
@@ -7704,6 +7705,14 @@ function ytEnsurePlayer(){
       onStateChange:(e)=>{
         ytState=e.data;
         if(e.data===YT_ENDED){ ytNext(); return; }
+        paintIsland();
+      },
+      onError:()=>{
+        /* Six fixes (user, 2026-12-10): a video that cannot be embedded or
+           played (101/150 embedding disabled or not found, 2/5/100 other
+           failures) must say so instead of going silent. */
+        ytState=-1;
+        toast('This video can\u2019t be played here \u2014 try another song.');
         paintIsland();
       }
     }
@@ -11298,8 +11307,21 @@ function clampWindows(){
     el.style.top = Math.max(0, Math.min(t, maxY))+'px';
   });
 }
+/* Six fixes (user, 2026-12-10): on laptop/desktop the Universal Access
+   tray button sits on its own to the LEFT of the tray pill, not combined
+   with Wi-Fi/battery/volume; on tablet/fold it stays inside the tray.
+   Moving the node keeps its onclick binding; idempotent, so a resize
+   across the laptop/tablet boundary moves it back. */
+function layoutTrayUa(){
+  const ua=document.getElementById('tray-ua'), tray=document.getElementById('tray'), right=document.getElementById('taskbar-right'), bell=document.getElementById('tray-bell');
+  if(!ua||!tray||!right) return;
+  const vp=document.body.dataset.vp;
+  if(vp==='laptop'||vp==='desktop'){ if(ua.parentElement!==right) right.insertBefore(ua, tray); }
+  else if(bell){ if(ua.parentElement!==tray) tray.insertBefore(ua, bell); }
+}
 function applyViewportProfile(){
   document.body.dataset.vp = viewportProfile();
+  layoutTrayUa();
   document.body.dataset.dual = viewportIsDual() ? '1' : '';
   // Software keyboard open (mobile/tablet): the visual viewport shrinks
   // well below the layout viewport. Set kb-open so the dock hides and

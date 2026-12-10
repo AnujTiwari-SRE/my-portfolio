@@ -50,7 +50,7 @@ check('playing library row is highlighted', css.includes('.sp-lib-row.playing'))
 check('bar volume is styled', css.includes('.sp-bar-vol{'));
 check('bar volume slider is compact', css.includes('.sp-bar-vol input[type=range]{width:110px;'));
 check('no volume styling left in the now-playing view', !css.includes('.sp-now input[type=range]'));
-check('sidebar hides below 560px', css.includes('@media (max-width:560px){.sp-side{display:none}}'));
+check('sidebar hides below 560px', css.includes('@media (max-width:560px){.sp-side{display:none}.sp-bar-vol{display:none}}')); /* ph32 also hides the overflowing volume slider in the same query */
 check('no Spotify trademark in the UI text', !js.includes('Spotify') || !js.includes('class="sp-brand">Spotify'));
 
 // 3. JS: engine, ids, search, default track.
@@ -68,8 +68,8 @@ check('volume handler still wires #sp-vol', js.includes("b.querySelector('#sp-vo
 check('search still calls the YouTube Data API v3 (music category)',
   js.includes("fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=10&q='"));
 check('add-your-key fallback still exists', js.includes('Add your free YouTube Data API key to search'));
-check('default track is still Dilruba Dilnasheen (2FKcnukhIfI)',
-  js.includes("videoId:'2FKcnukhIfI'") && js.includes("trackName:'Dilruba Dilnasheen'"));
+check('default track is still Dilruba Dilnasheen (bbfoZYOZmqc)',
+  js.includes("videoId:'bbfoZYOZmqc'") && js.includes("trackName:'Dilruba Dilnasheen'"));
 check('the note is still there',
   js.includes('Full songs via YouTube — the video stays hidden, you hear the audio.'));
 check('the 250ms paint interval is still there',

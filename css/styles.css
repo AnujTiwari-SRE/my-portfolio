@@ -285,6 +285,8 @@ td,th{border-bottom:1px solid var(--border);padding:7px 6px;text-align:left;vert
 .ac-sec{margin-bottom:16px}
 .ac-sec:last-child{margin-bottom:0}
 #action-center>.ac-sec:nth-of-type(1){flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+/* Six fixes (user, 2026-12-10): no notifications section in the phone Quick Settings panel — phone/cover only. The store and the section stay for laptop/tablet/desktop; on phone notifications have no viewer after this hide (by the user's call). */
+body[data-vp="phone"] #action-center>.ac-sec:nth-of-type(1),body[data-vp="cover"] #action-center>.ac-sec:nth-of-type(1){display:none}
 #action-center>.ac-sec:nth-of-type(2){flex:none}
 .ac-sec-h{font-size:12px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.5px;margin:0 0 10px}
 #action-center.open{display:flex}
@@ -1438,11 +1440,11 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .sp-lib-meta span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:#b3b3b3}
 .sp-main{flex:1;min-width:0;overflow-y:auto;padding:20px}
 .sp-greet{font-size:24px;font-weight:700;margin:4px 0 16px}
-.sp-search{display:flex;gap:8px}
-.sp-search input{flex:1;min-width:0;padding:10px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font:inherit;outline:none}
+.sp-search{display:flex;gap:8px;align-items:center}
+.sp-search input{flex:1;min-width:0;height:48px;padding:10px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font:inherit;outline:none}
 .sp-search input:focus{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
 .sp-search input::placeholder{color:rgba(255,255,255,.5)}
-.sp-search .btn{border-radius:999px;background:#1DB954;color:#000;border:0;padding:10px 18px;font-weight:700}
+.sp-search .btn{border-radius:999px;background:#1DB954;color:#000;border:0;padding:10px 18px;font-weight:700;margin-top:0;height:48px}
 .sp-search .btn:hover{background:#1ed760}
 .sp-note{color:#b3b3b3;font-size:12px;margin:10px 0 16px}
 .sp-now{display:flex;align-items:center;gap:20px;text-align:left}
@@ -1486,7 +1488,7 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .sp-bar-vol{flex:none;display:flex;align-items:center;gap:8px;color:#b3b3b3}
 .sp-bar-vol svg{width:18px;height:18px;flex:none}
 .sp-bar-vol input[type=range]{width:110px;accent-color:#1DB954}
-@media (max-width:560px){.sp-side{display:none}}
+@media (max-width:560px){.sp-side{display:none}.sp-bar-vol{display:none}}
 
 /* Repair 20: Files rebuilt to the demo layout (our Aero colours) */
 .file-layout .sidebar button{display:flex;align-items:center;gap:8px}
@@ -3697,12 +3699,16 @@ body[data-vp="phone"] .window .cam-body,body[data-vp="cover"] .window .cam-body{
 #tray-ua:hover{background:rgba(255,255,255,.12)}
 #tray-ua svg{width:16px;height:16px}
 #tray-ua.latched{color:#22d3ee;box-shadow:0 0 0 1px #22d3ee}
+/* Six fixes (user, 2026-12-10): when layoutTrayUa() moves #tray-ua out of the tray pill on laptop/desktop, it reads as its own pill left of the tray cluster. */
+#taskbar-right>#tray-ua{flex:none;padding:3px 10px;border-radius:999px;background:transparent}
 /* Workspace switcher pill (taskbar) + phone dock pill. Numbers are tabular-nums. */
 #ws-switch{display:inline-flex;align-items:center;gap:2px;padding:3px 6px}
 #ws-switch button{width:26px;height:26px;border-radius:7px;border:0;background:transparent;color:var(--text);font:600 13px/1 inherit;font-variant-numeric:tabular-nums;cursor:pointer}
 #ws-switch button:hover{background:rgba(255,255,255,.12)}
 #ws-switch button.on{background:rgba(34,211,238,.18);color:#22d3ee}
 #ws-switch>span{color:var(--muted);font-size:12px}
+/* Six fixes (user, 2026-12-10): no 1-2 workspace pill on tablet/fold — laptop/desktop/phone keep it; switching still works on tablet via Ctrl+Alt+arrows. */
+body[data-vp="tablet"] #ws-switch,body[data-vp="fold"] #ws-switch{display:none}
 #ws-switch-ph{display:none}
 body[data-vp="phone"] #ws-switch-ph,body[data-vp="cover"] #ws-switch-ph{display:inline-flex;align-items:center;gap:2px;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.08);flex:none}
 #ws-switch-ph button{width:36px;height:36px;border-radius:8px;border:0;background:transparent;color:var(--text);font:600 14px/1 inherit;font-variant-numeric:tabular-nums;cursor:pointer}
