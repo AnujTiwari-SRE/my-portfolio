@@ -8593,8 +8593,9 @@ describe('ph31 — Playback audit: Music player visible 160x90 (iOS), ytWhenRead
   test('1. Music player is VISIBLE with a real size — no 0x0, no visibility:hidden (iOS refuses hidden players)', () => {
     assert.ok(js.includes("host.style.cssText='position:fixed;left:0;bottom:68px;width:160px;height:90px;opacity:0;pointer-events:none;z-index:1;'"), 'the #yt-player host is a fixed 160x90 box in the viewport, opacity:0 so the Spotify-style UI is unchanged, pointer-events:none so it never intercepts taps');
     assert.ok(!js.includes("host.style.cssText='position:fixed;width:0;height:0;overflow:hidden;visibility:hidden;'"), 'the old 0x0 visibility:hidden host style is gone');
-    assert.ok(js.includes("height:'90', width:'160', videoId:ytTrack.videoId,"), 'the YT.Player iframe itself is 160x90 — the host box alone is not enough, the iframe must have a real size too');
-    assert.ok(!js.includes("height:'0', width:'0', videoId:ytTrack.videoId,"), 'no 0x0 YT.Player constructor left');
+    assert.ok(js.includes("height:'90', width:'160',"), 'the YT.Player iframe itself is 160x90 — the host box alone is not enough, the iframe must have a real size too');
+    assert.ok(!js.includes('videoId:ytTrack.videoId'), 'no videoId in the ytEnsurePlayer constructor (ph34 — the player is created idle; the old constructor videoId autoplayed muted outside the tap gesture)');
+    assert.ok(!js.includes("height:'0', width:'0',"), 'no 0x0 YT.Player constructor left');
     assert.ok(js.includes("playerVars:{playsinline:1, rel:0}"), 'playsinline:1 is kept so iOS plays inline instead of taking over fullscreen');
     assert.ok(js.includes("host.setAttribute('aria-hidden','true')"), 'the transparent player is hidden from assistive tech');
   });
@@ -8819,6 +8820,103 @@ describe('ph33 — Four fixes: Music unMute on play + phone volume button, YT th
       assert.ok(!blk.includes('!important'), 'no !important in the ' + name + ' block');
     }
     assert.ok(!css.includes('transition-all'), 'no transition-all in the stylesheet');
+    assert.strictEqual((css.match(/100vh/g) || []).length, 11, 'the 100vh occurrence count stays at the pre-existing 11 — this fix adds none');
+    assert.strictEqual((css.match(/!important/g) || []).length, 54, 'the !important occurrence count is unchanged at the pre-existing 54 (Stocks chart lock) — this fix adds none');
+  });
+});
+
+// ------------------------------------------------ ph34: Queens UI refinement + Music unmuted initially (user, 2026-12-10)
+describe('ph34 — Queens full UI refinement + Music unmuted initially: no construct autoplay, player pre-created on Music open (harness v17, Ciago dark look kept)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+
+  test('1a. Music: the YT.Player constructor has no videoId — the player is created idle, no construct autoplay', () => {
+    const ctor = js.slice(js.indexOf('function ytEnsurePlayer(){'), js.indexOf('function ytWhenReady(cb){'));
+    assert.ok(!ctor.includes('videoId:'), 'no videoId: opt anywhere in ytEnsurePlayer — the player never autoplays on construct, so Chrome never applies an autoplay-mute');
+    assert.ok(ctor.includes("height:'90', width:'160',"), 'the player is still a real 160x90 iframe');
+    assert.ok(ctor.includes('playerVars:{playsinline:1, rel:0}'), 'playsinline:1 is kept');
+    assert.ok(js.includes("videoId:v.videoId,playerVars:{playsinline:1,rel:0}"), 'the YT theater player (ytViewPlayer) KEEPS its videoId — only the shared Music player loses it; the theater play is a direct user tap on a visible player');
+  });
+
+  test('1b. Music: openMusic() pre-creates the player with a no-op ytWhenReady callback — no playback starts on open', () => {
+    const om = js.slice(js.indexOf('function openMusic(){'), js.indexOf('/* --- Action Center'));
+    assert.ok(om.includes('ytWhenReady(()=>{});'), 'openMusic pre-creates the player via a no-op callback');
+    assert.strictEqual((om.match(/ytPlay\(t\)/g) || []).length, 2, 'the only ytPlay calls in openMusic are the library/search row tap handlers — pre-creation itself plays nothing');
+    assert.ok(!om.includes('.loadVideoById('), 'pre-creation never invokes loadVideoById — the player is created idle with no video cued (the word appears only in the explanatory comment)');
+    const play = js.slice(js.indexOf('function ytPlay(tr){'), js.indexOf('function ytToggle(){'));
+    assert.ok(play.includes('if(vd && vd.video_id===tr.videoId) ytPlayer.playVideo();'), 'ytPlay still resumes the loaded track when it matches');
+    assert.ok(play.includes('else ytPlayer.loadVideoById(tr.videoId);'), 'ytPlay loads by id when nothing (or another track) is cued — with an idle player getVideoData returns no video_id, so the first tap routes to loadVideoById');
+  });
+
+  test('1c. Music: ytUnmute() safety net + respect-mute rule are unchanged', () => {
+    assert.ok(js.includes('function ytUnmute(){'), 'ytUnmute() still exists');
+    assert.ok(js.includes('if(!soundOn() || !ytPlayer || !ytReady) return;'), 'ytUnmute() still returns early when the user muted the OS');
+    assert.strictEqual((js.match(/unMute/g) || []).length, 4, 'unMute still appears exactly 4 times (ph33 count unchanged)');
+    assert.ok(js.includes('ytUnmute(); /* synchronous, inside the tap gesture'), 'the sync in-gesture unmute in ytPlay is kept');
+  });
+
+  test('2a. Queens: HUD bar + tools are wrapped in one .qn-toolbar (DOM), laid out as one row only on wide windows', () => {
+    assert.ok(js.includes("'<div class=\"qn-toolbar\"><div class=\"qn-bar\"><div class=\"qn-puzzles\""), 'openQueens wraps the bar in .qn-toolbar');
+    assert.ok(js.includes('How to play</button></div></div>'), 'the toolbar wrapper closes after the tools row');
+    assert.ok(css.includes('.qn-shell .qn-toolbar{display:block}'), 'below 900px the toolbar is display:block — bar/tools keep their own flex rows exactly as before (display:contents dissolved the wrapper and added a 12px shell gap, measured)');
+    assert.ok(css.includes('@container (min-width:900px){'), 'the wide toolbar lives in a 900px container query');
+    assert.ok(css.includes('.qn-shell .qn-toolbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;flex:none;min-width:0}'), 'on wide windows bar + tools are one flex row with a 16px gap');
+    assert.ok(css.includes('.qn-shell .qn-toolbar .qn-bar{flex:1 1 auto;min-width:0;justify-content:flex-start;gap:16px}'), 'inside the toolbar the bar stops spreading its groups (no more space-between scatter, no lone Clear at the far edge)');
+    assert.ok(css.includes('.qn-shell .qn-toolbar .qn-tools{flex:none;flex-wrap:wrap;border-left:1px solid var(--qn-border);padding-left:16px}'), 'the tools sit at the right of the toolbar behind a divider');
+    assert.ok(css.includes('@container (min-width:560px)') && css.includes('.qn-shell .qn-bar{flex-wrap:nowrap;justify-content:space-between}'), 'the 560px bar rule is kept for the 560-900px range where there is no toolbar row');
+  });
+
+  test('2b. Queens: tool buttons are a quiet ghost style; pills + selected treatment are untouched', () => {
+    assert.ok(css.includes('.qn-shell .qn-tools .btn{background:transparent;border:1px solid var(--qn-border);color:var(--qn-text)}'), 'tools are transparent with a hairline border and text colour — solid pills are choices, ghost buttons are actions');
+    assert.ok(css.includes('.qn-shell .qn-tools .btn:hover:not(:disabled){border-color:var(--qn-hover-ring);background:var(--qn-card)}'), 'ghost tools still show hover');
+    assert.ok(css.includes('.qn-shell .qn-tools .btn{min-height:40px'), 'tool buttons keep the 40px touch target');
+    assert.ok(css.includes('.qn-puzzles .btn.on,.qn-modes .btn.on{background:rgba(34,211,238,.18);border-color:rgba(34,211,238,.5)}'), 'the selected pill treatment is unchanged (selected still reads darker — user decision on brighter selected buttons is still pending)');
+    assert.ok(css.includes('.qn-shell .btn:disabled{opacity:.45;cursor:default}'), 'disabled buttons (Undo, New puzzle on Medium/Hard) keep their treatment');
+    assert.ok(js.includes('const QN_GEN_SIZES=[true,false,false];'), 'New puzzle stays Easy-only');
+  });
+
+  test('2c. Queens: board grows on wide/tall windows, base 480px rule and opaque backing are untouched', () => {
+    assert.ok(css.includes('.qn-grid{display:grid;gap:3px;padding:8px 12px 12px;flex:none;width:100%;max-width:480px;margin:0 auto;background:#14151c;border-radius:10px}'), 'the base board rule is verbatim (opaque #14151c backing, 480px cap)');
+    assert.ok(css.includes('.qn-shell .qn-grid{max-width:520px}'), 'wide containers (900px+) raise the board cap to 520px');
+    assert.ok(css.includes('@media (min-height:1000px){'), 'tall viewports raise the cap further');
+    assert.ok(css.includes('.qn-shell .qn-grid{max-width:560px}'), 'the tall-viewport cap is 560px');
+    assert.ok(css.includes('.qn-shell .qn-grid{max-width:480px;border:1px solid var(--qn-border)}'), 'wide windows give the board a hairline frame so its edge reads against the shell');
+  });
+
+  test('2d. Queens: region tints are clearer (.42), X mark scales with the cell, status row centres over the board (wide only)', () => {
+    assert.ok(js.includes("const QUEENS_COLORS=['rgba(248,113,113,.42)'"), 'region tints are .42 alpha — same 8 hues, no longer muddy dark patches over #14151c');
+    assert.ok(!js.includes("rgba(248,113,113,.30)"), 'no .30 region tint is left');
+    assert.ok(css.includes('font-size:clamp(18px,4.5cqw,28px)'), 'the X mark scales with the cell instead of sitting at 18px in a 74px cell');
+    assert.ok(css.includes('.qn-shell .qn-statusrow{justify-content:center;border-top:1px solid var(--qn-border);padding-top:8px}'), 'wide windows centre the status row over the board with a hairline above it (phone/cover keep the left status row — no vertical cost where the 25px gap lives)');
+    assert.ok(css.includes('.qn-shell .qn-time{font-size:13px;font-weight:600;color:var(--qn-text);font-variant-numeric:tabular-nums;flex:none}'), 'the timer keeps tabular figures');
+  });
+
+  test('2e. Queens: How-to-play close X is a ghost button; Got it stays the solid primary', () => {
+    assert.ok(css.includes('.qn-shell #qn-help-x{background:transparent;border:1px solid var(--qn-border);color:var(--qn-muted)}'), 'the dialog close X is quiet, not a solid blue block');
+    assert.ok(css.includes('.qn-shell .qn-help-f .btn{min-height:40px}'), 'the Got it button keeps its 40px target');
+    assert.ok(css.includes('.qn-shell .qn-help{position:absolute;inset:0;'), 'the dialog still overlays the shell');
+  });
+
+  test('2f. Queens: phone/cover bottom-gap fix is intact — no vertical cost was added below 900px', () => {
+    assert.ok(css.includes('body[data-vp="phone"] .qn-shell,body[data-vp="cover"] .qn-shell{flex:1 0 auto}'), 'the ph33 flex:1 0 auto rule is kept');
+    const qn = css.slice(css.indexOf('/* Queens refinement (user, 2026-12-10)'));
+    assert.ok(qn.includes('@container (min-width:900px){'), 'the toolbar flex row is gated by the 900px container query inside the Queens refinement block');
+    assert.ok(qn.includes('.qn-shell .qn-toolbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;flex:none;min-width:0}'), 'the flex row rule lives inside that query');
+    assert.strictEqual((css.match(/\.qn-toolbar\{display:flex/g) || []).length, 1, 'exactly one toolbar flex rule exists in the whole stylesheet — phone/cover never get it');
+  });
+
+  test('2g. Bans: no backdrop-filter, no transition-all, no 100vh, no !important added by this fix', () => {
+    // backdrop-filter exists 34x pre-existing in the stylesheet (Aero glass
+    // windows/taskbar) — the ban is on ADDING it in changed code, so the
+    // changed blocks are checked, exactly like ph33 test 5 does.
+    const qnBlk = css.slice(css.indexOf('.qn-shell{--qn-bg:transparent'), css.indexOf('.dc-score{padding:12px 12px 4px;flex:none}'));
+    const jsBlk = js.slice(js.indexOf('function ytEnsurePlayer(){'), js.indexOf('/* --- Action Center'));
+    for (const [name, blk] of [['Queens refinement CSS', qnBlk], ['Music player JS', jsBlk]]) {
+      assert.ok(!blk.includes('backdrop-filter'), 'no backdrop-filter in the ' + name + ' block');
+      assert.ok(!blk.includes('transition-all'), 'no transition-all in the ' + name + ' block');
+      assert.ok(!blk.includes('100vh'), 'no 100vh in the ' + name + ' block');
+      assert.ok(!blk.includes('!important'), 'no !important in the ' + name + ' block');
+    }
     assert.strictEqual((css.match(/100vh/g) || []).length, 11, 'the 100vh occurrence count stays at the pre-existing 11 — this fix adds none');
     assert.strictEqual((css.match(/!important/g) || []).length, 54, 'the !important occurrence count is unchanged at the pre-existing 54 (Stocks chart lock) — this fix adds none');
   });

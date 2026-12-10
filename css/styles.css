@@ -2774,7 +2774,7 @@ body[data-vp="phone"] .pho-grid,body[data-vp="cover"] .pho-grid{grid-template-co
 .qn-shell .qn-bar .btn{min-height:40px}
 .qn-shell .qn-status{font-size:13px;color:var(--qn-muted);flex:none;min-width:0;font-variant-numeric:tabular-nums}
 .qn-grid{display:grid;gap:3px;padding:8px 12px 12px;flex:none;width:100%;max-width:480px;margin:0 auto;background:#14151c;border-radius:10px}
-.qn-cell{aspect-ratio:1;border:0;border-radius:6px;cursor:pointer;color:#ececea;font-size:18px;display:flex;align-items:center;justify-content:center;padding:0;min-width:0}
+.qn-cell{aspect-ratio:1;border:0;border-radius:6px;cursor:pointer;color:#ececea;font-size:clamp(18px,4.5cqw,28px);display:flex;align-items:center;justify-content:center;padding:0;min-width:0}
 .qn-cell .ic{width:70%;height:70%}
 .qn-cell.qn-bad{outline:2px solid #ef4444;outline-offset:-2px}
 .qn-shell .qn-cell:hover:not(.qn-bad){outline:1px solid var(--qn-hover-ring);outline-offset:-1px}
@@ -2791,7 +2791,27 @@ body[data-vp="phone"] .pho-grid,body[data-vp="cover"] .pho-grid{grid-template-co
 @container (min-width:560px){
   .qn-shell .qn-bar{flex-wrap:nowrap;justify-content:space-between}
   .qn-shell .qn-tools{flex-wrap:nowrap}
-  .qn-shell .qn-grid{max-width:480px}
+  .qn-shell .qn-grid{max-width:480px;border:1px solid var(--qn-border)}
+  .qn-shell .qn-statusrow{justify-content:center;border-top:1px solid var(--qn-border);padding-top:8px}
+}
+/* Queens refinement (user, 2026-12-10): the HUD was three scattered clusters
+   (puzzles left, modes middle, Clear alone at the far right) and the board
+   capped at 480px in a 1152px window. On wide windows the bar + tools become
+   one toolbar row, the board grows, and the status row centres over it.
+   Below 900px the toolbar is display:block, so .qn-bar and .qn-tools stay
+   their own flex rows exactly as before (phone/cover unchanged, 4 rows
+   [3][4][4][1], 25px bottom gap kept). display:contents was tried first
+   and measured wrong: dissolving the wrapper added one extra 12px shell
+   gap (maxScroll 57 -> 69 at 390x700, probe-verified against HEAD). */
+.qn-shell .qn-toolbar{display:block}
+@container (min-width:900px){
+  .qn-shell .qn-toolbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;flex:none;min-width:0}
+  .qn-shell .qn-toolbar .qn-bar{flex:1 1 auto;min-width:0;justify-content:flex-start;gap:16px}
+  .qn-shell .qn-toolbar .qn-tools{flex:none;flex-wrap:wrap;border-left:1px solid var(--qn-border);padding-left:16px}
+  .qn-shell .qn-grid{max-width:520px}
+}
+@media (min-height:1000px){
+  .qn-shell .qn-grid{max-width:560px}
 }
 /* Feature build (user, 2026-12-09): Undo, Erase, Auto-X, Hint, timer,
    New puzzle, How-to-play dialog, drag painting, keyboard play.
@@ -2800,6 +2820,8 @@ body[data-vp="phone"] .pho-grid,body[data-vp="cover"] .pho-grid{grid-template-co
 .qn-shell .qn-help[hidden]{display:none}
 .qn-shell .qn-tools{display:flex;gap:6px;flex-wrap:wrap;flex:none;min-width:0}
 .qn-shell .qn-tools .btn{min-height:40px}
+.qn-shell .qn-tools .btn{background:transparent;border:1px solid var(--qn-border);color:var(--qn-text)}
+.qn-shell .qn-tools .btn:hover:not(:disabled){border-color:var(--qn-hover-ring);background:var(--qn-card)}
 /* Four fixes (user, 2026-12-10): on phone/cover the board touched the lower edge (2px gap at 390x700) because .qn-shell is flex:1 with layout containment (container-type) — padding/margin inside it never reaches the body's scroll area (probe: neither helped). flex:1 0 auto lets the shell grow to its content height so the body scrolls and the 24px bottom padding applies (probe: gap 2px -> 25px). */
 body[data-vp="phone"] .qn-shell,body[data-vp="cover"] .qn-shell{flex:1 0 auto}
 .qn-shell .btn:disabled{opacity:.45;cursor:default}
@@ -2814,6 +2836,8 @@ body[data-vp="phone"] .qn-shell,body[data-vp="cover"] .qn-shell{flex:1 0 auto}
 .qn-shell .qn-help{position:absolute;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px}
 .qn-shell .qn-help-card{width:100%;max-width:420px;max-height:100%;display:flex;flex-direction:column;background:rgba(20,21,28,.98);border:1px solid var(--qn-border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.5);color:var(--qn-text)}
 .qn-shell .qn-help-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 16px 0}
+.qn-shell #qn-help-x{background:transparent;border:1px solid var(--qn-border);color:var(--qn-muted)}
+.qn-shell #qn-help-x:hover{color:var(--qn-text);border-color:var(--qn-hover-ring)}
 .qn-shell .qn-help-h h3{margin:0;font-size:16px;font-weight:600;letter-spacing:-.015em}
 .qn-shell .qn-help-b{padding:12px 16px;overflow-y:auto;font-size:13px;line-height:1.6;color:var(--qn-muted)}
 .qn-shell .qn-help-b p{margin:0 0 10px}

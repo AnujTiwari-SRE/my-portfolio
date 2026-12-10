@@ -6464,7 +6464,7 @@ function openYouTube(){
    exactly one solution — proven by queensSolve() below (the ph12 test
    re-solves every puzzle and asserts exactly one solution, equal to
    the stored one). */
-const QUEENS_COLORS=['rgba(248,113,113,.30)','rgba(251,191,36,.30)','rgba(52,211,153,.30)','rgba(56,189,248,.30)','rgba(167,139,250,.32)','rgba(244,114,182,.30)','rgba(251,146,60,.30)','rgba(147,197,253,.30)'];
+const QUEENS_COLORS=['rgba(248,113,113,.42)','rgba(251,191,36,.42)','rgba(52,211,153,.42)','rgba(56,189,248,.42)','rgba(167,139,250,.42)','rgba(244,114,182,.42)','rgba(251,146,60,.42)','rgba(147,197,253,.42)']; /* ph34: alpha .30/.32 -> .42 — same 8 hues, regions read as distinct tints instead of muddy dark patches; white queen glyphs stay readable */
 const QUEENS_PUZZLES=[
  {name:'Easy', n:6, regions:[[1,1,1,0,0,0],[1,1,1,0,0,0],[2,2,2,2,0,0],[5,4,4,2,0,3],[5,4,4,4,3,3],[5,5,4,4,3,3]]},
  {name:'Medium', n:7, regions:[[0,0,0,0,0,1,1],[0,0,0,2,2,1,1],[3,3,3,2,2,2,1],[6,3,3,4,4,4,1],[6,5,5,4,4,4,4],[6,5,5,5,5,4,4],[6,6,6,6,5,4,4]]},
@@ -6597,10 +6597,10 @@ function openQueens(){
   const QN_THEME_KEY='ciago_queens_theme';
   const qnTheme=localStorage.getItem(QN_THEME_KEY)||'dark';
   b.innerHTML='<div class="qn-shell" data-theme="'+qnTheme+'"><p class="muted qn-rules">One queen per row, column and region. Queens must not touch \u2014 not even diagonally. Tap a cell to place a queen; X marks a cell as blocked.</p>'
-    +'<div class="qn-bar"><div class="qn-puzzles" role="group" aria-label="Puzzle">'+QUEENS_PUZZLES.map((p,i)=>'<button class="btn small" data-p="'+i+'">'+esc(p.name)+' '+p.n+'\u00d7'+p.n+'</button>').join('')+'</div>'
+    +'<div class="qn-toolbar"><div class="qn-bar"><div class="qn-puzzles" role="group" aria-label="Puzzle">'+QUEENS_PUZZLES.map((p,i)=>'<button class="btn small" data-p="'+i+'">'+esc(p.name)+' '+p.n+'\u00d7'+p.n+'</button>').join('')+'</div>'
     +'<div class="qn-modes" role="group" aria-label="Place mode"><button class="btn small on" data-mode="q" aria-label="Place queens">Queen</button><button class="btn small" data-mode="x" aria-label="Mark blocked cells">X</button><button class="btn small" data-mode="e" aria-label="Erase a queen or mark">Erase</button></div>'
     +'<button class="btn small" id="qn-clear">Clear</button></div>'
-    +'<div class="qn-tools" role="group" aria-label="Tools"><button class="btn small" id="qn-undo" disabled aria-disabled="true">Undo</button><button class="btn small" id="qn-autox">Auto-X</button><button class="btn small" id="qn-hint">Hint</button><button class="btn small" id="qn-new">New puzzle</button><button class="btn small" id="qn-help">How to play</button></div>'
+    +'<div class="qn-tools" role="group" aria-label="Tools"><button class="btn small" id="qn-undo" disabled aria-disabled="true">Undo</button><button class="btn small" id="qn-autox">Auto-X</button><button class="btn small" id="qn-hint">Hint</button><button class="btn small" id="qn-new">New puzzle</button><button class="btn small" id="qn-help">How to play</button></div></div>'
     +'<div class="qn-statusrow"><span class="qn-time" id="qn-time">00:00</span><div class="qn-status" id="qn-status" aria-live="polite"></div></div>'
     +'<div class="qn-grid" id="qn-grid" tabindex="0" role="grid" aria-label="Queens board"></div>'
     +'<p class="qn-win" id="qn-win" role="status" style="display:none"></p>'
@@ -7690,9 +7690,16 @@ function ytEnsurePlayer(){
      playsinline:1 is what it needs. pointer-events:none so the player
      never intercepts taps. The style is set on every call so a stale
      0x0 host can never survive. */
+  /* Queens+Music (user, 2026-12-10): NO videoId in the constructor — the
+     player is created idle, with no video cued and no construct autoplay.
+     The old constructor autoplayed the default track outside the user's
+     tap gesture, so Chrome on Android started it muted, and un-mute
+     outside a gesture is ignored — the first play stayed silent. Now the
+     first tap calls loadVideoById() on an already-ready player, inside
+     the gesture, with un-mute + setVolume() before it. */
   host.style.cssText='position:fixed;left:0;bottom:68px;width:160px;height:90px;opacity:0;pointer-events:none;z-index:1;';
   ytPlayer=new YT.Player('yt-player',{
-    height:'90', width:'160', videoId:ytTrack.videoId,
+    height:'90', width:'160',
     playerVars:{playsinline:1, rel:0},
     events:{
       onReady:()=>{
@@ -7858,6 +7865,11 @@ function openMusic(){
   if(navHome) navHome.onclick=()=>{ const m=b.querySelector('.sp-main'); if(m) m.scrollTop=0; };
   const navSearch=b.querySelector('[data-nav="search"]');
   if(navSearch) navSearch.onclick=()=>{ const q=b.querySelector('#mu-q'); if(q) q.focus(); };
+  /* Queens+Music (user, 2026-12-10): pre-create the YouTube player when the
+     Music app opens so the first play tap is a gesture-initiated
+     loadVideoById() on an already-ready player. The no-op callback starts
+     NO playback — the player is created idle with no video cued. */
+  ytWhenReady(()=>{});
 }
 
 /* --- Action Center: Windows-style panel (bottom-right) --- */
