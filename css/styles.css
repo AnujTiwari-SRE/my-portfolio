@@ -1068,6 +1068,11 @@ body[data-vp="phone"] .file-preview{width:100%;min-width:0;border-left:0;border-
 .set-back{display:none;align-items:center;gap:6px;background:transparent;border:0;color:var(--text);font-size:14px;font-weight:600;cursor:pointer;padding:8px 4px 12px;min-height:40px;text-align:left}
 body[data-vp="phone"] .set-layout[data-drill="detail"] .set-back,body[data-vp="cover"] .set-layout[data-drill="detail"] .set-back{display:flex}
 .set-content .btn{margin:4px 6px 4px 0}
+/* Settings Phase 2 (user, 2026-12-10): value labels, accent swatch, wrapping
+   segmented control. Rows, switches and segments reuse the .ua-* rules. */
+.set-val{float:right;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+.set-swatch{width:40px;height:40px;border-radius:10px;flex:none;border:1px solid rgba(255,255,255,.2)}
+.set-seg{flex-wrap:wrap}
 
 /* File Explorer layout (Image 4 structure, Image 3 dark-glass design) */
 .file-layout .sidebar{width:230px;overflow-y:auto;scrollbar-width:none}

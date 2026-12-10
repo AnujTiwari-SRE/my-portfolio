@@ -295,7 +295,7 @@ function updateWorldClocks(){ const fmt=(tz)=>new Date().toLocaleTimeString('en-
 setInterval(clock, 10000);
 /* sound flag (Action Center + tray volume toggle) */
 function soundOn(){ return localStorage.getItem('ciago_sound')!=='0'; }
-function setSound(on){ localStorage.setItem('ciago_sound', on?'1':'0'); updateTray(); }
+function setSound(on){ localStorage.setItem('ciago_sound', on?'1':'0'); updateTray(); syncSetPanels(); }
 /* ---------- Action Center state (Windows-style quick settings) ---------- */
 const CC_DEFAULTS={wifi:true,wifiPrev:true,bt:true,power:'Performance',night:false,dark:false,dnd:false,airplane:false,volume:80,brightness:100};
 let cc={...CC_DEFAULTS};
@@ -303,13 +303,46 @@ try{ const saved=JSON.parse(localStorage.getItem('ciago_cc')||'null'); if(saved)
 if(!localStorage.getItem('ciago_bt_v18')){ cc.bt=true; localStorage.setItem('ciago_bt_v18','1'); saveCc(); }
 function saveCc(){ localStorage.setItem('ciago_cc', JSON.stringify(cc)); }
 let battText='';
-function applyVolume(){ ytSetVolume(soundOn()?cc.volume:0); }
+function applyVolume(){ ytSetVolume(soundOn()?cc.volume:0); syncSetPanels(); }
 function applyCc(){
   cc.brightness=Math.min(100,Math.max(40,cc.brightness||100));
   const d=document.getElementById('desktop');
   if(d) d.style.filter=cc.brightness===100?'':('brightness('+(cc.brightness/100)+')');
   document.body.classList.toggle('nightlight', !!cc.night);
-  applyVolume(); updateTray();
+  applyVolume(); updateTray(); syncSetPanels();
+}
+/* Settings add-on Phase 2 (user, 2026-12-10): keep the Settings panels in
+   sync with Quick Settings. Every state change flows through applyCc(),
+   applyVolume() or setSound(), so a guarded re-sync here keeps both
+   surfaces showing the same values. No-op while Settings is closed; it
+   only reads cc / soundOn() / the theme and writes DOM — no state, no keys. */
+function syncSetPanels(){
+  const w=windows['settings']; if(!w||!w.isConnected) return;
+  for(const k of ['wifi','airplane','bt','night','dark']){
+    const b=w.querySelector('[data-set="'+k+'"]');
+    if(b){ b.classList.toggle('on', !!cc[k]); b.setAttribute('aria-checked', String(!!cc[k])); }
+  }
+  const ws=w.querySelector('#set-wifi-status'); if(ws) ws.textContent=cc.airplane?'Off \u2014 Airplane Mode':(cc.wifi?"Connected to Anuj's S24":'Off');
+  const bs=w.querySelector('#set-bt-status'); if(bs) bs.textContent=cc.bt?'On':'Off';
+  const br=w.querySelector('#set-bright'); if(br) br.value=cc.brightness;
+  const bv=w.querySelector('#set-bright-val'); if(bv) bv.textContent=cc.brightness+'%';
+  const sv=w.querySelector('#set-sound-vol'); if(sv) sv.value=cc.volume;
+  const av=w.querySelector('#set-volume'); if(av) av.value=cc.volume;
+  const mv=w.querySelector('#set-sound-vol-val'); if(mv) mv.textContent=cc.volume+'%';
+  const mu=w.querySelector('#set-mute'); if(mu){ mu.classList.toggle('on', soundOn()); mu.setAttribute('aria-checked', String(soundOn())); }
+  const ms=w.querySelector('#set-mute-status'); if(ms) ms.textContent=soundOn()?'On':'Off';
+  w.querySelectorAll('[data-power]').forEach(b=>b.classList.toggle('on', cc.power===b.dataset.power));
+  const sw=w.querySelector('#set-accent-swatch'); if(sw) sw.style.background='rgb('+accentRGB()+')';
+  const ar=w.querySelector('#set-accent-rgb'); if(ar) ar.textContent='rgb('+accentRGB()+')';
+  const at=w.querySelector('#set-accent-theme'); if(at) at.textContent='Theme: '+(document.body.dataset.theme||'aero');
+  const bt=w.querySelector('#set-batt'); if(bt) setBattText(bt);
+}
+/* Battery line for the Power panel: real % + charging state, or an honest \u2014. */
+function setBattText(el){
+  getBatteryInfo().then(b=>{
+    if(!el.isConnected) return;
+    el.textContent=b?Math.round(b.level*100)+'% \u2014 '+(b.charging?'charging':'not charging'):'\u2014 (not reported by this browser)';
+  });
 }
 function accentRGB(){ const t=document.body.dataset.theme||'aero'; return {fedora:'53,132,228',aero:'34,211,238',parrot:'0,230,138',matrix:'0,255,65',amber:'255,176,0'}[t]||'34,211,238'; }
 function applyDarkStyle(){
@@ -7029,11 +7062,18 @@ function openContact(){ const p=D.profile; const win=openWindow('contact','Conta
     }catch(e){ btn.textContent='Send ticket'; btn.disabled=false; toast('Mail failed: '+e.message+' — try the mail app link below.'); }
   }; }
 /* Settings add-on Phase 1 (user, 2026-12-10): panel registry — the shell
-   renders its nav from this list, so Phases 2-4 add a panel by appending one
-   entry (id, label, icon, section). Only the 5 existing panels live here;
-   no dead panels. 'personal' is the Appearance panel (theme + background). */
+   renders its nav from this list, so Phases 3-4 add a panel by appending one
+   entry (id, label, icon, section). Phase 2 adds Wi-Fi, Bluetooth, Displays,
+   Sound, Power and Color after Appearance (11 total); no dead panels.
+   'personal' is the Appearance panel (theme + background). */
 const SET_PANELS=[
   {id:'appearance',label:'Appearance',icon:'contrast',sec:'personal'},
+  {id:'wifi',label:'Wi-Fi',icon:'wifi',sec:'wifi'},
+  {id:'bluetooth',label:'Bluetooth',icon:'bluetooth',sec:'bluetooth'},
+  {id:'displays',label:'Displays',icon:'sun',sec:'displays'},
+  {id:'sound',label:'Sound',icon:'volume',sec:'sound'},
+  {id:'power',label:'Power',icon:'bolt',sec:'power'},
+  {id:'color',label:'Color',icon:'droplet',sec:'color'},
   {id:'system',label:'System',icon:'gauge',sec:'system'},
   {id:'apps',label:'Applications',icon:'grid',sec:'apps'},
   {id:'about',label:'About',icon:'info',sec:'about'},
@@ -7045,6 +7085,7 @@ function setShowPanel(win,sec){
      the list comes back via the back button. Two-column layouts ignore this. */
   const layout=win.querySelector('.set-layout');
   if(layout && (document.body.dataset.vp==='phone'||document.body.dataset.vp==='cover')) layout.dataset.drill='detail';
+  syncSetPanels();
 }
 function openSettings(){ const win=openWindow('settings','Settings',
   '<div class="set-layout">'
@@ -7058,6 +7099,31 @@ function openSettings(){ const win=openWindow('settings','Settings',
   +'<label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="moonlit">Moonlit Mountains — blossom tree (default)</option><option value="mountains">Mountains — lake sunset</option><option value="valley">Valley — sunset road</option><option value="aurora">Aurora — glass waves</option><option value="assassin">Cyber Assassin</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-aurora">Aurora — live wallpaper</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-breach60">Data Breach 60fps — live wallpaper</option><option value="video-custom">Custom video URL…</option></select>'
   +'<label id="set-bg-url-row" style="display:none">Video URL <input id="set-bg-url" type="url" placeholder="https://…/loop.mp4 or .webm" style="width:100%"></label>'
   +'<label>'+icon('grid')+' <input type="checkbox" id="set-scan" style="width:auto"> Scanlines + glow</label></section>'
+  +'<section data-sec="wifi" hidden><h2>Wi-Fi</h2><p class="muted">The same Wi-Fi switch as Quick Settings \u2014 one setting, shown in two places.</p>'
+  +'<div class="ua-rows">'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('wifi')+'</span><span class="ua-txt"><b>Wi-Fi</b><span id="set-wifi-status">'+(cc.airplane?'Off \u2014 Airplane Mode':(cc.wifi?"Connected to Anuj's S24":'Off'))+'</span></span><button class="ua-switch'+(cc.wifi?' on':'')+'" role="switch" aria-checked="'+!!cc.wifi+'" data-set="wifi" aria-label="Wi-Fi"></button></div>'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('airplane')+'</span><span class="ua-txt"><b>Airplane Mode</b><span>Turns Wi-Fi and Bluetooth off</span></span><button class="ua-switch'+(cc.airplane?' on':'')+'" role="switch" aria-checked="'+!!cc.airplane+'" data-set="airplane" aria-label="Airplane Mode"></button></div>'
+  +'</div><p class="ua-note">Nearby networks aren\u2019t listed \u2014 a web page can\u2019t scan for Wi-Fi networks.</p></section>'
+  +'<section data-sec="bluetooth" hidden><h2>Bluetooth</h2><p class="muted">The same Bluetooth switch as Quick Settings.</p>'
+  +'<div class="ua-rows"><div class="ua-row"><span class="ua-ico">'+icon('bluetooth')+'</span><span class="ua-txt"><b>Bluetooth</b><span id="set-bt-status">'+(cc.bt?'On':'Off')+'</span></span><button class="ua-switch'+(cc.bt?' on':'')+'" role="switch" aria-checked="'+!!cc.bt+'" data-set="bt" aria-label="Bluetooth"></button></div></div>'
+  +'<p class="ua-note">Paired devices aren\u2019t shown \u2014 the browser doesn\u2019t expose them.</p></section>'
+  +'<section data-sec="displays" hidden><h2>Displays</h2><p class="muted">Brightness, Night Light and Dark Mode \u2014 the same controls as Quick Settings.</p>'
+  +'<label>'+icon('sun')+' Brightness <span id="set-bright-val" class="set-val">'+cc.brightness+'%</span></label><input id="set-bright" type="range" min="40" max="100" value="'+cc.brightness+'" style="width:100%">'
+  +'<div class="ua-rows">'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('moon')+'</span><span class="ua-txt"><b>Night Light</b><span>Warmer screen at night</span></span><button class="ua-switch'+(cc.night?' on':'')+'" role="switch" aria-checked="'+!!cc.night+'" data-set="night" aria-label="Night Light"></button></div>'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('contrast')+'</span><span class="ua-txt"><b>Dark Mode</b><span>Matrix theme while on, Fedora when off</span></span><button class="ua-switch'+(cc.dark?' on':'')+'" role="switch" aria-checked="'+!!cc.dark+'" data-set="dark" aria-label="Dark Mode"></button></div>'
+  +'</div></section>'
+  +'<section data-sec="sound" hidden><h2>Sound</h2><p class="muted">The same volume as Quick Settings and Applications \u2014 one setting, shown in three places.</p>'
+  +'<label>'+icon('volume')+' Volume <span id="set-sound-vol-val" class="set-val">'+cc.volume+'%</span></label><input id="set-sound-vol" type="range" min="0" max="100" value="'+cc.volume+'" style="width:100%">'
+  +'<div class="ua-rows"><div class="ua-row"><span class="ua-ico">'+icon('volume')+'</span><span class="ua-txt"><b>Sound</b><span id="set-mute-status">'+(soundOn()?'On':'Off')+'</span></span><button class="ua-switch'+(soundOn()?' on':'')+'" role="switch" aria-checked="'+soundOn()+'" id="set-mute" aria-label="Sound on or off"></button></div></div>'
+  +'<p class="ua-note">Muting here mutes Music too \u2014 the volume is shared.</p></section>'
+  +'<section data-sec="power" hidden><h2>Power</h2><p class="muted">Performance mode and battery \u2014 the same modes as the Quick Settings Performance tile.</p>'
+  +'<label>Performance mode</label><span class="ua-seg set-seg" role="group" aria-label="Performance mode">'+CC_POWERS.map(m=>'<button data-power="'+m+'" class="'+(cc.power===m?'on':'')+'">'+m+'</button>').join('')+'</span>'
+  +'<div class="ua-rows"><div class="ua-row"><span class="ua-ico">'+icon('battery')+'</span><span class="ua-txt"><b>Battery</b><span id="set-batt">Checking\u2026</span></span></div></div></section>'
+  +'<section data-sec="color" hidden><h2>Color</h2><p class="muted">The accent colour follows the theme \u2014 the theme itself lives in Appearance.</p>'
+  +'<div class="ua-rows"><div class="ua-row"><span class="ua-ico">'+icon('droplet')+'</span><span class="ua-txt"><b>Accent colour</b><span id="set-accent-theme">Theme: '+(document.body.dataset.theme||'aero')+'</span></span><span class="set-swatch" id="set-accent-swatch" style="background:rgb('+accentRGB()+')" aria-hidden="true"></span></div></div>'
+  +'<p class="ua-note">Accent: <span id="set-accent-rgb">rgb('+accentRGB()+')</span></p>'
+  +'<button class="btn" id="set-color-goto">'+icon('contrast')+' Change theme in Appearance</button></section>'
   +'<section data-sec="system" hidden><h2>System</h2><p class="muted">Desktop behaviour.</p>'
   +'<button class="btn" id="set-keyboard">'+icon('keyboard')+' On-screen Keyboard: Off</button> <button class="btn" id="set-layout">'+icon('refresh')+' Reset Layout — minimize all windows</button></section>'
   +'<section data-sec="apps" hidden><h2>Applications</h2><p class="muted">Per-app preferences live here now (they used to be in the top-bar app menus).</p>'
@@ -7081,7 +7147,24 @@ function openSettings(){ const win=openWindow('settings','Settings',
   syncSetBtns();
   kbBtn.onclick=()=>{ if(kbIsOpen()){ const w=windows['keyboard']; if(w){ w.style.display='none'; updateTaskbar(); } } else { openKeyboard(); } syncSetBtns(); };
   const ttSel=win.querySelector('#set-term-theme'); if(ttSel){ ttSel.value=termTheme; ttSel.onchange=()=>{ termTheme=ttSel.value; localStorage.setItem('ciago_term_theme',termTheme); applyTermTheme(); }; }
-  const vol=win.querySelector('#set-volume'); if(vol){ vol.value=cc.volume; vol.oninput=()=>{ cc.volume=+vol.value; saveCc(); applyVolume(); }; }
+  const vol=win.querySelector('#set-volume'); if(vol){ vol.value=cc.volume; vol.oninput=()=>{ cc.volume=+vol.value; saveCc(); applyVolume(); }; vol.onchange=()=>renderCcPanel(); }
+  /* Phase 2 (user, 2026-12-10): the new panels reuse the same cc state and
+     the same saveCc()/applyCc()/renderCcPanel() paths as Quick Settings —
+     no new keys, no second copy of any setting. Panel sync rides on the
+     applyCc()/applyVolume()/setSound() hooks (syncSetPanels); the wrappers
+     below only add the QS re-render. Slider re-renders wait for 'change'
+     (drag end) so a drag never rebuilds the panel mid-gesture. */
+  const setSw=(id,fn)=>{ const b=win.querySelector('[data-set="'+id+'"]'); if(b) b.onclick=()=>{ if(fn()===false) return; saveCc(); applyCc(); renderCcPanel(); }; };
+  setSw('wifi',()=>{ if(cc.airplane){ toast('Turn off Airplane Mode first.'); return false; } cc.wifi=!cc.wifi; });
+  setSw('airplane',()=>{ if(!cc.airplane){ cc.wifiPrev=cc.wifi; cc.wifi=false; cc.bt=false; } else cc.wifi=cc.wifiPrev; cc.airplane=!cc.airplane; });
+  setSw('bt',()=>{ if(cc.airplane){ toast('Turn off Airplane Mode first.'); return false; } cc.bt=!cc.bt; });
+  setSw('night',()=>{ cc.night=!cc.night; });
+  setSw('dark',()=>{ cc.dark=!cc.dark; applyDarkStyle(); });
+  const sBright=win.querySelector('#set-bright'); if(sBright){ sBright.oninput=()=>{ cc.brightness=+sBright.value; saveCc(); applyCc(); }; sBright.onchange=()=>renderCcPanel(); }
+  const sVol=win.querySelector('#set-sound-vol'); if(sVol){ sVol.oninput=()=>{ cc.volume=+sVol.value; saveCc(); applyVolume(); }; sVol.onchange=()=>renderCcPanel(); }
+  const sMute=win.querySelector('#set-mute'); if(sMute) sMute.onclick=()=>{ setSound(!soundOn()); applyVolume(); renderCcPanel(); };
+  win.querySelectorAll('[data-power]').forEach(b=>b.onclick=()=>{ cc.power=b.dataset.power; saveCc(); applyCc(); renderCcPanel(); });
+  const sColorGo=win.querySelector('#set-color-goto'); if(sColorGo) sColorGo.onclick=()=>setShowPanel(win,'personal');
   win.querySelector('#set-layout').onclick=()=>{ Object.values(windows).forEach(w=>w.style.display='none'); updateTaskbar(); toast('Window layout reset — all windows minimized.'); };
   win.querySelector('#set-reset').onclick=()=>{ localStorage.removeItem('ciago_flags'); localStorage.removeItem('ciago_theme'); localStorage.removeItem('ciago_bg'); localStorage.removeItem('ciago_cc'); flags={flag:false,idor:false,root:false}; bgSettings={...BG_DEFAULTS}; cc={...CC_DEFAULTS}; applyBackground(); applyCc(); toast('Progress reset.'); updateTaskbar(); };
   win.querySelectorAll('.set-nav button[data-sec]').forEach(b=>b.onclick=()=>setShowPanel(win,b.dataset.sec));

@@ -8933,14 +8933,14 @@ describe('ph35 — Settings Phase 1: panel registry, Appearance default open, dr
   const js = read('js/app.js');
   const css = read('css/styles.css');
 
-  test('1a. Panel registry: exactly the 5 existing panels, Appearance first — no invented panels, no dead panels', () => {
+  test('1a. Panel registry: exactly the 11 panels (5 Phase 1 + 6 Phase 2), Appearance first — no invented panels, no dead panels', () => {
     assert.ok(js.includes('const SET_PANELS=['), 'the shell renders its nav from a SET_PANELS registry');
-    for (const [id, label, sec] of [['appearance', 'Appearance', 'personal'], ['system', 'System', 'system'], ['apps', 'Applications', 'apps'], ['about', 'About', 'about'], ['accessibility', 'Accessibility', 'accessibility']]) {
+    for (const [id, label, sec] of [['appearance', 'Appearance', 'personal'], ['wifi', 'Wi-Fi', 'wifi'], ['bluetooth', 'Bluetooth', 'bluetooth'], ['displays', 'Displays', 'displays'], ['sound', 'Sound', 'sound'], ['power', 'Power', 'power'], ['color', 'Color', 'color'], ['system', 'System', 'system'], ['apps', 'Applications', 'apps'], ['about', 'About', 'about'], ['accessibility', 'Accessibility', 'accessibility']]) {
       assert.ok(js.includes(`{id:'${id}',label:'${label}',`), `registry has the ${label} panel`);
       assert.ok(js.includes(`sec:'${sec}'`), `registry maps ${label} to section ${sec}`);
     }
     const reg = js.slice(js.indexOf('const SET_PANELS=['), js.indexOf('];', js.indexOf('const SET_PANELS=[')));
-    assert.strictEqual((reg.match(/\{id:'/g) || []).length, 5, 'exactly 5 panels in the registry — Phases 2-4 add theirs later, nothing is invented now');
+    assert.strictEqual((reg.match(/\{id:'/g) || []).length, 11, 'exactly 11 panels in the registry — Phase 2 added Wi-Fi, Bluetooth, Displays, Sound, Power, Color; Phases 3-4 add theirs later, nothing is invented now');
     assert.ok(!js.includes('Personalization'), 'the old Personalization label is gone (renamed Appearance)');
     assert.ok(js.includes("'<section data-sec=\"personal\"><h2>Appearance</h2>"), 'the Appearance section keeps the theme + background content under its new heading');
   });
@@ -9014,9 +9014,111 @@ describe('ph35 — Settings Phase 1: panel registry, Appearance default open, dr
   });
 
   test('6. Bans: no backdrop-filter, no transition-all, no 100vh, no !important added by this fix', () => {
-    const qnBlk = css.slice(css.indexOf('.set-layout{display:flex'), css.indexOf('.file-layout .sidebar'));
+    const qnBlk = css.slice(css.indexOf('.set-layout{display:flex'), css.indexOf('.file-layout .sidebar{width:230px'));
     const jsBlk = js.slice(js.indexOf('const SET_PANELS=['), js.indexOf('function checkHackerComplete(){'));
     for (const [name, blk] of [['Settings shell CSS', qnBlk], ['Settings shell JS', jsBlk]]) {
+      assert.ok(!blk.includes('backdrop-filter'), 'no backdrop-filter in the ' + name + ' block');
+      assert.ok(!blk.includes('transition-all'), 'no transition-all in the ' + name + ' block');
+      assert.ok(!blk.includes('100vh'), 'no 100vh in the ' + name + ' block');
+      assert.ok(!blk.includes('!important'), 'no !important in the ' + name + ' block');
+    }
+    assert.strictEqual((css.match(/100vh/g) || []).length, 11, 'the 100vh occurrence count stays at the pre-existing 11 — this fix adds none');
+    assert.strictEqual((css.match(/!important/g) || []).length, 54, 'the !important occurrence count is unchanged at the pre-existing 54 (Stocks chart lock) — this fix adds none');
+  });
+});
+
+// ------------------------------------------------ ph36: Settings add-on Phase 2 — Wi-Fi, Bluetooth, Displays, Sound, Power, Color (user, 2026-12-10)
+describe('ph36 — Settings Phase 2: six new panels reuse existing state/keys only, QS ↔ Settings sync, real data only (harness v17, Ciago dark look kept)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+
+  test('1a. Registry order: Appearance first, Phase 2 group next, Phase 1 panels after', () => {
+    const reg = js.slice(js.indexOf('const SET_PANELS=['), js.indexOf('];', js.indexOf('const SET_PANELS=[')));
+    const order = ['appearance', 'wifi', 'bluetooth', 'displays', 'sound', 'power', 'color', 'system', 'apps', 'about', 'accessibility'];
+    let prev = -1;
+    for (const id of order) {
+      const i = reg.indexOf(`{id:'${id}',`);
+      assert.ok(i > prev, `registry has ${id} after the previous panel`);
+      prev = i;
+    }
+  });
+
+  test('1b. All six new sections exist with their controls', () => {
+    for (const sec of ['wifi', 'bluetooth', 'displays', 'sound', 'power', 'color']) {
+      assert.ok(js.includes(`'<section data-sec="${sec}" hidden>`), `section ${sec} exists`);
+    }
+    for (const id of ['set-wifi-status', 'set-bt-status', 'set-bright', 'set-bright-val', 'set-sound-vol', 'set-sound-vol-val', 'set-mute', 'set-mute-status', 'set-batt', 'set-accent-swatch', 'set-accent-rgb', 'set-accent-theme', 'set-color-goto']) {
+      assert.ok(js.includes(id), `control ${id} exists`);
+    }
+    for (const k of ['wifi', 'airplane', 'bt', 'night', 'dark']) {
+      assert.ok(js.includes(`data-set="${k}"`), `switch data-set=${k} exists`);
+    }
+    assert.ok(js.includes('CC_POWERS.map(m=>'), 'Power segmented control is built from the QS CC_POWERS list');
+    assert.ok(js.includes('data-power="'), 'Power buttons carry a data-power mode');
+    assert.ok(js.includes("const CC_POWERS=['Performance','Balanced','Power Saver'];"), 'Power offers only the three modes the QS Performance tile already offers');
+  });
+
+  test('2a. No new localStorage keys: the three Phase 2 code fragments call no localStorage API', () => {
+    const syncBlk = js.slice(js.indexOf('function syncSetPanels(){'), js.indexOf('function setBattText(el){'));
+    const bindBlk = js.slice(js.indexOf('/* Phase 2 (user, 2026-12-10): the new panels reuse'), js.indexOf("setShowPanel(win,'personal');"));
+    const secBlk = js.slice(js.indexOf("'<section data-sec=\"wifi\""), js.indexOf("'<section data-sec=\"system\""));
+    for (const [name, blk] of [['syncSetPanels', syncBlk], ['Phase 2 bindings', bindBlk], ['Phase 2 sections', secBlk]]) {
+      assert.ok(blk.length > 50, `${name} block found`);
+      assert.ok(!blk.includes('localStorage'), `no localStorage call in ${name} — writes go through saveCc()/setSound()`);
+    }
+    assert.ok(js.includes('function syncSetPanels(){'), 'the guarded panel sync exists');
+    assert.ok(js.includes("applyVolume(){ ytSetVolume(soundOn()?cc.volume:0); syncSetPanels(); }"), 'applyVolume re-syncs the panels');
+    assert.ok(js.includes('applyVolume(); updateTray(); syncSetPanels();'), 'applyCc re-syncs the panels');
+    assert.ok(js.includes("localStorage.setItem('ciago_sound', on?'1':'0'); updateTray(); syncSetPanels();"), 'setSound re-syncs the panels');
+    assert.ok(js.includes('syncSetPanels();\n}'), 'setShowPanel re-syncs when a panel is shown');
+  });
+
+  test('2b. QS dispatch is untouched: airplane logic still inline in renderCcPanel, mirrored in Settings', () => {
+    for (const needle of ['cc.wifiPrev=cc.wifi', 'cc.wifi=false; cc.bt=false', 'cc.wifi=cc.wifiPrev', 'Turn off Airplane Mode first.']) {
+      assert.ok(js.includes(needle), `QS airplane logic still present: ${needle}`);
+    }
+    const blk = js.slice(js.indexOf("setSw('airplane'"), js.indexOf("setSw('bt'"));
+    for (const needle of ['cc.wifiPrev=cc.wifi', 'cc.wifi=false; cc.bt=false', 'cc.wifi=cc.wifiPrev']) {
+      assert.ok(blk.includes(needle), `Settings airplane handler mirrors QS: ${needle}`);
+    }
+    assert.ok(js.includes("cc.dark=!cc.dark; applyDarkStyle();"), 'Settings Dark Mode uses the same applyDarkStyle() path as QS');
+  });
+
+  test('3a. Color is read-only and honest: accent from accentRGB(), theme lives in Appearance', () => {
+    const blk = js.slice(js.indexOf("'<section data-sec=\"color\""), js.indexOf("'<section data-sec=\"system\""));
+    assert.ok(blk.includes('accentRGB()'), 'the accent swatch and RGB text come from accentRGB()');
+    assert.ok(js.includes("sColorGo.onclick=()=>setShowPanel(win,'personal');"), 'the button jumps to Appearance');
+    assert.ok(!blk.includes('<select'), 'Color has no profile picker (no invented colour profiles)');
+    assert.ok(!blk.includes('calibrat'), 'no invented calibration controls');
+    assert.ok(blk.includes('follows the theme'), 'the panel says the accent follows the theme');
+  });
+
+  test('3b. Real data only: no invented networks, devices, or battery values', () => {
+    assert.ok(js.includes("Connected to Anuj's S24"), 'Wi-Fi shows the same network name as the QS tile');
+    assert.ok(js.includes('scan for Wi-Fi networks'), 'Wi-Fi says plainly that no network scan exists');
+    assert.ok(js.includes('expose them'), 'Bluetooth says plainly that paired devices are not exposed');
+    assert.ok(js.includes('not reported by this browser'), 'battery falls back to an honest dash');
+    assert.ok(js.includes('function setBattText(el){'), 'battery text is set by a dedicated helper');
+    assert.ok(js.includes('getBatteryInfo().then(b=>{'), 'battery is read through the existing getBatteryInfo()');
+  });
+
+  test('4. Panel controls reuse the existing row/switch/segment components', () => {
+    assert.ok(js.includes('class="ua-switch'), 'new toggles reuse the .ua-switch component');
+    assert.ok(js.includes('ua-seg set-seg'), 'Power uses the .ua-seg segmented control');
+    assert.ok(css.includes('.set-val{float:right'), 'value labels exist');
+    assert.ok(css.includes('.set-swatch{width:40px;height:40px'), 'accent swatch is 40px');
+    assert.ok(css.includes('.set-seg{flex-wrap:wrap}'), 'Power segments wrap on narrow screens');
+  });
+
+  test('5. Bans: no backdrop-filter, no transition-all, no 100vh, no !important in the Phase 2 fragments', () => {
+    const frags = [
+      ['syncSetPanels', js.slice(js.indexOf('function syncSetPanels(){'), js.indexOf('function accentRGB(){'))],
+      ['Phase 2 bindings', js.slice(js.indexOf('/* Phase 2 (user, 2026-12-10): the new panels reuse'), js.indexOf("setShowPanel(win,'personal');"))],
+      ['Phase 2 sections', js.slice(js.indexOf("'<section data-sec=\"wifi\""), js.indexOf("'<section data-sec=\"system\""))],
+      ['Settings CSS', css.slice(css.indexOf('.set-layout{display:flex'), css.indexOf('.file-layout .sidebar{width:230px'))],
+    ];
+    for (const [name, blk] of frags) {
+      assert.ok(blk.length > 50, `${name} block found`);
       assert.ok(!blk.includes('backdrop-filter'), 'no backdrop-filter in the ' + name + ' block');
       assert.ok(!blk.includes('transition-all'), 'no transition-all in the ' + name + ' block');
       assert.ok(!blk.includes('100vh'), 'no 100vh in the ' + name + ' block');
