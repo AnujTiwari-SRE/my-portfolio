@@ -8584,3 +8584,85 @@ describe('ph30 — Step 6: Universal Access (10 real toggles) + active app menu 
     assert.ok(css.includes('.icon-menu-head span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'), 'a long window title is ellipsised in the active app menu header instead of stretching the menu');
   });
 });
+
+describe('ph31 — Playback audit: Music player visible 160x90 (iOS), ytWhenReady 12s timeout, YT/Camera/Photos/wallpapers/shared surfaces (harness v16, Ciago dark look kept) (user, 2026-12-10)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const html = read('index.html');
+
+  test('1. Music player is VISIBLE with a real size — no 0x0, no visibility:hidden (iOS refuses hidden players)', () => {
+    assert.ok(js.includes("host.style.cssText='position:fixed;left:0;bottom:68px;width:160px;height:90px;opacity:0;pointer-events:none;z-index:1;'"), 'the #yt-player host is a fixed 160x90 box in the viewport, opacity:0 so the Spotify-style UI is unchanged, pointer-events:none so it never intercepts taps');
+    assert.ok(!js.includes("host.style.cssText='position:fixed;width:0;height:0;overflow:hidden;visibility:hidden;'"), 'the old 0x0 visibility:hidden host style is gone');
+    assert.ok(js.includes("height:'90', width:'160', videoId:ytTrack.videoId,"), 'the YT.Player iframe itself is 160x90 — the host box alone is not enough, the iframe must have a real size too');
+    assert.ok(!js.includes("height:'0', width:'0', videoId:ytTrack.videoId,"), 'no 0x0 YT.Player constructor left');
+    assert.ok(js.includes("playerVars:{playsinline:1, rel:0}"), 'playsinline:1 is kept so iOS plays inline instead of taking over fullscreen');
+    assert.ok(js.includes("host.setAttribute('aria-hidden','true')"), 'the transparent player is hidden from assistive tech');
+  });
+
+  test('2. ytWhenReady releases the API-load guard after 12s and fails honestly (same flaw ytViewWhenReady fixed for YT in ph21)', () => {
+    assert.ok(js.includes('}, 12000); }'), 'a 12s timeout exists in ytWhenReady');
+    assert.ok(js.includes('ytApiLoading=false; /* release the guard so a later tap re-fetches */'), 'the timeout releases ytApiLoading so a later tap can re-fetch the script instead of queueing a dead callback forever');
+    assert.ok(js.includes("cbs.forEach(f=>{ try{ f(new Error('player unavailable')); }catch(e){} });"), 'queued callbacks are failed with an Error on timeout, not left hanging');
+    assert.ok(js.includes("if(ytWhenReady._t){ clearTimeout(ytWhenReady._t); ytWhenReady._t=null; }"), 'the timeout is cleared when the player becomes ready');
+    assert.ok(js.includes("if(err){ toast('Could not reach YouTube — check your connection and try again.'); return; }"), 'ytPlay toasts honestly when the player could not load instead of silently doing nothing');
+    assert.ok(js.includes('function ytSeek(frac){\n  ytWhenReady((err)=>{\n    if(err) return;'), 'ytSeek bails out when the player failed to load instead of calling methods on a null player');
+  });
+
+  test('3. ytToggle / ytPlay drive loadVideoById / playVideo on the same player every surface uses', () => {
+    assert.ok(js.includes('function ytToggle(){ if(ytPlaying()) ytPause(); else ytPlay(ytTrack); }'), 'ytToggle is the single play/pause entry point');
+    assert.ok(js.includes('else ytPlayer.loadVideoById(tr.videoId);'), 'ytPlay loads the track by id when it is not already loaded');
+    assert.ok(js.includes('if(vd && vd.video_id===tr.videoId) ytPlayer.playVideo();'), 'ytPlay resumes the loaded track instead of reloading it');
+    assert.ok(js.includes("el.querySelector('#wg-mu-play').onclick=()=>{ ytToggle(); renderWidgetMusic(); }"), 'the old widget card (dead: #widget-music no longer exists in the DOM) still wires ytToggle — kept for reference; the LIVE widget is wg2 below');
+    assert.ok(js.includes("if(k==='pp'){ ytToggle(); }"), 'the live widgets-panel Music widget (#wg2-pp, data-wg2="pp") drives ytToggle via the delegated panel click handler');
+    assert.ok(js.includes("if(a==='mu-play'){ ytToggle(); }"), 'the Dynamic Island drives ytToggle');
+    assert.ok(js.includes("if(muPlay) muPlay.onclick=()=>{ ytToggle(); renderCcPanel(); renderWidgetMusic(); }"), 'the Quick Settings music card drives ytToggle');
+    assert.ok(js.includes("b.querySelector('#sp-play').onclick=()=>{ ytToggle(); paintNow(); }"), 'the Music now-playing play button drives ytToggle');
+    assert.ok(js.includes("b.querySelector('#sp-bar-play').onclick=()=>{ ytToggle(); paintNow(); }"), 'the Music bottom-bar play button drives ytToggle');
+  });
+
+  test('4. YT theater player is visible and its Retry works after a failed load', () => {
+    assert.ok(js.includes("ytViewPlayer=new YT.Player('yt-view',{width:'100%',height:'100%',videoId:v.videoId,playerVars:{playsinline:1,rel:0}})"), 'the theater player is 100%x100% visible with playsinline:1');
+    assert.ok(css.includes('.yt-shell .yt-player{position:relative;aspect-ratio:16/9;width:100%;'), 'the theater box is a visible 16:9 frame');
+    assert.ok(js.includes("else if(tries>50){ clearInterval(iv); ytApiLoading=false; cb(new Error('player unavailable')); }"), 'ytViewWhenReady releases the guard on timeout so Retry can re-fetch the script');
+    assert.ok(js.includes("if(rb) rb.onclick=()=>{ if(playingVid) playVid(playingVid); }"), 'the player error Retry re-plays the same video');
+    assert.ok(js.includes("if(ytPlaying()) ytPause(); /* never two audios at once */"), 'playing a YT video pauses Music first');
+  });
+
+  test('5. Camera video recording path is intact (MediaRecorder fallback, stop guards, clip download)', () => {
+    assert.ok(js.includes("const mimes=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'];"), 'mime fallback vp9 -> vp8 -> webm -> mp4 (mp4 is the one iOS Safari supports)');
+    assert.ok(js.includes("if(typeof MediaRecorder==='undefined'){ toast('Video recording is not available in this browser.'); return; }"), 'an honest toast when MediaRecorder is missing, never a fake recording');
+    assert.ok(js.includes('rec.onstop=()=>{'), 'onstop builds the clip blob');
+    assert.ok(js.includes("a.download='ciago-video-'+Date.now()+'.'+ext;"), 'the clip downloads as a file on stop');
+    assert.ok(js.includes("if(recorder && recorder.state!=='inactive'){ try{ recorder.stop(); }catch(e){ console.warn('Camera recorder stop failed', e); } }"), 'stopRecording guards the recorder state');
+    assert.ok(js.includes('<video id="cam-video" autoplay playsinline muted>'), 'the camera preview is muted + playsinline + autoplay, the combination iOS allows');
+  });
+
+  test('6. Photos has no video playback — Videos/Screenshots are honestly 0', () => {
+    assert.ok(js.includes('videos:0, screenshots:0'), 'Photos counts Videos and Screenshots as 0, never invented');
+    assert.ok(js.includes("if(view==='videos'||view==='screenshots') return [];"), 'the Videos/Screenshots views return no items');
+    assert.ok(js.includes("Record a clip in Camera \\u2014 clips download as files and aren\\u2019t stored in Photos."), 'the empty state says clips download as files instead of faking a video library');
+  });
+
+  test('7. Video wallpapers carry muted + playsinline + autoplay + loop and are in the deploy set', () => {
+    assert.ok(html.includes('<video id="bg-video" autoplay loop muted playsinline preload="auto" aria-hidden="true"></video>'), 'the wallpaper video element has autoplay + loop + muted + playsinline — the combination iOS allows for muted inline autoplay');
+    assert.ok(js.includes("const p=v.play(); if(p && p.catch) p.catch(()=>{});"), 'maybePlayVideo calls play() and swallows the rejection instead of throwing');
+    assert.ok(js.includes("document.addEventListener('visibilitychange', maybePlayVideo);"), 'playback pauses when the tab hides and resumes when it returns');
+    const bulk = read('scripts/make_kv_bulk.py');
+    assert.ok(bulk.includes('glob("bg-video-*.webm")'), 'the .webm wallpaper files are in the KV deploy set (collect), not silently skipped');
+    assert.ok(bulk.includes('glob("bg-video-*.jpg")'), 'the wallpaper poster images are in the deploy set too');
+  });
+
+  test('8. Browser sandbox allows video in principle (no media-blocking flag)', () => {
+    const worker = read('scripts/kv-worker.js');
+    assert.ok(js.includes('sandbox="allow-scripts allow-forms allow-popups"'), 'the Browser iframe sandbox is scripts + forms + popups — nothing in it blocks <video> playback');
+    assert.ok(worker.includes('proxy: only text/html and JavaScript are proxied'), 'the proxy serves HTML/JS only; video inside a proxied page loads direct from the upstream origin via <base>, so Range requests work natively');
+  });
+
+  test('9. bans hold in the changed code (no new blur, transition-all, 100vh, !important)', () => {
+    const blk = js.slice(js.indexOf("/* Repair 31 — YouTube full songs"), js.indexOf('function ytSetVolume'));
+    assert.ok(!blk.includes('backdrop-filter'), 'no backdrop-filter in the playback block');
+    assert.ok(!blk.includes('transition-all'), 'no transition-all in the playback block');
+    assert.ok(!blk.includes('100vh'), 'no 100vh in the playback block');
+    assert.ok(!blk.includes('!important'), 'no !important in the playback block');
+  });
+});

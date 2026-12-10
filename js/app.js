@@ -7657,12 +7657,15 @@ function paintIsland(){
 /* (Repair 29) the synth engine is gone — the old player functions no longer exist. */
 /* Repair 31 — YouTube full songs (user, 2026-12-04 16:21 IST): the iTunes
    previews are gone. Playback is the official YouTube IFrame
-   Player API (free, no key needed to play): a hidden 0x0 player driven
-   from the Spotify-style UI. The video stays hidden — the player shows
-   the cover art and the Spotify UI, never a video frame. The default
-   song is Dilruba Dilnasheen by Rito Riba (official video 2FKcnukhIfI).
-   Search uses the YouTube Data API v3 and needs the free key in
-   YT_API_KEY above. */
+   Player API (free, no key needed to play): a small VISIBLE 160x90
+   player (opacity:0, pointer-events:none) driven from the Spotify-style
+   UI. iOS Safari refuses to start playback in a hidden 0x0 player, so
+   the player must have a real size, be visible per computed style, and
+   sit in the viewport (playback audit, user, 2026-12-10) — the Music UI
+   still shows the cover art and the Spotify UI, never a video frame.
+   The default song is Dilruba Dilnasheen by Rito Riba (official video
+   2FKcnukhIfI). Search uses the YouTube Data API v3 and needs the free
+   key in YT_API_KEY above. */
 const YT_ENDED=0, YT_PLAYING=1; /* YT PlayerState codes (ENDED 0, PLAYING 1, PAUSED 2, BUFFERING 3) */
 let ytPlayer=null, ytReady=false, ytApiLoading=false, ytState=-1, ytReadyCbs=[];
 function ytLoadApi(){
@@ -7678,13 +7681,22 @@ function ytEnsurePlayer(){
   if(ytPlayer) return ytPlayer;
   if(!window.YT || !window.YT.Player){ ytLoadApi(); return null; }
   let host=document.getElementById('yt-player');
-  if(!host){ host=document.createElement('div'); host.id='yt-player'; host.style.cssText='position:fixed;width:0;height:0;overflow:hidden;visibility:hidden;'; document.body.appendChild(host); }
+  if(!host){ host=document.createElement('div'); host.id='yt-player'; host.setAttribute('aria-hidden','true'); document.body.appendChild(host); }
+  /* Playback audit (user, 2026-12-10): 160x90, visible, in the viewport
+     (fixed, bottom-left just above the taskbar), opacity:0 so the
+     Spotify-style UI is unchanged. iOS Safari blocks playback in a 0x0 /
+     visibility:hidden player; a real size + visible computed style +
+     playsinline:1 is what it needs. pointer-events:none so the player
+     never intercepts taps. The style is set on every call so a stale
+     0x0 host can never survive. */
+  host.style.cssText='position:fixed;left:0;bottom:68px;width:160px;height:90px;opacity:0;pointer-events:none;z-index:1;';
   ytPlayer=new YT.Player('yt-player',{
-    height:'0', width:'0', videoId:ytTrack.videoId,
+    height:'90', width:'160', videoId:ytTrack.videoId,
     playerVars:{playsinline:1, rel:0},
     events:{
       onReady:()=>{
         ytReady=true;
+        if(ytWhenReady._t){ clearTimeout(ytWhenReady._t); ytWhenReady._t=null; }
         ytPlayer.setVolume(soundOn()?cc.volume:0);
         const cbs=ytReadyCbs.splice(0); cbs.forEach(cb=>cb());
         paintIsland();
@@ -7699,16 +7711,24 @@ function ytEnsurePlayer(){
   return ytPlayer;
 }
 function ytWhenReady(cb){
-  if(ytReady && ytPlayer){ cb(); return; }
+  if(ytReady && ytPlayer){ cb(null); return; }
   ytReadyCbs.push(cb);
   ytLoadApi();
   if(window.YT && window.YT.Player) ytEnsurePlayer();
+  if(!ytWhenReady._t){ ytWhenReady._t=setTimeout(()=>{
+    ytWhenReady._t=null;
+    if(ytReady) return;
+    ytApiLoading=false; /* release the guard so a later tap re-fetches */
+    const cbs=ytReadyCbs.splice(0);
+    cbs.forEach(f=>{ try{ f(new Error('player unavailable')); }catch(e){} });
+  }, 12000); }
 }
 function ytPlaying(){ return !!(ytPlayer && ytReady && ytState===YT_PLAYING); }
 function ytPlay(tr){
   const i=ytList.findIndex(x=>x.videoId===tr.videoId); if(i>=0) ytIdx=i;
   ytTrack=tr;
-  ytWhenReady(()=>{
+  ytWhenReady((err)=>{
+    if(err){ toast('Could not reach YouTube — check your connection and try again.'); return; }
     const vd=ytPlayer.getVideoData?ytPlayer.getVideoData():null;
     if(vd && vd.video_id===tr.videoId) ytPlayer.playVideo();
     else ytPlayer.loadVideoById(tr.videoId);
@@ -7728,7 +7748,8 @@ function ytTime(){
   return {cur, dur:dur||ytTrack.duration||0};
 }
 function ytSeek(frac){
-  ytWhenReady(()=>{
+  ytWhenReady((err)=>{
+    if(err) return;
     const dur=ytPlayer.getDuration()||0;
     if(dur>0) ytPlayer.seekTo(frac*dur, true);
   });
