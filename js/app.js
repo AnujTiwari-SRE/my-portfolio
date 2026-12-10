@@ -9781,7 +9781,7 @@ function muWire(w){
   w.querySelectorAll('[data-mu-view]').forEach(b=>b.onclick=()=>muShowView(b.dataset.muView));
   const prof=w.querySelector('#mu-profile'); prof.onclick=()=>muProfileMenu(); prof.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); muProfileMenu(); } });
   /* Topbar */
-  w.querySelector('#mu-side-toggle').onclick=()=>{ const s=muShell(); s.classList.toggle('mu-side-open'); muSyncBackdrop(); };
+  w.querySelector('#mu-side-toggle').onclick=()=>muToggleSide();
   w.querySelector('#mu-right-toggle').onclick=()=>muToggleRight();
   w.querySelector('#mu-backdrop').onclick=()=>{ const s=muShell(); s.classList.remove('mu-side-open'); s.classList.remove('mu-right-open'); muSyncBackdrop(); muSyncPill(); };
   w.querySelector('#mu-pill').onclick=()=>{ const s=muShell(); s.classList.remove('mu-right-hidden'); s.classList.add('mu-right-open'); muSyncBackdrop(); muSyncPill(); };
@@ -9808,24 +9808,50 @@ function muWire(w){
   w.addEventListener('click',e=>{ const pop=w.querySelector('#mu-pop'); if(pop && !pop.hidden && !pop.contains(e.target) && !e.target.closest('#mu-profile') && !e.target.closest('[data-mu-rail="menu"]')) muClosePop(); const ap=w.querySelector('#mu-attach-pop'); if(ap && !ap.hidden && !ap.contains(e.target) && !e.target.closest('#mu-attach-btn')) ap.hidden=true; });
   const wn=w.querySelector('#mu-who-name'); if(wn) wn.textContent=MU.name;
   muRenderSidebar(''); muRenderTabPane(); muSyncPill();
+  /* Resize sync (user, 2026-12-10): the pill/panel default is derived from
+     the shell width (muRightVisible), but nothing re-ran it when the Chat
+     window was maximised or drag-resized — maximising from windowed left
+     the pill visible next to the now-visible panel at 1440px. A
+     ResizeObserver on the shell re-syncs the pill + backdrop on resize
+     (debounced 100ms; the sync itself is a trivial property set, no
+     per-frame work). Sidebar hidden state is a user choice, not a
+     width-derived default, so it is deliberately NOT reset here. */
+  if(!w._muRO && window.ResizeObserver){ const sh=w.querySelector('#mu-shell'); if(sh){ let rt=null; w._muRO=new ResizeObserver(()=>{ if(rt) clearTimeout(rt); rt=setTimeout(()=>{ muSyncPill(); muSyncBackdrop(); },100); }); w._muRO.observe(sh); } }
 }
-function muSyncBackdrop(){ const s=muShell(); if(!s) return; const w=s.clientWidth||0; const open=(s.classList.contains('mu-side-open')&&w<=760)||(s.classList.contains('mu-right-open')&&w<=1100); const b=s.querySelector('#mu-backdrop'); if(b) b.style.display=open?'block':'none'; }
+function muSyncBackdrop(){ const s=muShell(); if(!s) return; const w=s.clientWidth||0; /* The backdrop only dims when a panel is an OVERLAY: the sidebar overlay (<=760px shell) or the right-panel overlay (<=1366px shell, non-tablet, or any shell <760px). On tablet/fold >=760px the right panel reopens in-flow, so no backdrop — before this fix the pill reopen dimmed the whole chat on tablet (2026-12-10). */ const rightOverlay=s.classList.contains('mu-right-open')&&w<=1366&&!muTabletPane(); const open=(s.classList.contains('mu-side-open')&&w<=760)||rightOverlay; const b=s.querySelector('#mu-backdrop'); if(b) b.style.display=open?'block':'none'; }
+/* Sidebar collapse (user, 2026-12-10): the header toggle collapses the
+   sidebar on EVERY device. Narrow shells (sidebar rendered as an
+   absolute overlay) keep the existing mu-side-open slide-in; wide
+   shells hide the in-flow sidebar with mu-side-hidden, and the main
+   pane widens to fill the space. The branch reads the rendered
+   position, so it always matches the CSS — no viewport guesswork.
+   The overlay branch clears a stale mu-side-hidden first, so a
+   sidebar hidden wide can still slide in after a resize. */
+function muToggleSide(){ const s=muShell(); if(!s) return; const side=s.querySelector('#mu-side'); const overlay=side&&getComputedStyle(side).position==='absolute'; if(overlay){ s.classList.remove('mu-side-hidden'); s.classList.toggle('mu-side-open'); } else { s.classList.remove('mu-side-open'); s.classList.toggle('mu-side-hidden'); } muSyncBackdrop(); }
 /* The avatar pill shows when the right panel is closed: at phone/tablet
    widths the panel is hidden by default, and on desktop the toggle hides it.
    It sits top-centre of the chat window, below the Dynamic Island. */
-/* Phase 5: on tablet/fold viewports the right panel is visible by default
-   when the shell is wide enough for three panes (>=760px) — the tablet
-   reference shows rail + sidebar + main + right panel. */
+/* Tablet pane (user, 2026-12-10): on tablet/fold viewports with a shell
+   >=760px the right panel reopens IN-FLOW (not as an overlay) — the
+   tablet CSS rule is scoped to .mu-right-open. It no longer forces the
+   panel visible by default: the panel starts collapsed on tablet/iPad,
+   like on the Mac. Used by muSyncBackdrop to skip the backdrop for the
+   in-flow reopen. */
 function muTabletPane(){
   const s=muShell(); if(!s) return false;
   const vp=document.body.dataset.vp;
   return (vp==='tablet'||vp==='fold') && (s.clientWidth||0)>=760;
 }
+/* Right panel visibility (user, 2026-12-10): the default-visible threshold
+   is a 1366px shell — measured: 1280 maximised = 1278px shell, 1366
+   maximised = 1364px, 1440 maximised = 1438px. At or below 1366 the panel
+   starts collapsed (avatar pill shows); above 1366 it stays visible
+   in-flow. Keep in sync with the @container (max-width:1366px) rule in
+   css/styles.css — the CSS hides the panel, this decides the pill. */
 function muRightVisible(){
   const s=muShell(); if(!s) return true;
   if(s.classList.contains('mu-right-hidden')) return false;
-  if(muTabletPane()) return true;
-  return (s.clientWidth||0)>1100 || s.classList.contains('mu-right-open');
+  return (s.clientWidth||0)>1366 || s.classList.contains('mu-right-open');
 }
 function muSyncPill(){
   const s=muShell(); if(!s) return;
@@ -9835,15 +9861,11 @@ function muSyncPill(){
 function muToggleRight(){
   const s=muShell(); if(!s) return;
   const w=s.clientWidth||0;
-  if(w<=1100){
-    if(muTabletPane()){
-      /* Tablet: the panel is visible by default; the toggle hides/shows it. */
-      if(muRightVisible()){ s.classList.add('mu-right-hidden'); s.classList.remove('mu-right-open'); }
-      else { s.classList.remove('mu-right-hidden'); s.classList.remove('mu-right-open'); }
-    } else {
-      s.classList.toggle('mu-right-open');
-    }
-  }
+  /* <=1366px shell the panel starts collapsed: the toggle opens/closes it
+     via mu-right-open (in-flow on tablet/fold >=760px, overlay below).
+     Above 1366px it starts visible: the toggle hides/shows it via
+     mu-right-hidden. */
+  if(w<=1366){ s.classList.toggle('mu-right-open'); s.classList.remove('mu-right-hidden'); }
   else { s.classList.toggle('mu-right-hidden'); s.classList.remove('mu-right-open'); }
   muSyncBackdrop(); muSyncPill();
 }

@@ -80,33 +80,34 @@ ok(viewportProfile(820) === 'fold', '820px is profile fold — the tablet refere
 ok(viewportProfile(1024) === 'tablet', '1024px is profile tablet');
 ok(viewportProfile(1440) === 'laptop', '1440px is profile laptop');
 
-/* ---- tablet 820px (fold): the right panel is visible by default ---- */
+/* ---- tablet 820px (fold): the right panel starts COLLAPSED (user,
+   2026-12-10) — the avatar pill shows; toggle/pill reopen it in-flow ---- */
 documentMock.body.dataset.vp = 'tablet'; shellEl.clientWidth = 820;
 shellEl.classList._set.clear();
 ok(muTabletPane() === true, 'tablet 820px: muTabletPane() is true');
-ok(muRightVisible() === true, 'tablet 820px: muRightVisible() is true by default (no class needed)');
+ok(muRightVisible() === false, 'tablet 820px: muRightVisible() is false by default (panel starts collapsed)');
 muSyncPill();
-ok(pillEl.hidden === true, 'tablet 820px: the pill is hidden while the panel is visible');
+ok(pillEl.hidden === false, 'tablet 820px: the pill shows while the panel is collapsed');
 muToggleRight();
-ok(shellEl.classList.contains('mu-right-hidden'), 'tablet: the panel toggle hides the panel (mu-right-hidden)');
-ok(muRightVisible() === false, 'tablet: muRightVisible() is false after hiding');
+ok(shellEl.classList.contains('mu-right-open'), 'tablet: the panel toggle opens the panel (mu-right-open, in-flow)');
+ok(muRightVisible() === true, 'tablet: muRightVisible() is true after opening');
 muSyncPill();
-ok(pillEl.hidden === false, 'tablet: the pill shows once the panel is hidden');
+ok(pillEl.hidden === true, 'tablet: the pill hides once the panel is open');
 muToggleRight();
-ok(!shellEl.classList.contains('mu-right-hidden'), 'tablet: the panel toggle shows the panel again');
-ok(muRightVisible() === true, 'tablet: muRightVisible() is true again after showing');
+ok(!shellEl.classList.contains('mu-right-open'), 'tablet: the panel toggle closes the panel again');
+ok(muRightVisible() === false, 'tablet: muRightVisible() is false again after closing');
 
 /* ---- fold 820px (the tablet reference width classifies as fold) ---- */
 documentMock.body.dataset.vp = 'fold'; shellEl.clientWidth = 820;
 shellEl.classList._set.clear();
 ok(muTabletPane() === true, 'fold 820px: muTabletPane() is true — the fold profile is covered');
-ok(muRightVisible() === true, 'fold 820px: the right panel is visible by default');
+ok(muRightVisible() === false, 'fold 820px: the right panel starts collapsed, like tablet');
 
 /* ---- phone 390px: no tablet pane, panel hidden, toggle opens it ---- */
 documentMock.body.dataset.vp = 'phone'; shellEl.clientWidth = 390;
 shellEl.classList._set.clear();
 ok(muTabletPane() === false, 'phone 390px: muTabletPane() is false');
-ok(muRightVisible() === false, 'phone 390px: muRightVisible() is false (shell <1100, panel closed)');
+ok(muRightVisible() === false, 'phone 390px: muRightVisible() is false (shell <1366, panel closed)');
 muToggleRight();
 ok(shellEl.classList.contains('mu-right-open'), 'phone: the panel toggle opens the panel overlay (mu-right-open)');
 ok(muRightVisible() === true, 'phone: muRightVisible() is true once opened');

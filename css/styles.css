@@ -1977,6 +1977,12 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .mu-rail button:hover{background:rgba(255,255,255,.08);color:#ececea}
 .mu-rail button.on{background:rgba(255,255,255,.12);color:#ececea}
 .mu-side{width:300px;flex:none;background:#0a0a0a;border-right:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;padding:14px 10px;min-height:0;z-index:4}
+/* Chat sidebar collapse (user, 2026-12-10): mu-side-hidden hides the
+   in-flow sidebar on tablet/fold + laptop/desktop — the header toggle
+   (muToggleSide) adds it there. On narrow shells the sidebar is an
+   overlay and the toggle uses mu-side-open instead; the overlay branch
+   always clears mu-side-hidden first, so no stale class can hide it. */
+.mu-shell.mu-side-hidden .mu-side{display:none}
 .mu-search{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:7px 10px;margin-bottom:10px;cursor:pointer}
 .mu-search svg{width:16px;height:16px;color:#9a9a95;flex:none}
 .mu-search input{flex:1;min-width:0;background:none;border:0;outline:none;color:#ececea;font-size:13.5px;cursor:pointer}
@@ -2383,8 +2389,14 @@ body.ov-open #dyn-island,body.ov-open #toasts{display:none}
 .br-profile span{display:block;font-size:12.5px;color:var(--muted);margin:2px 0 4px}
 .br-profile a{font-size:12.5px;color:#22d3ee;word-break:break-all}
 /* ---- Responsive: container queries on .mu-shell (window width) ---- */
-/* Laptop ≤1599 — hide the right panel by default, show the avatar pill. */
-@container (max-width:1599px){
+/* Chat right panel (user, 2026-12-10): hidden by default up to a 1366px
+   shell — tablet/iPad + small laptop (1280/1366, windowed and maximised)
+   start collapsed with the avatar pill showing, like the Mac. Above
+   1366px (1440 maximised) it stays visible in-flow. The threshold
+   matches muRightVisible()/muToggleRight() in js/app.js — keep them
+   in sync. Measured shells: 1280 max 1278px, 1366 max 1364px,
+   1440 max 1438px. */
+@container (max-width:1366px){
   .mu-shell .mu-right{display:none}
   .mu-shell .mu-pill{display:flex}
   .mu-shell.mu-right-open .mu-right{display:flex;position:absolute;right:0;top:0;bottom:0;background:#0a0a0a;z-index:7}
@@ -2503,13 +2515,14 @@ body[data-vp="phone"] .mu-shell .mu-composer-wrap,body[data-vp="cover"] .mu-shel
 body[data-vp="phone"] .mu-shell .mu-hello,body[data-vp="cover"] .mu-shell .mu-hello{padding:0 12px 4vh}
 body[data-vp="phone"] .mu-shell .mu-hello h2,body[data-vp="cover"] .mu-shell .mu-hello h2{flex-direction:column;gap:12px}
 /* Tablet chat: three panes — rail + sidebar + main + right panel. The shell is
-   wide enough here (>=760px) for all three; the right panel is visible by
-   default on tablet/fold (muRightVisible mirrors this in JS). */
+   wide enough here (>=760px) for all three. The right panel is HIDDEN by
+   default on tablet/fold (user, 2026-12-10) and reopens in-flow only when
+   mu-right-open is set (pill/header toggle); muRightVisible mirrors this. */
 @container (min-width:760px){
   body[data-vp="tablet"] .mu-shell .mu-side,
   body[data-vp="fold"] .mu-shell .mu-side{position:static;left:auto;transform:none;transition:none;width:240px;z-index:4}
-  body[data-vp="tablet"] .mu-shell .mu-right,
-  body[data-vp="fold"] .mu-shell .mu-right{display:flex;position:static;width:260px;z-index:4}
+  body[data-vp="tablet"] .mu-shell.mu-right-open .mu-right,
+  body[data-vp="fold"] .mu-shell.mu-right-open .mu-right{display:flex;position:static;width:260px;z-index:4}
   body[data-vp="tablet"] .mu-shell.mu-right-hidden .mu-right,
   body[data-vp="fold"] .mu-shell.mu-right-hidden .mu-right{display:none}
 }

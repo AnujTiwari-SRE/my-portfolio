@@ -5847,7 +5847,7 @@ describe('muse.ai UI replication — orange logo, rail pages, right panel, live 
   });
 
   test('responsive on every size: container queries for cover/phone/fold/tablet/laptop, right panel collapses to the pill', () => {
-    for (const q of ['1599px', '1199px', '839px', '479px', '359px']) {
+    for (const q of ['1366px', '1199px', '839px', '479px', '359px']) {
       assert.ok(chatCss.includes('@container (max-width:' + q + ')'), 'container query for ' + q);
     }
     assert.ok(chatCss.includes('.mu-shell .mu-right{display:none}'), 'below laptop width the right panel is hidden by default');
@@ -6178,17 +6178,20 @@ describe('Phase 5 — chat phone/tablet layouts, tablet terminal, phone launcher
     assert.ok(css.includes('body[data-vp="phone"] .mu-shell .mu-composer-wrap,body[data-vp="cover"] .mu-shell .mu-composer-wrap{padding:0 12px 12px}'), 'the composer sits full-width in the main pane');
   });
 
-  test('2. tablet chat (tablet/fold viewport, shell >=760px): rail + sidebar + main + right panel', () => {
+  test('2. tablet chat (tablet/fold viewport, shell >=760px): rail + sidebar + main + right panel, collapsed by default (user, 2026-12-10)', () => {
     assert.ok(css.includes('@container (min-width:760px){'), 'a tablet-chat container query exists at shell >=760px');
     assert.ok(css.includes('body[data-vp="tablet"] .mu-shell .mu-side,'), 'the tablet sidebar rule is scoped to tablet/fold viewports');
     assert.ok(css.includes('{position:static;left:auto;transform:none;transition:none;width:240px;z-index:4}'), 'the sidebar is in-flow on tablet, not an overlay');
-    assert.ok(css.includes('body[data-vp="tablet"] .mu-shell .mu-right,'), 'the tablet right-panel rule is scoped to tablet/fold viewports');
-    assert.ok(css.includes('{display:flex;position:static;width:260px;z-index:4}'), 'the right panel is in-flow on tablet, not hidden');
+    assert.ok(css.includes('body[data-vp="tablet"] .mu-shell.mu-right-open .mu-right,'), 'the tablet right-panel rule is scoped to tablet/fold viewports and to the open state');
+    assert.ok(css.includes('body[data-vp="tablet"] .mu-shell.mu-right-open .mu-right,'), 'the tablet in-flow rule only applies when the panel is open (mu-right-open) — the default is collapsed');
+    assert.ok(css.includes('{display:flex;position:static;width:260px;z-index:4}'), 'the reopened panel is in-flow on tablet, not an overlay');
     assert.ok(css.includes('body[data-vp="tablet"] .mu-shell.mu-right-hidden .mu-right,'), 'hiding the panel on tablet still works (the hidden rule beats the visible rule)');
     assert.ok(js.includes('function muTabletPane(){'), 'muTabletPane() exists');
     assert.ok(js.includes("(vp==='tablet'||vp==='fold') && (s.clientWidth||0)>=760"), 'the tablet pane rule is tablet/fold viewport + shell >=760px');
-    assert.ok(js.includes('if(muTabletPane()) return true;'), 'muRightVisible() shows the panel by default on tablet');
-    assert.ok(js.includes('if(muTabletPane()){'), 'muToggleRight() has a tablet branch');
+    assert.ok(!js.includes('if(muTabletPane()) return true;'), 'muRightVisible() no longer forces the panel visible on tablet (user, 2026-12-10: it starts collapsed)');
+    assert.ok(js.includes("return (s.clientWidth||0)>1366 || s.classList.contains('mu-right-open');"), 'muRightVisible() shows the panel by default only above a 1366px shell');
+    assert.ok(js.includes("if(w<=1366){ s.classList.toggle('mu-right-open'); s.classList.remove('mu-right-hidden'); }"), 'muToggleRight() opens/closes via mu-right-open at or below a 1366px shell');
+    assert.ok(js.includes("const rightOverlay=s.classList.contains('mu-right-open')&&w<=1366&&!muTabletPane();"), 'muSyncBackdrop() only dims for an overlay right panel — the tablet in-flow reopen has no backdrop');
     assert.ok(js.includes("if(isNew && ['tablet','fold'].includes(viewportProfile())) w.classList.add('max');"), 'openChat() opens full-screen on tablet/fold (first open only)');
   });
 
@@ -8372,5 +8375,69 @@ describe('ph28 — tablet taskbar tray: scrollable icon tray + right side clock+
     assert.ok(!tray.includes('#action-center'), 'the tray block touches no Action Center selector (Fix 1 hide stays as it is)');
     assert.ok(css.includes('#action-center>.ac-sec:nth-of-type(2){flex:none}'), 'Quick Settings section is still flex:none (fixed, per the 2026-12-05 decision)');
     assert.ok(!tray.includes('overflow-y'), 'the tray block adds no vertical scrolling anywhere');
+  });
+});
+
+describe('ph29 — Chat right panel starts collapsed on tablet/small laptop (1366 threshold); sidebar toggle works on every device (harness v13, Ciago dark look kept) (user, 2026-12-10)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+
+  test('1. right panel default-hide threshold is a 1366px shell (measured: 1280 max 1278px, 1366 max 1364px, 1440 max 1438px)', () => {
+    assert.ok(css.includes('@container (max-width:1366px){'), 'the container query hides the right panel by default up to 1366px');
+    assert.ok(!css.includes('@container (max-width:1599px){'), 'the old 1599px threshold is gone from the chat CSS');
+    assert.ok(css.includes('.mu-shell .mu-right{display:none}'), 'below the threshold the right panel is hidden by default');
+    assert.ok(css.includes('.mu-shell.mu-right-open .mu-right{display:flex;position:absolute;right:0;top:0;bottom:0;background:#0a0a0a;z-index:7}'), 'mu-right-open reopens it as an overlay below the threshold');
+    assert.ok(js.includes("return (s.clientWidth||0)>1366 || s.classList.contains('mu-right-open');"), 'muRightVisible() agrees with the CSS: visible by default only above 1366px, or when explicitly opened');
+    assert.ok(!js.includes('if(muTabletPane()) return true;'), 'no forced-visible tablet rule in muRightVisible() anymore');
+  });
+
+  test('2. tablet/fold: panel hidden by default, reopens in-flow (not overlay), pill shows', () => {
+    assert.ok(css.includes('body[data-vp="tablet"] .mu-shell.mu-right-open .mu-right,'), 'the tablet in-flow rule is scoped to mu-right-open');
+    assert.ok(css.includes('body[data-vp="fold"] .mu-shell.mu-right-open .mu-right{display:flex;position:static;width:260px;z-index:4}'), 'the fold in-flow rule is scoped the same way');
+    assert.ok(css.includes('body[data-vp="tablet"] .mu-shell.mu-right-hidden .mu-right,'), 'the tablet hidden rule still exists');
+    assert.ok(js.includes("w.querySelector('#mu-pill').onclick=()=>{ const s=muShell(); s.classList.remove('mu-right-hidden'); s.classList.add('mu-right-open'); muSyncBackdrop(); muSyncPill(); }"), 'the pill still reopens the panel (and removes the hidden flag)');
+    assert.ok(js.includes('function muTabletPane(){'), 'muTabletPane() still exists — it now only gates the in-flow reopen / backdrop skip');
+  });
+
+  test('3. sidebar toggle collapses the in-flow sidebar on every device; phone overlay unchanged', () => {
+    assert.ok(css.includes('.mu-shell.mu-side-hidden .mu-side{display:none}'), 'mu-side-hidden hides the in-flow sidebar');
+    assert.ok(js.includes("w.querySelector('#mu-side-toggle').onclick=()=>muToggleSide();"), 'the header toggle calls muToggleSide()');
+    assert.ok(js.includes('function muToggleSide(){'), 'muToggleSide() exists');
+    assert.ok(js.includes("const overlay=side&&getComputedStyle(side).position==='absolute';"), 'the toggle branches on the rendered position, so it matches the CSS at every width');
+    assert.ok(js.includes("s.classList.toggle('mu-side-hidden')"), 'wide shells hide/show via mu-side-hidden');
+    assert.ok(js.includes("s.classList.toggle('mu-side-open')"), 'narrow shells keep the mu-side-open overlay slide-in');
+    assert.ok(css.includes('.mu-shell .mu-side{position:absolute;left:56px;'), 'below fold width the sidebar is still an overlay');
+    assert.ok(css.includes('.mu-shell.mu-side-open .mu-side{transform:translateX(0)}'), 'the overlay still slides in with mu-side-open');
+    assert.ok(js.includes("const s=muShell(); if(s) s.classList.remove('mu-side-open');"), 'view switches still close the overlay sidebar (muShowView, unchanged)');
+  });
+
+  test('4. backdrop only dims for a true overlay — no dim over the in-flow tablet reopen', () => {
+    assert.ok(js.includes("const rightOverlay=s.classList.contains('mu-right-open')&&w<=1366&&!muTabletPane();"), 'the right-panel backdrop condition is overlay-only');
+    assert.ok(js.includes("(s.classList.contains('mu-side-open')&&w<=760)||rightOverlay"), 'the sidebar overlay backdrop condition is unchanged');
+    assert.ok(js.includes("w.querySelector('#mu-backdrop').onclick=()=>{ const s=muShell(); s.classList.remove('mu-side-open'); s.classList.remove('mu-right-open'); muSyncBackdrop(); muSyncPill(); }"), 'tapping the backdrop still closes the open overlay panel(s)');
+  });
+
+  test('5. no new persistence, no JS behaviour change beyond the two panels', () => {
+    assert.ok(!js.includes('ciago_mu_right') && !js.includes('ciago_mu_side'), 'no new localStorage keys: the default is computed from shell width on each open, like today');
+    assert.ok(js.includes("if(isNew && ['tablet','fold'].includes(viewportProfile())) w.classList.add('max');"), 'openChat() still opens full-screen on tablet/fold (first open only)');
+    assert.ok(js.includes('function muSyncPill(){'), 'muSyncPill() still drives the pill from muRightVisible()');
+    assert.ok(js.includes('new ResizeObserver') && js.includes('muSyncPill(); muSyncBackdrop();'), 'a ResizeObserver re-syncs the pill + backdrop when the Chat window is maximised or drag-resized (debounced, no per-frame work)');
+  });
+
+  test('6. bans: zero !important, no backdrop-filter, no transition-all, no 100vh, no new colours in the changed blocks', () => {
+    const sideBlock = css.slice(css.indexOf('/* Chat sidebar collapse'), css.indexOf('.mu-search{'));
+    const threshBlock = css.slice(css.indexOf('/* Chat right panel (user, 2026-12-10)'), css.indexOf('/* Tablet ≤1199'));
+    const tabletBlock = css.slice(css.indexOf('/* Tablet chat: three panes'), css.indexOf('/* Phase 5 — Start launcher'));
+    const jsBlock = js.slice(js.indexOf('function muSyncBackdrop()'), js.indexOf('function muRefresh()'));
+    for (const [name, blk] of [['sidebar-hidden', sideBlock], ['threshold', threshBlock], ['tablet', tabletBlock], ['js', jsBlock]]) {
+      assert.ok(!blk.includes('!important'), 'zero !important in ' + name);
+      assert.ok(!blk.includes('backdrop-filter'), 'no backdrop-filter in ' + name);
+      assert.ok(!blk.includes('transition-all'), 'no transition-all in ' + name);
+      assert.ok(!/100vh/.test(blk), 'no 100vh in ' + name);
+    }
+    const hexes = new Set((sideBlock + tabletBlock).match(/#[0-9a-fA-F]{3,6}/g) || []);
+    assert.deepStrictEqual([...hexes], [], 'no new colours in the new sidebar-hidden / tablet blocks: ' + [...hexes].join(' '));
+    const threshHexes = new Set(threshBlock.match(/#[0-9a-fA-F]{3,6}/g) || []);
+    assert.deepStrictEqual([...threshHexes], ['#0a0a0a'], 'the threshold block carries only the pre-existing #0a0a0a from the unchanged mu-right-open overlay rule: ' + [...threshHexes].join(' '));
   });
 });
