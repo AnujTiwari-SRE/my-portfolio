@@ -8933,14 +8933,14 @@ describe('ph35 — Settings Phase 1: panel registry, Appearance default open, dr
   const js = read('js/app.js');
   const css = read('css/styles.css');
 
-  test('1a. Panel registry: exactly the 19 panels (5 Phase 1 + 6 Phase 2 + 8 Phase 3), Appearance first — no invented panels, no dead panels', () => {
+  test('1a. Panel registry: exactly the 20 panels (5 Phase 1 + 6 Phase 2 + 8 Phase 3 + 1 Phase 4), Appearance first — no invented panels, no dead panels', () => {
     assert.ok(js.includes('const SET_PANELS=['), 'the shell renders its nav from a SET_PANELS registry');
     for (const [id, label, sec] of [['appearance', 'Appearance', 'personal'], ['wifi', 'Wi-Fi', 'wifi'], ['bluetooth', 'Bluetooth', 'bluetooth'], ['displays', 'Displays', 'displays'], ['sound', 'Sound', 'sound'], ['power', 'Power', 'power'], ['color', 'Color', 'color'], ['multitasking', 'Multitasking', 'multitasking'], ['appslist', 'Apps', 'appslist'], ['notifications', 'Notifications', 'notifications'], ['search', 'Search', 'search'], ['accounts', 'Online Accounts', 'accounts'], ['sharing', 'Sharing', 'sharing'], ['wellbeing', 'Wellbeing', 'wellbeing'], ['printers', 'Printers', 'printers'], ['system', 'System', 'system'], ['apps', 'Applications', 'apps'], ['about', 'About', 'about'], ['accessibility', 'Accessibility', 'accessibility']]) {
       assert.ok(js.includes(`{id:'${id}',label:'${label}',`), `registry has the ${label} panel`);
       assert.ok(js.includes(`sec:'${sec}'`), `registry maps ${label} to section ${sec}`);
     }
     const reg = js.slice(js.indexOf('const SET_PANELS=['), js.indexOf('];', js.indexOf('const SET_PANELS=[')));
-    assert.strictEqual((reg.match(/\{id:'/g) || []).length, 19, 'exactly 19 panels in the registry — Phase 3 added Multitasking, Apps, Notifications, Search, Online Accounts, Sharing, Wellbeing, Printers; Phase 4 adds its later, nothing is invented now');
+    assert.strictEqual((reg.match(/\{id:'/g) || []).length, 20, 'exactly 20 panels in the registry — Phase 4 added Privacy & Security after Printers; nothing else is invented');
     assert.ok(!js.includes('Personalization'), 'the old Personalization label is gone (renamed Appearance)');
     assert.ok(js.includes("'<section data-sec=\"personal\"><h2>Appearance</h2>"), 'the Appearance section keeps the theme + background content under its new heading');
   });
@@ -9263,3 +9263,107 @@ describe('ph37 — Settings Phase 3: eight new panels, real data/controls only, 
   });
 });
 ;
+
+// ------------------------------------------------ ph38: Settings add-on Phase 4 (narrowed) — Privacy & Security panel + System drill-down sub-pages (user, 2026-12-10)
+describe('ph38 — Settings Phase 4 narrowed: Privacy & Security panel + 7 System sub-pages, real data only, zero new keys, private key never rendered (harness v18, Ciago dark look kept)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const ph4Helpers = js.slice(js.indexOf('const SYS_SUBS=['), js.indexOf('function openSettings()'));
+  const ph4Privacy = js.slice(js.indexOf("'<section data-sec=\"privacy\""), js.indexOf("'<section data-sec=\"system\""));
+  const ph4System = js.slice(js.indexOf("'<section data-sec=\"system\""), js.indexOf("'<section data-sec=\"apps\""));
+  const ph4Bind = js.slice(js.indexOf('/* Phase 4 (user, 2026-12-10): Privacy'), js.indexOf("win.querySelector('#set-layout').onclick"));
+
+  test('1a. Registry: Privacy & Security added after Printers, before System (20 total)', () => {
+    const reg = js.slice(js.indexOf('const SET_PANELS=['), js.indexOf('];', js.indexOf('const SET_PANELS=[')));
+    assert.ok(reg.includes("{id:'privacy',label:'Privacy & Security',icon:'shield',sec:'privacy'}"), 'Privacy & Security registry entry exists with shield icon');
+    assert.ok(reg.indexOf("{id:'printers'") < reg.indexOf("{id:'privacy'"), 'Privacy sits after Printers in the nav');
+    assert.ok(reg.indexOf("{id:'privacy'") < reg.indexOf("{id:'system'"), 'Privacy sits before System in the nav');
+    assert.strictEqual((reg.match(/\{id:'/g) || []).length, 20, 'exactly 20 panels in the registry');
+  });
+
+  test('1b. Privacy panel: six honest rows, three working buttons, zero switches, no permission toggles', () => {
+    assert.ok(ph4Privacy.length > 500, 'Privacy section found');
+    for (const row of ['Camera', 'Clipboard', 'Location', 'Mail', 'SSH keys', 'Security audit']) {
+      assert.ok(ph4Privacy.includes(row), `Privacy panel has a ${row} row`);
+    }
+    for (const id of ['set-privacy-camera', 'set-privacy-ssh', 'set-privacy-audit']) {
+      assert.ok(ph4Privacy.includes(id), `Privacy panel has button #${id}`);
+    }
+    assert.ok(!ph4Privacy.includes('role="switch"'), 'no switches in the Privacy panel — nothing toggleable honestly exists');
+    for (const banned of ['geolocation', 'permissions.query', 'DoNotTrack', 'getUserMedia']) {
+      assert.ok(!ph4Privacy.includes(banned), `Privacy panel never claims ${banned}`);
+    }
+    assert.ok(ph4Privacy.includes('secaudit'), 'Privacy panel names the real secaudit Terminal command');
+  });
+
+  test('2a. System sub-list: 7 sub-pages, list + sub container + second-level back button', () => {
+    for (const id of ['region', 'datetime', 'users', 'rdp', 'ssh', 'sysabout', 'updates']) {
+      assert.ok(ph4Helpers.includes(`id:'${id}'`), `SYS_SUBS lists the ${id} sub-page`);
+    }
+    assert.ok(ph4System.includes('id="set-sys-list"'), 'System section has the sub-page list');
+    assert.ok(ph4System.includes('id="set-sys-sub"'), 'System section has the sub-page container');
+    assert.ok(ph4System.includes('id="set-sys-back"'), 'System section has the second-level back button');
+    assert.ok(ph4System.includes('data-syssub'), 'sub-page rows carry data-syssub');
+    const sp = js.slice(js.indexOf('function setShowPanel(win,sec){'), js.indexOf('function openSettings()'));
+    assert.ok(sp.includes("if(sec==='system')"), 'setShowPanel resets the System sub-view when returning to System');
+    assert.ok(ph4Bind.includes("setSysSub(win,b.dataset.syssub)"), 'sub-page rows open via setSysSub');
+    assert.ok(ph4Bind.includes("setSysSub(win,null)"), 'back button returns to the System list');
+  });
+
+  test('2b. Sub-pages: real facts only — IST, LANG, version, edge, KV; no timezone picker, no invented controls', () => {
+    assert.ok(ph4Helpers.length > 2000, 'sub-page helpers found');
+    for (const fact of ['Asia/Kolkata', 'LANG=en_IN.UTF-8', 'Ciago OS 1.0', '1.0-aero', 'ciago-os.anuj-7af.workers.dev', 'ciago-os-assets']) {
+      assert.ok(ph4Helpers.includes(fact), `sub-pages state the real fact: ${fact}`);
+    }
+    assert.ok(!ph4Helpers.includes('<select'), 'no timezone/region picker anywhere in the sub-pages');
+    assert.ok(ph4Helpers.includes('No remote desktop'), 'Remote Desktop is an honest empty state');
+    assert.ok(ph4Helpers.includes('No updates to check'), 'Software Updates is an honest empty state');
+    assert.ok(ph4Helpers.includes('cal-empty'), 'empty sub-pages use the 3-part .cal-empty pattern');
+    assert.ok(ph4Helpers.includes("data-act=\"open-about\""), 'System About jumps to the About panel instead of duplicating it');
+  });
+
+  test('2c. SSH: fingerprint + public key shown, private key NEVER rendered', () => {
+    assert.ok(ph4Helpers.includes('SSH_KEYS.fp'), 'SSH sub-page shows the real computed fingerprint');
+    assert.ok(ph4Helpers.includes('SSH_KEYS.pub'), 'SSH sub-page shows the real public key');
+    assert.ok(ph4Helpers.includes('data-act="copy-pub"'), 'SSH sub-page has a Copy public key action');
+    assert.ok(!ph4Helpers.includes('SSH_KEYS.priv'), 'the SSH sub-page never references the private key');
+    assert.strictEqual((js.match(/SSH_KEYS\.priv/g) || []).length, 1, 'SSH_KEYS.priv occurs exactly once in the whole file — the legitimate Files/VFS read path, nowhere in Settings');
+  });
+
+  test('3. Zero new localStorage keys: the Phase 4 fragments contain no localStorage, and every ciago_ key they name is a pre-existing one', () => {
+    const known = new Set(['ciago_cc', 'ciago_pinned', 'ciago_notifs', 'ciago_theme', 'ciago_bg', 'ciago_sound', 'ciago_a11y', 'ciago_term_theme', 'ciago_flags']);
+    const frags = [
+      ['sys sub-page helpers', ph4Helpers],
+      ['Privacy section', ph4Privacy],
+      ['System section', ph4System],
+      ['Phase 4 bindings', ph4Bind],
+    ];
+    for (const [name, blk] of frags) {
+      assert.ok(blk.length > 50, `${name} block found`);
+      assert.ok(!blk.includes('localStorage'), `no localStorage in the ${name} block — all state reuses existing keys`);
+      for (const k of blk.match(/ciago_[a-z_]+/g) || []) {
+        assert.ok(known.has(k), `${k} in the ${name} block is a pre-existing key, not a new one`);
+      }
+    }
+  });
+
+  test('4. Bans: no backdrop-filter, no transition-all, no 100vh, no !important in the Phase 4 fragments', () => {
+    const cssBlk = css.slice(css.indexOf('/* Settings Phase 4 (user, 2026-12-10)'), css.indexOf('.set-mono-inline{') + 120);
+    const frags = [
+      ['sys sub-page helpers', ph4Helpers],
+      ['Privacy section', ph4Privacy],
+      ['System section', ph4System],
+      ['Phase 4 bindings', ph4Bind],
+      ['Settings CSS additions', cssBlk],
+    ];
+    for (const [name, blk] of frags) {
+      assert.ok(blk.length > 50, `${name} block found`);
+      assert.ok(!blk.includes('backdrop-filter'), 'no backdrop-filter in the ' + name + ' block');
+      assert.ok(!blk.includes('transition-all'), 'no transition-all in the ' + name + ' block');
+      assert.ok(!blk.includes('100vh'), 'no 100vh in the ' + name + ' block');
+      assert.ok(!blk.includes('!important'), 'no !important in the ' + name + ' block');
+    }
+    assert.strictEqual((css.match(/100vh/g) || []).length, 11, 'the 100vh occurrence count stays at the pre-existing 11 — this fix adds none');
+    assert.strictEqual((css.match(/!important/g) || []).length, 54, 'the !important occurrence count is unchanged at the pre-existing 54 (Stocks chart lock) — this fix adds none');
+  });
+});

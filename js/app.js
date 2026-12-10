@@ -7084,7 +7084,8 @@ function openContact(){ const p=D.profile; const win=openWindow('contact','Conta
    entry (id, label, icon, section). Phase 2 adds Wi-Fi, Bluetooth, Displays,
    Sound, Power and Color after Appearance; Phase 3 adds Multitasking, Apps,
    Notifications, Search, Online Accounts, Sharing, Wellbeing and Printers
-   after Color (19 total); no dead panels.
+   after Color (19 total); Phase 4 adds Privacy & Security after Printers
+   (20 total); no dead panels.
    'personal' is the Appearance panel (theme + background). */
 const SET_PANELS=[
   {id:'appearance',label:'Appearance',icon:'contrast',sec:'personal'},
@@ -7102,6 +7103,7 @@ const SET_PANELS=[
   {id:'sharing',label:'Sharing',icon:'copy',sec:'sharing'},
   {id:'wellbeing',label:'Wellbeing',icon:'clock',sec:'wellbeing'},
   {id:'printers',label:'Printers',icon:'info',sec:'printers'},
+  {id:'privacy',label:'Privacy & Security',icon:'shield',sec:'privacy'},
   {id:'system',label:'System',icon:'gauge',sec:'system'},
   {id:'apps',label:'Applications',icon:'grid',sec:'apps'},
   {id:'about',label:'About',icon:'info',sec:'about'},
@@ -7113,7 +7115,66 @@ function setShowPanel(win,sec){
      the list comes back via the back button. Two-column layouts ignore this. */
   const layout=win.querySelector('.set-layout');
   if(layout && (document.body.dataset.vp==='phone'||document.body.dataset.vp==='cover')) layout.dataset.drill='detail';
+  /* Phase 4: returning to System always shows the sub-page list, never a stale sub-page. */
+  if(sec==='system'){ const sl=win.querySelector('#set-sys-list'), ss=win.querySelector('#set-sys-sub'); if(sl) sl.hidden=false; if(ss) ss.hidden=true; }
   syncSetPanels();
+}
+/* Settings add-on Phase 4 (user, 2026-12-10): System sub-pages. The list
+   lives in the System section; a sub-page replaces it in place (large
+   screens) or full-screen inside the phone drill-down. No new keys — every
+   sub-page reads existing state at open time. */
+const SYS_SUBS=[
+  {id:'region',label:'Region',icon:'home',sub:'Language and region — fixed to Indian English'},
+  {id:'datetime',label:'Date & Time',icon:'clock',sub:'IST clock — fixed, no timezone setting'},
+  {id:'users',label:'Users',icon:'user',sub:'The one user on this device'},
+  {id:'rdp',label:'Remote Desktop',icon:'terminal',sub:'No remote-desktop server'},
+  {id:'ssh',label:'SSH',icon:'lock',sub:'Keys in ~/.ssh — fingerprint, never the private key'},
+  {id:'sysabout',label:'About',icon:'info',sub:'Version, edge and storage facts'},
+  {id:'updates',label:'Software Updates',icon:'download',sub:'No update check inside the OS'}];
+function setSysSubHTML(id){
+  if(id==='region') return '<h3>Region</h3><p class="muted">Language and region for this device.</p><div class="ua-rows">'
+    +'<div class="ua-row"><span class="ua-ico">'+icon('home')+'</span><span class="ua-txt"><b>Browser language</b><span>'+esc(navigator.language||'—')+'</span></span></div>'
+    +'<div class="ua-row"><span class="ua-ico">'+icon('home')+'</span><span class="ua-txt"><b>OS locale</b><span>LANG=en_IN.UTF-8 — from /etc/locale.conf</span></span></div></div>'
+    +'<p class="ua-note">Region is fixed — Ciago OS uses Indian English. There is no region or language setting.</p>';
+  if(id==='datetime'){ const now=new Date();
+    return '<h3>Date &amp; Time</h3><p class="muted">The OS clock, fixed to Indian Standard Time.</p><div class="ua-rows">'
+    +'<div class="ua-row"><span class="ua-ico">'+icon('clock')+'</span><span class="ua-txt"><b>Current time</b><span>'+esc(now.toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}))+' IST</span></span></div>'
+    +'<div class="ua-row"><span class="ua-ico">'+icon('calendar')+'</span><span class="ua-txt"><b>Date</b><span>'+esc(now.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</span></span></div>'
+    +'<div class="ua-row"><span class="ua-ico">'+icon('clock')+'</span><span class="ua-txt"><b>Timezone</b><span>Asia/Kolkata (IST, UTC+5:30) — fixed</span></span></div>'
+    +'<div class="ua-row"><span class="ua-ico">'+icon('clock')+'</span><span class="ua-txt"><b>Your browser\u2019s timezone</b><span>'+esc(Intl.DateTimeFormat().resolvedOptions().timeZone||'—')+' — shown for comparison only</span></span></div></div>'
+    +'<p class="ua-note">There is no timezone setting — the OS clock is always IST.</p>'; }
+  if(id==='users') return '<h3>Users</h3><p class="muted">Who can use this device.</p><div class="ua-rows">'
+    +'<div class="ua-row"><span class="ua-ico">'+icon('user')+'</span><span class="ua-txt"><b>'+esc(D.profile.name||'Anuj Kumar Tiwari')+'</b><span>'+esc(D.profile.email||'')+' · This device · anuj@ciago</span></span></div></div>'
+    +'<p class="ua-note">Ciago OS has one user — there is no multi-user system, and no way to add one.</p>';
+  if(id==='rdp') return '<h3>Remote Desktop</h3><div class="cal-empty">'+icon('terminal')+'<h4>No remote desktop</h4><p>Ciago OS has no remote-desktop server — nothing can connect to this desktop, and it can\u2019t connect out to one.</p></div>';
+  if(id==='ssh'){
+    if(!SSH_KEYS) return '<h3>SSH</h3><div class="cal-empty">'+icon('lock')+'<h4>No SSH key yet</h4><p>There is no key in ~/.ssh. Generate one in Terminal.</p></div>'
+      +'<button class="btn" data-act="open-terminal">Open Terminal</button>'
+      +'<p class="ua-note">Type <code>ssh-keygen -t ed25519</code> in Terminal — it creates a real Ed25519 pair with Web Crypto.</p>';
+    const lbl=SSH_KEYS.type==='ed25519'?'ED25519 256':'ECDSA 256';
+    return '<h3>SSH</h3><p class="muted">The key in ~/.ssh — fingerprint and public key only.</p><div class="ua-rows">'
+    +'<div class="ua-row"><span class="ua-ico">'+icon('lock')+'</span><span class="ua-txt"><b>Key type</b><span>'+lbl+'</span></span></div>'
+    +'<div class="ua-row"><span class="ua-ico">'+icon('lock')+'</span><span class="ua-txt"><b>Fingerprint</b><span class="set-mono-inline">'+esc(SSH_KEYS.fp||'—')+'</span></span></div></div>'
+    +'<h3>Public key</h3><div class="set-mono">'+esc(SSH_KEYS.pub||'—')+'</div>'
+    +'<button class="btn" data-act="copy-pub">Copy public key</button> <button class="btn" data-act="open-terminal">Open Terminal</button>'
+    +'<p class="ua-note">Files: /home/anuj/.ssh/id_'+esc(SSH_KEYS.type)+' and id_'+esc(SSH_KEYS.type)+'.pub. The private key is never shown here — it only exists in this browser.</p>'; }
+  if(id==='sysabout') return '<h3>About</h3><p class="muted">Version and edge facts for this copy of Ciago OS.</p><div class="ua-rows">'
+    +'<div class="ua-row"><span class="ua-ico">'+icon('info')+'</span><span class="ua-txt"><b>OS</b><span>Ciago OS 1.0 — Aero</span></span></div>'
+    +'<div class="ua-row"><span class="ua-ico">'+icon('info')+'</span><span class="ua-txt"><b>Version</b><span>1.0-aero</span></span></div>'
+    +'<div class="ua-row"><span class="ua-ico">'+icon('info')+'</span><span class="ua-txt"><b>Edge</b><span>ciago-os.anuj-7af.workers.dev</span></span></div>'
+    +'<div class="ua-row"><span class="ua-ico">'+icon('info')+'</span><span class="ua-txt"><b>Storage</b><span>KV namespace ciago-os-assets</span></span></div>'
+    +'<div class="ua-row"><span class="ua-ico">'+icon('user')+'</span><span class="ua-txt"><b>Host</b><span>ciago · user anuj</span></span></div></div>'
+    +'<button class="btn" data-act="open-about">Open About panel</button>'
+    +'<p class="ua-note">The About panel describes the build and holds Reset progress — the version facts live here.</p>';
+  if(id==='updates') return '<h3>Software Updates</h3><div class="cal-empty">'+icon('download')+'<h4>No updates to check</h4><p>Ciago OS updates when the site is redeployed — there is no update check inside the OS. This copy is version 1.0-aero.</p></div>';
+  return '';
+}
+function setSysSub(win,id){
+  const list=win.querySelector('#set-sys-list'), sub=win.querySelector('#set-sys-sub'), body=win.querySelector('#set-sys-subbody');
+  if(!list||!sub||!body) return;
+  if(!id){ list.hidden=false; sub.hidden=true; body.innerHTML=''; return; }
+  body.innerHTML=setSysSubHTML(id);
+  list.hidden=true; sub.hidden=false;
 }
 function openSettings(){ const win=openWindow('settings','Settings',
   '<div class="set-layout">'
@@ -7184,8 +7245,23 @@ function openSettings(){ const win=openWindow('settings','Settings',
   +'<button class="btn" id="set-wellbeing-goto">Open Notifications</button>'
   +'<p class="ua-note">For focus time, Do Not Disturb lives in Notifications.</p></section>'
   +'<section data-sec="printers" hidden><h2>Printers</h2><div class="cal-empty">'+icon('info')+'<h4>No printers</h4><p>Ciago OS can\u2019t see or add printers \u2014 a web page has no access to the printers on this device.</p></div></section>'
+  +'<section data-sec="privacy" hidden><h2>Privacy &amp; Security</h2><p class="muted">What Ciago OS can see, what it never touches, and where the real controls live.</p>'
+  +'<div class="ua-rows">'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('camera')+'</span><span class="ua-txt"><b>Camera</b><span>Permission is granted per session by your browser — Ciago OS can\u2019t change it</span></span><button class="btn small" id="set-privacy-camera">Open Camera</button></div>'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('copy')+'</span><span class="ua-txt"><b>Clipboard</b><span>Used only when you copy something — nothing is read in the background</span></span></div>'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('info')+'</span><span class="ua-txt"><b>Location</b><span>Ciago OS never asks for your location</span></span></div>'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('mail')+'</span><span class="ua-txt"><b>Mail</b><span>Your mail is never synced or stored — by design</span></span></div>'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('lock')+'</span><span class="ua-txt"><b>SSH keys</b><span>Stored only in this browser — they never leave it</span></span><button class="btn small" id="set-privacy-ssh">View keys</button></div>'
+  +'<div class="ua-row"><span class="ua-ico">'+icon('terminal')+'</span><span class="ua-txt"><b>Security audit</b><span>Grades a site\u2019s headers and TLS in Terminal</span></span><button class="btn small" id="set-privacy-audit">Open Terminal</button></div>'
+  +'</div>'
+  +'<p class="ua-note">A web page can\u2019t change browser permissions — camera and microphone access is granted in your browser, per site, per session. Type <code>secaudit &lt;domain&gt;</code> in Terminal to audit a site.</p></section>'
   +'<section data-sec="system" hidden><h2>System</h2><p class="muted">Desktop behaviour.</p>'
-  +'<button class="btn" id="set-keyboard">'+icon('keyboard')+' On-screen Keyboard: Off</button> <button class="btn" id="set-layout">'+icon('refresh')+' Reset Layout — minimize all windows</button></section>'
+  +'<div id="set-sys-list">'
+  +'<button class="btn" id="set-keyboard">'+icon('keyboard')+' On-screen Keyboard: Off</button> <button class="btn" id="set-layout">'+icon('refresh')+' Reset Layout — minimize all windows</button>'
+  +'<h3>System pages</h3><div class="ua-rows">'
+  +SYS_SUBS.map(s=>'<button class="set-sysrow" data-syssub="'+s.id+'"><span class="ua-ico">'+icon(s.icon)+'</span><span class="ua-txt"><b>'+s.label+'</b><span>'+s.sub+'</span></span><span class="set-chev" aria-hidden="true">›</span></button>').join('')
+  +'</div></div>'
+  +'<div id="set-sys-sub" hidden><button class="set-subback" id="set-sys-back" aria-label="Back to System list">‹ System</button><div id="set-sys-subbody"></div></div></section>'
   +'<section data-sec="apps" hidden><h2>Applications</h2><p class="muted">Per-app preferences live here now (they used to be in the top-bar app menus).</p>'
   +'<label>'+icon('terminal')+' Terminal theme</label><select id="set-term-theme"><option value="kali">Kali Dark</option><option value="adwaita">Adwaita Dark</option></select>'
   +'<label>'+icon('music')+' Music volume</label><input id="set-volume" type="range" min="0" max="100" value="80" style="width:100%"></section>'
@@ -7236,6 +7312,19 @@ function openSettings(){ const win=openWindow('settings','Settings',
   const sSp=win.querySelector('#set-spotlight'); if(sSp) sSp.onclick=()=>openSpotlight();
   const sSh=win.querySelector('#set-share'); if(sSh) sSh.onclick=()=>shareWorkspace();
   const sWb=win.querySelector('#set-wellbeing-goto'); if(sWb) sWb.onclick=()=>setShowPanel(win,'notifications');
+  /* Phase 4 (user, 2026-12-10): Privacy & Security panel + System sub-pages.
+     No new keys; every sub-page reads existing state at open time. */
+  const sPrivCam=win.querySelector('#set-privacy-camera'); if(sPrivCam) sPrivCam.onclick=()=>openCamera();
+  const sPrivSsh=win.querySelector('#set-privacy-ssh'); if(sPrivSsh) sPrivSsh.onclick=()=>{ setShowPanel(win,'system'); setSysSub(win,'ssh'); };
+  const sPrivAud=win.querySelector('#set-privacy-audit'); if(sPrivAud) sPrivAud.onclick=()=>openTerminal();
+  win.querySelectorAll('[data-syssub]').forEach(b=>b.onclick=()=>setSysSub(win,b.dataset.syssub));
+  const sSysBack=win.querySelector('#set-sys-back'); if(sSysBack) sSysBack.onclick=()=>setSysSub(win,null);
+  const sSysBody=win.querySelector('#set-sys-subbody');
+  if(sSysBody) sSysBody.addEventListener('click',e=>{ const t=e.target.closest('[data-act]'); if(!t) return;
+    if(t.dataset.act==='copy-pub'&&SSH_KEYS){ copyText(SSH_KEYS.pub).then(()=>toast('Public key copied.')); }
+    else if(t.dataset.act==='open-terminal') openTerminal();
+    else if(t.dataset.act==='open-about') setShowPanel(win,'about');
+  });
   win.querySelector('#set-layout').onclick=()=>{ Object.values(windows).forEach(w=>w.style.display='none'); updateTaskbar(); toast('Window layout reset — all windows minimized.'); };
   win.querySelector('#set-reset').onclick=()=>{ localStorage.removeItem('ciago_flags'); localStorage.removeItem('ciago_theme'); localStorage.removeItem('ciago_bg'); localStorage.removeItem('ciago_cc'); flags={flag:false,idor:false,root:false}; bgSettings={...BG_DEFAULTS}; cc={...CC_DEFAULTS}; applyBackground(); applyCc(); toast('Progress reset.'); updateTaskbar(); };
   win.querySelectorAll('.set-nav button[data-sec]').forEach(b=>b.onclick=()=>setShowPanel(win,b.dataset.sec));
