@@ -9557,7 +9557,16 @@ describe('ph40 — Settings Phase 5 findings batch F1/F3/F5/F6/F7/F9–F13 + Pho
   });
 
   test('F14: the lightest axe gate is wired — vendored axe-core + a runnable script', () => {
-    assert.ok(fs.existsSync('/home/hatch/workspace/frontend-ui-harness/verification/vendor/axe.min.js'), 'axe-core is vendored in the harness (no download needed)');
-    assert.ok(fs.existsSync('/home/hatch/workspace/mobile-simulator-headless/settings-findings-axe.js'), 'the axe check script exists in the harness dir');
+    // Repo-relative only: the suite runs in CI on a fresh checkout, where
+    // /home/hatch paths do not exist (that is exactly how run 48725168304
+    // failed — 1 test, 867/868). axe-core is vendored in the repo at
+    // scripts/vendor/ (outside the KV collect() allowlist, so it never
+    // deploys) and the runnable gate is scripts/check_axe_runtime.js.
+    const axePath = path.join(ROOT, 'scripts', 'vendor', 'axe.min.js');
+    assert.ok(fs.existsSync(axePath), 'axe-core is vendored in the repo (no download needed)');
+    assert.ok(fs.statSync(axePath).size > 100000, 'the vendored axe-core is a real bundle, not a stub');
+    const axeScript = path.join(ROOT, 'scripts', 'check_axe_runtime.js');
+    assert.ok(fs.existsSync(axeScript), 'the axe check script exists in the repo');
+    assert.ok(fs.readFileSync(axeScript, 'utf8').includes("path.join(__dirname, 'vendor', 'axe.min.js')"), 'the axe script reads the repo-vendored axe-core');
   });
 });
