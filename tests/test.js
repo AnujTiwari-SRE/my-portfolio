@@ -419,7 +419,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
   test('Window buttons: Aero traffic lights on the left, glass window, centred title', () => {
     const css = read('css/styles.css');
     const js = read('js/app.js');
-    for (const needle of ['.win-title{height:42px;background:rgba(38,45,55,.7)', '.win-title-text{position:absolute', 'left:76px;right:12px', 'justify-content:center', '.win-btns{display:flex;gap:8px', 'position:absolute;left:12px;top:0;bottom:0', 'width:14px;height:14px', 'border-radius:50%', '.win-btns button.close{background:#FC665A', '.win-btns button.min{background:#F8C235', '.win-btns button.max{background:#34C542', '.window{position:absolute;background:rgba(35,38,51,.78)', 'backdrop-filter:blur(24px)', 'border:1px solid rgba(255,255,255,.16)', 'border-radius:10px', 'box-shadow:0 20px 50px rgba(0,0,0,.65)']) {
+    for (const needle of ['.win-title{height:42px;background:rgba(38,45,55,.94)', '.win-title-text{position:absolute', 'left:76px;right:12px', 'justify-content:center', '.win-btns{display:flex;gap:8px', 'position:absolute;left:12px;top:0;bottom:0', 'width:14px;height:14px', 'border-radius:50%', '.win-btns button.close{background:#FC665A', '.win-btns button.min{background:#F8C235', '.win-btns button.max{background:#34C542', '.window{position:absolute;background:rgba(35,38,51,.78)', 'backdrop-filter:blur(24px)', 'border:1px solid rgba(255,255,255,.16)', 'border-radius:10px', 'box-shadow:0 20px 50px rgba(0,0,0,.65)']) {
       assert.ok(css.includes(needle), `Aero window CSS missing: ${needle}`);
     }
     assert.ok(!css.includes('.win-title{height:40px;background:#2a2a2f'), 'old Fedora titlebar is gone');
@@ -9539,10 +9539,15 @@ describe('ph40 — Settings Phase 5 findings batch F1/F3/F5/F6/F7/F9–F13 + Pho
     assert.equal(system.defaultTheme, 'aero', 'data/system.json defaultTheme is aero, not parrot');
   });
 
-  test('F13: Settings window is opaque enough that About cannot ghost through it', () => {
-    assert.ok(css.includes('#win-settings{background:rgba(35,38,51,.94)}'), 'the Settings window is raised to .94');
-    assert.ok(css.includes('#win-settings .win-title{background:rgba(38,45,55,.94)}'), 'the Settings title bar is raised to .94 too');
-    assert.ok(css.includes('.window{position:absolute;background:rgba(35,38,51,.78)'), 'other windows keep the .78 Aero glass — the fix is Settings-scoped only');
+  test('F13: every window is opaque enough that nothing behind it ghosts through (user, 2026-12-11)', () => {
+    // Window bodies have been .94 since Repair 37 (the lag fix); the
+    // ghosting surface was the title bar at .7 alpha. The base title is
+    // now .94 too, so the Settings-scoped F13 override is gone.
+    assert.ok(css.includes('.win-title{height:42px;background:rgba(38,45,55,.94)'), 'the base title bar is .94 on every window');
+    assert.ok(!css.includes('background:rgba(38,45,55,.7)'), 'no .7-alpha title bar remains');
+    assert.ok(css.includes('.window,#side-dock-panel{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(35,38,51,.94)}'), 'window bodies are .94 with no backdrop blur (Repair 37)');
+    assert.ok(!css.includes('#win-settings{background:'), 'the Settings-scoped F13 override is gone — the fix is global now');
+    assert.ok(!css.includes('#win-settings .win-title{background:'), 'the Settings title override is gone too');
   });
 
   test('Photos repair: heart + check glyphs exist in the main ICONS map', () => {
