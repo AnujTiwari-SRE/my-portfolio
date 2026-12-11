@@ -67,9 +67,12 @@ global.fetch = workerFetch;
 /* Eval the proxy section (PROXY_SHIM const + proxyErrPage + handleProxy).
    PROXY_SHIM is a const in the eval scope; handleProxy closes over it. */
 eval(wk.slice(wk.indexOf('/* ---------- /api/os/proxy'), wk.indexOf('async function handleApiOs')));
+/* F3 (2026-12-11): /api/os/proxy now has the same Referer gate as /api/proxy.
+   Real in-site requests always carry the site Referer, so the mock does too —
+   the same pattern as check_proxy_scripts_runtime.js mkReq(target, referer). */
 const mkReq = (method, target) => ({
   method,
-  headers: new Headers(),
+  headers: new Headers({ Referer: 'https://ciago-os.anuj-7af.workers.dev/' }),
   url: 'https://ciago-os.anuj-7af.workers.dev/api/os/proxy?url=' + encodeURIComponent(target),
 });
 const mkUrl = (target) => new URL('https://ciago-os.anuj-7af.workers.dev/api/os/proxy?url=' + encodeURIComponent(target));
@@ -151,10 +154,24 @@ const tick = () => new Promise(r => setTimeout(r, 50));
      via the global, so point it at the right mock for each section. */
   global.fetch = workerFetch;
   /* ---------- Worker checks ---------- */
-  // 1. LinkedIn's 999: a clean 502, not a 500 crash, with a clear message.
-  let r = await handleProxy(mkReq('GET', 'https://linkedin.example/in/x'), {}, mkUrl('https://linkedin.example/in/x'));
-  ok(r.status === 502, 'a 999 upstream returns a clean 502 (not a 500 crash)');
+  // 0. F3 (2026-12-11): the Referer gate — same check as /api/proxy. A request
+  // with no site Referer (and no signed token) is refused with a 403 JSON
+  // before any fetch happens; an evil Referer is refused the same way.
+  const noRefReq = { method: 'GET', headers: new Headers(), url: 'https://ciago-os.anuj-7af.workers.dev/api/os/proxy?url=' + encodeURIComponent('https://example.com/') };
+  let r = await handleProxy(noRefReq, {}, mkUrl('https://example.com/'));
+  ok(r.status === 403, 'a request with no site Referer is refused with 403');
   let body = await r.text();
+  ok(/bad referer/.test(body), 'the 403 names the Referer gate: ' + body.slice(0, 120));
+  const evilReq = { method: 'GET', headers: new Headers({ Referer: 'https://evil.example/' }), url: 'https://ciago-os.anuj-7af.workers.dev/api/os/proxy?url=' + encodeURIComponent('https://example.com/') };
+  r = await handleProxy(evilReq, {}, mkUrl('https://example.com/'));
+  ok(r.status === 403, 'a request with an off-site Referer is refused with 403');
+  body = await r.text();
+  ok(/bad referer/.test(body), 'the evil-Referer 403 names the gate');
+
+  // 1. LinkedIn's 999: a clean 502, not a 500 crash, with a clear message.
+  r = await handleProxy(mkReq('GET', 'https://linkedin.example/in/x'), {}, mkUrl('https://linkedin.example/in/x'));
+  ok(r.status === 502, 'a 999 upstream returns a clean 502 (not a 500 crash)');
+  body = await r.text();
   ok(/the site answered 999/.test(body), 'the 502 names the 999 status: ' + body.slice(0, 120));
   ok(body.indexOf('<!doctype html>') === 0 && body.indexOf('Open Externally') !== -1, 'the 502 is a readable HTML error page with an Open Externally link');
   ok(body.indexOf('https://linkedin.example/in/x') !== -1, 'the error page links to the real URL');

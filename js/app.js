@@ -47,16 +47,31 @@ function notify(o){
   updateBellBadge(); if(notifBarOpen()) renderNotifs();
   showToastEl(n);
 }
+/* F7 (2026-12-11): stacked toasts covered window title buttons ~5s.
+   Queue: one toast visible at a time, ~3s each, then the next drains.
+   Recording in NOTIFS (toast()/notify()) is untouched — only the visible
+   pill is queued. Click dismisses the current toast and pumps the next. */
+let TOAST_Q=[], TOAST_SHOWING=false;
 function showToastEl(n){
   if(dndOn()) return;
-  const box=document.getElementById('toasts'); if(!box) return;
+  TOAST_Q.push(n);
+  pumpToast();
+}
+function pumpToast(){
+  if(TOAST_SHOWING) return;
+  const n=TOAST_Q.shift(); if(!n) return;
+  const box=document.getElementById('toasts'); if(!box){ TOAST_SHOWING=false; return; }
+  TOAST_SHOWING=true;
   positionToasts();
   const t=document.createElement('div'); t.className='toast';
   t.innerHTML='<span>'+icon(n.icon)+'</span><div><b>'+esc(n.title)+'</b>'+(n.body?'<span>'+esc(n.body)+'</span>':'')+'</div>';
-  box.appendChild(t); setTimeout(()=>{ if(t.parentNode) t.remove(); }, 5000);
+  box.appendChild(t);
+  let done=false;
+  const finish=()=>{ if(done) return; done=true; clearTimeout(to); if(t.parentNode) t.remove(); TOAST_SHOWING=false; pumpToast(); };
+  const to=setTimeout(finish, 3000);
   if(UA.sr) uaSpeak(n.title+(n.body?': '+n.body:''));
   if(UA.va) uaFlash();
-  t.onclick=()=>t.remove();
+  t.onclick=finish;
 }
 /* Repair 29 (user, 2026-12-04 16:06 IST): the Action Center only ever
    showed one notification because toast() only flashed a transient pill and
@@ -362,7 +377,7 @@ function syncSetNotifs(){
   const c=w.querySelector('#set-notif-count'); if(c) c.textContent=NOTIFS.length?NOTIFS.length+' notification'+(NOTIFS.length===1?'':'s'):'No notifications yet';
   const cb=w.querySelector('#set-notif-clear'); if(cb) cb.style.display=NOTIFS.length?'':'none';
 }
-function accentRGB(){ const t=document.body.dataset.theme||'aero'; return {fedora:'53,132,228',aero:'34,211,238',parrot:'0,230,138',matrix:'0,255,65',amber:'255,176,0'}[t]||'34,211,238'; }
+function accentRGB(){ const t=document.body.dataset.theme||'aero'; return {fedora:'53,132,228',aero:'34,211,238',parrot:'0,230,138',matrix:'0,255,65',amber:'255,176,0',macos:'10,132,255'}[t]||'34,211,238'; }
 function applyDarkStyle(){
   // Dark Style on = Matrix theme; off = back to Fedora (only when the toggle is flipped, never at load)
   if(cc.dark){ document.body.dataset.theme='matrix'; localStorage.setItem('ciago_theme','matrix'); }
@@ -456,6 +471,8 @@ const ICONS={
  'battFull':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 0C6 0 6 1 6 1v1H5s-.707-.016-1.45.355C2.814 2.727 2 3.668 2 5v8s-.016.707.355 1.445C2.727 15.187 3.668 16 5 16h6s.707.016 1.45-.355C13.187 15.273 14 14.332 14 13V5c0-1.332-.813-2.273-1.55-2.645C11.706 1.985 11 2 11 2h-1V1c0-1-1-1-1-1Zm4 4c.555 0 1 .445 1 1v8c0 .555-.445 1-1 1H5c-.555 0-1-.445-1-1V5c0-.555.445-1 1-1Z" fill="currentColor" fill-opacity=".35"/><path d="M9 4.992V5a.992.992 0 0 0-.707.285l-3 3A1 1 0 0 0 5 8.992v1L7.63 10l-1.462 1.445a.998.998 0 0 0-.16.555H6v1h1v-.004c.266 0 .52-.101.707-.289l3-3a.996.996 0 0 0 .29-.707H11V8H8.37l1.462-1.453c.11-.164.168-.36.168-.555v-1z" fill="currentColor"/></svg>',
  'emblemSys':'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c-.550781 0-1 .449219-1 1v.238281c0 .464844-.378906.902344-.820312 1.046875-.023438.007813-.042969.011719-.0625.019532-.445313.148437-1.007813.015624-1.28125-.359376L4.695312 1.75c-.15625-.214844-.390624-.359375-.652343-.398438-.261719-.042968-.53125.019532-.742188.175782-.449219.324218-.550781.949218-.222656 1.398437L3.21875 3.125c.277344.375.226562.953125-.050781 1.328125-.011719.015625-.023438.035156-.035157.050781-.273437.378906-.804687.601563-1.25.457032l-.230468-.074219C1.128906 4.714844.5625 5.003906.394531 5.527344c-.171875.527344.113281 1.089844.640625 1.261718l.222656.074219c.445313.144531.738282.636719.75 1.101563v.070312c.015626.464844-.304687.960938-.746093 1.105469l-.226563.070313c-.527344.171874-.8125.738281-.640625 1.261718.167969.523438.734375.8125 1.257813.640625l.230468-.074219c.445313-.144531.976563.078126 1.25.457032.011719.015625.027344.035156.039063.050781.277344.375.324219.953125.050781 1.328125l-.144531.203125c-.324219.445313-.226563 1.070313.222656 1.394531.445313.324219 1.070313.226563 1.394531-.21875l.144532-.199218c.273437-.378907.835937-.507813 1.277344-.359376.019531.007813.042968.011719.0625.019532C6.625 13.855469 7 14.292969 7 14.761719V15c0 .550781.449219 1 1 1s1-.449219 1-1v-.238281c0-.46875.378906-.90625.820312-1.046875.023438-.007813.042969-.015625.066407-.023438.441406-.144531 1.003906-.015625 1.277343.363282l.144532.199218c.324218.445313.949218.542969 1.394531.21875.445313-.324218.546875-.949218.222656-1.394531l-.148437-.203125c-.273438-.375-.226563-.953125.050781-1.328125.015625-.015625.027344-.035156.039063-.050781.273437-.378906.804687-.601563 1.25-.457032l.234374.078126c.523438.167968 1.085938-.121094 1.257813-.644532s-.117187-1.089844-.640625-1.257812l-.230469-.074219c-.445312-.144531-.734375-.640625-.746093-1.105469v-.070312c-.015626-.464844.300781-.957032.746093-1.101563l.230469-.074219c.523438-.171874.8125-.734374.640625-1.261718-.171875-.523438-.734375-.8125-1.257813-.640625l-.230468.074219c-.445313.144531-.980469-.078126-1.253906-.457032-.011719-.015625-.023438-.035156-.035157-.050781-.277343-.375-.324219-.953125-.050781-1.328125l.144531-.199219c.324219-.445312.226563-1.074219-.222656-1.398437-.214844-.15625-.480469-.21875-.742187-.179688-.265626.042969-.5.1875-.652344.402344l-.144532.195312c-.273437.378907-.835937.507813-1.28125.363282-.019531-.007813-.039062-.015625-.0625-.023438C9.378906 2.144531 9 1.707031 9 1.238281V1c0-.550781-.449219-1-1-1m0 4c.871094 0 1.675781.273438 2.332031.742188.003907.007812.011719.015624.019531.023437.011719.003906.019532.007813.03125.015625.660157.484375 1.160157 1.171875 1.421876 1.976562v.007813s.003906.003906.003906.007813c.292968.851562.15625 1.65625 0 2.457031 0 0-.003906.003906-.003906.007812v.003907c-.261719.800781-.757813 1.488281-1.414063 1.976562-.015625.003906-.027344.011719-.039063.019531-.007812.003907-.015624.011719-.019531.019531C9.675781 11.726562 8.871094 12 8 12c-.855469 0-1.644531-.265625-2.289062-.714844-.019532-.015625-.042969-.035156-.0625-.046875-.011719-.007812-.023438-.015625-.035157-.019531-.652343-.484375-1.148437-1.160156-1.40625-1.945312-.003906-.015626-.007812-.023438-.011719-.035157-.003906-.007812-.007812-.015625-.011718-.019531-.285156-.847656-.148438-1.644531 0-2.4375.003906-.007812.007812-.011719.011718-.019531.003907-.011719.007813-.023438.011719-.039063.261719-.785156.757813-1.460937 1.414063-1.945312.007812-.003906.019531-.007813.027344-.015625.019531-.011719.042968-.03125.058593-.046875C6.355469 4.265625 7.144531 4 8 4m0 0"/></svg>',
  'access':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5.5" r="2.5"/><path d="M5 20c.8-3.6 3.4-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>',
+ 'heart':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.8 15.6 3.8 9.8A4.4 4.4 0 0 1 12 6.7a4.4 4.4 0 0 1 8.2 3.1c0 5.8-8.2 10.7-8.2 10.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+ 'check':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>',
 };
 function icon(n){ return ICONS[n]||''; }
 /* ---------- Aero icons (Phase 3): squircle glass tiles + white glyph ---------- */
@@ -636,7 +653,7 @@ function wireTaskbarButtons(){
   const ts=$('#task-start'); if(ts) ts.onclick=()=>toggleAppGrid();
   const tsearch=$('#task-search'); if(tsearch) tsearch.onclick=()=>openSpotlight();
   const ck=$('#clock'); if(ck) ck.onclick=e=>{ e.stopPropagation(); hideCcPanel(); route('calendar'); };
-  const tv=$('#tray-vol'); if(tv) tv.onclick=e=>{ e.stopPropagation(); setSound(!soundOn()); };
+  const tv=$('#tray-vol'); if(tv) tv.onclick=e=>{ e.stopPropagation(); setSound(!soundOn()); applyVolume(); };
   const tray=$('#tray'); if(tray) tray.onclick=e=>{ e.stopPropagation(); if(e.target.closest('#tray-vol')||e.target.closest('#tray-ua')) return; toggleCcPanel(); };
   const uaBtn=$('#tray-ua'); if(uaBtn){ uaBtn.innerHTML=icon('access'); uaBtn.onclick=e=>{ e.stopPropagation(); openUA(); }; }
   document.querySelectorAll('#ws-switch [data-ws], #ws-switch-ph [data-ws]').forEach(b=>b.onclick=()=>switchWorkspace(+b.dataset.ws));
@@ -2314,7 +2331,7 @@ demos. No fake live claims. Private repos are labelled Private.
    or in the Terminal: resume
 
 6. SETTINGS & BACKGROUND (System menu → Settings)
-   Theme: Fedora Dark (default), Parrot Green, Matrix, Amber Terminal.
+   Theme: Fedora Dark (default), Matrix, Amber Terminal.
    Background style: Matrix Rain (default), Network Only,
    Hex Grid Only, Minimal Dark.
    Emblem: >_ (default), CIAGO, </>, or None.
@@ -3054,7 +3071,7 @@ function iosFilesBodyHTML(win, path, addr, isThisPC, isTrash){
     + '<div class="fe-content"></div>'
     + '<div class="fe-status"><span data-fe-count></span><span class="fe-sel"></span></div></div>'
     + '<div class="fe-cmdbar ios-toolbar">'
-    + '<select id="fe-sort" aria-label="Sort by"><option value="n">Sort: Name</option><option value="m">Modified</option><option value="s">Size</option><option value="k">Kind</option></select>'
+    + '<div class="os-dd" id="fe-sort-dd"></div><input type="hidden" id="fe-sort" value="n">'
     + '<button class="btn small" data-cmd="dir" title="Sort direction">\u2195</button>'
     + '<button class="fe-hidden-btn" data-cmd="hidden" aria-pressed="false">\uD83D\uDC41 Hidden</button>'
     + '<span class="fe-cmdsp"></span>'
@@ -3123,7 +3140,7 @@ function renderFilesBody(win, path){
     + '<input class="fe-search" id="fe-search" type="search" placeholder="Search (Ctrl F)" aria-label="Search this folder" value="'+esc(win._feQuery||'')+'">'
     + '</div>'
     + '<div class="fe-cmdbar">'
-    + '<select id="fe-sort" aria-label="Sort by"><option value="n">Sort: Name</option><option value="m">Modified</option><option value="s">Size</option><option value="k">Kind</option></select>'
+    + '<div class="os-dd" id="fe-sort-dd"></div><input type="hidden" id="fe-sort" value="n">'
     + '<button class="btn small" data-cmd="dir" title="Sort direction">↕</button>'
     + '<button class="fe-hidden-btn" data-cmd="hidden" aria-pressed="false">\uD83D\uDC41 Hidden</button>'
     + '<span class="fe-cmdsp"></span>'
@@ -3182,7 +3199,7 @@ function renderFilesBody(win, path){
   }
   /* action bar */
   const sortSel=body.querySelector('#fe-sort');
-  if(sortSel){ sortSel.value=win._feSort; sortSel.onchange=()=>{ win._feSort=sortSel.value; feRenderItems(win, path); }; }
+  if(sortSel){ sortSel.value=win._feSort; win._feSortDd=osDropdown(body.querySelector('#fe-sort-dd'), 'fe-sort', 'Sort by', [['n','Sort: Name'],['m','Modified'],['s','Size'],['k','Kind']], win._feSort, (v)=>{ win._feSort=v; feRenderItems(win, path); }, sortSel); }
   const dirBtn=body.querySelector('[data-cmd="dir"]');
   if(dirBtn){ dirBtn.textContent=win._feDir===1?'↑':'↓'; dirBtn.onclick=()=>{ win._feDir*=-1; dirBtn.textContent=win._feDir===1?'↑':'↓'; feRenderItems(win, path); }; }
   const hidBtn=body.querySelector('[data-cmd="hidden"]');
@@ -3207,7 +3224,7 @@ function renderFilesBody(win, path){
     const k=e.target.closest('[data-k]'); if(!k) return;
     const key=k.dataset.k;
     if(win._feSort===key) win._feDir*=-1; else { win._feSort=key; win._feDir=1; }
-    const ss=body.querySelector('#fe-sort'); if(ss) ss.value=key;
+    const ss=body.querySelector('#fe-sort'); if(ss) ss.value=key; if(win._feSortDd) win._feSortDd.set(key);
     feRenderItems(win, path);
   });
   /* content: deselect on empty click, context menu, drag-and-drop */
@@ -3383,8 +3400,8 @@ function openProject(slug){
   else if(p.demo==='covestack') d.innerHTML=covestackHTML();
   bindDemo(d, p.demo);
 }
-function perfHTML(){ return '<h3>'+icon('activity')+' linux-perf-doctor — simulated diagnosis</h3><label>Symptom</label><select id="perf-symptom"><option>CPU throttling</option><option>OOM termination</option><option>Slow disk I/O</option></select><button class="btn" id="perf-run">Run diagnosis</button><pre id="perf-out" style="white-space:pre-wrap;margin-top:10px"></pre>'; }
-function localciHTML(){ return '<h3>'+icon('search')+' local-ci — diff simulator</h3><p class="muted">Only env var <b>names</b> are shown, never values.</p><label>Local Node</label><select id="lc-node-l"><option>20.11.0</option><option>20.9.0</option></select><label>CI Node</label><select id="lc-node-c"><option>20.9.0</option><option>20.11.0</option></select><label>Local timezone</label><select id="lc-tz-l"><option>Asia/Kolkata</option><option>UTC</option></select><label>CI timezone</label><select id="lc-tz-c"><option>UTC</option><option>Asia/Kolkata</option></select><label><input type="checkbox" id="lc-missing" checked style="width:auto"> STRIPE_KEY missing in CI (name only)</label><label><input type="checkbox" id="lc-lock" checked style="width:auto"> Lockfile hash differs</label><br><button class="btn" id="lc-run">Run diff</button><pre id="lc-out" style="white-space:pre-wrap;margin-top:10px"></pre><p><code>go install github.com/Ciago-Technologies/local-ci@latest</code></p>'; }
+function perfHTML(){ return '<h3>'+icon('activity')+' linux-perf-doctor — simulated diagnosis</h3><label>Symptom</label><div class="os-dd" id="perf-symptom-dd"></div><input type="hidden" id="perf-symptom" value="CPU throttling"><button class="btn" id="perf-run">Run diagnosis</button><pre id="perf-out" style="white-space:pre-wrap;margin-top:10px"></pre>'; }
+function localciHTML(){ return '<h3>'+icon('search')+' local-ci — diff simulator</h3><p class="muted">Only env var <b>names</b> are shown, never values.</p><label>Local Node</label><div class="os-dd" id="lc-node-l-dd"></div><input type="hidden" id="lc-node-l" value="20.11.0"><label>CI Node</label><div class="os-dd" id="lc-node-c-dd"></div><input type="hidden" id="lc-node-c" value="20.9.0"><label>Local timezone</label><div class="os-dd" id="lc-tz-l-dd"></div><input type="hidden" id="lc-tz-l" value="Asia/Kolkata"><label>CI timezone</label><div class="os-dd" id="lc-tz-c-dd"></div><input type="hidden" id="lc-tz-c" value="UTC"><label><input type="checkbox" id="lc-missing" checked style="width:auto"> STRIPE_KEY missing in CI (name only)</label><label><input type="checkbox" id="lc-lock" checked style="width:auto"> Lockfile hash differs</label><br><button class="btn" id="lc-run">Run diff</button><pre id="lc-out" style="white-space:pre-wrap;margin-top:10px"></pre><p><code>go install github.com/Ciago-Technologies/local-ci@latest</code></p>'; }
 function eliteHTML(){ return '<h3>'+icon('bolt')+' EliteSand / Ciagomem — actor transaction (simulated)</h3><p>Credits: <b id="el-credits">100</b></p><button class="btn" id="el-run">Run: mutate { state.credits -= 25 } then select credits</button><pre id="el-out" style="white-space:pre-wrap;margin-top:10px"></pre>'; }
 function shopHTML(){ const items=[['Notebook',499],['Headphones',1999],['Keyboard',2499],['Backpack',1299]]; return '<h3>'+icon('cart')+' Shopping-App — mini store (mock products)</h3>'+items.map((it,i)=>'<p>'+it[0]+' — ₹'+it[1]+' <button class="btn small" data-add="'+i+'">Add to cart</button></p>').join('')+'<p>Cart: <b id="shop-count">0 items — ₹0</b></p><button class="btn ghost" id="shop-clear">Clear cart</button>'; }
 function cityHTML(){ let cells=''; const heights=[1,2,1,3,2,1,0,2,3,1,2,1,3,2]; for(let i=0;i<28;i++){ const h=heights[i%heights.length]; cells+='<i class="'+(i===13?'hot':h>=3?'b3':h===2?'b2':h===1?'b1':'')+'"></i>'; } return '<h3>'+icon('building')+' contribution-city — illustration</h3><p class="muted">Sample grid, not real GitHub data. Taller = more contributions. Red = busiest day. See the repo for your real city.</p><div class="city">'+cells+'</div><p><a href="https://github.com/AnujTiwari-Student/contribution-city" target="_blank" rel="noopener">Open contribution-city ↗</a></p>'; }
@@ -3392,8 +3409,8 @@ function campusHTML(){ return '<h3>'+icon('grad')+' campus-meet — discover dem
 function skillsHTML(){ const s=D.projects.find(x=>x.slug==='skills'); const list=(s&&s.skillsIncluded)||[]; return '<h3>'+icon('toolbox')+' ciago-labs/skills</h3>'+list.map(x=>'<p><b>'+esc(x)+'</b> — '+( {'pg-query-surgeon':'PostgreSQL migrations, lock hazards, EXPLAIN plans, zero-downtime schema changes.','docker-forensics':'Read-only audit of Docker images, layers, container security, crash loops.','local-vram-tuner':'Diagnose local LLM inference: VRAM, KV-cache, context windows.','stack-architect':'Turn product constraints into a sized, costed infra blueprint.','linux-perf-doctor':'Read-only Linux diagnostics — see project 2.'}[x]||'')+'</p>').join(''); }
 function covestackHTML(){ return '<h3>☁️ CoveStack — control plane (simulated, Experimental)</h3><p class="muted">No real infrastructure is provisioned here.</p><button class="btn" id="cs-run">Create VM Instance (demo)</button><pre id="cs-out" style="white-space:pre-wrap;margin-top:10px"></pre>'; }
 function bindDemo(d, demo){
-  if(demo==='linux-perf-doctor'){ d.querySelector('#perf-run').onclick=()=>{ const s=d.querySelector('#perf-symptom').value; const out={ 'CPU throttling':'FACT: cpu.stat nr_throttled=128, throttled_usec=940000\nFACT: PSI cpu some=12.4% (10s)\nHYPOTHESIS: cgroup CFS quota is throttling this container — check cpu.max, not the app code first.', 'OOM termination':'FACT: memory.events oom_kill=1\nFACT: memory.current 1.9G / memory.max 2.0G\nHYPOTHESIS: container hit its cgroup limit; host /proc/meminfo misreports container memory.', 'Slow disk I/O':'FACT: PSI io some=31.2%\nFACT: /proc/diskstats await=48ms\nHYPOTHESIS: block I/O pressure, not CPU — check disk, not the query first.'}[s]; d.querySelector('#perf-out').textContent='[read-only] '+s+'\n'+out; }; }
-  if(demo==='local-ci'){ d.querySelector('#lc-run').onclick=()=>{ const nl=d.querySelector('#lc-node-l').value, nc=d.querySelector('#lc-node-c').value, tl=d.querySelector('#lc-tz-l').value, tc=d.querySelector('#lc-tz-c').value; let lines=[]; if(nl!==nc) lines.push('Node:     local '+nl+', CI '+nc); if(tl!==tc) lines.push('Timezone: local '+tl+', CI '+tc); if(d.querySelector('#lc-missing').checked) lines.push('Missing in CI: STRIPE_KEY   (name only — value never recorded)'); if(d.querySelector('#lc-lock').checked) lines.push('Lockfile: local a1b2c3, CI d4e5f6'); d.querySelector('#lc-out').textContent = lines.length? 'localci diff local.json ci.json\n'+lines.join('\n')+'\n\n→ CI would fail for these differences.' : 'No differences found — CI should pass.'; }; }
+  if(demo==='linux-perf-doctor'){ osDropdown(d.querySelector('#perf-symptom-dd'), 'perf-symptom', 'Symptom', [['CPU throttling','CPU throttling'],['OOM termination','OOM termination'],['Slow disk I/O','Slow disk I/O']], 'CPU throttling', null, d.querySelector('#perf-symptom')); d.querySelector('#perf-run').onclick=()=>{ const s=d.querySelector('#perf-symptom').value; const out={ 'CPU throttling':'FACT: cpu.stat nr_throttled=128, throttled_usec=940000\nFACT: PSI cpu some=12.4% (10s)\nHYPOTHESIS: cgroup CFS quota is throttling this container — check cpu.max, not the app code first.', 'OOM termination':'FACT: memory.events oom_kill=1\nFACT: memory.current 1.9G / memory.max 2.0G\nHYPOTHESIS: container hit its cgroup limit; host /proc/meminfo misreports container memory.', 'Slow disk I/O':'FACT: PSI io some=31.2%\nFACT: /proc/diskstats await=48ms\nHYPOTHESIS: block I/O pressure, not CPU — check disk, not the query first.'}[s]; d.querySelector('#perf-out').textContent='[read-only] '+s+'\n'+out; }; }
+  if(demo==='local-ci'){ osDropdown(d.querySelector('#lc-node-l-dd'), 'lc-node-l', 'Local Node', [['20.11.0','20.11.0'],['20.9.0','20.9.0']], '20.11.0', null, d.querySelector('#lc-node-l')); osDropdown(d.querySelector('#lc-node-c-dd'), 'lc-node-c', 'CI Node', [['20.9.0','20.9.0'],['20.11.0','20.11.0']], '20.9.0', null, d.querySelector('#lc-node-c')); osDropdown(d.querySelector('#lc-tz-l-dd'), 'lc-tz-l', 'Local timezone', [['Asia/Kolkata','Asia/Kolkata'],['UTC','UTC']], 'Asia/Kolkata', null, d.querySelector('#lc-tz-l')); osDropdown(d.querySelector('#lc-tz-c-dd'), 'lc-tz-c', 'CI timezone', [['UTC','UTC'],['Asia/Kolkata','Asia/Kolkata']], 'UTC', null, d.querySelector('#lc-tz-c')); d.querySelector('#lc-run').onclick=()=>{ const nl=d.querySelector('#lc-node-l').value, nc=d.querySelector('#lc-node-c').value, tl=d.querySelector('#lc-tz-l').value, tc=d.querySelector('#lc-tz-c').value; let lines=[]; if(nl!==nc) lines.push('Node:     local '+nl+', CI '+nc); if(tl!==tc) lines.push('Timezone: local '+tl+', CI '+tc); if(d.querySelector('#lc-missing').checked) lines.push('Missing in CI: STRIPE_KEY   (name only — value never recorded)'); if(d.querySelector('#lc-lock').checked) lines.push('Lockfile: local a1b2c3, CI d4e5f6'); d.querySelector('#lc-out').textContent = lines.length? 'localci diff local.json ci.json\n'+lines.join('\n')+'\n\n→ CI would fail for these differences.' : 'No differences found — CI should pass.'; }; }
   if(demo==='elitesand'){ let credits=100; d.querySelector('#el-run').onclick=()=>{ credits-=25; d.querySelector('#el-credits').textContent=credits; d.querySelector('#el-out').textContent='@1 mutate {state.credits -= 25}  → ok (transactional)\n@1 select {credits: state.credits} → '+credits+'\nActor: @1 · provenance recorded'; }; }
   if(demo==='shopping'){ let total=0,count=0; const prices=[499,1999,2499,1299]; d.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{ count++; total+=prices[+b.dataset.add]; d.querySelector('#shop-count').textContent=count+' items — ₹'+total; }); d.querySelector('#shop-clear').onclick=()=>{ count=0; total=0; d.querySelector('#shop-count').textContent='0 items — ₹0'; }; }
   if(demo==='campus-meet'){ const b=d.querySelector('#idor-try'); if(b) b.onclick=()=>{ flags.idor=true; saveFlags(); d.querySelector('#idor-out').textContent='GET /order/B-2002 as Account A\n→ 200 OK — returned B’s order “Campus hoodie — B’s order”\n\nThat is IDOR in this fake demo. In a real program you would report it, not use it.\nChallenge 2/3 complete. Next: type “sudo” in the Terminal.'; }; }
@@ -3412,10 +3429,10 @@ function schedCalc(localCores,totalCores,urgent){
 function openScheduler(){
   const win=openWindow('scheduler','Scheduler Playground — Ciago CNCP', '');
   const b=win.querySelector('.win-body');
-  b.innerHTML='<h2>Hybrid Scheduler Playground</h2><p>Your browser just became a node. Fill cheap local compute first, split splittable jobs, burst only overflow to cloud.</p><p class="muted">Verified prototype: 16 local cores, 4 jobs totalling 44 cores → $4.40 hybrid vs $7.20 all-cloud, 38.9% saving. Other values use the same illustrative rates (local $0.035/core, cloud $0.16/core, Spot −30% when flexible).</p><label>Local cores: <b id="sc-lv">16</b></label><input type="range" id="sc-local" min="0" max="32" value="16"><label>Total job cores: <b id="sc-tv">44</b></label><input type="range" id="sc-total" min="1" max="100" value="44"><label>Deadline</label><select id="sc-urgent"><option value="flexible">Flexible — Spot</option><option value="urgent">Urgent — On-Demand</option></select><br><button class="btn" id="sc-run">Run scheduler</button><div id="sc-out" style="margin-top:12px"></div>';
+  b.innerHTML='<h2>Hybrid Scheduler Playground</h2><p>Your browser just became a node. Fill cheap local compute first, split splittable jobs, burst only overflow to cloud.</p><p class="muted">Verified prototype: 16 local cores, 4 jobs totalling 44 cores → $4.40 hybrid vs $7.20 all-cloud, 38.9% saving. Other values use the same illustrative rates (local $0.035/core, cloud $0.16/core, Spot −30% when flexible).</p><label>Local cores: <b id="sc-lv">16</b></label><input type="range" id="sc-local" min="0" max="32" value="16"><label>Total job cores: <b id="sc-tv">44</b></label><input type="range" id="sc-total" min="1" max="100" value="44"><label>Deadline</label><div class="os-dd" id="sc-urgent-dd"></div><input type="hidden" id="sc-urgent" value="flexible"><br><button class="btn" id="sc-run">Run scheduler</button><div id="sc-out" style="margin-top:12px"></div>';
   const run=()=>{ const l=+b.querySelector('#sc-local').value, t=+b.querySelector('#sc-total').value, urgent=b.querySelector('#sc-urgent').value==='urgent'; b.querySelector('#sc-lv').textContent=l; b.querySelector('#sc-tv').textContent=t; const r=schedCalc(l,t,urgent);
     b.querySelector('#sc-out').innerHTML='<pre style="white-space:pre-wrap">Local:  '+r.localUsed+'/'+l+' cores used (100% local first)\nSplit:  splittable job split across local + cloud\nBurst:  '+r.cloud+' cores to cloud ('+r.mode+')\n\nHybrid cost:    $'+r.hybrid.toFixed(2)+'\nAll-cloud cost: $'+r.allCloud.toFixed(2)+'\nYou save:       $'+r.saving.toFixed(2)+' ('+r.pct+'%)</pre><div class="progress"><i style="width:'+Math.min(100,r.pct*2.5)+'%"></i></div>'; };
-  b.querySelector('#sc-run').onclick=run; b.querySelector('#sc-local').oninput=run; b.querySelector('#sc-total').oninput=run; b.querySelector('#sc-urgent').onchange=run; run();
+  b.querySelector('#sc-run').onclick=run; b.querySelector('#sc-local').oninput=run; b.querySelector('#sc-total').oninput=run; osDropdown(b.querySelector('#sc-urgent-dd'), 'sc-urgent', 'Deadline', [['flexible','Flexible — Spot'],['urgent','Urgent — On-Demand']], 'flexible', ()=>run(), b.querySelector('#sc-urgent')); run();
 }
 
 /* ---------- Step 5 — Ciago Browser (local demo browser) ---------- */
@@ -4308,11 +4325,7 @@ function projectHubHTML(tab, sel, filter){
   return '<div class="ph-wrap">'
     +'<div class="ph-tabs">'+tabs.map(([id,full,short])=>'<button class="ph-tab'+(tab===id?' on':'')+'" data-ph-tab="'+id+'"><span class="ph-tab-full">'+full+'</span><span class="ph-tab-short">'+short+'</span></button>').join('')+'</div>'
     +'<div class="ph-toolbar"><button class="btn small" data-ph-act="new">New Project</button><button class="btn small" data-ph-act="import">Import Git Repo</button><button class="btn small" data-ph-act="term">Terminal Shell</button><button class="btn small" data-ph-act="sync">Sync All</button><input id="ph-search" placeholder="Search projects..." value="'+esc(filter||'')+'"></div>'
-    +'<div class="ph-dd" id="ph-dd">'
-    +'<button class="ph-dd-btn" id="ph-dd-btn" aria-haspopup="listbox" aria-expanded="false"><span id="ph-dd-label">'+esc(p?p.name:'Select a project')+'</span><span class="ph-dd-chev">\u25be</span></button>'
-    +'<div class="ph-dd-panel" id="ph-dd-panel" hidden><input id="ph-dd-search" placeholder="Search projects..." aria-label="Search projects" autocomplete="off" spellcheck="false"><div class="ph-dd-list" id="ph-dd-list" role="listbox">'
-    +list.map(x=>'<button class="ph-dd-opt" role="option" data-slug="'+esc(x.slug)+'" aria-selected="'+(p&&x.slug===p.slug?'true':'false')+'"><span class="ph-dd-check">'+(p&&x.slug===p.slug?'\u2713':'')+'</span><span class="ph-dd-name">'+esc(x.name)+'</span><span class="ph-dd-slug">'+esc(x.slug)+'</span></button>').join('')
-    +'</div></div></div>'
+    +'<div class="os-dd" id="ph-dd"></div>'
     +'<div class="ph-body"><aside class="ph-side">'
     +'<h3>Starred Projects</h3><p class="muted">No projects starred in this demo.</p>'
     +'<h3>Recent Projects</h3><div class="ph-list">'
@@ -4330,29 +4343,14 @@ function openProjectHub(tab){
   const render=()=>{
     b.innerHTML=projectHubHTML(phTab, phSel, phFilter);
     if(phTab==='env'){ const env=b.querySelector('#ph-env'); if(env) covestackMount(env); }
-    /* shadcn-style project dropdown (user, 2026-12-08): button + panel with
-       search, arrow-key navigation, Enter to select, Escape to close, a
-       checkmark on the selected project. Selecting a project sets phSel and
-       re-renders the hub, exactly like the old <select> did. */
-    const dd=b.querySelector('#ph-dd');
-    if(dd){
-      const btn=dd.querySelector('#ph-dd-btn'), panel=dd.querySelector('#ph-dd-panel'),
-            search=dd.querySelector('#ph-dd-search'), listEl=dd.querySelector('#ph-dd-list');
-      let activeIdx=-1;
-      const visibleOpts=()=>[...listEl.querySelectorAll('.ph-dd-opt')].filter(o=>o.style.display!=='none');
-      const setActive=(i)=>{ const opts=visibleOpts(); activeIdx=opts.length?((i%opts.length)+opts.length)%opts.length:-1; opts.forEach((o,j)=>o.classList.toggle('active', j===activeIdx)); if(activeIdx>=0) opts[activeIdx].scrollIntoView({block:'nearest'}); };
-      const setOpen=(open)=>{ panel.hidden=!open; btn.setAttribute('aria-expanded', open?'true':'false'); if(open){ search.value=''; listEl.querySelectorAll('.ph-dd-opt').forEach(o=>{ o.style.display=''; }); setActive(-1); search.focus(); } };
-      btn.onclick=(e)=>{ e.stopPropagation(); setOpen(panel.hidden); };
-      btn.onkeydown=(e)=>{ if(e.key==='ArrowDown'){ e.preventDefault(); if(panel.hidden) setOpen(true); else setActive(activeIdx+1); } else if(e.key==='Escape'&&!panel.hidden){ e.preventDefault(); setOpen(false); } };
-      search.oninput=()=>{ const f=search.value.toLowerCase(); listEl.querySelectorAll('.ph-dd-opt').forEach(o=>{ o.style.display=(!f||o.textContent.toLowerCase().includes(f))?'':'none'; }); setActive(-1); };
-      search.onkeydown=(e)=>{
-        if(e.key==='ArrowDown'){ e.preventDefault(); setActive(activeIdx+1); }
-        else if(e.key==='ArrowUp'){ e.preventDefault(); setActive(activeIdx-1); }
-        else if(e.key==='Enter'){ e.preventDefault(); const opts=visibleOpts(); const o=opts[activeIdx]||opts[0]; if(o){ phSel=o.dataset.slug; render(); } }
-        else if(e.key==='Escape'){ e.preventDefault(); setOpen(false); btn.focus(); }
-      };
-      listEl.querySelectorAll('.ph-dd-opt').forEach(o=>{ o.onclick=()=>{ phSel=o.dataset.slug; render(); }; });
-    }
+    /* Shared project dropdown (F5, 2026-12-11): the picker is now the
+       shared osDropdown — button + panel with search, arrow-key navigation,
+       Enter to select, Escape to close, a checkmark on the selected
+       project. Selecting a project sets phSel and re-renders the hub. The
+       option meta shows the project slug, as before. */
+    const phList=phProjects();
+    const phCur=phList.find(x=>x.slug===phSel)||phList[0]||null;
+    osDropdown(b.querySelector('#ph-dd'), 'ph-dd', 'Select a project', phList.map(x=>[x.slug, x.name, x.slug]), phCur?phCur.slug:'', (v)=>{ phSel=v; render(); }, null, 'Search projects...');
     const search=b.querySelector('#ph-search');
     if(search) search.oninput=()=>{
       phFilter=search.value;
@@ -4467,7 +4465,7 @@ function covestackMount(b){
       html+='<p>'+(det.status==='running'?'<button class="btn small ghost" data-cs-stop="'+esc(det.id)+'">Stop</button>':det.status==='stopped'?'<button class="btn small ghost" data-cs-start="'+esc(det.id)+'">Start</button>':'<span class="muted">starting…</span>')+' <button class="btn small ghost" data-cs-del="'+esc(det.id)+'">Delete</button></p>';
     } else {
       html+='<h3>Droplets (VM instances)</h3>';
-      html+='<p><label>Project <select id="cs-proj">'+(D.projects||[]).map(p=>'<option value="'+esc(p.slug)+'">'+esc(p.slug)+'</option>').join('')+'</select></label> <label>Size <select id="cs-size"><option value="small">small — 1 vCPU · 1 GB RAM</option><option value="medium">medium — 2 vCPU · 4 GB RAM</option><option value="large">large — 4 vCPU · 8 GB RAM</option></select></label> <button class="btn" id="cs-create">Create Droplet</button></p>';
+      html+='<p><label>Project <div class="os-dd" id="cs-proj-dd"></div><input type="hidden" id="cs-proj" value="'+esc(((D.projects||[])[0]||{}).slug||'')+'"></label> <label>Size <div class="os-dd" id="cs-size-dd"></div><input type="hidden" id="cs-size" value="small"></label> <button class="btn" id="cs-create">Create Droplet</button></p>';
       html+= s.droplets.length ? '<table><thead><tr><th>ID</th><th>Name</th><th>Project</th><th>Size</th><th>VPC</th><th>Status</th><th></th></tr></thead><tbody>'+s.droplets.map(d=>'<tr><td>'+esc(d.id)+'</td><td><button class="cs-name" data-cs-view="'+esc(d.id)+'">'+esc(d.name)+'</button></td><td>'+esc(d.project)+'</td><td>'+esc(d.size)+'</td><td>'+esc(d.cidr)+'</td><td>'+covestackStatusPill(d.status)+'</td><td>'+(d.status==='running'?'<button class="btn small ghost" data-cs-stop="'+esc(d.id)+'">Stop</button>':d.status==='stopped'?'<button class="btn small ghost" data-cs-start="'+esc(d.id)+'">Start</button>':'<span class="muted">starting…</span>')+' <button class="btn small ghost" data-cs-del="'+esc(d.id)+'">Delete</button></td></tr>').join('')+'</tbody></table>' : '<p class="muted">No droplets yet — create one above.</p>';
     }
     html+='<h3>k3d Nodes</h3>';
@@ -4482,6 +4480,8 @@ function covestackMount(b){
     if(s.droplets.length) html+='<p>In use: '+s.droplets.map(d=>esc(d.cidr)+' ('+esc(d.name)+')').join(', ')+'</p>';
     html+='<h3>Health</h3><p id="cs-health" class="muted">Loading edge health…</p>';
     b.innerHTML=html;
+    osDropdown(b.querySelector('#cs-proj-dd'), 'cs-proj', 'Project', (D.projects||[]).map(p=>[p.slug, p.slug]), (D.projects||[])[0]?D.projects[0].slug:'', null, b.querySelector('#cs-proj'));
+    osDropdown(b.querySelector('#cs-size-dd'), 'cs-size', 'Size', [['small','small — 1 vCPU · 1 GB RAM'],['medium','medium — 2 vCPU · 4 GB RAM'],['large','large — 4 vCPU · 8 GB RAM']], 'small', null, b.querySelector('#cs-size'));
     const backBtn=b.querySelector('#cs-back');
     if(backBtn) backBtn.onclick=()=>{ detailId=null; render(); };
     const createBtn=b.querySelector('#cs-create');
@@ -4505,16 +4505,6 @@ function covestackMount(b){
   };
   render();
 }
-/* Project Hub dropdown: a click anywhere outside the dropdown closes its
-   panel. The button stops propagation, so this never closes the panel the
-   button just opened; option clicks are inside .ph-dd and select first. */
-if(typeof document!=='undefined') document.addEventListener('click', e=>{
-  const panel=document.querySelector('.ph-dd-panel:not([hidden])');
-  if(!panel) return;
-  if(e.target.closest('.ph-dd')) return;
-  panel.hidden=true;
-  const btn=document.querySelector('#ph-dd-btn'); if(btn) btn.setAttribute('aria-expanded','false');
-});
 function openCoveStack(){ openProjectHub('env'); }
 
 /* ---------- Step 5 — PDF viewer (Evince-style, built-in viewer) ---------- */
@@ -4761,7 +4751,37 @@ function openCamera(){
   /* New-control state (harness v10 refactor): declared up front so start()
      can reference them; all defaults match the old behaviour. */
   let mode='photo', aspect='fill', prevAspect='fill', flashMode='auto', timerSec=0, gridOn=false, demoMode=false, counting=false, countTimer=null;
-  const stopStream=()=>{ if(stream){ stream.getTracks().forEach(t=>{ try{ t.stop(); }catch(e){ console.warn('Camera track stop failed', e); } }); stream=null; } };
+  const stopStream=()=>{ clearStallWatch(); if(stream){ stream.getTracks().forEach(t=>{ try{ t.onmute=null; t.onended=null; t.stop(); }catch(e){ console.warn('Camera track stop failed', e); } }); stream=null; } };
+  /* Stall watch (findings fix, 2026-12-11): the first-frame gate only proves
+     the FIRST frame arrived. If the track stalls afterwards (another app
+     holds the camera), the viewfinder freezes with no message. Watch the
+     track: mute/ended events + a currentTime watchdog (2s samples, stall
+     after two frozen samples). On stall, stop the dead stream and say so
+     honestly, with Retry (re-runs start()). Skipped while the tab is hidden
+     (a hidden tab freezes both the clock and the timer, which would false-
+     positive) and in demo mode (no real track). */
+  let stallTimer=null, stallLastT=-1, stallSame=0;
+  const clearStallWatch=()=>{ if(stallTimer){ clearInterval(stallTimer); stallTimer=null; } };
+  const onTrackStall=()=>{
+    if(!video.isConnected || demoMode) return;
+    clearStallWatch();
+    hideSkel();
+    stopStream();
+    showState('The camera stopped delivering video.', 'It may be in use by another app — close other apps using the camera, then tap Retry.', true, false, true);
+  };
+  const armStallWatch=()=>{
+    clearStallWatch();
+    const track=stream&&stream.getVideoTracks()[0];
+    if(track){ track.onmute=onTrackStall; track.onended=onTrackStall; }
+    stallLastT=-1; stallSame=0;
+    stallTimer=setInterval(()=>{
+      if(!video.isConnected || !stream || demoMode){ clearStallWatch(); return; }
+      if(document.hidden){ stallLastT=-1; stallSame=0; return; }
+      const t=video.currentTime;
+      if(t===stallLastT){ if(++stallSame>=2) onTrackStall(); }
+      else { stallSame=0; stallLastT=t; }
+    }, 2000);
+  };
   /* The window can close from anywhere (title-bar button, Escape flows) —
      poll for the video leaving the DOM and stop the camera then, so the
      camera never stays on after the app is gone. */
@@ -4853,6 +4873,7 @@ function openCamera(){
       const n=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput').length;
       b.querySelector('#cam-flip').style.visibility=n>1?'visible':'hidden';
       note.textContent='Photos save to the Photos app (Camera album).';
+      armStallWatch();
     }catch(e){
       hideSkel();
       if(e && e.name==='NotAllowedError') showState('Camera permission was denied.', 'Allow camera access in your browser settings, then reopen Camera.', false, true, true);
@@ -6058,55 +6079,65 @@ async function trnTranslate(q, src, dst){
    attribute, dark by default — but there is NO visible theme switcher in
    this UI; the theme can only be set programmatically. */
 const TRN_THEME_KEY='ciago_translate_theme';
-/* Language dropdown (harness v10 refactor): an accessible custom listbox
-   built on the Project Hub .ph-dd pattern (Blueprint 13) — trigger button
-   with aria-haspopup/aria-expanded, a panel with a search input and
-   role="option" rows, full keyboard support (ArrowDown/Up, Home/End,
-   Enter/Space commit, Escape dismiss), type-ahead via the search input,
-   outside-click dismiss, and a flip when there is no room below.
-   options: [[value,label],...]; onPick(v) fires on commit (optional). */
-function trnDropdown(parent, id, label, options, value, onPick){
-  parent.innerHTML='<button type="button" class="trn-dd-btn" id="'+id+'-btn" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="'+id+'-list" aria-label="'+esc(label)+'"><span class="trn-dd-label" id="'+id+'-label">'+esc((options.find(o=>o[0]===value)||['',label])[1])+'</span><span class="trn-dd-chev" aria-hidden="true">\u25be</span></button>'
-    +'<div class="trn-dd-panel" id="'+id+'-panel" hidden><input class="trn-dd-search" id="'+id+'-search" placeholder="Search languages\u2026" aria-label="Search languages" autocomplete="off" spellcheck="false"><div class="trn-dd-list" id="'+id+'-list" role="listbox" aria-label="'+esc(label)+'"></div><p class="trn-dd-hint">\u2191\u2193 navigate · Enter select · Esc close</p></div>';
+/* Shared custom dropdown (F5, 2026-12-11): one accessible listbox for the
+   whole OS, generalized from Translate's language dropdown (harness v10)
+   and Project Hub's bespoke project dropdown (Blueprint 13) — trigger
+   button with
+   aria-haspopup/aria-expanded, a panel with a search input and role="option"
+   rows, full keyboard support (ArrowDown/Up, Home/End, Enter/Space commit,
+   Escape dismiss), type-ahead via the search input, outside-click dismiss,
+   and a flip when there is no room below.
+   options: [[value,label],...] or [[value,label,meta],...] (meta shows as a
+   right-aligned hint, e.g. the project slug). syncEl is an optional hidden
+   input kept in sync — it carries the same id the old native control had,
+   so every existing .value read site works unchanged. onPick(v) fires on
+   commit. Returns {get,set,close}. A null parent is a no-op (safe mount). */
+function osDropdown(parent, id, label, options, value, onPick, syncEl, searchPh, noMatch){
+  if(!parent) return {get:()=>value, set:()=>{}, close:()=>{}};
+  searchPh=searchPh||'Search\u2026';
+  noMatch=noMatch||'No matches \u2014 clear the search.';
+  parent.innerHTML='<button type="button" class="os-dd-btn" id="'+id+'-btn" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="'+id+'-list" aria-label="'+esc(label)+'"><span class="os-dd-label" id="'+id+'-label">'+esc((options.find(o=>o[0]===value)||['',label])[1])+'</span><span class="os-dd-chev" aria-hidden="true">\u25be</span></button>'
+    +'<div class="os-dd-panel" id="'+id+'-panel" hidden><input class="os-dd-search" id="'+id+'-search" placeholder="'+esc(searchPh)+'" aria-label="'+esc(searchPh)+'" autocomplete="off" spellcheck="false"><div class="os-dd-list" id="'+id+'-list" role="listbox" aria-label="'+esc(label)+'"></div><p class="os-dd-hint">\u2191\u2193 navigate \u00b7 Enter select \u00b7 Esc close</p></div>';
   const btn=parent.querySelector('#'+id+'-btn'), panel=parent.querySelector('#'+id+'-panel'),
     search=parent.querySelector('#'+id+'-search'), listEl=parent.querySelector('#'+id+'-list'),
     labelEl=parent.querySelector('#'+id+'-label');
   let cur=value, active=-1;
-  const visibleOpts=()=>[...listEl.querySelectorAll('.trn-dd-opt')].filter(o=>o.style.display!=='none');
+  const visibleOpts=()=>[...listEl.querySelectorAll('.os-dd-opt')].filter(o=>o.style.display!=='none');
   const applyVal=(v)=>{
     cur=v;
+    if(syncEl) syncEl.value=v;
     labelEl.textContent=(options.find(o=>o[0]===v)||['',label])[1];
-    listEl.querySelectorAll('.trn-dd-opt').forEach(o=>{
+    listEl.querySelectorAll('.os-dd-opt').forEach(o=>{
       const on=o.dataset.v===v;
       o.setAttribute('aria-selected', on?'true':'false');
-      o.querySelector('.trn-dd-check').textContent=on?'\u2713':'';
+      o.querySelector('.os-dd-check').textContent=on?'\u2713':'';
     });
   };
   const renderList=()=>{
-    listEl.innerHTML=options.map(([v,n])=>'<button type="button" class="trn-dd-opt" role="option" id="'+id+'-opt-'+esc(v)+'" data-v="'+esc(v)+'" aria-selected="'+(v===cur?'true':'false')+'"><span class="trn-dd-check">'+(v===cur?'\u2713':'')+'</span><span class="trn-dd-name">'+esc(n)+'</span></button>').join('');
-    listEl.querySelectorAll('.trn-dd-opt').forEach(o=>{
+    listEl.innerHTML=options.map(([v,n,meta])=>'<button type="button" class="os-dd-opt" role="option" id="'+id+'-opt-'+esc(v)+'" data-v="'+esc(v)+'" aria-selected="'+(v===cur?'true':'false')+'"><span class="os-dd-check">'+(v===cur?'\u2713':'')+'</span><span class="os-dd-name">'+esc(n)+'</span>'+(meta?'<span class="os-dd-meta">'+esc(meta)+'</span>':'')+'</button>').join('');
+    listEl.querySelectorAll('.os-dd-opt').forEach(o=>{
       o.onclick=()=>commit(o.dataset.v);
       o.onmouseenter=()=>setActive(visibleOpts().indexOf(o));
     });
   };
   const setActive=(i)=>{
     const opts=visibleOpts();
-    if(i<0 || !opts.length){ active=-1; opts.forEach(o=>o.classList.remove('trn-active')); search.removeAttribute('aria-activedescendant'); return; }
+    if(i<0 || !opts.length){ active=-1; opts.forEach(o=>o.classList.remove('os-active')); search.removeAttribute('aria-activedescendant'); return; }
     active=((i%opts.length)+opts.length)%opts.length;
-    opts.forEach((o,j)=>o.classList.toggle('trn-active', j===active));
+    opts.forEach((o,j)=>o.classList.toggle('os-active', j===active));
     search.setAttribute('aria-activedescendant', opts[active].id);
     opts[active].scrollIntoView({block:'nearest'});
   };
   const setOpen=(open, refocus)=>{
     panel.hidden=!open;
     btn.setAttribute('aria-expanded', open?'true':'false');
-    parent.classList.toggle('trn-open', open);
+    parent.classList.toggle('os-dd-open', open);
     if(open){
       const r=btn.getBoundingClientRect();
-      parent.classList.toggle('trn-dd-flip', (window.innerHeight-r.bottom)<280);
+      parent.classList.toggle('os-dd-flip', (window.innerHeight-r.bottom)<280);
       search.value='';
-      listEl.querySelectorAll('.trn-dd-opt').forEach(o=>{ o.style.display=''; });
-      const nm=listEl.querySelector('.trn-dd-nomatch'); if(nm) nm.remove();
+      listEl.querySelectorAll('.os-dd-opt').forEach(o=>{ o.style.display=''; });
+      const nm=listEl.querySelector('.os-dd-nomatch'); if(nm) nm.remove();
       setActive(-1); search.focus();
     } else if(refocus){ btn.focus(); }
   };
@@ -6120,11 +6151,11 @@ function trnDropdown(parent, id, label, options, value, onPick){
   });
   search.addEventListener('input', ()=>{
     const f=search.value.toLowerCase();
-    listEl.querySelectorAll('.trn-dd-opt').forEach(o=>{ o.style.display=(!f||o.textContent.toLowerCase().includes(f))?'':'none'; });
+    listEl.querySelectorAll('.os-dd-opt').forEach(o=>{ o.style.display=(!f||o.textContent.toLowerCase().includes(f))?'':'none'; });
     setActive(-1);
     const any=visibleOpts().length>0;
-    let nm=listEl.querySelector('.trn-dd-nomatch');
-    if(!any && !nm){ nm=document.createElement('p'); nm.className='trn-dd-nomatch muted'; nm.textContent='No languages match — clear the search.'; listEl.appendChild(nm); }
+    let nm=listEl.querySelector('.os-dd-nomatch');
+    if(!any && !nm){ nm=document.createElement('p'); nm.className='os-dd-nomatch muted'; nm.textContent=noMatch; listEl.appendChild(nm); }
     if(any && nm) nm.remove();
   });
   search.addEventListener('keydown', e=>{
@@ -6136,14 +6167,14 @@ function trnDropdown(parent, id, label, options, value, onPick){
     else if(e.key==='Enter'){ e.preventDefault(); const t=opts[active]||opts[0]; if(t) commit(t.dataset.v); }
     else if(e.key==='Escape'){ e.preventDefault(); setOpen(false, true); }
   });
-  if(!window._trnDd){
-    window._trnDd=true;
+  if(!window._osDd){
+    window._osDd=true;
     document.addEventListener('click', e=>{
-      if(e.target.closest('.trn-dd')) return;
-      document.querySelectorAll('.trn-dd-panel:not([hidden])').forEach(p=>{
+      if(e.target.closest('.os-dd')) return;
+      document.querySelectorAll('.os-dd-panel:not([hidden])').forEach(p=>{
         p.hidden=true;
-        const b2=p.parentElement.querySelector('.trn-dd-btn'); if(b2) b2.setAttribute('aria-expanded','false');
-        p.parentElement.classList.remove('trn-open','trn-dd-flip');
+        const b2=p.parentElement.querySelector('.os-dd-btn'); if(b2) b2.setAttribute('aria-expanded','false');
+        p.parentElement.classList.remove('os-dd-open','os-dd-flip');
       });
     });
   }
@@ -6155,9 +6186,9 @@ function openTranslate(){
   const b=win.querySelector('.win-body'); b.classList.add('trn-body');
   const theme=localStorage.getItem(TRN_THEME_KEY)||'dark';
   b.innerHTML='<div class="trn-shell" data-theme="dark">'
-    +'<div class="trn-row trn-langbar"><div class="trn-lang"><span class="trn-lang-label">From</span><div class="trn-dd" id="trn-src-dd"></div></div>'
+    +'<div class="trn-row trn-langbar"><div class="trn-lang"><span class="trn-lang-label">From</span><div class="os-dd" id="trn-src-dd"></div></div>'
     +'<button class="btn small trn-swap" id="trn-swap" title="Swap languages" aria-label="Swap languages"><span class="trn-swap-ic" aria-hidden="true">\u21c4</span></button>'
-    +'<div class="trn-lang"><span class="trn-lang-label">To</span><div class="trn-dd" id="trn-dst-dd"></div></div></div>'
+    +'<div class="trn-lang"><span class="trn-lang-label">To</span><div class="os-dd" id="trn-dst-dd"></div></div></div>'
     +'<div class="trn-panes">'
     +'<div class="trn-pane trn-pane-src"><label class="trn-pane-label" for="trn-in">Source text</label>'
     +'<textarea id="trn-in" placeholder="Type text to translate\u2026" aria-label="Text to translate" rows="4"></textarea>'
@@ -6172,8 +6203,8 @@ function openTranslate(){
     goBtn=b.querySelector('#trn-go'), copyBtn=b.querySelector('#trn-copy'), swapBtn=b.querySelector('#trn-swap');
   /* Output reveal (harness v10 polish): pop the output on every update. */
   const popOut=()=>{ outEl.classList.remove('trn-pop'); void outEl.offsetWidth; outEl.classList.add('trn-pop'); };
-  const srcDd=trnDropdown(b.querySelector('#trn-src-dd'), 'trn-src', 'Source language', TRN_LANGS, 'en');
-  const dstDd=trnDropdown(b.querySelector('#trn-dst-dd'), 'trn-dst', 'Target language', TRN_LANGS.filter(([v])=>v!=='auto'), 'es');
+  const srcDd=osDropdown(b.querySelector('#trn-src-dd'), 'trn-src', 'Source language', TRN_LANGS, 'en', null, null, 'Search languages\u2026', 'No languages match \u2014 clear the search.');
+  const dstDd=osDropdown(b.querySelector('#trn-dst-dd'), 'trn-dst', 'Target language', TRN_LANGS.filter(([v])=>v!=='auto'), 'es', null, null, 'Search languages\u2026', 'No languages match \u2014 clear the search.');
   const updateCount=()=>{ const n=trnBytes(inEl.value); countEl.textContent=n+' / 500 bytes'; countEl.style.color=n>TRN_LIMIT?'#ef4444':''; };
   inEl.addEventListener('input', updateCount); updateCount();
   /* 3-part empty state (Blueprint 25): icon disc + what is missing and why
@@ -7183,9 +7214,9 @@ function openSettings(){ const win=openWindow('settings','Settings',
   +'</nav>'
   +'<div class="set-content"><button class="set-back" id="set-back" aria-label="Back to Settings list">‹ Settings</button>'
   +'<section data-sec="personal"><h2>Appearance</h2><p class="muted">Theme and background. Saved in this browser, applied on your next visit.</p>'
-  +'<label>'+icon('contrast')+' Theme</label><select id="set-theme"><option value="aero">Aero Glass (default)</option><option value="fedora">Fedora Dark</option><option value="parrot">Parrot Green</option><option value="matrix">Matrix</option><option value="amber">Amber Terminal</option><option value="macos">macOS (optional)</option></select>'
+  +'<label>'+icon('contrast')+' Theme</label><div class="os-dd" id="set-theme-dd"></div><input type="hidden" id="set-theme" value="fedora">'
   +'<h3>Background</h3>'
-  +'<label>'+icon('image')+' Background style</label><select id="set-bg-style"><option value="moonlit">Moonlit Mountains — blossom tree (default)</option><option value="mountains">Mountains — lake sunset</option><option value="valley">Valley — sunset road</option><option value="aurora">Aurora — glass waves</option><option value="assassin">Cyber Assassin</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option><option value="video-aurora">Aurora — live wallpaper</option><option value="video-gojo">Gojo — live wallpaper</option><option value="video-breach">Data Breach — live wallpaper</option><option value="video-breach60">Data Breach 60fps — live wallpaper</option><option value="video-custom">Custom video URL…</option></select>'
+  +'<label>'+icon('image')+' Background style</label><div class="os-dd" id="set-bg-style-dd"></div><input type="hidden" id="set-bg-style" value="moonlit">'
   +'<label id="set-bg-url-row" style="display:none">Video URL <input id="set-bg-url" type="url" placeholder="https://…/loop.mp4 or .webm" style="width:100%"></label>'
   +'<label>'+icon('grid')+' <input type="checkbox" id="set-scan" style="width:auto"> Scanlines + glow</label></section>'
   +'<section data-sec="wifi" hidden><h2>Wi-Fi</h2><p class="muted">The same Wi-Fi switch as Quick Settings \u2014 one setting, shown in two places.</p>'
@@ -7263,26 +7294,26 @@ function openSettings(){ const win=openWindow('settings','Settings',
   +'</div></div>'
   +'<div id="set-sys-sub" hidden><button class="set-subback" id="set-sys-back" aria-label="Back to System list">‹ System</button><div id="set-sys-subbody"></div></div></section>'
   +'<section data-sec="apps" hidden><h2>Applications</h2><p class="muted">Per-app preferences live here now (they used to be in the top-bar app menus).</p>'
-  +'<label>'+icon('terminal')+' Terminal theme</label><select id="set-term-theme"><option value="kali">Kali Dark</option><option value="adwaita">Adwaita Dark</option></select>'
+  +'<label>'+icon('terminal')+' Terminal theme</label><div class="os-dd" id="set-term-theme-dd"></div><input type="hidden" id="set-term-theme" value="kali">'
   +'<label>'+icon('music')+' Music volume</label><input id="set-volume" type="range" min="0" max="100" value="80" style="width:100%"></section>'
   +'<section data-sec="about" hidden><h2>About</h2><p>Ciago OS — Aero build. Plain HTML/CSS/JS on Cloudflare Workers + KV, resume data driven by JSON.</p><p class="muted">Theme, background and Hacker Mode progress are saved in this browser (localStorage).</p><button class="btn" id="set-reset">'+icon('refresh')+' Reset progress / theme</button></section>'
   +'<section data-sec="accessibility" hidden><h2>Accessibility</h2><p class="muted">Universal Access settings. Saved in this browser, applied on your next visit.</p><div class="ua-rows">'+uaTogglesHTML()+'</div></section>'
   +'</div></div>');
-  win.querySelector('#set-theme').value=document.body.dataset.theme||'fedora';
-  win.querySelector('#set-theme').onchange=e=>{ document.body.dataset.theme=e.target.value; localStorage.setItem('ciago_theme', e.target.value); };
+  const themeHid=win.querySelector('#set-theme'); themeHid.value=document.body.dataset.theme||'fedora';
+  osDropdown(win.querySelector('#set-theme-dd'), 'set-theme', 'Theme', [['aero','Aero Glass (default)'],['fedora','Fedora Dark'],['matrix','Matrix'],['amber','Amber Terminal'],['macos','macOS (optional)']], themeHid.value, (v)=>{ document.body.dataset.theme=v; localStorage.setItem('ciago_theme', v); }, themeHid);
   const bgStyle=win.querySelector('#set-bg-style');
   bgStyle.value=bgSettings.style;
   const bgUrlRow=win.querySelector('#set-bg-url-row'), bgUrl=win.querySelector('#set-bg-url');
   const syncBgUrlRow=()=>{ if(bgUrlRow) bgUrlRow.style.display=bgStyle.value==='video-custom'?'block':'none'; };
   if(bgUrl){ bgUrl.value=bgSettings.videoUrl||''; bgUrl.onchange=()=>{ bgSettings.videoUrl=bgUrl.value.trim(); saveBgSettings(); if(bgStyle.value==='video-custom') applyBackground(); }; }
   syncBgUrlRow();
-  bgStyle.onchange=()=>{ setWallpaper(bgStyle.value); syncBgUrlRow(); };
+  osDropdown(win.querySelector('#set-bg-style-dd'), 'set-bg-style', 'Background style', [['moonlit','Moonlit Mountains — blossom tree (default)'],['mountains','Mountains — lake sunset'],['valley','Valley — sunset road'],['aurora','Aurora — glass waves'],['assassin','Cyber Assassin'],['hacker','Faceless Hacker'],['anime','Pink-Haired Hacker'],['skull','Red Data Skull'],['mystic','Mystic Hacker'],['itachi','Itachi Wallpaper'],['video-aurora','Aurora — live wallpaper'],['video-gojo','Gojo — live wallpaper'],['video-breach','Data Breach — live wallpaper'],['video-breach60','Data Breach 60fps — live wallpaper'],['video-custom','Custom video URL…']], bgStyle.value, (v)=>{ setWallpaper(v); syncBgUrlRow(); }, bgStyle);
   win.querySelector('#set-scan').onchange=e=>document.body.classList.toggle('scanlines', e.target.checked);
   const kbBtn=win.querySelector('#set-keyboard');
   const syncSetBtns=()=>{ kbBtn.innerHTML=icon('keyboard')+' On-screen Keyboard: '+(kbIsOpen()?'On':'Off'); };
   syncSetBtns();
   kbBtn.onclick=()=>{ if(kbIsOpen()){ const w=windows['keyboard']; if(w){ w.style.display='none'; updateTaskbar(); } } else { openKeyboard(); } syncSetBtns(); };
-  const ttSel=win.querySelector('#set-term-theme'); if(ttSel){ ttSel.value=termTheme; ttSel.onchange=()=>{ termTheme=ttSel.value; localStorage.setItem('ciago_term_theme',termTheme); applyTermTheme(); }; }
+  const ttSel=win.querySelector('#set-term-theme'); if(ttSel){ ttSel.value=termTheme; osDropdown(win.querySelector('#set-term-theme-dd'), 'set-term-theme', 'Terminal theme', [['kali','Kali Dark'],['adwaita','Adwaita Dark']], termTheme, (v)=>{ termTheme=v; localStorage.setItem('ciago_term_theme',termTheme); applyTermTheme(); }, ttSel); }
   const vol=win.querySelector('#set-volume'); if(vol){ vol.value=cc.volume; vol.oninput=()=>{ cc.volume=+vol.value; saveCc(); applyVolume(); }; vol.onchange=()=>renderCcPanel(); }
   /* Phase 2 (user, 2026-12-10): the new panels reuse the same cc state and
      the same saveCc()/applyCc()/renderCcPanel() paths as Quick Settings —
@@ -9315,12 +9346,12 @@ function codeSideHTML(){
   if(CODE.panel==='settings'){
     const s=codeSettings;
     return '<div class="code-side-h">Settings</div><div class="code-panel-body code-settings">'
-      +'<label>Font size <select id="code-set-font">'+[12,13,14,15,16,17,18].map(n=>'<option value="'+n+'"'+(s.fontSize===n?' selected':'')+'>'+n+'px</option>').join('')+'</select></label>'
-      +'<label>Tab size <select id="code-set-tab">'+[2,4,8].map(n=>'<option value="'+n+'"'+(s.tabSize===n?' selected':'')+'>'+n+' spaces</option>').join('')+'</select></label>'
+      +'<label>Font size <div class="os-dd" id="code-set-font-dd"></div><input type="hidden" id="code-set-font" value="'+s.fontSize+'"></label>'
+      +'<label>Tab size <div class="os-dd" id="code-set-tab-dd"></div><input type="hidden" id="code-set-tab" value="'+s.tabSize+'"></label>'
       +'<label class="code-set-chk"><input type="checkbox" id="code-set-wrap"'+(s.wordWrap?' checked':'')+'> Word wrap</label>'
       +'<label class="code-set-chk"><input type="checkbox" id="code-set-mm"'+(s.minimap?' checked':'')+'> Minimap</label>'
       +'<label class="code-set-chk"><input type="checkbox" id="code-set-vim"'+(s.vim?' checked':'')+'> Vim mode</label>'
-      +'<label>Theme <select id="code-set-theme"><option value="dark"'+(s.theme==='dark'?' selected':'')+'>Dark+</option><option value="light"'+(s.theme==='light'?' selected':'')+'>Light</option></select></label>'
+      +'<label>Theme <div class="os-dd" id="code-set-theme-dd"></div><input type="hidden" id="code-set-theme" value="'+s.theme+'"></label>'
       +'<p class="muted">Editor settings only — the OS Settings app is unchanged. Saved in this browser.</p></div>';
   }
   return '<div class="code-side-h">Explorer</div><div class="code-side-tools"><button class="btn small" id="code-new-file">+ New File</button><button class="btn small ghost" id="code-reset-ws" title="Restore the 21 sample files">Reset Workspace</button></div><div class="code-tree" id="code-tree">'+codeTreeHTML()+'</div>';
@@ -9514,9 +9545,9 @@ function openCodeEditor(){
     const rw=b.querySelector('#code-reset-ws');
     if(rw) rw.onclick=()=>{ CODE=codeResetWorkspace(); codeOpenFile(CODE, 'campus-meet', 'src/api.js'); mountView(CODE.tabs[CODE.active]); renderAll(); toast('Workspace reset — the 21 sample files are restored.'); };
     const fs=b.querySelector('#code-set-font');
-    if(fs) fs.onchange=()=>{ codeSettings.fontSize=parseInt(fs.value,10)||13; applyCodeSettings(); renderToolbar(); };
+    if(fs) osDropdown(b.querySelector('#code-set-font-dd'), 'code-set-font', 'Font size', [12,13,14,15,16,17,18].map(n=>[String(n), n+'px']), String(codeSettings.fontSize), (v)=>{ codeSettings.fontSize=parseInt(v,10)||13; applyCodeSettings(); renderToolbar(); }, fs);
     const ts=b.querySelector('#code-set-tab');
-    if(ts) ts.onchange=()=>{ codeSettings.tabSize=parseInt(ts.value,10)||2; applyCodeSettings(); renderStatus(); };
+    if(ts) osDropdown(b.querySelector('#code-set-tab-dd'), 'code-set-tab', 'Tab size', [2,4,8].map(n=>[String(n), n+' spaces']), String(codeSettings.tabSize), (v)=>{ codeSettings.tabSize=parseInt(v,10)||2; applyCodeSettings(); renderStatus(); }, ts);
     const ww=b.querySelector('#code-set-wrap');
     if(ww) ww.onchange=()=>{ codeSettings.wordWrap=ww.checked; applyCodeSettings(); renderToolbar(); };
     const mm=b.querySelector('#code-set-mm');
@@ -9524,7 +9555,7 @@ function openCodeEditor(){
     const vm=b.querySelector('#code-set-vim');
     if(vm) vm.onchange=()=>{ codeSettings.vim=vm.checked; applyCodeSettings(); renderToolbar(); };
     const th=b.querySelector('#code-set-theme');
-    if(th) th.onchange=()=>{ codeSettings.theme=th.value==='light'?'light':'dark'; applyCodeSettings(); };
+    if(th) osDropdown(b.querySelector('#code-set-theme-dd'), 'code-set-theme', 'Theme', [['dark','Dark+'],['light','Light']], codeSettings.theme, (v)=>{ codeSettings.theme=v==='light'?'light':'dark'; applyCodeSettings(); }, th);
   };
   const renderAll=()=>{ renderTabs(); renderSide(); renderCrumb(); renderStatus(); renderToolbar(); };
   const applyCodeSettings=()=>{
@@ -10979,14 +11010,14 @@ function muSettingsHTML(s){
     return '<h3>General</h3><div class="mu-set-card"><b>'+esc(p.name||'Anuj Kumar Tiwari')+'</b><span class="mu-muted">'+esc(CHAT_EMAIL)+' \u00b7 Free plan</span></div>'
     +'<h4>Usage</h4><div class="mu-set-card"><p>Free plan \u2014 this portfolio chat is free, there is nothing to upgrade.</p><p>Edge rate limit: <b>10 messages a minute</b> per visitor.</p><p>Sent in the last minute: <b>'+sent+' / 10</b></p><p><button class="mu-link" id="mu-set-upgrade">Upgrade</button></p></div>'
     +'<h4>Language</h4><button class="mu-set-row" data-mu-setgo="language">Language <span>English \u203a</span></button>'
-    +'<h4>Appearance</h4><label>Mode</label><select id="mu-set-mode"><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select>'
-    +'<label>Theme</label><select id="mu-set-theme"><option value="aero">Aero Glass (default)</option><option value="fedora">Fedora Dark</option><option value="parrot">Parrot Green</option><option value="matrix">Matrix</option><option value="amber">Amber Terminal</option><option value="macos">macOS (optional)</option></select>'
-    +'<label>Background</label><select id="mu-set-bg"><option value="moonlit">Moonlit Mountains \u2014 blossom tree (default)</option><option value="mountains">Mountains \u2014 lake sunset</option><option value="valley">Valley \u2014 sunset road</option><option value="aurora">Aurora \u2014 glass waves</option><option value="assassin">Cyber Assassin</option><option value="hacker">Faceless Hacker</option><option value="anime">Pink-Haired Hacker</option><option value="skull">Red Data Skull</option><option value="mystic">Mystic Hacker</option><option value="itachi">Itachi Wallpaper</option></select>';
+    +'<h4>Appearance</h4><label>Mode</label><div class="os-dd" id="mu-set-mode-dd"></div><input type="hidden" id="mu-set-mode" value="system">'
+    +'<label>Theme</label><div class="os-dd" id="mu-set-theme-dd"></div><input type="hidden" id="mu-set-theme" value="aero">'
+    +'<label>Background</label><div class="os-dd" id="mu-set-bg-dd"></div><input type="hidden" id="mu-set-bg" value="moonlit">';
   }
   if(s==='language') return '<h3>Language</h3><p class="mu-set-row">English <span>\u2713</span></p><p class="mu-empty">Only English is available in this portfolio.</p><button class="mu-btn" data-mu-setgo="general">\u2039 Back to General</button>';
   if(s==='browser'){
     const perm=muLoadJson('ciago_chat_browser_perms', {});
-    const sel=(k,def)=>'<select data-mu-perm="'+k+'"><option'+( (perm[k]||def)==='Ask'?' selected':'')+'>Ask</option><option'+( (perm[k]||def)==='Allow'?' selected':'')+'>Allow</option><option'+( (perm[k]||def)==='Block'?' selected':'')+'>Block</option></select>';
+    const sel=(k,def)=>'<div class="os-dd" data-mu-perm-dd="'+k+'"></div><input type="hidden" data-mu-perm="'+k+'" value="'+esc(perm[k]||def)+'">';
     return '<h3>Browser</h3><p class="mu-muted">Your browsers on other devices</p>'
     +'<div class="mu-set-card"><div class="mu-set-line"><span>Use your browsers on your other devices</span>'+sel('other','Ask')+'</div></div>'
     +'<h4>Read permissions</h4><div class="mu-set-card"><div class="mu-set-line"><span>Visit websites<br><small class="mu-muted">Custom</small></span>'+sel('visit','Allow')+'</div></div>'
@@ -11047,14 +11078,14 @@ function muSettingsHTML(s){
 }
 function muSettingsWire(s, body){
   if(s==='general'){
-    const th=body.querySelector('#mu-set-theme'); if(th){ th.value=document.body.dataset.theme||'aero'; th.onchange=()=>{ document.body.dataset.theme=th.value; try{ localStorage.setItem('ciago_theme', th.value); }catch(e){} }; }
-    const bg=body.querySelector('#mu-set-bg'); if(bg){ bg.value=(typeof bgSettings!=='undefined'&&bgSettings.style)||'moonlit'; bg.onchange=()=>{ setWallpaper(bg.value); }; }
-    const md=body.querySelector('#mu-set-mode'); if(md){ md.value=muLoadStr('ciago_chat_mode','system'); md.onchange=()=>{ try{ localStorage.setItem('ciago_chat_mode', md.value); }catch(e){} toast('Chat mode: '+md.value); }; }
+    const th=body.querySelector('#mu-set-theme'); if(th){ th.value=document.body.dataset.theme||'aero'; osDropdown(body.querySelector('#mu-set-theme-dd'), 'mu-set-theme', 'Theme', [['aero','Aero Glass (default)'],['fedora','Fedora Dark'],['parrot','Parrot Green'],['matrix','Matrix'],['amber','Amber Terminal'],['macos','macOS (optional)']], th.value, (v)=>{ document.body.dataset.theme=v; try{ localStorage.setItem('ciago_theme', v); }catch(e){} }, th); }
+    const bg=body.querySelector('#mu-set-bg'); if(bg){ bg.value=(typeof bgSettings!=='undefined'&&bgSettings.style)||'moonlit'; osDropdown(body.querySelector('#mu-set-bg-dd'), 'mu-set-bg', 'Background', [['moonlit','Moonlit Mountains \u2014 blossom tree (default)'],['mountains','Mountains \u2014 lake sunset'],['valley','Valley \u2014 sunset road'],['aurora','Aurora \u2014 glass waves'],['assassin','Cyber Assassin'],['hacker','Faceless Hacker'],['anime','Pink-Haired Hacker'],['skull','Red Data Skull'],['mystic','Mystic Hacker'],['itachi','Itachi Wallpaper']], bg.value, (v)=>{ setWallpaper(v); }, bg); }
+    const md=body.querySelector('#mu-set-mode'); if(md){ md.value=muLoadStr('ciago_chat_mode','system'); osDropdown(body.querySelector('#mu-set-mode-dd'), 'mu-set-mode', 'Mode', [['system','System'],['dark','Dark'],['light','Light']], md.value, (v)=>{ try{ localStorage.setItem('ciago_chat_mode', v); }catch(e){} toast('Chat mode: '+v); }, md); }
     const up=body.querySelector('#mu-set-upgrade'); if(up) up.onclick=()=>notify({title:'Free plan', body:'This portfolio chat is free \u2014 there is nothing to upgrade.', icon:'info', category:'system'});
   }
   if(s==='browser'){
-    body.querySelectorAll('[data-mu-perm]').forEach(sel=>sel.onchange=()=>{
-      const perm=muLoadJson('ciago_chat_browser_perms', {}); perm[sel.dataset.muPerm]=sel.value; muSaveJson('ciago_chat_browser_perms', perm);
+    body.querySelectorAll('[data-mu-perm]').forEach(sel=>{
+      osDropdown(body.querySelector('[data-mu-perm-dd="'+sel.dataset.muPerm+'"]'), 'mu-perm-'+sel.dataset.muPerm, 'Permission', [['Ask','Ask'],['Allow','Allow'],['Block','Block']], sel.value, (v)=>{ const perm=muLoadJson('ciago_chat_browser_perms', {}); perm[sel.dataset.muPerm]=v; muSaveJson('ciago_chat_browser_perms', perm); }, sel);
     });
   }
   if(s==='connectors'){

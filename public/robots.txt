@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://ciago-os.anuj-7af.workers.dev/sitemap.xml

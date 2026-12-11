@@ -706,6 +706,12 @@ function proxyErrPage(reason, realUrl, status) {
 
 async function handleProxy(req, env, url) {
   if (req.method !== "GET") return jres({ error: "method not allowed" }, 405);
+  /* F3 (2026-12-11): same Referer/Origin gate as /api/proxy (proxyGateOk —
+     site origin / GitHub Pages, or a signed _pt token). The Ciago Browser
+     navigates its iframe from the site page, so its Referer is our origin;
+     links inside a proxied page carry the proxied page URL (our origin) as
+     Referer. Direct fetch without Referer is now 403, like /api/proxy. */
+  if (!(await proxyGateOk(req, env, url))) return jres({ error: "proxy: bad referer — this endpoint only serves the Ciago OS site" }, 403);
   const ip = clientIp(req);
   if (rateLimited(ip, "proxy", 10, 60 * 1000)) return jres({ error: "rate limited — try again in a minute" }, 429);
   const target = url.searchParams.get("url") || "";
@@ -1420,6 +1426,7 @@ export default {
       ".json": "application/json; charset=utf-8",
       ".md": "text/markdown; charset=utf-8",
       ".txt": "text/plain; charset=utf-8",
+      ".xml": "application/xml; charset=utf-8",
       ".jpg": "image/jpeg",
       ".jpeg": "image/jpeg",
       ".png": "image/png",

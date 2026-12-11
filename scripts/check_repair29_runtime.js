@@ -25,6 +25,11 @@ const notifBarOpen = () => false;
 const renderNotifs = () => {};
 global.document = { getElementById: () => null };
 try {
+  /* F7 (2026-12-11): showToastEl now queues into TOAST_Q and pumps via
+     pumpToast() — both must exist in this eval scope, as in tests/test.js.
+     pumpToast returns early here: the document mock has no #toasts box. */
+  let TOAST_Q=[], TOAST_SHOWING=false;
+  const pumpToast = eval('(' + grab('pumpToast') + ')');
   const showToastEl = eval('(' + grab('showToastEl') + ')');
   const toast = eval('(' + grab('toast') + ')');
   toast('Wallpaper: Mountains');

@@ -280,7 +280,9 @@ describe('Settings — user-changeable background', () => {
     assert.ok(js.includes('set-bg-style'), 'Settings is missing control: set-bg-style');
     assert.ok(!js.includes('set-bg-emblem'), 'no Emblem control left in Settings');
     assert.ok(!js.includes('set-bg-rain'), 'no Rain control left in Settings');
-    for (const v of ['value="assassin"', 'value="hacker"', 'value="anime"', 'value="skull"', 'value="mystic"', 'value="itachi"']) {
+    // F5 (2026-12-11): the options live in the osDropdown mount array now,
+    // not in <option> tags — same values, same labels, byte-identical list.
+    for (const v of ["['assassin','Cyber Assassin']", "['hacker','Faceless Hacker']", "['anime','Pink-Haired Hacker']", "['skull','Red Data Skull']", "['mystic','Mystic Hacker']", "['itachi','Itachi Wallpaper']"]) {
       assert.ok(js.includes(v), `Settings background style missing option ${v}`);
     }
     assert.ok(js.includes('localStorage.removeItem(\'ciago_bg\')'), 'Reset must clear saved background settings');
@@ -483,7 +485,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
       assert.ok(js.includes(needle), `panel open/close wiring missing: ${needle}`);
     }
     // Volume button clicks must NOT toggle the panel
-    assert.ok(js.includes("tv.onclick=e=>{ e.stopPropagation(); setSound(!soundOn()); };"), 'tray volume button must keep its sound toggle without opening the panel');
+    assert.ok(js.includes("tv.onclick=e=>{ e.stopPropagation(); setSound(!soundOn()); applyVolume(); };"), 'tray volume button keeps its sound toggle without opening the panel — and F11 (2026-12-11) applies the volume immediately so the mute is audible at once');
   });
 
   test("Terminal 'control' toggles the panel (no window opens)", () => {
@@ -599,11 +601,11 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     const worker = read('scripts/kv-worker.js');
     assert.ok(fs.existsSync(path.join(ROOT, 'public/assets/itachi.jpg')), 'resized wallpaper must exist in the project');
     assert.ok(js.includes("const BG_DEFAULTS={style:'moonlit'"), 'Moonlit must be the default background style (Repair 52)');
-    assert.ok(js.includes('<option value="moonlit">Moonlit Mountains — blossom tree (default)</option>'), 'Settings must offer Moonlit first, marked default');
-    assert.ok(js.includes('<option value="aurora">Aurora — glass waves</option>'), 'Settings must still offer Aurora (no longer the default)');
+    assert.ok(js.includes("['moonlit','Moonlit Mountains — blossom tree (default)']"), 'Settings must offer Moonlit first, marked default (F5: option lives in the osDropdown mount array)');
+    assert.ok(js.includes("['aurora','Aurora — glass waves']"), 'Settings must still offer Aurora (no longer the default)');
     assert.ok(js.includes('ciago_bg_v24'), 'one-time migration (v24 flag) must move a saved aurora to mountains once');
-    assert.ok(js.includes('<option value="assassin">Cyber Assassin</option>'), 'Settings must still offer Cyber Assassin');
-    assert.ok(js.includes('<option value="itachi">Itachi Wallpaper</option>'), 'Settings must still offer Itachi');
+    assert.ok(js.includes("['assassin','Cyber Assassin']"), 'Settings must still offer Cyber Assassin');
+    assert.ok(js.includes("['itachi','Itachi Wallpaper']"), 'Settings must still offer Itachi');
     assert.ok(js.includes('ciago_bg_v23'), 'one-time migration (v23 flag) must move removed styles to the new default');
     assert.ok(css.includes('body[data-bg="itachi"]{background:#0b0b0e url(/assets/itachi.jpg)'), 'the wallpaper rule must point at the KV-served image (with a dark colour behind it so a load never flashes white)');
     assert.ok(js.includes("if(em){ em.style.display='none'; }"), 'the emblem stays hidden on photo wallpapers');
@@ -629,9 +631,9 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     // Fedora dark is the default theme; green lives in Settings
     assert.ok(html.includes('data-theme="aero"'), 'index.html must default to the aero theme');
     assert.ok(js.includes("savedTheme||'aero'"), 'JS default theme must be aero');
-    assert.ok(js.includes('<option value="aero">Aero Glass (default)</option>'), 'Settings must list Aero Glass first as the default');
-    assert.ok(js.includes('<option value="fedora">Fedora Dark</option>'), 'Fedora Dark must still be available in Settings');
-    assert.ok(js.includes('<option value="parrot">Parrot Green</option>'), 'Parrot Green must still be available in Settings');
+    assert.ok(js.includes("[['aero','Aero Glass (default)'],['fedora','Fedora Dark'],['matrix','Matrix'],['amber','Amber Terminal'],['macos','macOS (optional)']]"), 'Settings must list Aero Glass first as the default (F5: theme options live in the osDropdown mount array; F12 removed Parrot Green — no parrot CSS exists)');
+    assert.ok(js.includes("['fedora','Fedora Dark']"), 'Fedora Dark must still be available in Settings');
+    assert.ok(js.includes("['parrot','Parrot Green']"), 'Parrot Green stays in the Chat settings theme list (F5 keeps Chat option lists byte-identical)');
     assert.ok(css.includes('body[data-theme="fedora"]{--bg:#242424'), 'fedora theme vars must exist (dark gray + blue accent)');
     assert.ok(css.includes('body[data-theme="aero"]{--bg:#0d1526'), 'aero theme vars must exist (dark navy + cyan accent)');
     assert.ok(css.includes('--green:#3584e4'), 'fedora accent is Fedora blue #3584e4');
@@ -1232,8 +1234,8 @@ describe('v23: wallpapers, vertical centring, Copilot alignment, Conky polish, T
   });
   test('Settings offers the 10 photos; Emblem and Rain controls are gone', () => {
     const js = read('js/app.js');
-    assert.ok(js.includes('value="moonlit">Moonlit Mountains — blossom tree (default)'), 'Settings lists moonlit first (the new default)');
-    assert.ok(js.includes('value="itachi">Itachi Wallpaper'), 'Settings still lists Itachi');
+    assert.ok(js.includes("['moonlit','Moonlit Mountains — blossom tree (default)']"), 'Settings lists moonlit first (the new default)');
+    assert.ok(js.includes("['itachi','Itachi Wallpaper']"), 'Settings still lists Itachi');
     assert.ok(!js.includes('set-bg-emblem'), 'no Emblem control left in Settings');
     assert.ok(!js.includes('set-bg-rain'), 'no Rain control left in Settings');
   });
@@ -1505,7 +1507,7 @@ describe('Step 2 — macOS spring animations + optional macOS theme', () => {
   test('optional macOS theme: traffic lights, frosted titlebar, translucent dock, SF type', () => {
     const js = read('js/app.js');
     const css = read('css/styles.css');
-    assert.ok(js.includes('<option value="macos">macOS (optional)</option>'), 'macOS offered in Settings');
+    assert.ok(js.includes("['macos','macOS (optional)']"), 'macOS offered in Settings (F5: theme options live in the osDropdown mount array)');
     assert.ok(css.includes('body[data-theme="macos"]'), 'macOS theme rules exist');
     assert.ok(css.includes('background:#ff5f57'), 'close light #ff5f57');
     assert.ok(css.includes('background:#febc2e'), 'minimize light #febc2e');
@@ -1586,9 +1588,9 @@ describe('Step 3 — video wallpapers + Guestbook alignment', () => {
     const js = read('js/app.js');
     assert.ok(js.includes("const BG_ORDER=['moonlit','mountains','valley','aurora','assassin','hacker','anime','skull','mystic','itachi','video-aurora','video-gojo','video-breach','video-breach60'];"), 'single cycle order incl. videos (moonlit first)');
     assert.ok(js.includes("else if(k==='wallpaper'){ cycleWallpaper(); }"), 'Quick Settings cycles via the shared order');
-    assert.ok(js.includes('<option value="video-breach60">Data Breach 60fps — live wallpaper</option>'), 'Settings offers the user\'s Data Breach 60fps video');
-    assert.ok(!js.includes('<option value="video-rain">') && !js.includes('<option value="video-neon">'), 'Settings no longer offers the procedural videos');
-    assert.ok(js.includes('<option value="video-custom">Custom video URL…</option>'), 'Settings offers a custom video URL');
+    assert.ok(js.includes("['video-breach60','Data Breach 60fps — live wallpaper']"), 'Settings offers the user\'s Data Breach 60fps video');
+    assert.ok(!js.includes("['video-rain'") && !js.includes("['video-neon'"), 'Settings no longer offers the procedural videos (the v28 migration still names the old style keys, so the check is on the option list)');
+    assert.ok(js.includes("['video-custom','Custom video URL…']"), 'Settings offers a custom video URL');
     assert.ok(js.includes('id="set-bg-url"'), 'custom URL input exists');
     assert.ok(js.includes("bgSettings.videoUrl"), 'custom URL is persisted in ciago_bg');
   });
@@ -1628,7 +1630,7 @@ describe('run 6 — tooltip clamp, top-bar mode pill gone, procedural videos gon
     assert.ok(js.includes("const my=++wallpaperSeq;"), 'only the latest requested wallpaper applies (rapid-cycle guard)');
     assert.ok(js.includes("setTimeout(go,1500);"), 'a slow load never blocks the switch for more than 1.5s');
     assert.ok(js.includes("const next=BG_ORDER[(i+1)%BG_ORDER.length]; setWallpaper(next);"), 'wallpaper cycling preloads before swapping');
-    assert.ok(js.includes("bgStyle.onchange=()=>{ setWallpaper(bgStyle.value); syncBgUrlRow(); };"), 'Settings background change preloads before swapping');
+    assert.ok(js.includes("(v)=>{ setWallpaper(v); syncBgUrlRow(); }"), 'Settings background change preloads before swapping (F5: the background picker is an osDropdown now; the onPick body is unchanged)');
     assert.ok(js.includes("ciago_bg_v28"), 'a v28 migration moves a saved procedural-video style to the user\'s Gojo video');
   });
   test('procedural videos are fully gone from the site code', () => {
@@ -2964,7 +2966,7 @@ describe('Repair round 13 (user, 2026-12-04 11:52 IST): new dock layout, widgets
       assert.ok(sz > 10000 && sz < 500000, f + ' must be a real image under 500KB (got ' + sz + ' bytes)');
     }
     assert.ok(js.includes("s24.style==='aurora'") && js.includes("ciago_bg_v24") && js.includes("bgSettings.style='mountains'"), 'one-time migration v24 moves a saved aurora (the old default) to mountains once');
-    assert.ok(js.includes('<option value="moonlit">Moonlit Mountains — blossom tree (default)</option>') && js.includes('<option value="mountains">Mountains — lake sunset</option>') && js.includes('<option value="valley">Valley — sunset road</option>'), 'Settings offers the new wallpaper first, marked default');
+    assert.ok(js.includes("['moonlit','Moonlit Mountains — blossom tree (default)']") && js.includes("['mountains','Mountains — lake sunset']") && js.includes("['valley','Valley — sunset road']"), 'Settings offers the new wallpaper first, marked default (F5: options live in the osDropdown mount array)');
   });
   test('dock layout: header + count, search with magnifier and / hint, rows with tile + name + kind + chevron, footer, collapse tab, spotlight', () => {
     const html = read('index.html'); const css = read('css/styles.css'); const js = read('js/app.js');
@@ -3433,7 +3435,7 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
     });
     test('action bar: sort select, direction button, Hidden toggle, New Folder, Share, Terminal Here, Quick Look', ()=>{
       assert.ok(js.includes('id="fe-sort"'), 'sort select exists');
-      assert.ok(js.includes('<option value="n">Sort: Name</option>') && js.includes('<option value="m">Modified</option>') && js.includes('<option value="s">Size</option>') && js.includes('<option value="k">Kind</option>'), 'sort options Name/Modified/Size/Kind exist');
+      assert.ok(js.includes("[['n','Sort: Name'],['m','Modified'],['s','Size'],['k','Kind']]"), 'sort options Name/Modified/Size/Kind exist (F5: the sort picker is an osDropdown now; same values, same labels)');
       assert.ok(js.includes('data-cmd="dir"'), 'sort direction button exists');
       assert.ok(js.includes('data-cmd="hidden"'), 'Hidden toggle exists');
       assert.ok(js.includes('data-cmd="new"'), 'New Folder exists');
@@ -3531,7 +3533,7 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       // Item 5: Files cmdbar left-aligns (leading controls were at negative x)
       // and the Sort select no longer shrinks; sidebar capped lower.
       assert.ok(css.includes('body[data-vp="phone"] .fe-cmdbar,body[data-vp="cover"] .fe-cmdbar{justify-content:flex-start}'), 'Files command row left-aligns on phone/cover so the first controls are visible');
-      assert.ok(css.includes('body[data-vp="phone"] .fe-cmdbar select,body[data-vp="cover"] .fe-cmdbar select{flex:none;width:auto}'), 'Sort select neither shrinks nor fills the row on phone/cover (width:auto beats the global select{width:100%})');
+      assert.ok(css.includes('body[data-vp="phone"] .fe-cmdbar .os-dd,body[data-vp="cover"] .fe-cmdbar .os-dd{flex:none;width:auto}'), 'Sort dropdown neither shrinks nor fills the row on phone/cover (F5: the picker is an osDropdown now; the width rule was retargeted to it)');
       assert.ok(css.indexOf('body[data-vp="phone"] #ph-search,body[data-vp="cover"] #ph-search{flex:1 1 auto}') > css.indexOf('body[data-vp="cover"] #ph-search{flex:0 0 auto'), 'search-full-width rule sits AFTER the cover flex:0 0 auto rule (same specificity — later wins, or the cover search stays a 37px icon)');
       assert.ok(css.includes('body[data-vp="phone"] .file-layout .sidebar,body[data-vp="cover"] .file-layout .sidebar{max-height:25dvh}'), 'Files sidebar capped at 25dvh on phone/cover so the grid gets more room');
     });
@@ -3924,8 +3926,13 @@ describe('Repair round 19 (user, 2026-12-04 13:27 IST): toasts must not collide 
       const renderNotifs=()=>{};
       global.document={getElementById:()=>null};
       try{
-        const showToastEl=eval('('+grab('showToastEl')+')');
-        const toast=eval('('+grab('toast')+')');
+        // F7 (2026-12-11): showToastEl now queues through TOAST_Q/pumpToast —
+      // the queue state lives in the test scope so the eval'd functions close
+      // over it (the real pumpToast drains nothing here: no #toasts box).
+      let TOAST_Q=[], TOAST_SHOWING=false;
+      const pumpToast=eval('('+grab('pumpToast')+')');
+      const showToastEl=eval('('+grab('showToastEl')+')');
+      const toast=eval('('+grab('toast')+')');
         toast('Wallpaper: Mountains');
         assert.equal(NOTIFS.length, 1, 'the first toast is recorded in NOTIFS');
         assert.equal(NOTIFS[0].title, 'Wallpaper: Mountains');
@@ -5026,11 +5033,11 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     assert.strictEqual(slugs.length, 10, 'there are 10 real projects in data/projects.json');
     assert.ok(js.includes('function projectHubHTML(tab, sel, filter)'), 'the hub renders from a pure function of its state');
     assert.ok(js.includes('data-ph-proj='), 'the sidebar lists projects as clickable buttons');
-    assert.ok(js.includes('class="ph-dd"'), 'the project dropdown exists (shadcn-style custom dropdown, ph7)');
+    assert.ok(js.includes('class="os-dd" id="ph-dd"'), 'the project dropdown exists (F5: the shadcn-style picker is the shared osDropdown now)');
     assert.ok(!js.includes('id="ph-proj-sel"'), 'the native select is gone — the custom dropdown replaces it on every screen');
-    assert.ok(js.includes('id="ph-dd-btn"') && js.includes('id="ph-dd-panel"') && js.includes('id="ph-dd-search"'), 'the dropdown has a button, a panel and a search input');
-    assert.ok(js.includes("list.map(x=>'<button class=\"ph-dd-opt\""), 'the dropdown options are built from the real projects');
-    assert.ok(js.includes('ph-dd-opt') && js.includes("'\\u2713'"), 'the selected option carries a checkmark');
+    assert.ok(js.includes("osDropdown(b.querySelector('#ph-dd'), 'ph-dd', 'Select a project'"), 'the dropdown mounts via the shared osDropdown helper (button/panel/search ids are generated by the helper as <id>-btn/-panel/-search)');
+    assert.ok(js.includes("phList.map(x=>[x.slug, x.name, x.slug])"), 'the dropdown options are built from the real projects');
+    assert.ok(js.includes('os-dd-opt') && js.includes("'\\u2713'"), 'the selected option carries a checkmark');
     for (const fake of ['aero-desktop-ui', 'aero-desktop', 'neural-inference-hub', 'Alex Mercer', 'web-api-service', 'linux-kernel-module']) {
       assert.ok(!js.includes(fake), 'no fictional project/person from the reference images: ' + fake);
     }
@@ -5140,7 +5147,7 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
   });
 
   test('responsive structures exist: phone dropdown, DB tablet tab bar, breakpoints, no blur in the new CSS', () => {
-    assert.ok(js.includes('class="ph-dd"') && js.includes('id="ph-dd-btn"'), 'Project Hub dropdown exists (custom shadcn-style, all screens)');
+    assert.ok(js.includes('class="os-dd" id="ph-dd"'), 'Project Hub dropdown exists (F5: the custom shadcn-style picker is the shared osDropdown, all screens)');
     assert.ok(js.includes('class="db-mtabs"'), 'the DB Studio tablet tab bar exists');
     for (const label of ['Query Editor', 'Tables &amp; Views', 'Schema Config', 'Console Logs']) {
       assert.ok(js.includes(label), 'the tablet tab bar has ' + label);
@@ -5150,7 +5157,7 @@ describe('Repair 46 revised — Project Hub + DB Studio', () => {
     const r46 = css.slice(css.indexOf('Repair 46 revised'), css.indexOf('Repair 47 - Browser Aero layout'));
     assert.ok(!r46.includes('backdrop-filter'), 'the new CSS has no backdrop-filter');
     assert.ok(!r46.includes('@keyframes'), 'the new CSS adds no animations');
-    assert.ok(css.includes('.ph-dd-panel[hidden]{display:none}'), 'the dropdown panel hides via the hidden attribute when closed');
+    assert.ok(css.includes('.os-dd-panel[hidden]{display:none}'), 'the dropdown panel hides via the hidden attribute when closed');
     assert.ok(!css.includes('.ph-proj-sel'), 'the old select CSS is gone');
     assert.ok(css.includes('.ph-side{display:none}'), 'the Project Hub sidebar hides on phones');
     assert.ok(css.includes('.db-side{display:none}'), 'the DB Studio tree hides on tablets');
@@ -5645,7 +5652,7 @@ describe('Repair 52 — Moonlit Mountains default wallpaper + curved dock opener
     assert.ok(js.includes("['moonlit','mountains','valley','aurora','assassin','hacker','anime','skull','mystic'].includes(s)"), 'moonlit resolves via bgImageUrlFor');
     assert.ok(css.includes('body[data-bg="moonlit"]{background:#0d1526 url(/assets/bg-moonlit.jpg) center/cover no-repeat fixed}'), 'the CSS background rule serves the moonlit file');
     assert.ok(html.includes('rel="preload" as="image" href="assets/bg-moonlit.jpg"'), 'the default wallpaper is preloaded');
-    assert.ok(js.includes('<option value="moonlit">Moonlit Mountains — blossom tree (default)</option>'), 'Settings offers moonlit first, marked default');
+    assert.ok(js.includes("['moonlit','Moonlit Mountains — blossom tree (default)']"), 'Settings offers moonlit first, marked default (F5: option lives in the osDropdown mount array)');
     assert.ok(exists('public/assets/bg-moonlit.jpg'), 'public/assets/bg-moonlit.jpg exists (Repair 52)');
     const sz = fs.statSync(path.join(ROOT, 'public/assets/bg-moonlit.jpg')).size;
     assert.ok(sz > 10000 && sz < 500000, 'bg-moonlit.jpg must be a real image under 500KB (got ' + sz + ' bytes)');
@@ -6417,12 +6424,12 @@ describe('4 phone fixes (user, 2026-12-08): iOS Files, Project Hub dropdown, PDF
     assert.ok(css.includes('body[data-vp="phone"] .ios-files .fe-content,body[data-vp="cover"] .ios-files .fe-content{overflow:visible;flex:1 0 auto;padding-bottom:120px}'), 'the content fills the list with 120px of trailing empty space — long-press on empty space still opens the empty menu');
   });
   test('item 2 — Project Hub dropdown is shadcn-style on every screen: search, keyboard nav, checkmark', () => {
-    assert.ok(js.includes('class="ph-dd"') && js.includes('id="ph-dd-btn"') && js.includes('id="ph-dd-panel"') && js.includes('id="ph-dd-search"'), 'button + panel + search exist');
+    assert.ok(js.includes('class="os-dd" id="ph-dd"') && js.includes("osDropdown(b.querySelector('#ph-dd'), 'ph-dd'"), 'button + panel + search exist (F5: generated by the shared osDropdown helper)');
     assert.ok(js.includes("e.key==='ArrowDown'") && js.includes("e.key==='ArrowUp'") && js.includes("e.key==='Enter'") && js.includes("e.key==='Escape'"), 'keyboard nav: arrows move, Enter selects, Escape closes');
-    assert.ok(js.includes("phSel=o.dataset.slug; render();"), 'selecting a project loads it, exactly like the old select');
-    assert.ok(js.includes('ph-dd-opt') && js.includes("'\\u2713'"), 'the selected option carries a checkmark');
-    assert.ok(css.includes('.ph-dd{') && css.includes('.ph-dd-panel{') && css.includes('.ph-dd-opt{'), 'the dropdown has styles');
-    assert.ok(css.includes('.ph-dd-opt:hover,.ph-dd-opt.active{background:rgba(34,211,238,.14)}'), 'the active option is highlighted in Ciago cyan');
+    assert.ok(js.includes("(v)=>{ phSel=v; render(); }"), 'selecting a project loads it (F5: the osDropdown onPick sets phSel and re-renders)');
+    assert.ok(js.includes('os-dd-opt') && js.includes("'\\u2713'"), 'the selected option carries a checkmark');
+    assert.ok(css.includes('.os-dd{') && css.includes('.os-dd-panel{') && css.includes('.os-dd-opt{'), 'the dropdown has styles');
+    assert.ok(css.includes('.os-dd-opt:hover,.os-dd-opt.os-active{background:rgba(34,211,238,.14)}'), 'the active option is highlighted in Ciago cyan');
   });
   test('item 3 — Resume PDF renders with vendored PDF.js (no iframe)', () => {
     assert.ok(fs.existsSync('public/vendor/pdfjs/pdf.min.js'), 'pdf.min.js is vendored');
@@ -6618,7 +6625,7 @@ describe('ph11 — chat column on mobile + Camera first-frame fix + Stocks, Tran
     assert.ok(js.includes("Promise.race([video.play(), new Promise(r=>setTimeout(r, 3000))])"), 'the stream is played explicitly (not left to autoplay alone), raced against a 3s timeout — on a frameless stream play() can hang waiting for media data, which would strand the UI on "Starting…" forever');
     assert.ok(js.includes("const hasFrame=await waitForFrame(5000);"), 'the first real frame is awaited (5s) before the status hides');
     assert.ok(js.includes("if(!hasFrame){") && js.includes("showState('Camera started but no video is arriving.'") && js.includes("cam-retry") && js.includes("Retry camera"), 'a stream that delivers no frame shows an honest timeout state with Retry, and the dead stream is stopped');
-    assert.ok(js.includes("const stopStream=()=>{ if(stream){ stream.getTracks().forEach(t=>{ try{ t.stop(); }"), 'stopStream stops every track and clears the stream');
+    assert.ok(js.includes("const stopStream=()=>{ clearStallWatch(); if(stream){ stream.getTracks().forEach(t=>{ try{ t.onmute=null; t.onended=null; t.stop(); }"), 'stopStream stops every track and clears the stream — and the stall fix (2026-12-11) clears the stall watch and its track handlers first, so a normal stop never trips the stall path via the track ended event');
     assert.ok(js.includes("const constraints=deviceId?{video:{deviceId:{exact:deviceId}}, audio:false}:{video:true, audio:false};"), 'first open asks for any camera — no facingMode constraint (there is no rear camera in the simulator)');
     assert.ok(js.includes("video.srcObject=stream;") && js.includes("status.style.display='none'; if(retry) retry.style.display='none';"), 'the stream is attached, and the status hides only after the first frame arrives');
     assert.ok(js.includes("devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput')") && js.includes("deviceId=devices[(idx+1)%devices.length].deviceId;"), 'flip cycles through real deviceIds instead of toggling facingMode');
@@ -6980,7 +6987,7 @@ describe('ph14 — App 01 Camera refactor (harness v10, Ciago dark look kept) (u
     assert.ok(js.includes('Promise.race([video.play(), new Promise(r=>setTimeout(r, 3000))])'), 'play() is still raced against a 3s timeout');
     assert.ok(js.includes('const hasFrame=await waitForFrame(5000);'), 'the 5s first-frame gate is intact');
     assert.ok(js.includes("const constraints=deviceId?{video:{deviceId:{exact:deviceId}}, audio:false}:{video:true, audio:false};"), 'deviceId flip constraints are intact');
-    assert.ok(js.includes("const stopStream=()=>{ if(stream){ stream.getTracks().forEach(t=>{ try{ t.stop(); }"), 'stopStream is intact');
+    assert.ok(js.includes("const stopStream=()=>{ clearStallWatch(); if(stream){ stream.getTracks().forEach(t=>{ try{ t.onmute=null; t.onended=null; t.stop(); }"), 'stopStream is intact (stall fix, 2026-12-11: clears the watch + handlers before stopping the tracks)');
     assert.ok(js.includes('deviceId=devices[(idx+1)%devices.length].deviceId;'), 'flip cycles to the next camera by deviceId');
     assert.ok(js.includes("if(retry) retry.onclick=()=>{ retry.style.display='none'; start(); };"), 'Retry re-runs start()');
     assert.ok(js.includes('if(!video.isConnected){ stopRecording(); stopStream(); clearInterval(watch); }'), 'the DOM-watch stops the camera (and a recording) when the window closes');
@@ -7440,12 +7447,12 @@ describe('ph18 — App 05 Translate refactor (harness v10, Ciago dark look kept)
 
   test('2. language control bar: custom ARIA dropdowns, zero native select, swap rotates', () => {
     assert.ok(!/<select/.test(trnJs), 'no native <select> anywhere in the Translate code');
-    assert.ok(js.includes('function trnDropdown('), 'the dropdown helper exists');
+    assert.ok(js.includes('function osDropdown('), 'the dropdown helper exists (F5: trnDropdown became the shared osDropdown)');
     assert.ok(js.includes('role="combobox"') && js.includes('aria-haspopup="listbox"') && js.includes('role="listbox"') && js.includes('role="option"'), 'the dropdowns carry the full Blueprint 13 ARIA contract');
-    assert.ok(js.includes("trnDropdown(b.querySelector('#trn-src-dd')") && js.includes("trnDropdown(b.querySelector('#trn-dst-dd')"), 'both language pickers are custom dropdowns');
+    assert.ok(js.includes("osDropdown(b.querySelector('#trn-src-dd')") && js.includes("osDropdown(b.querySelector('#trn-dst-dd')"), 'both language pickers are custom dropdowns');
     assert.ok(js.includes("TRN_LANGS.filter(([v])=>v!=='auto')"), 'the target picker excludes Auto-detect, the source picker keeps it');
     assert.ok(js.includes("aria-activedescendant") && js.includes("aria-expanded"), 'the keyboard engine manages the active descendant and the expanded state');
-    assert.ok(js.includes("trn-dd-flip"), 'the panel flips upward when there is no room below');
+    assert.ok(js.includes("os-dd-flip"), 'the panel flips upward when there is no room below');
     assert.ok(js.includes('id="trn-swap"') && js.includes("swapBtn.classList.toggle('trn-swapped')"), 'the swap button exists and rotates on every swap');
     assert.ok(js.includes("class=\"trn-lang-label\">From") && js.includes("class=\"trn-lang-label\">To"), 'the bar keeps visible From / To labels');
   });
@@ -7486,8 +7493,8 @@ describe('ph18 — App 05 Translate refactor (harness v10, Ciago dark look kept)
 
   test('7. preserved logic: language lists, defaults, swap, translate flow, output reveal', () => {
     assert.ok(js.includes("const TRN_LANGS=[['auto','Auto-detect'],['en','English'],['hi','Hindi'],['es','Spanish']"), 'the real language list is unchanged (16 entries, Auto-detect first)');
-    assert.ok(js.includes("trnDropdown(b.querySelector('#trn-src-dd'), 'trn-src', 'Source language', TRN_LANGS, 'en')"), 'the source picker defaults to English');
-    assert.ok(js.includes("trnDropdown(b.querySelector('#trn-dst-dd'), 'trn-dst', 'Target language', TRN_LANGS.filter(([v])=>v!=='auto'), 'es')"), 'the target picker defaults to Spanish');
+    assert.ok(js.includes("osDropdown(b.querySelector('#trn-src-dd'), 'trn-src', 'Source language', TRN_LANGS, 'en'"), 'the source picker defaults to English (F5: same call, shared helper)');
+    assert.ok(js.includes("osDropdown(b.querySelector('#trn-dst-dd'), 'trn-dst', 'Target language', TRN_LANGS.filter(([v])=>v!=='auto'), 'es'"), 'the target picker defaults to Spanish');
     assert.ok(js.includes("if(s==='auto'){ srcDd.set(d); dstDd.set('en'); }"), 'the swap keeps its Auto-detect handling');
     assert.ok(js.includes("const txt=await trnTranslate(q, srcDd.get(), dstDd.get());"), 'the translate call uses the dropdown values');
     assert.ok(js.includes("goBtn.disabled=true; goBtn.textContent='Translating\\u2026'"), 'the Translate button disables itself while a translation is in flight');
@@ -8960,7 +8967,7 @@ describe('ph35 — Settings Phase 1: panel registry, Appearance default open, dr
     for (const key of ['ciago_theme', 'ciago_bg', 'ciago_cc', 'ciago_term_theme', 'ciago_a11y', 'ciago_flags']) {
       assert.ok(js.includes(key), `localStorage key missing after the move: ${key}`);
     }
-    assert.ok(js.includes("localStorage.setItem('ciago_theme', e.target.value)"), 'theme still saves to ciago_theme');
+    assert.ok(js.includes("localStorage.setItem('ciago_theme', v)"), 'theme still saves to ciago_theme (F5: the theme picker is an osDropdown now; the onPick saves the picked value)');
     assert.ok(js.includes("localStorage.setItem('ciago_term_theme',termTheme)"), 'terminal theme still saves to ciago_term_theme');
     assert.ok(js.includes("localStorage.setItem('ciago_a11y', JSON.stringify(o))"), 'accessibility still saves to ciago_a11y');
   });
@@ -9386,10 +9393,15 @@ describe('ph39 — Settings F8+F16: .btn.small + .ua-seg buttons raised to 40px 
     assert.ok(js.includes('>Connect</a>'), 'the Gmail Connect small link still exists in Online Accounts');
   });
 
-  test('1b. F8 scope: switches untouched (F9 is a separate finding, out of scope)', () => {
-    assert.ok(css.includes('.ua-switch{width:46px;height:26px'), 'the .ua-switch glyph rule is unchanged — switches are not part of F8');
+  test('1b. F9: .ua-switch clears the 36px floor (supersedes the F8 switch exclusion)', () => {
+    // F9 (2026-12-11): the switch itself is now 56x36 (knob 30px, travel
+    // 22px = 56-2-30-2), so it clears the 36px floor on its own. The F8
+    // fragment still raises buttons only — no switch rule in it.
+    assert.ok(css.includes('.ua-switch{width:56px;height:36px;border-radius:18px'), 'the .ua-switch track is 56x36');
+    assert.ok(css.includes('.ua-switch::after{content:\'\';position:absolute;top:2px;left:2px;width:30px;height:30px'), 'the knob is 30px');
+    assert.ok(css.includes('.ua-switch.on::after{transform:translateX(22px)}'), 'the knob still travels the full track (22px)');
     assert.ok(!f8css.includes('.ua-switch{'), 'the F8 CSS fragment raises buttons only — no switch rule in it');
-    assert.ok(f8css.includes('F9'), 'the F8 comment records why switches are excluded');
+    assert.ok(f8css.includes('F9'), 'the F8 comment records why switches were excluded there');
   });
 
   test('2a. F16: Reset progress arms on first tap — Social two-tap shape, label + class + 3s disarm', () => {
@@ -9428,5 +9440,124 @@ describe('ph39 — Settings F8+F16: .btn.small + .ua-seg buttons raised to 40px 
     }
     assert.strictEqual((css.match(/100vh/g) || []).length, 11, 'the 100vh occurrence count stays at the pre-existing 11 — this fix adds none');
     assert.strictEqual((css.match(/!important/g) || []).length, 54, 'the !important occurrence count is unchanged at the pre-existing 54 (Stocks chart lock) — this fix adds none');
+  });
+});
+
+describe('ph40 — Settings Phase 5 findings batch F1/F3/F5/F6/F7/F9–F13 + Photos/Camera repairs (harness v18, Ciago dark look kept)', () => {
+  const js = read('js/app.js');
+  const css = read('css/styles.css');
+  const html = read('index.html');
+  const worker = read('scripts/kv-worker.js');
+  const { execSync } = require('node:child_process');
+
+  test('F1: SEO head contract — canonical + JSON-LD with real user data only', () => {
+    assert.ok(html.includes('<link rel="canonical" href="https://ciago-os.anuj-7af.workers.dev/">'), 'canonical points at the live site');
+    assert.ok(html.includes('"@type": "WebSite"') && html.includes('"@type": "Person"'), 'JSON-LD carries WebSite + Person');
+    assert.ok(html.includes('"name": "Anuj Kumar Tiwari"'), 'JSON-LD names the real user');
+    assert.ok(html.includes('https://www.linkedin.com/in/anuj-kumar-tiwari-770a84238'), 'JSON-LD links the real LinkedIn');
+    assert.ok(html.includes('https://github.com/AnujTiwari-SRE'), 'JSON-LD links the real GitHub account');
+    assert.ok(!html.includes('example.com') && !html.includes('John Doe') && !html.includes('Lorem'), 'no placeholder data in the SEO head');
+  });
+
+  test('F1: robots.txt + sitemap.xml exist and ship in the deploy set', () => {
+    assert.ok(exists('public/robots.txt'), 'public/robots.txt exists');
+    assert.ok(exists('public/sitemap.xml'), 'public/sitemap.xml exists');
+    assert.ok(read('public/robots.txt').includes('Sitemap: https://ciago-os.anuj-7af.workers.dev/sitemap.xml'), 'robots.txt points at the sitemap');
+    assert.ok(read('public/sitemap.xml').includes('<loc>https://ciago-os.anuj-7af.workers.dev/</loc>'), 'sitemap lists the one real page');
+    const files = execSync("python3 -c \"import sys; sys.path.insert(0, 'scripts'); from make_kv_bulk import collect; print('\\n'.join(collect()))\"", { encoding: 'utf8' });
+    assert.ok(files.includes('public/robots.txt'), 'collect() ships robots.txt');
+    assert.ok(files.includes('public/sitemap.xml'), 'collect() ships sitemap.xml');
+    assert.ok(worker.includes('".xml": "application/xml; charset=utf-8"'), 'the worker serves .xml as XML, not text/plain');
+    const bulk = read('scripts/make_kv_bulk.py');
+    assert.ok(bulk.includes('".xml"'), 'make_kv_bulk TEXT_EXTS covers .xml (build_entries would otherwise abort the deploy)');
+  });
+
+  test('F3: /api/os/proxy has the same Referer/Origin gate as /api/proxy', () => {
+    const gate = "if (!(await proxyGateOk(req, env, url))) return jres({ error: \"proxy: bad referer — this endpoint only serves the Ciago OS site\" }, 403);";
+    assert.ok(worker.includes(gate), 'handleProxy gates on proxyGateOk');
+    assert.ok(worker.indexOf(gate) < worker.indexOf('rateLimited(ip, "proxy"', worker.indexOf(gate)), 'the gate runs before the rate limit, mirroring handleApiProxy');
+    assert.ok(worker.includes('function handleApiProxy'), 'the reference /api/proxy handler still exists');
+    assert.ok(js.includes('browserRealURL'), 'the Browser URL rewriter in js/app.js still routes proxied pages through /api/os/proxy');
+  });
+
+  test('F5: zero native <select> in js/app.js — one shared osDropdown', () => {
+    assert.ok(!/<select/.test(js), 'no native <select> anywhere in js/app.js (20 selects converted + 1 comment reworded)');
+    assert.ok(js.includes('function osDropdown('), 'the shared osDropdown helper exists');
+    assert.strictEqual((js.match(/osDropdown\(/g) || []).length, 23, '1 definition + 22 mounts (2 Translate + 1 Project Hub + 19 converted selects + perm template)');
+    assert.ok(!js.includes('function trnDropdown(') && !js.includes('trn-dd') && !js.includes('.ph-dd'), 'trnDropdown and the bespoke .ph-dd are gone — exactly one dropdown implementation');
+    assert.ok(!css.includes('.ph-dd') && !css.includes('.trn-dd'), 'the old dropdown CSS is gone');
+    assert.ok(css.includes('.os-dd{') && css.includes('.os-dd-panel[hidden]{display:none}') && css.includes('.os-dd-flip'), 'the shared .os-dd styles exist, panel hides via hidden, flip rule exists');
+    assert.ok(js.includes("role=\"combobox\"") && js.includes('aria-haspopup="listbox"') && js.includes('role="option"'), 'the shared dropdown keeps the Blueprint 13 ARIA contract');
+  });
+
+  test('F5: converted selects keep their ids as hidden inputs + byte-identical options', () => {
+    for (const id of ['fe-sort', 'perf-symptom', 'lc-node-l', 'lc-node-c', 'lc-tz-l', 'lc-tz-c', 'sc-urgent', 'cs-proj', 'cs-size', 'set-theme', 'set-bg-style', 'set-term-theme', 'code-set-font', 'code-set-tab', 'code-set-theme', 'mu-set-mode', 'mu-set-theme', 'mu-set-bg']) {
+      assert.ok(js.includes(`<input type="hidden" id="${id}"`), `hidden input keeps the old select id: #${id}`);
+      assert.ok(js.includes(`id="${id}-dd"`), `mount div exists for #${id}`);
+    }
+    assert.ok(js.includes("[['n','Sort: Name'],['m','Modified'],['s','Size'],['k','Kind']]"), 'fe-sort options are byte-identical');
+    assert.ok(js.includes("[['small','small — 1 vCPU · 1 GB RAM'],['medium','medium — 2 vCPU · 4 GB RAM'],['large','large — 4 vCPU · 8 GB RAM']]"), 'cs-size options are byte-identical');
+    assert.ok(js.includes("['parrot','Parrot Green']"), 'mu-set-theme keeps Parrot Green (Chat option lists stay byte-identical)');
+    assert.ok(js.includes("osDropdown(b.querySelector('#ph-dd'), 'ph-dd', 'Select a project', phList.map(x=>[x.slug, x.name, x.slug])"), 'Project Hub options are built from the real projects, slug as meta');
+    assert.ok(js.includes("if(win._feSortDd) win._feSortDd.set(key);"), 'the Files column-header click syncs the dropdown label, not just the hidden value');
+  });
+
+  test('F6: Music search input is 16px on phone, heights unchanged', () => {
+    assert.ok(css.includes('@media (max-width:479px){ .sp-search input{font-size:16px} }'), 'phone media query raises the Music search input to 16px');
+    assert.ok(css.includes('.sp-search input') && css.includes('height:48px'), 'the 48px search heights are untouched');
+  });
+
+  test('F7: stacked toasts are queued — one visible at a time, 3s each', () => {
+    assert.ok(js.includes('let TOAST_Q=[], TOAST_SHOWING=false;'), 'the toast queue state exists');
+    assert.ok(js.includes('function pumpToast(){'), 'the queue drain exists');
+    assert.ok(js.includes('TOAST_Q.push(n);'), 'showToastEl enqueues instead of appending directly');
+    assert.ok(js.includes('setTimeout(finish, 3000)'), 'each toast shows ~3s, then the next drains');
+    assert.ok(js.includes('if(dndOn()) return;'), 'DND still suppresses the visible pill');
+    assert.ok(js.includes('NOTIFS.unshift(n)') && js.includes('NOTIFS=NOTIFS.slice(0,20)'), 'recording in NOTIFS is untouched — only the visible pill is queued');
+  });
+
+  test('F10: macOS accent comes from the macOS theme real accent', () => {
+    assert.ok(js.includes("macos:'10,132,255'"), 'accentRGB has the macOS entry (10,132,255 = #0a84ff)');
+    assert.ok(css.includes('body[data-theme="macos"]') && css.includes('--accent:#0a84ff'), 'the macOS theme accent is #0a84ff');
+  });
+
+  test('F11: tray mute applies the volume immediately', () => {
+    assert.ok(js.includes("tv.onclick=e=>{ e.stopPropagation(); setSound(!soundOn()); applyVolume(); };"), 'the tray mute calls applyVolume() right after toggling sound');
+    assert.ok(js.includes('function applyVolume(){'), 'applyVolume still exists');
+  });
+
+  test('F12: Parrot Green is gone from the OS Theme select (no parrot CSS exists)', () => {
+    assert.ok(!css.includes('parrot'), 'no parrot CSS anywhere in the stylesheet');
+    const setThemeMount = js.slice(js.indexOf("'set-theme', 'Theme'"), js.indexOf("'set-theme', 'Theme'") + 220);
+    assert.ok(!setThemeMount.includes('parrot'), 'the OS set-theme option list has no parrot entry');
+    assert.ok(js.includes("ciago_theme_v9") && js.includes("savedTheme==='parrot'"), 'the boot migration still converts a legacy stored parrot to aero once');
+    assert.ok(!js.includes('Theme: Fedora Dark (default), Parrot Green'), 'the in-OS instruction text no longer lists Parrot Green as an available theme');
+  });
+
+  test('F13: Settings window is opaque enough that About cannot ghost through it', () => {
+    assert.ok(css.includes('#win-settings{background:rgba(35,38,51,.94)}'), 'the Settings window is raised to .94');
+    assert.ok(css.includes('#win-settings .win-title{background:rgba(38,45,55,.94)}'), 'the Settings title bar is raised to .94 too');
+    assert.ok(css.includes('.window{position:absolute;background:rgba(35,38,51,.78)'), 'other windows keep the .78 Aero glass — the fix is Settings-scoped only');
+  });
+
+  test('Photos repair: heart + check glyphs exist in the main ICONS map', () => {
+    assert.ok(js.includes(" 'heart':'<svg"), 'the heart glyph is in ICONS (Photos favourite button)');
+    assert.ok(js.includes(" 'check':'<svg"), 'the check glyph is in ICONS (Photos multi-select checkbox)');
+    assert.ok(js.includes("icon('heart')") && js.includes("icon('check')"), 'Photos calls icon() for both glyphs');
+  });
+
+  test('Camera repair: stall watch after the first frame, honest message + Retry', () => {
+    assert.ok(js.includes('const armStallWatch'), 'the stall watch exists');
+    assert.ok(js.includes("track.onmute=onTrackStall; track.onended=onTrackStall;"), 'mute/ended events trip the stall path');
+    assert.ok(js.includes("showState('The camera stopped delivering video.', 'It may be in use by another app"), 'the stall message is honest about the likely cause');
+    assert.ok(js.includes('armStallWatch();'), 'the watch is armed on a successful start');
+    assert.ok(js.includes('const hasFrame=await waitForFrame(5000);'), 'the first-frame gate is intact');
+    assert.ok(js.includes("t.onmute=null; t.onended=null; t.stop();"), 'a normal stop clears the stall handlers first, so it never trips the stall path');
+    assert.ok(js.includes("if(retry) retry.onclick=()=>{ retry.style.display='none'; start(); };"), 'Retry still re-runs start()');
+  });
+
+  test('F14: the lightest axe gate is wired — vendored axe-core + a runnable script', () => {
+    assert.ok(fs.existsSync('/home/hatch/workspace/frontend-ui-harness/verification/vendor/axe.min.js'), 'axe-core is vendored in the harness (no download needed)');
+    assert.ok(fs.existsSync('/home/hatch/workspace/mobile-simulator-headless/settings-findings-axe.js'), 'the axe check script exists in the harness dir');
   });
 });

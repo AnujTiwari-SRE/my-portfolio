@@ -38,7 +38,7 @@ CHUNK = 60_000
 # each file small enough to land atomically.
 FILE_CAP = 900_000
 
-TEXT_EXTS = {".html", ".css", ".json", ".md", ".txt", ".svg"}
+TEXT_EXTS = {".html", ".css", ".json", ".md", ".txt", ".svg", ".xml"}  # .xml added F1 (2026-12-11): public/sitemap.xml
 CHUNK_EXTS = {".js", ".jpg", ".jpeg", ".png", ".ttf", ".woff2", ".webm", ".mp4", ".pdf"}
 
 
@@ -59,6 +59,9 @@ def collect():
     ]
     files += sorted("data/" + p.name for p in (ROOT / "data").glob("*.json"))
     files += ["data/README.md"]
+    # SEO discovery files (F1, 2026-12-11): robots + sitemap are real files
+    # under public/ and must be collected explicitly, like every other file.
+    files += ["public/robots.txt", "public/sitemap.xml"]
     files += sorted("projects/" + p.name for p in (ROOT / "projects").glob("*.md"))
     files += sorted("public/assets/" + p.name for p in (ROOT / "public/assets").glob("bg-*.jpg"))
     files += ["public/assets/itachi.jpg"]
