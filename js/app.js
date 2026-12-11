@@ -377,7 +377,7 @@ function syncSetNotifs(){
   const c=w.querySelector('#set-notif-count'); if(c) c.textContent=NOTIFS.length?NOTIFS.length+' notification'+(NOTIFS.length===1?'':'s'):'No notifications yet';
   const cb=w.querySelector('#set-notif-clear'); if(cb) cb.style.display=NOTIFS.length?'':'none';
 }
-function accentRGB(){ const t=document.body.dataset.theme||'aero'; return {fedora:'53,132,228',aero:'34,211,238',parrot:'0,230,138',matrix:'0,255,65',amber:'255,176,0',macos:'10,132,255'}[t]||'34,211,238'; }
+function accentRGB(){ const t=document.body.dataset.theme||'aero'; return {fedora:'53,132,228',aero:'34,211,238',matrix:'0,255,65',amber:'255,176,0',macos:'10,132,255'}[t]||'34,211,238'; }
 function applyDarkStyle(){
   // Dark Style on = Matrix theme; off = back to Fedora (only when the toggle is flipped, never at load)
   if(cc.dark){ document.body.dataset.theme='matrix'; localStorage.setItem('ciago_theme','matrix'); }
@@ -11078,7 +11078,7 @@ function muSettingsHTML(s){
 }
 function muSettingsWire(s, body){
   if(s==='general'){
-    const th=body.querySelector('#mu-set-theme'); if(th){ th.value=document.body.dataset.theme||'aero'; osDropdown(body.querySelector('#mu-set-theme-dd'), 'mu-set-theme', 'Theme', [['aero','Aero Glass (default)'],['fedora','Fedora Dark'],['parrot','Parrot Green'],['matrix','Matrix'],['amber','Amber Terminal'],['macos','macOS (optional)']], th.value, (v)=>{ document.body.dataset.theme=v; try{ localStorage.setItem('ciago_theme', v); }catch(e){} }, th); }
+    const th=body.querySelector('#mu-set-theme'); if(th){ th.value=document.body.dataset.theme||'aero'; osDropdown(body.querySelector('#mu-set-theme-dd'), 'mu-set-theme', 'Theme', [['aero','Aero Glass (default)'],['fedora','Fedora Dark'],['matrix','Matrix'],['amber','Amber Terminal'],['macos','macOS (optional)']], th.value, (v)=>{ document.body.dataset.theme=v; try{ localStorage.setItem('ciago_theme', v); }catch(e){} }, th); }
     const bg=body.querySelector('#mu-set-bg'); if(bg){ bg.value=(typeof bgSettings!=='undefined'&&bgSettings.style)||'moonlit'; osDropdown(body.querySelector('#mu-set-bg-dd'), 'mu-set-bg', 'Background', [['moonlit','Moonlit Mountains \u2014 blossom tree (default)'],['mountains','Mountains \u2014 lake sunset'],['valley','Valley \u2014 sunset road'],['aurora','Aurora \u2014 glass waves'],['assassin','Cyber Assassin'],['hacker','Faceless Hacker'],['anime','Pink-Haired Hacker'],['skull','Red Data Skull'],['mystic','Mystic Hacker'],['itachi','Itachi Wallpaper']], bg.value, (v)=>{ setWallpaper(v); }, bg); }
     const md=body.querySelector('#mu-set-mode'); if(md){ md.value=muLoadStr('ciago_chat_mode','system'); osDropdown(body.querySelector('#mu-set-mode-dd'), 'mu-set-mode', 'Mode', [['system','System'],['dark','Dark'],['light','Light']], md.value, (v)=>{ try{ localStorage.setItem('ciago_chat_mode', v); }catch(e){} toast('Chat mode: '+v); }, md); }
     const up=body.querySelector('#mu-set-upgrade'); if(up) up.onclick=()=>notify({title:'Free plan', body:'This portfolio chat is free \u2014 there is nothing to upgrade.', icon:'info', category:'system'});
@@ -11611,8 +11611,10 @@ function runCmdOne(out, raw){
 }
 /* ---------- init ---------- */
 let savedTheme=localStorage.getItem('ciago_theme');
-// One-time migration: Parrot was the old default, not a deliberate pick — move those browsers to the new Fedora default.
-if(savedTheme==='parrot' && !localStorage.getItem('ciago_theme_v9')){ savedTheme='aero'; localStorage.setItem('ciago_theme','aero'); localStorage.setItem('ciago_theme_v9','1'); }
+// Parrot Green was removed completely (user, 2026-12-11): no theme option
+// offers it and no CSS exists for it, so a stored 'parrot' always becomes
+// aero instead of leaving the browser on an unthemed shell.
+if(savedTheme==='parrot'){ savedTheme='aero'; localStorage.setItem('ciago_theme','aero'); }
 document.body.dataset.theme = savedTheme||'aero';
 if(cc.dark) applyDarkStyle();
 applyCc();

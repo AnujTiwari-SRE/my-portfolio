@@ -633,7 +633,7 @@ describe('new OS apps — Calculator, Notes, Calendar, Monitor, File Search, Mus
     assert.ok(js.includes("savedTheme||'aero'"), 'JS default theme must be aero');
     assert.ok(js.includes("[['aero','Aero Glass (default)'],['fedora','Fedora Dark'],['matrix','Matrix'],['amber','Amber Terminal'],['macos','macOS (optional)']]"), 'Settings must list Aero Glass first as the default (F5: theme options live in the osDropdown mount array; F12 removed Parrot Green — no parrot CSS exists)');
     assert.ok(js.includes("['fedora','Fedora Dark']"), 'Fedora Dark must still be available in Settings');
-    assert.ok(js.includes("['parrot','Parrot Green']"), 'Parrot Green stays in the Chat settings theme list (F5 keeps Chat option lists byte-identical)');
+    assert.ok(!js.includes("['parrot','Parrot Green']"), 'Parrot Green is removed completely — no theme list offers it (user, 2026-12-11)');
     assert.ok(css.includes('body[data-theme="fedora"]{--bg:#242424'), 'fedora theme vars must exist (dark gray + blue accent)');
     assert.ok(css.includes('body[data-theme="aero"]{--bg:#0d1526'), 'aero theme vars must exist (dark navy + cyan accent)');
     assert.ok(css.includes('--green:#3584e4'), 'fedora accent is Fedora blue #3584e4');
@@ -9497,7 +9497,7 @@ describe('ph40 — Settings Phase 5 findings batch F1/F3/F5/F6/F7/F9–F13 + Pho
     }
     assert.ok(js.includes("[['n','Sort: Name'],['m','Modified'],['s','Size'],['k','Kind']]"), 'fe-sort options are byte-identical');
     assert.ok(js.includes("[['small','small — 1 vCPU · 1 GB RAM'],['medium','medium — 2 vCPU · 4 GB RAM'],['large','large — 4 vCPU · 8 GB RAM']]"), 'cs-size options are byte-identical');
-    assert.ok(js.includes("['parrot','Parrot Green']"), 'mu-set-theme keeps Parrot Green (Chat option lists stay byte-identical)');
+    assert.ok(!js.includes("['parrot','Parrot Green']"), 'mu-set-theme no longer offers Parrot Green (removed completely, user 2026-12-11)');
     assert.ok(js.includes("osDropdown(b.querySelector('#ph-dd'), 'ph-dd', 'Select a project', phList.map(x=>[x.slug, x.name, x.slug])"), 'Project Hub options are built from the real projects, slug as meta');
     assert.ok(js.includes("if(win._feSortDd) win._feSortDd.set(key);"), 'the Files column-header click syncs the dropdown label, not just the hidden value');
   });
@@ -9526,12 +9526,17 @@ describe('ph40 — Settings Phase 5 findings batch F1/F3/F5/F6/F7/F9–F13 + Pho
     assert.ok(js.includes('function applyVolume(){'), 'applyVolume still exists');
   });
 
-  test('F12: Parrot Green is gone from the OS Theme select (no parrot CSS exists)', () => {
+  test('F12: Parrot Green is removed completely (no parrot CSS exists)', () => {
     assert.ok(!css.includes('parrot'), 'no parrot CSS anywhere in the stylesheet');
     const setThemeMount = js.slice(js.indexOf("'set-theme', 'Theme'"), js.indexOf("'set-theme', 'Theme'") + 220);
     assert.ok(!setThemeMount.includes('parrot'), 'the OS set-theme option list has no parrot entry');
-    assert.ok(js.includes("ciago_theme_v9") && js.includes("savedTheme==='parrot'"), 'the boot migration still converts a legacy stored parrot to aero once');
+    assert.ok(!js.includes("['parrot','Parrot Green']"), 'no theme list anywhere offers Parrot Green (Chat included)');
+    assert.ok(!js.includes("parrot:'0,230,138'"), 'accentRGB has no parrot accent entry');
+    assert.ok(js.includes("if(savedTheme==='parrot'){ savedTheme='aero'; localStorage.setItem('ciago_theme','aero'); }"), 'a stored parrot always converts to aero at boot (unconditional, no v9 guard)');
+    assert.ok(!js.includes('ciago_theme_v9'), 'the one-time v9 migration flag is gone with the theme');
     assert.ok(!js.includes('Theme: Fedora Dark (default), Parrot Green'), 'the in-OS instruction text no longer lists Parrot Green as an available theme');
+    const system = JSON.parse(read('data/system.json'));
+    assert.equal(system.defaultTheme, 'aero', 'data/system.json defaultTheme is aero, not parrot');
   });
 
   test('F13: Settings window is opaque enough that About cannot ghost through it', () => {
