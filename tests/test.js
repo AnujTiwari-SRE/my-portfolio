@@ -135,22 +135,22 @@ describe('projects.json — 10 projects', () => {
   });
 });
 
-describe('opensource.json — 21 PRs (2 GitHub + 19 GitLab), 4 merged', () => {
+describe('opensource.json — 24 PRs (2 GitHub + 22 GitLab), 5 merged', () => {
   test('counts', () => {
     const o = readJson('data/opensource.json');
-    assert.equal(o.opened, 21);
-    assert.equal(o.merged, 4);
+    assert.equal(o.opened, 24);
+    assert.equal(o.merged, 5);
     assert.equal(o.goalMerged, 100);
-    assert.equal(o.prs.length, 21, `expected 21 PR entries, got ${o.prs.length}`);
+    assert.equal(o.prs.length, 24, `expected 24 PR entries, got ${o.prs.length}`);
   });
 
-  test('four merged (opentelemetry-go 9595 via merge commit, gitlab-runner 8098, gitaly 9675, gitlab-shell 1692), 16 open, 1 closed', () => {
+  test('five merged (opentelemetry-go 9595 via merge commit, gitlab-agent 5484, gitlab-runner 8098, gitaly 9675, gitlab-shell 1692), 18 open, 1 closed', () => {
     const o = readJson('data/opensource.json');
     const merged = o.prs.filter((p) => p.status === 'Merged');
-    assert.equal(merged.length, 4);
-    assert.deepEqual(merged.map((p) => p.number).sort((a, b) => a - b), [1692, 8098, 9595, 9675]);
+    assert.equal(merged.length, 5);
+    assert.deepEqual(merged.map((p) => p.number).sort((a, b) => a - b), [1692, 5484, 8098, 9595, 9675]);
     const open = o.prs.filter((p) => p.status.startsWith('Open'));
-    assert.equal(open.length, 16);
+    assert.equal(open.length, 18);
     const closed = o.prs.filter((p) => p.status === 'Closed');
     assert.equal(closed.length, 1);
     assert.equal(closed[0].number, 4809);
@@ -4360,18 +4360,18 @@ describe('Repair 38 — Terminal here cwd, sidebar, single-layer wobble, GitLab'
     assert.equal(wexra.githubUrl, 'https://gitlab.com/ciago-technologies-group/wexra');
     assert.equal(wexra.visibility, 'public');
     assert.ok(wexra.stack.includes('Go'), 'wexra stack is Go');
-    assert.equal(o.opened, 21, 'opened is 21 (2 GitHub + 19 GitLab, refreshed 2026-12-24)');
-    assert.equal(o.prs.length, 21);
+    assert.equal(o.opened, 24, 'opened is 24 (2 GitHub + 22 GitLab, refreshed 2026-12-26)');
+    assert.equal(o.prs.length, 24);
     const gitlab = o.prs.filter((p) => p.url.startsWith('https://gitlab.com/'));
-    assert.equal(gitlab.length, 19, 'exactly 19 GitLab MRs');
+    assert.equal(gitlab.length, 22, 'exactly 22 GitLab MRs');
     for (const n of [9714, 8098, 9712, 9675, 4616]) {
       assert.ok(gitlab.some((p) => p.number === n), `GitLab MR ${n} present`);
     }
-    assert.equal(gitlab.filter((p) => p.status === 'Merged').length, 3, '3 GitLab MRs merged (8098, 9675, 1692)');
+    assert.equal(gitlab.filter((p) => p.status === 'Merged').length, 4, '4 GitLab MRs merged (5484, 8098, 9675, 1692)');
     assert.ok(!o.prs.some((p) => /test:|Token verify|Serve live verification/i.test(p.title)), 'no throwaway local-ci test MRs');
-    assert.equal(o.merged, 4, 'merged is 4 (1 GitHub + 3 GitLab)');
+    assert.equal(o.merged, 5, 'merged is 5 (1 GitHub + 4 GitLab)');
     assert.equal(o.goalMerged, 100, 'goal stays 100');
-    assert.ok(o.summary.includes('2 GitHub + 19 GitLab'), 'summary mentions GitHub + GitLab');
+    assert.ok(o.summary.includes('2 GitHub + 22 GitLab'), 'summary mentions GitHub + GitLab');
   });
 });
 
