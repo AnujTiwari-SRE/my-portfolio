@@ -1,0 +1,97 @@
+name: Security checks (SonarQube + OWASP ZAP)
+
+# CI only — this workflow never deploys. Deployment stays in deploy.yml
+# (GitHub Actions is the only deploy path; Jenkins is CI only too).
+#
+# - OWASP ZAP baseline runs on every push to main against a locally
+#   served preview of the site (same file layout the worker serves),
+#   uploads the HTML/JSON report as a build artifact, and fails the
+#   job only on High-risk (FAIL) alerts. Warnings pass with a note.
+#   Image is pinned: ghcr.io/zaproxy/zaproxy:2.17.1.
+# - SonarQube scan is gated and free: it runs only when the repository
+#   variable SONAR_HOST_URL is set (Settings -> Secrets and variables
+#   -> Actions -> Variables) pointing at a self-hosted SonarQube, with
+#   the SONAR_TOKEN repository secret. Until then the job is skipped
+#   cleanly. No SonarCloud signup, no cost. Scanner config lives in
+#   sonar-project.properties.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  zap-baseline:
+    name: OWASP ZAP baseline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build static preview (same layout the worker serves)
+        run: |
+          mkdir -p /tmp/preview
+          cp index.html /tmp/preview/
+          cp -r css js data /tmp/preview/
+          cp -r public/. /tmp/preview/
+
+      - name: Serve preview locally
+        run: |
+          cd /tmp/preview && nohup python3 -m http.server 8080 --bind 127.0.0.1 > /tmp/preview-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/ > /dev/null; then
+              echo "preview up"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "preview server did not come up"
+          cat /tmp/preview-server.log
+          exit 1
+
+      - name: OWASP ZAP baseline scan (fail on High only)
+        run: |
+          set +e
+          docker run --rm --network host -v "$GITHUB_WORKSPACE:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:2.17.1 \
+            zap-baseline.py -t http://127.0.0.1:8080 \
+              -r zap-report.html -J zap-report.json
+          code=$?
+          set -e
+          echo "zap-baseline exit code: $code (0 clean, 2 warnings only, 1 High-risk FAIL alerts)"
+          if [ "$code" = "1" ]; then
+            echo "::error::ZAP baseline found High-risk alerts - see the zap-baseline-report artifact"
+            exit 1
+          fi
+          if [ "$code" != "0" ] && [ "$code" != "2" ]; then
+            echo "::error::ZAP baseline scan errored (exit $code)"
+            exit 1
+          fi
+          if [ "$code" = "2" ]; then
+            echo "::warning::ZAP baseline warnings only, no High-risk alerts - see the zap-baseline-report artifact"
+          fi
+
+      - name: Upload ZAP report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-baseline-report
+          path: |
+            zap-report.html
+            zap-report.json
+          if-no-files-found: ignore
+
+  sonarqube:
+    name: SonarQube scan
+    # Skipped cleanly until SONAR_HOST_URL (repository variable) is set.
+    if: vars.SONAR_HOST_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: SonarQube scan
+        uses: SonarSource/sonarqube-scan-action@v9
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}

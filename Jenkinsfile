@@ -1,6 +1,12 @@
 /* Jenkinsfile — Ciago OS portfolio CI (Jenkins on the dev VM).
    Runs the same checks the GitHub Actions deploy workflow runs,
    minus the Cloudflare deploy (that still goes through GitHub Actions).
+   Jenkins is CI only, never CD.
+   Optional security stages mirror .github/workflows/security.yml:
+   SonarQube runs only when SONAR_HOST_URL is set in the job
+   environment (plus SONAR_TOKEN, e.g. via credentials binding);
+   OWASP ZAP baseline runs only when ZAP_BASELINE=true and needs
+   Docker on the agent. Both are skipped cleanly otherwise.
    Agent: the Jenkins built-in node (this VM). Node 20 is the pipeline
    runtime (same as GitHub Actions); the repo also keeps a local Node 20
    binary at ~/workspace/tools/node20/bin/node for reference. */
@@ -51,6 +57,48 @@ pipeline {
             echo "Node 20 binary not found on this agent — skipping (Node 24 already ran)"
           fi
         '''
+      }
+    }
+    stage('SonarQube (optional)') {
+      when { expression { return env.SONAR_HOST_URL?.trim() } }
+      steps {
+        sh '''
+          if command -v sonar-scanner > /dev/null 2>&1; then
+            sonar-scanner -Dsonar.host.url="$SONAR_HOST_URL" -Dsonar.token="$SONAR_TOKEN"
+          else
+            echo "SONAR_HOST_URL is set but sonar-scanner is not installed on this agent — skipping scan"
+          fi
+        '''
+      }
+    }
+    stage('OWASP ZAP baseline (optional)') {
+      when { environment name: 'ZAP_BASELINE', value: 'true' }
+      steps {
+        sh '''
+          set +e
+          rm -rf /tmp/ciago-preview && mkdir -p /tmp/ciago-preview
+          cp index.html /tmp/ciago-preview/
+          cp -r css js data /tmp/ciago-preview/
+          cp -r public/. /tmp/ciago-preview/
+          (cd /tmp/ciago-preview && python3 -m http.server 18080 --bind 127.0.0.1 > /tmp/ciago-preview.log 2>&1 & echo $! > /tmp/ciago-preview.pid)
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:18080/ > /dev/null && break
+            sleep 1
+          done
+          docker run --rm --network host -v "$WORKSPACE:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:2.17.1 \
+            zap-baseline.py -t http://127.0.0.1:18080 \
+              -r zap-report.html -J zap-report.json
+          code=$?
+          kill "$(cat /tmp/ciago-preview.pid)" 2>/dev/null
+          echo "zap-baseline exit code: $code (0 clean, 2 warnings only, 1 High-risk FAIL alerts)"
+          [ "$code" = "0" ] || [ "$code" = "2" ]
+        '''
+      }
+      post {
+        always {
+          archiveArtifacts artifacts: 'zap-report.html,zap-report.json', allowEmptyArchive: true
+        }
       }
     }
   }
