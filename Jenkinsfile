@@ -85,7 +85,11 @@ pipeline {
             curl -fsS http://127.0.0.1:18080/ > /dev/null && break
             sleep 1
           done
-          docker run --rm --network host -v "$WORKSPACE:/zap/wrk/:rw" \
+          # Dedicated report dir, world-writable: the ZAP container
+          # user cannot write into the workspace root (proven in
+          # GitHub Actions run 52774039093, AccessDeniedException).
+          mkdir -p zap-out && chmod 777 zap-out
+          docker run --rm --network host -v "$WORKSPACE/zap-out:/zap/wrk/:rw" \
             ghcr.io/zaproxy/zaproxy:2.17.1 \
             zap-baseline.py -t http://127.0.0.1:18080 \
               -r zap-report.html -J zap-report.json
@@ -97,7 +101,7 @@ pipeline {
       }
       post {
         always {
-          archiveArtifacts artifacts: 'zap-report.html,zap-report.json', allowEmptyArchive: true
+          archiveArtifacts artifacts: 'zap-out/zap-report.html,zap-out/zap-report.json', allowEmptyArchive: true
         }
       }
     }

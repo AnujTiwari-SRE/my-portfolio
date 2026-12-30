@@ -50,8 +50,13 @@ jobs:
 
       - name: OWASP ZAP baseline scan (fail on High only)
         run: |
+          # Dedicated report dir, world-writable: the ZAP container
+          # user cannot write into the runner-owned workspace root
+          # (proven by run 52774039093: AccessDeniedException on
+          # /zap/wrk/zap-report.html, so no artifact was uploaded).
+          mkdir -p zap-out && chmod 777 zap-out
           set +e
-          docker run --rm --network host -v "$GITHUB_WORKSPACE:/zap/wrk/:rw" \
+          docker run --rm --network host -v "$GITHUB_WORKSPACE/zap-out:/zap/wrk/:rw" \
             ghcr.io/zaproxy/zaproxy:2.17.1 \
             zap-baseline.py -t http://127.0.0.1:8080 \
               -r zap-report.html -J zap-report.json
@@ -76,8 +81,8 @@ jobs:
         with:
           name: zap-baseline-report
           path: |
-            zap-report.html
-            zap-report.json
+            zap-out/zap-report.html
+            zap-out/zap-report.json
           if-no-files-found: ignore
 
   sonarqube:
