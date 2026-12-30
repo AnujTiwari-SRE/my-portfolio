@@ -7,6 +7,11 @@
    environment (plus SONAR_TOKEN, e.g. via credentials binding);
    OWASP ZAP baseline runs only when ZAP_BASELINE=true and needs
    Docker on the agent. Both are skipped cleanly otherwise.
+   Sonar correction (Anuj, 2026-12-30): shared private server on
+   his OCI VM (127.0.0.1:19001), project ciago-os-portfolio exists;
+   never point SONAR_HOST_URL at a Cloudflare Access email/OTP
+   hostname (breaks the scanner) — Route 1 is a VM-local scan.
+   Sonar status UNKNOWN until the first real scan.
    Agent: the Jenkins built-in node (this VM). Node 20 is the pipeline
    runtime (same as GitHub Actions); the repo also keeps a local Node 20
    binary at ~/workspace/tools/node20/bin/node for reference. */

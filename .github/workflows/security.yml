@@ -14,6 +14,14 @@ name: Security checks (SonarQube + OWASP ZAP)
 #   the SONAR_TOKEN repository secret. Until then the job is skipped
 #   cleanly. No SonarCloud signup, no cost. Scanner config lives in
 #   sonar-project.properties.
+#   CORRECTION (Anuj, 2026-12-30): the shared SonarQube is private on
+#   his OCI VM (127.0.0.1:19001); project ciago-os-portfolio exists
+#   there. Do NOT set SONAR_HOST_URL to a Cloudflare Access
+#   email/OTP-protected hostname expecting a scan — Access breaks the
+#   hosted scanner. Route 1 is a VM-local scan (main + schedule,
+#   127.0.0.1:19001); the alternative is a tunnel hostname with a
+#   scanner bypass policy, decided by Anuj. Until the first real
+#   scan runs, Sonar status for this repo is UNKNOWN, not a pass.
 
 on:
   push:
