@@ -67,6 +67,13 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      # Wrangler 4.177 requires Node >=22.19 (deploy run 53128148115
+      # failed on Node 20). Tests above stay on Node 20 (standing
+      # rule); only the wrangler steps switch to Node 22.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
       - name: Delete stale single js/app.js value
         run: npx -y wrangler@4.177.0 kv key delete --namespace-id b8172a8d07914c228da364614aa666d2 js/app.js
         env:
