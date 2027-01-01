@@ -4868,7 +4868,7 @@ describe('Repair 45 — the Ciago proxy is the DEFAULT (no card, no asking)', ()
   });
   test('the worker returns a clean 502, not a 500 crash, for a status outside 200-599', () => {
     assert.ok(wk.includes('if (r.status < 200 || r.status > 599) return proxyErrPage("proxy: the site answered " + r.status + " (the site refused the request)", pageUrl, 502);'), 'an upstream status outside 200-599 (LinkedIn 999) returns a clean 502 naming the status');
-    assert.ok(wk.indexOf('r.status < 200 || r.status > 599') < wk.indexOf('const out = new Response(r.body'), 'the range guard runs BEFORE the Response is constructed');
+    assert.ok(wk.indexOf('r.status < 200 || r.status > 599') < wk.indexOf('const out = new Response(cappedStream(r.body'), 'the range guard runs BEFORE the Response is constructed');
     assert.ok(wk.includes('function proxyErrPage(reason, realUrl, status)'), 'the HTML error-page helper exists');
   });
   test('a proxy failure returns a readable HTML error page with an Open Externally link', () => {
@@ -5508,7 +5508,7 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
   test('10. iteration 5: the proxied document sends the full proxy Referer (so the any-path subresource handler fires), and console.error/warn are beaconed too', () => {
     assert.ok(wk.includes("if(p.startsWith('/')) return new URL(p+q, upstream.origin);"), 'an absolute /assets/... path resolves against the upstream ORIGIN (the handler already covers any path — iteration 5 makes the Referer arrive so it fires)');
     assert.ok(wk.includes("outHeaders.set('referrer-policy', 'no-referrer-when-downgrade');"), 'the proxied HTML sets Referrer-Policy: no-referrer-when-downgrade');
-    assert.ok(wk.includes("'referrer-policy'") && wk.includes("['x-frame-options','content-security-policy','content-security-policy-report-only','cross-origin-opener-policy','cross-origin-embedder-policy','set-cookie','referrer-policy']"), 'the upstream referrer-policy header is stripped before the new one is set (an upstream strict-origin-when-cross-origin + the opaque-origin iframe made the browser send only the origin as Referer, so the handler never triggered and the route chunks 404d)');
+    assert.ok(wk.includes("'referrer-policy'") && wk.includes("['x-frame-options','content-security-policy','content-security-policy-report-only','cross-origin-opener-policy','cross-origin-embedder-policy','set-cookie','referrer-policy','refresh','clear-site-data','www-authenticate','service-worker-allowed','permissions-policy','origin-trial']"), 'the upstream referrer-policy header is stripped before the new one is set (an upstream strict-origin-when-cross-origin + the opaque-origin iframe made the browser send only the origin as Referer, so the handler never triggered and the route chunks 404d)');
     assert.ok(wk.includes("el.prepend('<meta name=\"referrer\" content=\"no-referrer-when-downgrade\">', {html:true});"), 'the head handler injects a <meta name="referrer"> with the policy we want');
     assert.ok(wk.includes("!=='no-referrer-when-downgrade') el.remove();"), 'an existing <meta name="referrer"> is removed (it would otherwise override the header) unless it already says no-referrer-when-downgrade');
     const shim = wk.slice(wk.indexOf('const PROXY_SHIM'), wk.indexOf('`;', wk.indexOf('const PROXY_SHIM')));
@@ -5579,7 +5579,7 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
     assert.ok(wk.includes('async function proxyToken(env, origin)'), 'proxyToken mints a token');
     assert.ok(wk.includes('async function proxyTokenValid(env, reqUrl)'), 'proxyTokenValid validates a token');
     assert.ok(wk.includes('const exp=Math.floor(Date.now()/1000)+600;'), 'the token lives 10 minutes');
-    assert.ok(wk.includes("const key=(env&&env.PROXY_TOKEN_KEY)||PROXY_TOKEN_FALLBACK_KEY;"), 'the HMAC key is env.PROXY_TOKEN_KEY (a Worker secret) with a documented fallback constant');
+    assert.ok(wk.includes('function proxyTokenKey(env) { return (env && env.PROXY_TOKEN_KEY) || PROXY_TOKEN_ISOLATE_KEY; }'), 'the HMAC key is env.PROXY_TOKEN_KEY (a Worker secret) or a random per-isolate key — never a repo-known constant (audit 2027-01-01)');
     assert.ok(wk.includes('async function proxyGateOk(req, env, url)'), 'proxyGateOk exists');
     assert.ok(wk.includes('return proxyTokenValid(env, url);'), 'the gate accepts a valid _pt token as well as a matching Referer/Origin');
     assert.ok(wk.includes("if(!(await proxyGateOk(req, env, url))) return perr(403, 'referer-gate'"), 'the proxy is gated by proxyGateOk');
@@ -6441,7 +6441,7 @@ describe('4 phone fixes (user, 2026-12-08): iOS Files, Project Hub dropdown, PDF
     assert.ok(read('public/vendor/pdfjs/pdf.min.js').includes('3.11.174'), 'the vendored version is 3.11.174');
     const html = read('index.html');
     assert.ok(html.indexOf('vendor/pdfjs/pdf.min.js') >= 0 && html.indexOf('vendor/pdfjs/pdf.min.js') < html.indexOf('js/app.js'), 'PDF.js loads before app.js');
-    assert.ok(js.includes("pdfjsLib.getDocument('public/Anuj_Resume.pdf')"), 'the viewer fetches the real resume PDF through pdfjsLib');
+    assert.ok(js.includes("pdfjsLib.getDocument({url:'public/Anuj_Resume.pdf', isEvalSupported:false})"), 'the viewer fetches the real resume PDF through pdfjsLib with eval disabled (CVE-2024-4367 stopgap)');
     assert.ok(js.includes('const pdfRender=async()=>{'), 'the canvas renderer exists');
     assert.ok(js.includes('pdfDocPromise=null'), 'a failed load resets so a later open retries');
     assert.ok(js.includes('ResizeObserver'), 'the viewer re-fits on window resize');
@@ -6522,7 +6522,7 @@ describe('ph10 — PDF opens faster + zoom 10% + Camera, Photos, Clock (user, 20
   test('PDF opens faster: document warmed after login + page 1 paints before page 2', () => {
     assert.ok(js.includes('function warmPDF(){'), 'warmPDF starts the document load in the background');
     assert.ok(js.includes('warmPDF();'), 'enterOS calls warmPDF after login');
-    assert.ok(js.includes("pdfDocPromise=pdfjsLib.getDocument('public/Anuj_Resume.pdf').promise;"), 'the warm-up loads the same document the viewer renders');
+    assert.ok(js.includes("pdfDocPromise=pdfjsLib.getDocument({url:'public/Anuj_Resume.pdf', isEvalSupported:false})"), 'the warm-up loads the same document the viewer renders');
     assert.ok(js.includes("pdfDocPromise.catch(()=>{ pdfDocPromise=null; });"), 'a failed warm-up clears the promise so the viewer loads normally on open');
     assert.ok(js.includes("if(i===0){ status.style.display='none'; status.onclick=null; pdfScrollToPage(pdfPage, false); }"), 'page 1 is shown as soon as it paints — the Loading status clears before page 2 renders');
     assert.ok(js.includes('pdfRenderTasks'), 'the progressive render still cancels stale worker tasks (ph9 fix kept)');
@@ -9580,5 +9580,118 @@ describe('ph40 — Settings Phase 5 findings batch F1/F3/F5/F6/F7/F9–F13 + Pho
     const axeScript = path.join(ROOT, 'scripts', 'check_axe_runtime.js');
     assert.ok(fs.existsSync(axeScript), 'the axe check script exists in the repo');
     assert.ok(fs.readFileSync(axeScript, 'utf8').includes("path.join(__dirname, 'vendor', 'axe.min.js')"), 'the axe script reads the repo-vendored axe-core');
+  });
+});
+
+describe('security audit 2027-01-01 regressions', () => {
+  // Functional worker tests: import the real worker module with a fake
+  // KV binding and drive its fetch handler. Each test uses a unique
+  // client IP so per-isolate rate limits never bleed across tests.
+  async function loadWorker(seed) {
+    const { pathToFileURL } = require('node:url');
+    const mod = await import(pathToFileURL(path.join(ROOT, 'scripts', 'kv-worker.js')).href);
+    const store = new Map(Object.entries(seed || {}));
+    let puts = 0;
+    const env = { ASSETS: {
+      get: async k => (store.has(k) ? store.get(k) : null),
+      put: async (k, v) => { puts++; store.set(k, v); },
+      delete: async k => { store.delete(k); },
+      list: async () => ({ keys: [], list_complete: true }),
+    } };
+    return { worker: mod.default, env, store, puts: () => puts };
+  }
+  const req = (url, ip, opts) => new Request(url, { ...opts, headers: { 'cf-connecting-ip': ip, ...(opts && opts.headers) } });
+
+  test('High: internal KV keys are not readable via the static path', async () => {
+    const { worker, env } = await loadWorker({
+      'index.html': '<html>ok</html>',
+      'os:mail:queue:v1': '[{"body":"SECRET-MAIL-BODY"}]',
+      'os:journal:v1': '[{"detail":"x"}]',
+      'plog:1:abcd': '[{"m":"x"}]',
+    });
+    for (const p of ['/os:mail:queue:v1', '/os:journal:v1', '/plog:1:abcd', '/js/app.js:0']) {
+      const r = await worker.fetch(req('https://ciago-os.anuj-7af.workers.dev' + p, '10.1.0.1'), env, {});
+      assert.equal(r.status, 404, p + ' must 404, got ' + r.status);
+      assert.ok(!(await r.text()).includes('SECRET-MAIL-BODY'), p + ' must not leak KV contents');
+    }
+    const ok = await worker.fetch(req('https://ciago-os.anuj-7af.workers.dev/', '10.1.0.1'), env, {});
+    assert.equal(ok.status, 200, 'the site itself still serves');
+    assert.equal(ok.headers.get('x-content-type-options'), 'nosniff');
+    assert.ok((ok.headers.get('content-security-policy') || '').includes("frame-ancestors 'self'"));
+  });
+
+  test('High: proxy-log is rate-limited, capped, and body-bounded', async () => {
+    const { worker, env, store } = await loadWorker({});
+    const big = await worker.fetch(req('https://x/api/os/proxy-log', '10.2.0.1', {
+      method: 'POST', body: JSON.stringify({ entries: [{ m: 'x'.repeat(70000) }] }),
+    }), env, {});
+    assert.equal(big.status, 413, 'oversize beacon body rejected');
+    const many = await worker.fetch(req('https://x/api/os/proxy-log', '10.2.0.2', {
+      method: 'POST', body: JSON.stringify({ entries: Array.from({ length: 100 }, (_, i) => ({ m: 'audit-cap-' + i })) }),
+    }), env, {});
+    const manyBody = await many.json();
+    assert.ok(manyBody.stored <= 50, 'entries capped at 50, stored ' + manyBody.stored);
+    let limited = false;
+    for (let i = 0; i < 35; i++) {
+      const r = await worker.fetch(req('https://x/api/os/proxy-log', '10.2.0.3', {
+        method: 'POST', body: JSON.stringify({ entries: [{ m: 'audit-rl-' + i }] }),
+      }), env, {});
+      if (r.status === 429) { limited = true; break; }
+    }
+    assert.ok(limited, 'proxy-log POST rate limit trips');
+    assert.ok(store.size > 0, 'legit beacons still stored');
+  });
+
+  test('chat body is bounded before parsing', async () => {
+    const { worker, env } = await loadWorker({});
+    const r = await worker.fetch(req('https://x/api/os/chat', '10.3.0.1', {
+      method: 'POST', body: JSON.stringify({ message: 'x'.repeat(40000) }),
+    }), env, {});
+    assert.equal(r.status, 413, 'oversize chat body rejected, got ' + r.status);
+  });
+
+  test('journal GET does not spend a KV write when empty', async () => {
+    const { worker, env, puts } = await loadWorker({});
+    const before = puts();
+    const r = await worker.fetch(req('https://x/api/os/journal', '10.4.0.1'), env, {});
+    assert.equal(r.status, 200);
+    assert.equal(puts(), before, 'no KV write on journal GET');
+  });
+
+  test('High: collect() refuses planted symlinks', () => {
+    const { execSync } = require('child_process');
+    const link = path.join(ROOT, 'public', 'icons', 'audit-evil.svg');
+    fs.symlinkSync('../../.git/config', link);
+    try {
+      const out = execSync(
+        'python3 -c "import sys; sys.path.insert(0, \'scripts\'); ' +
+        'from make_kv_bulk import collect; ' +
+        'print(\'LEAK\' if \'public/icons/audit-evil.svg\' in collect() else \'OK\')"',
+        { cwd: ROOT }).toString().trim();
+      assert.ok(out === 'OK', 'planted symlink must not be collected, got: ' + out);
+    } finally {
+      fs.unlinkSync(link);
+    }
+  });
+
+  test('High: guestbook terminal output is escaped (stored XSS)', () => {
+    const js = read('js/app.js');
+    assert.ok(js.includes("print(out, esc(d.entries.map("), 'printGuestbook escapes entries before innerHTML');
+  });
+
+  test('audit pins: no repo-known proxy token key, journal redaction, CI least privilege', () => {
+    const wk = read('scripts/kv-worker.js');
+    assert.ok(!wk.includes('PROXY_TOKEN_FALLBACK'), 'no constant fallback proxy token key in repo');
+    assert.ok(!wk.includes('"queued " + id + " -> "'), 'mail recipient not written to public journal');
+    assert.ok(!wk.includes('"shared workspace /s/"'), 'snapshot id not written to public journal');
+    assert.ok(!wk.includes('url.hostname + " -> " + grade'), 'audited hostname not written to public journal');
+    for (const f of ['.github/workflows/deploy.yml', '.github/workflows/security.yml']) {
+      const y = read(f);
+      assert.ok(y.includes('permissions:\n  contents: read'), f + ' has least-privilege token');
+      assert.ok(y.includes('persist-credentials: false'), f + ' does not persist the workflow token in .git/config');
+      assert.ok(!/uses: [^@\n]+@v\d/.test(y), f + ' actions are SHA-pinned, not tag-pinned');
+    }
+    const js = read('js/app.js');
+    assert.equal((js.match(/isEvalSupported:false/g) || []).length, 2, 'PDF.js eval disabled at both getDocument sites');
   });
 });

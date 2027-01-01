@@ -81,11 +81,34 @@ def collect():
     # Photos app (user, 2026-12-08): the user's real photos under public/photos/.
     files += sorted("public/photos/" + p.name for p in (ROOT / "public/photos").glob("*.jpg"))
     # De-duplicate while keeping order; drop anything that does not exist.
+    # Symlink guard (audit 2027-01-01, High): rglob/glob follow symlinks,
+    # so a planted symlink like public/icons/evil.svg -> ../../.git/config
+    # would be collected and its target uploaded to public KV (in CI that
+    # file holds the workflow GITHUB_TOKEN). Reject symlinks outright and
+    # require every collected file to resolve inside the repo root.
+    root_resolved = ROOT.resolve()
     seen, out = set(), []
     for f in files:
-        if f not in seen and (ROOT / f).is_file():
-            seen.add(f)
-            out.append(f)
+        if f in seen:
+            continue
+        p = ROOT / f
+        if p.is_symlink() or not p.is_file():
+            continue
+        # Round 2: a symlinked DIRECTORY component (public/fonts ->
+        # ../.git) was followed even though the final file was not a
+        # symlink. Reject any path with a symlinked component, and
+        # anything resolving under .git/.
+        parts = pathlib.PurePosixPath(f).parts
+        if any((ROOT.joinpath(*parts[:i])).is_symlink() for i in range(1, len(parts))):
+            continue
+        try:
+            rel_resolved = p.resolve().relative_to(root_resolved)
+        except ValueError:
+            continue
+        if rel_resolved.parts and rel_resolved.parts[0] == ".git":
+            continue
+        seen.add(f)
+        out.append(f)
     return out
 
 
@@ -95,6 +118,8 @@ def build_entries():
     for rel in collect():
         key = kv_key(rel)
         path = ROOT / rel
+        if path.is_symlink():
+            raise SystemExit(f"make_kv_bulk: refusing to upload symlink {rel}")
         ext = path.suffix.lower()
         if ext in TEXT_EXTS or (not ext and rel.split("/")[-1].startswith("COPYING")):
             entries.append({"key": key, "value": path.read_text(), "base64": False})

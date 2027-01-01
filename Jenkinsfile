@@ -69,7 +69,9 @@ pipeline {
       steps {
         sh '''
           if command -v sonar-scanner > /dev/null 2>&1; then
-            sonar-scanner -Dsonar.host.url="$SONAR_HOST_URL" -Dsonar.token="$SONAR_TOKEN"
+            # Token via SONAR_TOKEN env (scanner reads it natively) —
+            # never as a -D argument, which is visible in ps (audit 2027-01-01).
+            sonar-scanner -Dsonar.host.url="$SONAR_HOST_URL"
           else
             echo "SONAR_HOST_URL is set but sonar-scanner is not installed on this agent — skipping scan"
           fi
@@ -95,7 +97,7 @@ pipeline {
           # GitHub Actions run 52774039093, AccessDeniedException).
           mkdir -p zap-out && chmod 777 zap-out
           docker run --rm --network host -v "$WORKSPACE/zap-out:/zap/wrk/:rw" \
-            ghcr.io/zaproxy/zaproxy:2.17.1 \
+            ghcr.io/zaproxy/zaproxy:2.17.1@sha256:fe2488fefce791fb4cb8588a19b0a3b055f50c66fb6fb729e0f91e3a2c9d88d8 \
             zap-baseline.py -t http://127.0.0.1:18080 \
               -r zap-report.html -J zap-report.json
           code=$?

@@ -6,8 +6,64 @@
    Objects binding is required. */
 
 const JSON_HDR = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+/* Security headers for the site's own HTML/API responses (audit
+   2027-01-01). Proxied third-party HTML/JS deliberately does NOT get
+   these — it must frame inside the Browser app. frame-ancestors is
+   the only CSP directive set: a full CSP would break inline/dynamic
+   code and third-party widgets, so that stays a separate project.
+   camera=(self) keeps the Camera app working; microphone is never
+   requested (audio:false everywhere). */
+const SEC_HDR = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "camera=(self), microphone=(), geolocation=()",
+  "x-frame-options": "SAMEORIGIN",
+  "content-security-policy": "frame-ancestors 'self'",
+  "strict-transport-security": "max-age=31536000",
+};
 function jres(obj, status = 200) {
-  return new Response(JSON.stringify(obj), { status, headers: JSON_HDR });
+  return new Response(JSON.stringify(obj), { status, headers: { ...JSON_HDR, ...SEC_HDR } });
+}
+/* Bounded JSON body reader (audit 2027-01-01): req.json() parsed
+   unbounded bodies before any truncation. Returns {body} or
+   {tooLarge:true}; invalid JSON yields {} like the old try/catch. */
+async function readJsonBody(req, maxBytes) {
+  const cl = Number(req.headers.get("content-length") || 0);
+  if (cl > maxBytes) return { tooLarge: true };
+  /* Stream-and-abort (Round 2): buffering the whole body before the
+     length check let a chunked oversize POST fill isolate memory. */
+  let text = "";
+  try {
+    if (!req.body) return { body: {} };
+    const reader = req.body.getReader();
+    const dec = new TextDecoder();
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { try { await reader.cancel(); } catch (e) {} return { tooLarge: true }; }
+      text += dec.decode(value, { stream: true });
+    }
+    text += dec.decode();
+  } catch (e) { return { body: {} }; }
+  try {
+    const body = JSON.parse(text || "{}");
+    return { body: (body && typeof body === "object" && !Array.isArray(body)) ? body : {} };
+  } catch (e) { return { body: {} }; }
+}
+/* Counting stream cap for proxied HTML (Round 2): content-length
+   alone was bypassed by chunked responses. Aborts past maxBytes. */
+function cappedStream(body, maxBytes) {
+  if (!body) return body;
+  let total = 0;
+  return body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      total += chunk.byteLength;
+      if (total > maxBytes) { controller.error(new Error("upstream body too large")); return; }
+      controller.enqueue(chunk);
+    },
+  }));
 }
 
 /* ---------- in-memory fallback store (per isolate, best-effort) ---------- */
@@ -31,6 +87,13 @@ function rateLimited(ip, route, max, windowMs) {
   const rec = MEM.rl[k] || (MEM.rl[k] = { n: 0, reset: now + windowMs });
   if (now > rec.reset) { rec.n = 0; rec.reset = now + windowMs; }
   rec.n++;
+  /* Bound the map (audit 2027-01-01): spoofed IPs could grow it
+     without limit inside one isolate. Prune expired windows when
+     it gets large; live windows are kept. */
+  if (Object.keys(MEM.rl).length > 5000 && now - (MEM.rlPrunedAt || 0) > 60000) {
+    MEM.rlPrunedAt = now;
+    for (const key of Object.keys(MEM.rl)) if (now > MEM.rl[key].reset) delete MEM.rl[key];
+  }
   return rec.n > max;
 }
 
@@ -40,7 +103,10 @@ function cleanText(s, max) {
   return s.slice(0, max);
 }
 function clientIp(req) {
-  return req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  /* cf-connecting-ip only (Round 2): Cloudflare always sets it on
+     workers.dev, and the x-forwarded-for fallback was spoofable
+     wherever it was absent, evading every per-IP rate limit. */
+  return req.headers.get("cf-connecting-ip") || "unknown";
 }
 
 /* ---------- SSRF guard ---------- */
@@ -54,6 +120,17 @@ function isPrivateIp(ip) {
   const low = ip.toLowerCase();
   if (low === "::1" || low === "0:0:0:0:0:0:0:1") return true;
   if (low.startsWith("fe80:") || low.startsWith("fc") || low.startsWith("fd")) return true;
+  /* IPv4-mapped / NAT64 IPv6 embeds an IPv4 address — classify by
+     the embedded address, not as generic public IPv6 (audit
+     2027-01-01): ::ffff:127.0.0.1, ::ffff:7f00:1, 64:ff9b::a9fe:a9fe. */
+  const mapped = low.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/) || low.match(/^64:ff9b::(\d+\.\d+\.\d+\.\d+)$/);
+  if (mapped) return isPrivateIp(mapped[1]);
+  const mappedHex = low.match(/^(?:::ffff:|64:ff9b::|64:ff9b:1::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/) ||
+    low.match(/^2002:([0-9a-f]{1,4}):([0-9a-f]{1,4}):/);
+  if (mappedHex) {
+    const hi = parseInt(mappedHex[1], 16), lo = parseInt(mappedHex[2], 16);
+    return isPrivateIp([hi >> 8, hi & 255, lo >> 8, lo & 255].join("."));
+  }
   if (low.includes(":")) return false; // other IPv6: not a literal private range we resolve to
   const n = ipToNum(ip);
   if (n === null) return true;
@@ -169,8 +246,9 @@ async function handleGuestbook(req, env) {
   if (req.method !== "POST") return jres({ error: "method not allowed" }, 405);
   const ip = clientIp(req);
   if (rateLimited(ip, "guestbook", 5, 60 * 1000)) return jres({ error: "rate limited — try again in a minute" }, 429);
-  let body = {};
-  try { body = await req.json(); } catch (e) {}
+  const _rb = await readJsonBody(req, 4096);
+  if (_rb.tooLarge) return jres({ error: "request body too large" }, 413);
+  const body = _rb.body;
   const msg = cleanText(body.message || body.msg || "", 160);
   const name = cleanText(body.name || "guest", 40) || "guest";
   if (!msg) return jres({ error: "message is empty" }, 400);
@@ -186,8 +264,9 @@ async function handleNet(req, env) {
   if (req.method !== "POST") return jres({ error: "method not allowed" }, 405);
   const ip = clientIp(req);
   if (rateLimited(ip, "net", 10, 60 * 1000)) return jres({ error: "rate limited — try again in a minute" }, 429);
-  let body = {};
-  try { body = await req.json(); } catch (e) {}
+  const _rb = await readJsonBody(req, 4096);
+  if (_rb.tooLarge) return jres({ error: "request body too large" }, 413);
+  const body = _rb.body;
   const tool = String(body.tool || "").toLowerCase();
   const target = cleanText(body.target || "", 253);
   if (!target) return jres({ error: "no target given" }, 400);
@@ -260,8 +339,9 @@ async function handleMail(req, env) {
   if (req.method !== "POST") return jres({ error: "method not allowed" }, 405);
   const ip = clientIp(req);
   if (rateLimited(ip, "mail", 3, 60 * 1000)) return jres({ error: "rate limited — try again in a minute" }, 429);
-  let body = {};
-  try { body = await req.json(); } catch (e) {}
+  const _rb = await readJsonBody(req, 16384);
+  if (_rb.tooLarge) return jres({ error: "request body too large" }, 413);
+  const body = _rb.body;
   const to = cleanText(body.to || "atpay2901@gmail.com", 120);
   const subject = cleanText(body.subject || "(no subject)", 120);
   const msg = cleanText(body.body || body.message || "", 2000);
@@ -271,8 +351,12 @@ async function handleMail(req, env) {
   const id = Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1296).toString(36).toUpperCase().padStart(2, "0");
   const queue = await kvJson(env, "os:mail:queue:v1", []);
   queue.unshift({ id, to, from, subject, body: msg, t: Date.now(), queued: true });
-  await kvPut(env, "os:mail:queue:v1", JSON.stringify(queue.slice(0, 50)));
-  await logEvent(env, "mail", "queued " + id + " -> " + to, req);
+  /* TTL (audit 2027-01-01): the queue is never drained by code, so
+     visitor message bodies must not sit in KV indefinitely. */
+  const fresh = queue.filter(m => Date.now() - (m.t || 0) < 7 * 24 * 3600 * 1000);
+  await kvPutTtl(env, "os:mail:queue:v1", JSON.stringify(fresh.slice(0, 50)), 7 * 24 * 3600);
+  /* Journal is public — never log the recipient address there. */
+  await logEvent(env, "mail", "queued " + id, req);
   return jres({ ok: true, id, queued: true, message: "250 2.0.0 Ok: queued as " + id });
 }
 
@@ -287,8 +371,9 @@ async function handleWall(req, env) {
   if (req.method !== "POST") return jres({ error: "method not allowed" }, 405);
   const ip = clientIp(req);
   if (rateLimited(ip, "wall", 3, 60 * 1000)) return jres({ error: "rate limited — try again in a minute" }, 429);
-  let body = {};
-  try { body = await req.json(); } catch (e) {}
+  const _rb = await readJsonBody(req, 4096);
+  if (_rb.tooLarge) return jres({ error: "request body too large" }, 413);
+  const body = _rb.body;
   const msg = cleanText(body.message || "", 160);
   if (!msg) return jres({ error: "message is empty" }, 400);
   const all = await kvJson(env, "os:wall:v1", []);
@@ -299,7 +384,8 @@ async function handleWall(req, env) {
 }
 
 /* ---------- /api/os/ip (for `curl ifconfig.me`) ---------- */
-async function handleIp() {
+async function handleIp(req) {
+  if (rateLimited(clientIp(req), "ip", 30, 60 * 1000)) return jres({ error: "rate limited" }, 429);
   try {
     const r = await fetch("https://ifconfig.me/ip", { signal: AbortSignal.timeout(4000) });
     const ip = (await r.text()).trim();
@@ -342,6 +428,7 @@ async function ghRepos(owner) {
   } catch (e) { return []; }
 }
 async function handlePkg(req, env, url) {
+  if (rateLimited(clientIp(req), "pkg", 20, 60 * 1000)) return jres({ error: "rate limited" }, 429);
   const cache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
   if (cache) { try { const hit = await cache.match(req); if (hit) return hit; } catch (e) {} }
   const q = (url.searchParams.get("q") || "").toLowerCase();
@@ -462,7 +549,9 @@ async function handleAi(req, env) {
   if (req.method !== "POST") return jres({ error: "method not allowed" }, 405);
   const ip = clientIp(req);
   if (rateLimited(ip, "ai", 5, 60 * 1000)) return jres({ error: "rate limited — try again in a minute" }, 429);
-  let body = {}; try { body = await req.json(); } catch (e) {}
+  const _rb = await readJsonBody(req, 8192);
+  if (_rb.tooLarge) return jres({ error: "request body too large" }, 413);
+  const body = _rb.body;
   const prompt = cleanText(body.prompt || "", 300);
   const mode = String(body.mode || "ask");
   if (!prompt) return jres({ error: "empty prompt (max 300 chars)" }, 400);
@@ -516,7 +605,9 @@ async function handleChat(req, env) {
   if (req.method !== "POST") return jres({ error: "method not allowed" }, 405);
   const ip = clientIp(req);
   if (rateLimited(ip, "chat", 10, 60 * 1000)) return jres({ error: "rate limited \u2014 try again in a minute" }, 429);
-  let body = {}; try { body = await req.json(); } catch (e) {}
+  const _rb = await readJsonBody(req, 32768);
+  if (_rb.tooLarge) return jres({ error: "request body too large" }, 413);
+  const body = _rb.body;
   const message = cleanText(body.message || "", 1000);
   if (!message) return jres({ error: "empty message (max 1000 chars)" }, 400);
   const hist = Array.isArray(body.messages) ? body.messages.slice(-8).map(m => ({
@@ -558,7 +649,9 @@ async function handleSec(req, env) {
   if (req.method !== "POST") return jres({ error: "method not allowed" }, 405);
   const ip = clientIp(req);
   if (rateLimited(ip, "sec", 5, 60 * 1000)) return jres({ error: "rate limited — try again in a minute" }, 429);
-  let body = {}; try { body = await req.json(); } catch (e) {}
+  const _rb = await readJsonBody(req, 4096);
+  if (_rb.tooLarge) return jres({ error: "request body too large" }, 413);
+  const body = _rb.body;
   const target = cleanText(body.target || "", 253);
   if (!target) return jres({ error: "no target given" }, 400);
   let url;
@@ -568,9 +661,34 @@ async function handleSec(req, env) {
   const res = await resolvePublic(url.hostname);
   if (!res.ok) return jres({ error: "secaudit: " + res.reason }, 403);
   const t0 = Date.now();
-  let r = null;
-  try { r = await fetch(url.toString(), { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(4000) }); } catch (e) {}
-  if (!r || r.status === 405 || r.status === 501) { try { r = await fetch(url.toString(), { method: "GET", redirect: "follow", signal: AbortSignal.timeout(4000) }); } catch (e) {} }
+  /* Manual redirect loop (audit 2027-01-01): redirect:"follow" let a
+     public URL 302 to a private/metadata address unchecked — an SSRF
+     oracle. Every hop is re-validated like the proxies do. */
+  async function secFetch(method) {
+    let cur = url;
+    for (let hop = 0; hop <= 5; hop++) {
+      const chk = await resolvePublic(cur.hostname);
+      if (!chk.ok) return null;
+      let resp;
+      try { resp = await fetch(cur.toString(), { method, redirect: "manual", signal: AbortSignal.timeout(4000) }); }
+      catch (e) { return null; }
+      const st = resp.status;
+      if (st === 301 || st === 302 || st === 303 || st === 307 || st === 308) {
+        const loc = resp.headers.get("location");
+        if (!loc || hop === 5) return resp;
+        let next;
+        try { next = new URL(loc, cur); } catch (e) { return null; }
+        if (next.protocol !== "http:" && next.protocol !== "https:") return null;
+        if (next.username || next.password) return null;
+        cur = next;
+        continue;
+      }
+      return resp;
+    }
+    return null;
+  }
+  let r = await secFetch("HEAD");
+  if (!r || r.status === 405 || r.status === 501) r = await secFetch("GET");
   if (!r) return jres({ error: "secaudit: target did not respond" }, 502);
   const ms = Date.now() - t0;
   const checks = SEC_CHECKS.map(([h, w, label, hint]) => {
@@ -579,7 +697,8 @@ async function handleSec(req, env) {
   });
   const score = checks.reduce((a, c) => a + (c.present ? c.weight : 0), 0);
   const grade = score >= 90 ? "A+" : score >= 80 ? "A" : score >= 70 ? "B" : score >= 60 ? "C" : score >= 40 ? "D" : "F";
-  await logEvent(env, "secaudit", url.hostname + " -> " + grade + " (" + score + "/100)", req);
+  /* Journal is public — do not leak which host a visitor audited. */
+  await logEvent(env, "secaudit", "audit -> " + grade + " (" + score + "/100)", req);
   return jres({ ok: true, target: url.hostname, url: r.url || url.toString(), status: r.status, ms, server: r.headers.get("server"), score, grade, checks });
 }
 
@@ -588,15 +707,18 @@ async function handleJournal(req, env) {
   if (req.method === "GET") {
     let arr = await kvJson(env, "os:journal:v1", []);
     if (!arr.length) {
+      /* No write on GET (audit 2027-01-01): an unauthenticated read
+         must not spend KV write budget. */
       arr = [{ t: Date.now(), colo: (req.cf && req.cf.colo) || null, event: "boot", detail: "Ciago Edge Desktop reached target" }];
-      await kvPut(env, "os:journal:v1", JSON.stringify(arr));
     }
     return jres({ ok: true, entries: arr.slice(0, 50) });
   }
   if (req.method === "POST") {
     const ip = clientIp(req);
     if (rateLimited(ip, "journal", 10, 60 * 1000)) return jres({ error: "rate limited" }, 429);
-    let body = {}; try { body = await req.json(); } catch (e) {}
+    const _rb = await readJsonBody(req, 4096);
+  if (_rb.tooLarge) return jres({ error: "request body too large" }, 413);
+  const body = _rb.body;
     const event = cleanText(body.event || "", 60);
     const detail = cleanText(body.detail || "", 200);
     if (!event) return jres({ error: "no event given" }, 400);
@@ -611,18 +733,25 @@ async function handleSnapshot(req, env) {
   if (req.method === "POST") {
     const ip = clientIp(req);
     if (rateLimited(ip, "snapshot", 5, 60 * 1000)) return jres({ error: "rate limited" }, 429);
-    let body = {}; try { body = await req.json(); } catch (e) {}
+    const _rb = await readJsonBody(req, 131072);
+  if (_rb.tooLarge) return jres({ error: "request body too large" }, 413);
+  const body = _rb.body;
     const state = body.state;
     if (!state || typeof state !== "object") return jres({ error: "no state given" }, 400);
     const raw = JSON.stringify(state);
     if (raw.length > 65536) return jres({ error: "snapshot too large (max 64KB)" }, 413);
     if (!env.ASSETS) return jres({ ok: false, error: "no-kv" });
-    const id = Array.from(crypto.getRandomValues(new Uint8Array(6))).map(b => "0123456789abcdefghjkmnpqrstuvwxyz"[b % 32]).join("");
+    /* 12 chars base32 = 60 bits (audit 2027-01-01): 6 chars/30 bits
+       was enumerable with unlimited GETs. Old 6-char links still
+       resolve — GET accepts any id up to 16 chars. */
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b => "0123456789abcdefghjkmnpqrstuvwxyz"[b % 32]).join("");
     await kvPutTtl(env, "os:snap:" + id, raw, 7 * 24 * 3600);
-    await logEvent(env, "snapshot", "shared workspace /s/" + id, req);
+    /* Journal is public — never log the snapshot id there. */
+    await logEvent(env, "snapshot", "shared workspace", req);
     return jres({ ok: true, id, url: "/s/" + id });
   }
   if (req.method === "GET") {
+    if (rateLimited(clientIp(req), "snapshot-get", 30, 60 * 1000)) return jres({ error: "rate limited" }, 429);
     const id = cleanText(new URL(req.url).searchParams.get("id") || "", 16);
     if (!id) return jres({ error: "no id given" }, 400);
     const raw = await kvGet(env, "os:snap:" + id);
@@ -731,7 +860,7 @@ async function handleProxy(req, env, url) {
     if (!res.ok) return proxyErrPage("proxy: " + res.reason, pageUrl, 403);
     try {
       r = await fetch(cur.toString(), { method: "GET", redirect: "manual", signal: AbortSignal.timeout(8000) });
-    } catch (e) { return proxyErrPage("proxy: " + e.message, pageUrl, 502); }
+    } catch (e) { return proxyErrPage("proxy: upstream fetch failed", pageUrl, 502); }
     const st = r.status;
     if (st === 301 || st === 302 || st === 303 || st === 307 || st === 308) {
       const loc = r.headers.get("location");
@@ -768,7 +897,7 @@ async function handleProxy(req, env, url) {
         if (/^https?:/.test(abs)) el.setAttribute("href", url.origin + "/api/os/proxy?url=" + encodeURIComponent(abs));
       } catch (e) {}
     } });
-  const out = new Response(r.body, { status: r.status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  const out = new Response(cappedStream(r.body, 5242880), { status: r.status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
   return rw.transform(out);
 }
 
@@ -901,6 +1030,7 @@ async function resolvePublicCached(host){
    is kept (one sample per minute per message, so a persistent failure
    is still visible). The map is pruned on every use. */
 const PLOG_SEQ = globalThis.__ciago_plog_seq || (globalThis.__ciago_plog_seq = { n: 0 });
+const PLOG_BUDGET = globalThis.__ciago_plog_budget || (globalThis.__ciago_plog_budget = { t: 0, n: 0 });
 const PLOG_DEDUPE_MS = 60000;
 const PLOG_SEEN = globalThis.__ciago_plog_seen || (globalThis.__ciago_plog_seen = new Map());
 function plogDedupe(entries, now){
@@ -921,6 +1051,15 @@ async function plogWriteBatch(env, entries){
   const list=(Array.isArray(entries)?entries:[]).filter(e=>e&&typeof e==='object');
   if(!list.length) return false;
   if(!env||!env.ASSETS) return false;
+  /* Per-isolate hourly write budget (audit 2027-01-01): plog shares
+     the 1,000-writes/day KV free tier with deploys and guestbook.
+     300/hour/isolate is far above legit beacon volume and bounds
+     what one isolate can burn. Distributed abuse across isolates
+     can still add up — labelled residual, not a full fix. */
+  const now=Date.now();
+  if(now-PLOG_BUDGET.t>3600000){ PLOG_BUDGET.t=now; PLOG_BUDGET.n=0; }
+  if(PLOG_BUDGET.n>=300) return false;
+  PLOG_BUDGET.n++;
   for(const e of list){
     if(!e.t) e.t=new Date().toISOString();
     if(typeof e.seq!=='number') e.seq=++PLOG_SEQ.n;
@@ -959,7 +1098,13 @@ function logProxyErr(env, ctx, status, reason, req, targetUrl){
     origin:h?(h.get('origin')||null):null,
     url:String(targetUrl||'').slice(0,140),
   };
-  entry.m='proxy-err '+status+' '+reason+' '+entry.url;
+  /* Dedupe key is status+reason+HOST, not the full URL (audit
+     2027-01-01): unique URLs made unique messages, so an attacker
+     could mint a fresh KV write per request and burn the daily
+     write budget. The full URL stays in entry.url for diagnosis. */
+  let host='';
+  try{ host=new URL(String(targetUrl||'')).hostname; }catch(e){}
+  entry.m='proxy-err '+status+' '+reason+' '+host;
   plogLog(env, ctx, entry);
 }
 /* Signed short-lived proxy token: the Referer gate fails when the browser
@@ -969,12 +1114,15 @@ function logProxyErr(env, ctx, status, reason, req, targetUrl){
    (not the exact URL) because the HTMLRewriter callbacks are synchronous
    and cannot await HMAC per URL; one token per document/module origin is
    computed and reused for all its subresources. The key is
-   env.PROXY_TOKEN_KEY (a Worker secret). If it is not set, a constant
-   fallback key is used — that fallback is NOT secure (anyone can read it
-   from the repo), so the Worker secret is the secure path; the token
-   still proves the URL was minted by a page the proxy served, it just
-   does not prove it against someone who read the repo. */
-const PROXY_TOKEN_FALLBACK_KEY='ciago-proxy-token-fallback-not-a-secret';
+   env.PROXY_TOKEN_KEY (a Worker secret). If it is not set, a random
+   per-isolate key is generated (audit 2027-01-01): the old constant
+   fallback was readable in the public repo, so anyone could mint
+   valid tokens. Per-isolate random means tokens minted and checked
+   in the same isolate still work; a cross-isolate check fails and
+   falls back to the Referer gate — the pre-token behaviour. Setting
+   the Worker secret remains the fully consistent path. */
+const PROXY_TOKEN_ISOLATE_KEY = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2, "0")).join("");
+function proxyTokenKey(env) { return (env && env.PROXY_TOKEN_KEY) || PROXY_TOKEN_ISOLATE_KEY; }
 async function proxyTokenHmac(key, msg){
   const enc=new TextEncoder();
   const k=await crypto.subtle.importKey('raw', enc.encode(key), {name:'HMAC', hash:'SHA-256'}, false, ['sign']);
@@ -984,7 +1132,7 @@ async function proxyTokenHmac(key, msg){
 async function proxyToken(env, origin){
   try{
     const exp=Math.floor(Date.now()/1000)+600;
-    const key=(env&&env.PROXY_TOKEN_KEY)||PROXY_TOKEN_FALLBACK_KEY;
+    const key=proxyTokenKey(env);
     const h=await proxyTokenHmac(key, String(origin||'')+'.'+exp);
     return exp+'.'+h;
   }catch(e){ return ''; }
@@ -999,7 +1147,7 @@ async function proxyTokenValid(env, reqUrl){
     const target=reqUrl.searchParams.get('url')||'';
     let origin='';
     try{ origin=new URL(target).origin; }catch(e){ return false; }
-    const key=(env&&env.PROXY_TOKEN_KEY)||PROXY_TOKEN_FALLBACK_KEY;
+    const key=proxyTokenKey(env);
     const expect=await proxyTokenHmac(key, origin+'.'+exp);
     const got=pt.slice(dot+1);
     if(got.length!==expect.length) return false;
@@ -1052,18 +1200,21 @@ async function handleApiProxy(req, env, url, ctx){
     const res=await resolvePublicCached(cur.hostname);
     if(!res.ok) return perr(403, 'ssrf', proxyErrPage('proxy: '+res.reason, pageUrl, 403));
     if(isPrivateIPLiteral(cur.hostname)) return perr(403, 'ssrf', proxyErrPage('proxy: private/loopback targets are not allowed', pageUrl, 403));
-    /* Strip Cloudflare forwarding headers before the upstream fetch, so
-       Cloudflare-to-Cloudflare requests do not trigger Error 1000; no
-       cookies or Authorization are forwarded either. */
+    /* Forward an allowlist only (audit 2027-01-01): previously every
+       header except cf- and x-forwarded- prefixed ones, cookie and
+       authorization went upstream — including the visitor's Referer
+       (the full proxy URL) and any arbitrary header an attacker
+       chose. Referer is set to the target origin, like a direct
+       visit would send. */
     const fwd=new Headers();
-    req.headers.forEach((v,k)=>{
-      const lk=k.toLowerCase();
-      if(lk.startsWith('cf-')||lk.startsWith('x-forwarded-')||lk==='cookie'||lk==='authorization') return;
-      fwd.set(k, v);
-    });
+    for(const k of ['user-agent','accept','accept-language','sec-fetch-dest','sec-fetch-mode','sec-fetch-site','upgrade-insecure-requests']){
+      const v=req.headers.get(k);
+      if(v) fwd.set(k, v);
+    }
+    fwd.set('referer', cur.origin + '/');
     try{
       r=await fetch(cur.toString(), {method:'GET', headers:fwd, redirect:'manual', signal:AbortSignal.timeout(8000)});
-    }catch(e){ return perr(502, (e&&e.name==='TimeoutError')?'timeout':'upstream', proxyErrPage('proxy: '+e.message, pageUrl, 502)); }
+    }catch(e){ return perr(502, (e&&e.name==='TimeoutError')?'timeout':'upstream', proxyErrPage('proxy: upstream fetch failed', pageUrl, 502)); }
     const st=r.status;
     if(st===301||st===302||st===303||st===307||st===308){
       const loc=r.headers.get('location');
@@ -1096,25 +1247,47 @@ async function handleApiProxy(req, env, url, ctx){
      subresource fetch pass the Referer gate even when the browser strips
      the Referer. */
   const pt=await proxyToken(env, cur.origin);
+  /* Upstream size caps (audit 2027-01-01): the JS branch buffered an
+     unbounded body into isolate memory; HTML streamed unbounded.
+     Reject oversize by content-length when present, and cap the JS
+     read while streaming (content-length can lie or be absent). */
+  const upstreamLen=Number(r.headers.get('content-length')||0);
   if(isJs){
+    if(upstreamLen>2097152) return perr(502, 'upstream', proxyErrPage('proxy: upstream script too large (max 2MB)', pageUrl, 502));
     /* Iteration 3: rewrite the module's relative import/export
        specifiers to absolute /api/proxy URLs (resolved against the
        upstream module URL, cur) before serving — otherwise the imports
        arrive as /api/<chunk>.js and the module loader gets HTML. */
-    const jsText=await r.text();
+    let jsText='';
+    try{
+      const reader=r.body.getReader();
+      const dec=new TextDecoder();
+      let total=0;
+      for(;;){
+        const {done, value}=await reader.read();
+        if(done) break;
+        total+=value.byteLength;
+        if(total>2097152){ try{ await reader.cancel(); }catch(e){} return perr(502, 'upstream', proxyErrPage('proxy: upstream script too large (max 2MB)', pageUrl, 502)); }
+        jsText+=dec.decode(value, {stream:true});
+      }
+      jsText+=dec.decode();
+    }catch(e){ return perr(502, 'upstream', proxyErrPage('proxy: upstream fetch failed', pageUrl, 502)); }
     const rewritten=rewriteJsImports(jsText, cur, pt);
     if(r.status>=400) logProxyErr(env, ctx, r.status, 'upstream', req, target);
     const jsHeaders=new Headers(r.headers);
-    ['x-frame-options','content-security-policy','content-security-policy-report-only','cross-origin-opener-policy','cross-origin-embedder-policy','set-cookie'].forEach(h=>jsHeaders.delete(h));
+    ['x-frame-options','content-security-policy','content-security-policy-report-only','cross-origin-opener-policy','cross-origin-embedder-policy','set-cookie','refresh','clear-site-data','www-authenticate','service-worker-allowed','permissions-policy','origin-trial'].forEach(h=>jsHeaders.delete(h));
+    for(const k of [...jsHeaders.keys()]) if(k.toLowerCase().startsWith('access-control-')) jsHeaders.delete(k);
     jsHeaders.set('content-type', ct||'application/javascript');
     jsHeaders.set('cache-control', 'no-store');
     jsHeaders.set('access-control-allow-origin', '*');
     return new Response(rewritten, {status:r.status, headers:jsHeaders});
   }
+  if(upstreamLen>5242880) return perr(502, 'upstream', proxyErrPage('proxy: upstream page too large (max 5MB)', pageUrl, 502));
   /* Strip the framing/CSP response headers (and any upstream cookies) —
      the page is re-served from our own origin, so it must frame. */
   const outHeaders=new Headers(r.headers);
-  ['x-frame-options','content-security-policy','content-security-policy-report-only','cross-origin-opener-policy','cross-origin-embedder-policy','set-cookie','referrer-policy'].forEach(h=>outHeaders.delete(h));
+  ['x-frame-options','content-security-policy','content-security-policy-report-only','cross-origin-opener-policy','cross-origin-embedder-policy','set-cookie','referrer-policy','refresh','clear-site-data','www-authenticate','service-worker-allowed','permissions-policy','origin-trial'].forEach(h=>outHeaders.delete(h));
+  for(const k of [...outHeaders.keys()]) if(k.toLowerCase().startsWith('access-control-')) outHeaders.delete(k);
   outHeaders.set('content-type', 'text/html; charset=utf-8');
   outHeaders.set('cache-control', 'no-store');
   /* Browser button fix, iteration 5: the document's referrer policy
@@ -1214,7 +1387,7 @@ async function handleApiProxy(req, env, url, ctx){
       }
     }});
   if(r.status>=400) logProxyErr(env, ctx, r.status, 'upstream', req, target);
-  const out=new Response(r.body, {status:r.status, headers:outHeaders});
+  const out=new Response(cappedStream(r.body, 5242880), {status:r.status, headers:outHeaders});
   return rw.transform(out);
 }
 
@@ -1311,11 +1484,22 @@ function proxyLogRes(obj, status) {
 async function handleProxyLog(req, env, url) {
   if (!env.ASSETS) return proxyLogRes({ error: 'no KV binding' }, 503);
   if (req.method === 'POST') {
+    /* Rate limit + caps (audit 2027-01-01): this endpoint was
+       unauthenticated, un-rate-limited and uncapped, and every
+       batch spends one KV write from the deploy budget. Legit
+       beacons are a few batches per page load; 30/min/IP is ample. */
+    if (rateLimited(clientIp(req), 'proxy-log', 30, 60 * 1000)) return proxyLogRes({ error: 'rate limited' }, 429);
+    const cl = Number(req.headers.get('content-length') || 0);
+    if (cl > 65536) return proxyLogRes({ error: 'body too large' }, 413);
+    let raw = '';
+    try { raw = await req.text(); } catch (e) { return proxyLogRes({ error: 'bad body' }, 400); }
+    if (raw.length > 65536) return proxyLogRes({ error: 'body too large' }, 413);
     let body = null;
-    try { body = JSON.parse(await req.text()); } catch (e) { return proxyLogRes({ error: 'bad JSON body' }, 400); }
+    try { body = JSON.parse(raw); } catch (e) { return proxyLogRes({ error: 'bad JSON body' }, 400); }
     /* Batched (iteration 12): {entries:[{t,m},...]} — one POST per page
-       load. A single {m} is still accepted (old clients / direct posts). */
-    const entries = Array.isArray(body && body.entries) ? body.entries : (body && typeof body.m === 'string' ? [{ m: body.m }] : null);
+       load. A single {m} is still accepted (old clients / direct posts).
+       Entries are capped at 50, matching the shim's own batch cap. */
+    const entries = (Array.isArray(body && body.entries) ? body.entries.slice(0, 50) : (body && typeof body.m === 'string' ? [{ m: body.m }] : null));
     if (!entries || !entries.length) return proxyLogRes({ error: 'missing m' }, 400);
     /* Normalise, then filter the noise before writing anything.
        "resource failed:" is the raw error event for a preload that did
@@ -1328,8 +1512,8 @@ async function handleProxyLog(req, env, url) {
     for (const en of entries) {
       const m = en && typeof en.m === 'string' ? en.m.slice(0, 500) : '';
       if (!m) continue;
-      const entry = { t: (en && typeof en.t === 'string' ? en.t : new Date().toISOString()), m };
-      if (en && typeof en.tag === 'string') entry.tag = en.tag;
+      const entry = { t: (en && typeof en.t === 'string' ? en.t.slice(0, 40) : new Date().toISOString()), m };
+      if (en && typeof en.tag === 'string') entry.tag = en.tag.slice(0, 40);
       norm.push(entry);
     }
     if (!norm.length) return proxyLogRes({ error: 'missing m' }, 400);
@@ -1340,6 +1524,7 @@ async function handleProxyLog(req, env, url) {
     return proxyLogRes({ ok: true, stored: kept.length, dropped });
   }
   if (req.method === 'GET') {
+    if (rateLimited(clientIp(req), 'proxy-log-get', 30, 60 * 1000)) return proxyLogRes({ error: 'rate limited' }, 429);
     if (!proxyAllowedReferer(req, url)) return proxyLogRes({ error: 'proxy-log: bad referer — this endpoint only serves the Ciago OS site' }, 403);
     if (url.searchParams.get('clear') === '1') {
       try {
@@ -1393,7 +1578,7 @@ async function handleApiOs(req, env, url, ctx) {
   if (p === "/api/os/proxy-log") return handleProxyLog(req, env, url);
   if (p === "/api/os/mail") return handleMail(req, env);
   if (p === "/api/os/wall") return handleWall(req, env);
-  if (p === "/api/os/ip") return handleIp();
+  if (p === "/api/os/ip") return handleIp(req);
   if (p === "/api/os/pkg") return handlePkg(req, env, url);
   if (p === "/api/os/ai") return handleAi(req, env);
   if (p === "/api/os/chat") return handleChat(req, env);
@@ -1411,14 +1596,21 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === "/api/proxy") {
       try { return await handleApiProxy(req, env, url, ctx); }
-      catch (e) { logProxyErr(env, ctx, 500, 'exception', req, url.searchParams.get('url')||''); return jres({ error: "edge error: " + (e && e.message ? e.message : "unknown") }, 500); }
+      catch (e) { logProxyErr(env, ctx, 500, 'exception', req, url.searchParams.get('url')||''); return jres({ error: "edge error" }, 500); }
     }
     if (url.pathname.startsWith("/api/os/")) {
       try { return await handleApiOs(req, env, url, ctx); }
-      catch (e) { return jres({ error: "edge error: " + (e && e.message ? e.message : "unknown") }, 500); }
+      catch (e) { return jres({ error: "edge error" }, 500); }
     }
     let path = url.pathname === "/" ? "/index.html" : url.pathname;
     const key = path.slice(1);
+    /* Internal KV keys are never public assets (audit 2027-01-01,
+       High): the static path used the URL path directly as the KV
+       key, so GET /os:mail:queue:v1 returned queued visitor mail,
+       and /os:journal:v1, /os:wall:v1, /os:snap:<id>, /plog:... were
+       likewise readable. Legit asset keys never contain ':' — chunk
+       keys (js/app.js:0) are read internally via readChunks only. */
+    if (key.includes(":")) return new Response("not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", ...SEC_HDR } });
     const types = {
       ".html": "text/html; charset=utf-8",
       ".css": "text/css; charset=utf-8",
@@ -1456,12 +1648,12 @@ export default {
     if (path.endsWith(".pdf")) {
       const b64 = await readChunks("public/Anuj_Resume.pdf");
       if (!b64) return new Response("not found", { status: 404 });
-      return new Response(b64ToBytes(b64), { headers: { "content-type": "application/pdf" } });
+      return new Response(b64ToBytes(b64), { headers: { "content-type": "application/pdf", ...SEC_HDR } });
     }
     if (path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".ttf") || path.endsWith(".woff2")) {
       const b64 = await readChunks(key);
       if (!b64) return new Response("not found", { status: 404 });
-      return new Response(b64ToBytes(b64), { headers: { "content-type": types[path.slice(path.lastIndexOf("."))] || "application/octet-stream", "cache-control": cacheHdr(path.slice(path.lastIndexOf("."))) } });
+      return new Response(b64ToBytes(b64), { headers: { "content-type": types[path.slice(path.lastIndexOf("."))] || "application/octet-stream", "cache-control": cacheHdr(path.slice(path.lastIndexOf("."))), ...SEC_HDR } });
     }
     let val = await env.ASSETS.get(key);
     if (val === null) {
@@ -1469,7 +1661,7 @@ export default {
       const b64 = await readChunks(key);
       if (b64) {
         const ext2 = path.slice(path.lastIndexOf("."));
-        return new Response(b64ToBytes(b64), { headers: { "content-type": types[ext2] || "text/plain; charset=utf-8", "cache-control": cacheHdr(ext2) } });
+        return new Response(b64ToBytes(b64), { headers: { "content-type": types[ext2] || "text/plain; charset=utf-8", "cache-control": cacheHdr(ext2), ...SEC_HDR } });
       }
       /* Referer-based proxy subresource resolution (browser button fix,
          iteration 2): a proxied module's relative imports arrive here as
@@ -1491,6 +1683,6 @@ export default {
       path = "/index.html";
     }
     const ext = path.slice(path.lastIndexOf("."));
-    return new Response(val, { headers: { "content-type": types[ext] || "text/plain; charset=utf-8", "cache-control": cacheHdr(ext) } });
+    return new Response(val, { headers: { "content-type": types[ext] || "text/plain; charset=utf-8", "cache-control": cacheHdr(ext), ...SEC_HDR } });
   },
 };

@@ -7,7 +7,7 @@ name: Security checks (SonarQube + OWASP ZAP)
 #   served preview of the site (same file layout the worker serves),
 #   uploads the HTML/JSON report as a build artifact, and fails the
 #   job only on High-risk (FAIL) alerts. Warnings pass with a note.
-#   Image is pinned: ghcr.io/zaproxy/zaproxy:2.17.1.
+#   Image is pinned: ghcr.io/zaproxy/zaproxy:2.17.1@sha256:fe2488fefce791fb4cb8588a19b0a3b055f50c66fb6fb729e0f91e3a2c9d88d8.
 # - SonarQube scan is gated and free: it runs only when the repository
 #   variable SONAR_HOST_URL is set (Settings -> Secrets and variables
 #   -> Actions -> Variables) pointing at a self-hosted SonarQube, with
@@ -28,12 +28,19 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Audit 2027-01-01: least-privilege token; actions SHA-pinned and
+# the ZAP image digest-pinned so a moved tag cannot change CI code.
+permissions:
+  contents: read
+
 jobs:
   zap-baseline:
     name: OWASP ZAP baseline
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Build static preview (same layout the worker serves)
         run: |
@@ -65,7 +72,7 @@ jobs:
           mkdir -p zap-out && chmod 777 zap-out
           set +e
           docker run --rm --network host -v "$GITHUB_WORKSPACE/zap-out:/zap/wrk/:rw" \
-            ghcr.io/zaproxy/zaproxy:2.17.1 \
+            ghcr.io/zaproxy/zaproxy:2.17.1@sha256:fe2488fefce791fb4cb8588a19b0a3b055f50c66fb6fb729e0f91e3a2c9d88d8 \
             zap-baseline.py -t http://127.0.0.1:8080 \
               -r zap-report.html -J zap-report.json
           code=$?
@@ -85,7 +92,7 @@ jobs:
 
       - name: Upload ZAP report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: zap-baseline-report
           path: |
@@ -99,12 +106,13 @@ jobs:
     if: vars.SONAR_HOST_URL != ''
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: SonarQube scan
-        uses: SonarSource/sonarqube-scan-action@v9
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}

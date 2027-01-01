@@ -3384,8 +3384,10 @@ function openProject(slug){
   const win=openWindow('proj-'+slug, p.name, '');
   const body=win.querySelector('.win-body');
   let links='';
-  if(p.githubUrl) links+='<a class="btn" href="'+p.githubUrl+'" target="_blank" rel="noopener">'+(p.githubUrl.indexOf('gitlab.com')>=0?'GitLab':'GitHub')+' ↗</a> ';
-  if(p.liveUrl) links+='<a class="btn" href="'+p.liveUrl+'" target="_blank" rel="noopener">Live site ↗</a> ';
+  /* esc + scheme check (audit 2027-01-01): data-file URLs must never
+     become javascript: click-XSS if a data file is ever poisoned. */
+  if(p.githubUrl&&/^https?:\/\//.test(p.githubUrl)) links+='<a class="btn" href="'+esc(p.githubUrl)+'" target="_blank" rel="noopener">'+(p.githubUrl.indexOf('gitlab.com')>=0?'GitLab':'GitHub')+' ↗</a> ';
+  if(p.liveUrl&&/^https?:\/\//.test(p.liveUrl)) links+='<a class="btn" href="'+esc(p.liveUrl)+'" target="_blank" rel="noopener">Live site ↗</a> ';
   if(p.visibility==='private'&&!p.liveUrl) links+='<span class="badge private">Private repo — no public link</span>';
   const howToPlay={'campus-meet':'How to play: Click Match on a profile, then Try /order/B-2002 as A for the IDOR lab.','linux-perf-doctor':'How to play: Pick a symptom, click Run diagnosis.','local-ci':'How to play: Change a Local value, tick a difference, click Run diff.','elitesand':'How to play: Click Run transaction — credits drop 100 → 75 each time.','covestack-cloud':'How to play: Click Create VM Instance (demo).','skills':'How to play: Pick a skill to see what it does.','shopping-app':'How to play: Click Add on products — cart total updates in ₹.','contribution-city':'How to play: Just view the sample city — taller = more contributions.'};
   body.innerHTML='<h2>'+esc(p.name)+'</h2><p>'+esc(p.tagline)+'</p><p><span class="badge '+(p.visibility==='private'?'private':'')+'">'+p.visibility+'</span>'+(p.status?'<span class="badge exp">'+esc(p.status)+'</span>':'')+' <span class="muted">'+esc(p.stack.join(' · '))+'</span></p><p>'+esc(p.description)+'</p><p>'+links+'</p><p class="muted">'+esc(p.demoNote||'Demo below is a simulation.')+'</p>'+(p.demo?'<p class="muted">'+esc(howToPlay[slug]||'How to play: Follow the steps inside the demo below — pick, click, run.')+'</p>':'')+'<div id="demo-'+slug+'"></div>';
@@ -4597,7 +4599,7 @@ function openPDFViewer(){
       status.onclick=()=>{ status.onclick=null; pdfRender(); };
     }, 20000);
     try{
-      if(!pdfDocPromise) pdfDocPromise=pdfjsLib.getDocument('public/Anuj_Resume.pdf').promise;
+      if(!pdfDocPromise) pdfDocPromise=pdfjsLib.getDocument({url:'public/Anuj_Resume.pdf', isEvalSupported:false}) /* audit 2027-01-01: vendored PDF.js 3.11.174 is CVE-2024-4367-vulnerable; eval off until the bundle is upgraded */.promise;
       /* The document promise can hang without ever rejecting (worker or
          fetch stalled) — race it against a timeout so a stuck load shows
          the honest error instead of "Loading..." forever. */
@@ -4689,7 +4691,7 @@ function warmPDF(){
     try{
       if(typeof pdfjsLib==='undefined'||pdfDocPromise) return;
       pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdfjs/pdf.worker.min.js';
-      pdfDocPromise=pdfjsLib.getDocument('public/Anuj_Resume.pdf').promise;
+      pdfDocPromise=pdfjsLib.getDocument({url:'public/Anuj_Resume.pdf', isEvalSupported:false}) /* audit 2027-01-01: vendored PDF.js 3.11.174 is CVE-2024-4367-vulnerable; eval off until the bundle is upgraded */.promise;
       pdfDocPromise.catch(()=>{ pdfDocPromise=null; });
     }catch(e){ pdfDocPromise=null; }
   }, 1500);
@@ -7093,7 +7095,7 @@ function openOpensource(){
   const o=D.opensource; const win=openWindow('opensource','Open Source Contributions', '');
   const b=win.querySelector('.win-body');
   b.innerHTML='<h2>Open Source Contributions</h2><p>'+esc(o.summary||'')+'</p><p><b>'+o.merged+' / '+o.goalMerged+' merged PRs</b></p><div class="progress"><i style="width:'+((o.merged/o.goalMerged)*100)+'%"></i></div><p style="margin-top:10px"><button class="btn small" data-f="all">All ('+o.prs.length+')</button> <button class="btn small ghost" data-f="Merged">Merged</button> <button class="btn small ghost" data-f="Open">Open</button> <a class="btn small ghost" href="'+esc(o.allPrsUrl||'')+'" target="_blank" rel="noopener">All PRs on GitHub ↗</a></p><table id="os-table"><thead><tr><th>PR</th><th>Repo</th><th>What it fixes</th><th>Status</th></tr></thead><tbody></tbody></table>';
-  const render=f=>{ b.querySelector('#os-table tbody').innerHTML=o.prs.filter(p=>f==='all'||p.status.startsWith(f)).map(p=>'<tr><td><a href="'+p.url+'" target="_blank" rel="noopener">#'+p.number+'</a></td><td>'+esc(p.repo)+'</td><td>'+esc(p.title)+'</td><td>'+esc(p.status)+'</td></tr>').join(''); };
+  const render=f=>{ b.querySelector('#os-table tbody').innerHTML=o.prs.filter(p=>f==='all'||p.status.startsWith(f)).map(p=>'<tr><td><a href="'+esc(/^https?:\/\//.test(p.url||'')?p.url:'#')+'" target="_blank" rel="noopener">#'+p.number+'</a></td><td>'+esc(p.repo)+'</td><td>'+esc(p.title)+'</td><td>'+esc(p.status)+'</td></tr>').join(''); };
   render('all'); b.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>render(x.dataset.f));
 }
 function openCompany(){
@@ -7188,7 +7190,7 @@ function setSysSubHTML(id){
     +'<div class="ua-row"><span class="ua-ico">'+icon('lock')+'</span><span class="ua-txt"><b>Fingerprint</b><span class="set-mono-inline">'+esc(SSH_KEYS.fp||'—')+'</span></span></div></div>'
     +'<h3>Public key</h3><div class="set-mono">'+esc(SSH_KEYS.pub||'—')+'</div>'
     +'<button class="btn" data-act="copy-pub">Copy public key</button> <button class="btn" data-act="open-terminal">Open Terminal</button>'
-    +'<p class="ua-note">Files: /home/anuj/.ssh/id_'+esc(SSH_KEYS.type)+' and id_'+esc(SSH_KEYS.type)+'.pub. The private key is never shown here — it only exists in this browser.</p>'; }
+    +'<p class="ua-note">Files: /home/anuj/.ssh/id_'+esc(SSH_KEYS.type)+' and id_'+esc(SSH_KEYS.type)+'.pub. The private key is never shown here — it only exists in this browser. Demo key: it is stored in this browser\'s local storage, so never register it on a real server.</p>'; }
   if(id==='sysabout') return '<h3>About</h3><p class="muted">Version and edge facts for this copy of Ciago OS.</p><div class="ua-rows">'
     +'<div class="ua-row"><span class="ua-ico">'+icon('info')+'</span><span class="ua-txt"><b>OS</b><span>Ciago OS 1.0 — Aero</span></span></div>'
     +'<div class="ua-row"><span class="ua-ico">'+icon('info')+'</span><span class="ua-txt"><b>Version</b><span>1.0-aero</span></span></div>'
@@ -11299,7 +11301,13 @@ async function printFetch(out){
 async function printGuestbook(out){
   try{ const r=await fetch('/api/os/guestbook'); const d=await r.json();
     if(!d.entries||!d.entries.length){ print(out,'(guestbook is empty — be the first: echo "hello" >> /var/log/guestbook.log)\n'); return; }
-    print(out, d.entries.map(e=>new Date(e.t).toISOString().slice(0,10)+'  '+e.name+': '+e.msg).join('\n')+'\n');
+    /* esc() (audit 2027-01-01, High): guestbook entries are stored
+       attacker text. The worker strips <...> tags, but an unclosed
+       tag in one entry + a '>' in the next reassembled into live
+       HTML here (print() is innerHTML) — stored XSS for anyone who
+       cats the log. The Guestbook window already escaped; now the
+       Terminal path does too. */
+    print(out, esc(d.entries.map(e=>new Date(e.t).toISOString().slice(0,10)+'  '+e.name+': '+e.msg).join('\n'))+'\n');
   }catch(e){ print(out,'<span class="err">cat: cannot read /var/log/guestbook.log</span>\n'); }
 }
 async function sendMailCmd(out, rawArgs){

@@ -24,3 +24,10 @@ __pycache__/
 
 # AI-generated design mockups: approval aids only, never deployed
 design-previews/
+
+# Secrets and local scan output (audit 2027-01-01): never commit
+.env*
+*.key
+*.pem
+zap-out/
+.verify-artifacts/
