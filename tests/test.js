@@ -5579,7 +5579,7 @@ describe('Browser proxy scripts + login-walled external profiles (2026-12-06)', 
     assert.ok(wk.includes('async function proxyToken(env, origin)'), 'proxyToken mints a token');
     assert.ok(wk.includes('async function proxyTokenValid(env, reqUrl)'), 'proxyTokenValid validates a token');
     assert.ok(wk.includes('const exp=Math.floor(Date.now()/1000)+600;'), 'the token lives 10 minutes');
-    assert.ok(wk.includes('function proxyTokenKey(env) { return (env && env.PROXY_TOKEN_KEY) || PROXY_TOKEN_ISOLATE_KEY; }'), 'the HMAC key is env.PROXY_TOKEN_KEY (a Worker secret) or a random per-isolate key — never a repo-known constant (audit 2027-01-01)');
+    assert.ok(wk.includes('if (!PROXY_TOKEN_ISOLATE.key)') && wk.includes('env.PROXY_TOKEN_KEY'), 'the HMAC key is env.PROXY_TOKEN_KEY (a Worker secret) or a random per-isolate key — never a repo-known constant (audit 2027-01-01)');
     assert.ok(wk.includes('async function proxyGateOk(req, env, url)'), 'proxyGateOk exists');
     assert.ok(wk.includes('return proxyTokenValid(env, url);'), 'the gate accepts a valid _pt token as well as a matching Referer/Origin');
     assert.ok(wk.includes("if(!(await proxyGateOk(req, env, url))) return perr(403, 'referer-gate'"), 'the proxy is gated by proxyGateOk');

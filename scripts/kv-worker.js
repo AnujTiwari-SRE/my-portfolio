@@ -1121,8 +1121,17 @@ function logProxyErr(env, ctx, status, reason, req, targetUrl){
    in the same isolate still work; a cross-isolate check fails and
    falls back to the Referer gate — the pre-token behaviour. Setting
    the Worker secret remains the fully consistent path. */
-const PROXY_TOKEN_ISOLATE_KEY = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2, "0")).join("");
-function proxyTokenKey(env) { return (env && env.PROXY_TOKEN_KEY) || PROXY_TOKEN_ISOLATE_KEY; }
+const PROXY_TOKEN_ISOLATE = { key: null };
+function proxyTokenKey(env) {
+  if (env && env.PROXY_TOKEN_KEY) return env.PROXY_TOKEN_KEY;
+  /* Lazy init: Workers forbids generating random values in global
+     scope (deploy error 10021, 2027-01-01) — generate on first use,
+     inside a handler. */
+  if (!PROXY_TOKEN_ISOLATE.key) {
+    PROXY_TOKEN_ISOLATE.key = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  return PROXY_TOKEN_ISOLATE.key;
+}
 async function proxyTokenHmac(key, msg){
   const enc=new TextEncoder();
   const k=await crypto.subtle.importKey('raw', enc.encode(key), {name:'HMAC', hash:'SHA-256'}, false, ['sign']);
